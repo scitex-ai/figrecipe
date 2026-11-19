@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A caption is in the saved image again.** `caption` is drawn below the
+  figure's canvas. The save grew the canvas for such content on `main`, but the
+  change had never reached `develop`, where the caption was cut off and only
+  its blank space stayed. Outside legends were cut in the same way.
 - **Plot tools accept dates and labels as x.** `plt_line` rejected
   `x=["2025-10", "2025-11", ...]`, so a monthly series ended up drawn over
   1, 2, 3. `plt_line`, `plt_scatter`, `plt_errorbar`, `plt_step`, `plt_stem`,
