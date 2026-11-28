@@ -41,10 +41,21 @@ _DECLARED: contextvars.ContextVar[Optional[Tuple[str, ...]]] = contextvars.Conte
 _COLLECTED: contextvars.ContextVar[Optional[List[str]]] = contextvars.ContextVar(
     "figrecipe_clew_collected", default=None
 )
+# True inside :func:`not_recording`: figrecipe's own scratch I/O (e.g. the
+# render-and-compare check that writes and deletes temporary PNGs) is not the
+# researcher's run and must not become clew inputs/outputs of it.
+_SUPPRESSED: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "figrecipe_clew_suppressed", default=False
+)
 
 
 def _active_tracker():
-    """Return scitex-clew's active-session tracker, or None (no-op safe)."""
+    """Return scitex-clew's active-session tracker, or None (no-op safe).
+
+    None inside :func:`not_recording`, so every recording call is a no-op there.
+    """
+    if _SUPPRESSED.get():
+        return None
     try:
         from scitex_dev import try_import_optional
 
@@ -104,6 +115,23 @@ def declaring(sources: Optional[List[str]]) -> Iterator[None]:
 
 
 @contextmanager
+def not_recording() -> Iterator[None]:
+    """Record nothing with clew in this block (figrecipe-internal scratch I/O).
+
+    The figure check renders the figure and its replay into a temporary
+    directory, compares them and deletes the directory. Recorded as outputs,
+    those files would make the researcher's run fail verification with
+    "missing" outputs the moment the check finished. Input collection for
+    ``reproduce`` is unaffected (it does not depend on a session).
+    """
+    token = _SUPPRESSED.set(True)
+    try:
+        yield
+    finally:
+        _SUPPRESSED.reset(token)
+
+
+@contextmanager
 def collecting_inputs() -> Iterator[List[str]]:
     """Collect the resolved path of every file figrecipe reads in this block.
 
@@ -138,6 +166,12 @@ def record_input(path: Union[str, Path]) -> None:
         _logger.debug("figrecipe: clew record_input(%s) failed: %s", path, exc)
 
 
-__all__ = ["collecting_inputs", "declaring", "record_input", "record_output"]
+__all__ = [
+    "collecting_inputs",
+    "declaring",
+    "not_recording",
+    "record_input",
+    "record_output",
+]
 
 # EOF
