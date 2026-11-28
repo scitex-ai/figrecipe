@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-11-29
+
+### Added
+
+- **REST API / MCP: `figrecipe.figures.render`** (`POST /api/v1/figrecipe/figures/render`),
+  declared on the scitex-sdk operation contract and published under the
+  `scitex.apis` entry point. It renders a declarative spec with inline data to
+  PNG, SVG or PDF and returns the image inline (base64, with its size in mm
+  and a sha256 of the checked spec); nothing is stored. Exposure
+  `public_eligible`, cost `standard`, synchronous. The spec is validated
+  strictly before rendering: unknown keys, `data_file`, strings where data is
+  expected, style paths, plot types outside `PLOT_TYPES` and matplotlib
+  keywords outside an allow-list are refused (400 `figrecipe.invalid_spec`);
+  value, panel, size, pixel and output caps answer 413. Requires
+  `scitex-sdk>=0.5.0`.
+
+### Fixed
+
 - **Fix: the figure check no longer records its temporary images with
   scitex-clew.** `fr.save(..., validate=True)` (and `validate_recipe`) render
   the figure and its replay into a temporary directory, compare them and
@@ -15,6 +33,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `missing` as soon as the check finished. The check now runs inside
   `figrecipe._serializer._clew.not_recording()`; the files the user asked for
   are still recorded.
+
+- Figure skills teach direct labels and target-adjacent information (#536).
+
+## [0.45.2] - 2026-11-28
+
+### Security
+
+- On first API use figrecipe now exports only `FIGRECIPE_*` variables from
+  the `.env` files it finds between cwd and `$HOME`. It used to copy every
+  variable, including unrelated credentials, into `os.environ`, where every
+  subprocess inherited them (scitex-config#47). Process env still wins, and
+  the closest `.env` still wins. Requires `scitex-config>=0.4.0`.
+
+## [0.45.1] - 2026-11-19
+
+- Report failed `fr.Diagram` SVG exports with the validation reason and
+  offending identifiers, retaining diagnostic output without a success log.
+- Preserve explicit zero and partial background alpha during PNG export while
+  retaining opaque/`auto` compatibility and patch-state restoration. Existing
+  artist layers and save-time recipe behavior are unchanged. See
+  [explicit background alpha](docs/sphinx/explicit-background-alpha.md).
+- Render content beyond the original canvas before deterministic raster
+  content crops, including output-DPI text extents and requested margins.
+  Keep replay/hitmap extents aligned without changing validation thresholds
+  or pixel budgets. Fixed-canvas exports without a requested content crop and
+  vector output retain their existing behavior. See
+  [outside-canvas content crops](docs/sphinx/overflow-content-crop.md).
+- Include both guides, their Markdown source links and current-version HTML
+  in the installed leaf documentation provider's navigation and search index.
 
 ## [0.45.0] - 2026-11-19
 
@@ -309,7 +356,6 @@ Recorder and Django fixes since 0.36.1 (PR #447, #448, #449, #450; main #440, #4
 Migrate completion install to drop-in contract v1 (PR #445):
 vendored completion module (stdlib+click only), atomic+idempotent
 drop-in write, never touches rc files.
->>>>>>> origin/main
 
 ## [0.36.0] - 2026-10-02
 
