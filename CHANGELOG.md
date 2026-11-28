@@ -7,32 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.45.2] - 2026-11-28
-
-### Security
-
-- On first API use figrecipe now exports only `FIGRECIPE_*` variables from
-  the `.env` files it finds between cwd and `$HOME`. It used to copy every
-  variable, including unrelated credentials, into `os.environ`, where every
-  subprocess inherited them (scitex-config#47). Process env still wins, and
-  the closest `.env` still wins. Requires `scitex-config>=0.4.0`.
-
-## [0.45.1] - 2026-11-19
-
-- Report failed `fr.Diagram` SVG exports with the validation reason and
-  offending identifiers, retaining diagnostic output without a success log.
-- Preserve explicit zero and partial background alpha during PNG export while
-  retaining opaque/`auto` compatibility and patch-state restoration. Existing
-  artist layers and save-time recipe behavior are unchanged. See
-  [explicit background alpha](docs/sphinx/explicit-background-alpha.md).
-- Render content beyond the original canvas before deterministic raster
-  content crops, including output-DPI text extents and requested margins.
-  Keep replay/hitmap extents aligned without changing validation thresholds
-  or pixel budgets. Fixed-canvas exports without a requested content crop and
-  vector output retain their existing behavior. See
-  [outside-canvas content crops](docs/sphinx/overflow-content-crop.md).
-- Include both guides, their Markdown source links and current-version HTML
-  in the installed leaf documentation provider's navigation and search index.
+- **Fix: the figure check no longer records its temporary images with
+  scitex-clew.** `fr.save(..., validate=True)` (and `validate_recipe`) render
+  the figure and its replay into a temporary directory, compare them and
+  delete the directory. Inside a `@stx.session` those two PNGs were recorded
+  as run outputs, so `clew status` reported a new user's very first run as
+  `missing` as soon as the check finished. The check now runs inside
+  `figrecipe._serializer._clew.not_recording()`; the files the user asked for
+  are still recorded.
 
 ## [0.45.0] - 2026-11-19
 
