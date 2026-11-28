@@ -88,6 +88,9 @@ dev = [
     # in tests/figrecipe/_serializer/test__utils.py); needed by `pip install -e .[dev]`.
     "Pillow>=9.0.0",
     "networkx>=3.0",
+    # The SDK API contract suite (assert_contract) validates the plugin's
+    # OpenAPI fragment with it (tests/figrecipe/_rest/test___init__.py).
+    "openapi-spec-validator>=0.7",
 ]
 imaging = [
     "Pillow>=9.0.0",
