@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Fix: the figure check no longer records its temporary images with
+  scitex-clew.** `fr.save(..., validate=True)` (and `validate_recipe`) render
+  the figure and its replay into a temporary directory, compare them and
+  delete the directory. Inside a `@stx.session` those two PNGs were recorded
+  as run outputs, so `clew status` reported a new user's very first run as
+  `missing` as soon as the check finished. The check now runs inside
+  `figrecipe._serializer._clew.not_recording()`; the files the user asked for
+  are still recorded.
+
 ## [0.45.0] - 2026-11-19
 
 - **Linter: `STX-I001` (`import matplotlib.pyplot`) and `STX-I009` (`import seaborn`) are** now owned and emitted by this package, moved
