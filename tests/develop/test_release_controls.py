@@ -7,6 +7,10 @@ import subprocess
 import pytest
 import yaml
 
+#: A stall guard, not a performance bound: `git init` alone has taken over 5 s on a
+#: loaded CI runner (figrecipe #544), so 5 s turned load into failures.
+STALL_SECONDS = 60
+
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/pypi-publish-and-github-release-on-tag.yml"
 
@@ -24,7 +28,7 @@ def test_manual_release_tag_is_data_and_refuses_noncanonical_versions(tmp_path, 
     script = step["run"].replace("${{ github.event_name }}", "workflow_dispatch").replace("${{ inputs.version }}", tag)
     # Act
     result = subprocess.run(["bash", "-euo", "pipefail"], input=script, text=True,
-                            cwd=tmp_path, env=env, capture_output=True, timeout=5)
+                            cwd=tmp_path, env=env, capture_output=True, timeout=STALL_SECONDS)
     # Assert
     assert (result.returncode == 0, (tmp_path / "CANARY").exists(),
             output.read_text() == "version=v0.44.6\n") == (
@@ -73,7 +77,7 @@ def _git(repo, *args):
         ["git", "-C", str(repo), "-c", "user.name=Release fixture",
          "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
          "-c", "core.hooksPath=/dev/null", *args],
-        check=True, capture_output=True, text=True, timeout=5,
+        check=True, capture_output=True, text=True, timeout=STALL_SECONDS,
     )
 
 
@@ -93,7 +97,7 @@ def _check_ancestry(tmp_path, job):
     script = next(s["run"] for s in steps if "--is-ancestor" in s.get("run", ""))
     env = dict(os.environ, GITHUB_OUTPUT=str(tmp_path / "output"))
     return subprocess.run(["bash", "-euo", "pipefail"], input=script, text=True,
-                          cwd=tmp_path, env=env, capture_output=True, timeout=5)
+                          cwd=tmp_path, env=env, capture_output=True, timeout=STALL_SECONDS)
 
 
 @pytest.mark.parametrize("job", ["frontend", "test", "build"])
