@@ -34,6 +34,21 @@ def _django():
         django.setup()
 
 
+@pytest.fixture(autouse=True)
+def _own_request_settings(_django):
+    """This package's API tests run with their own host and middleware.
+
+    Settings another module configured first (its ALLOWED_HOSTS, its
+    LocaleMiddleware) must not shape these requests: with them the SDK
+    contract suite got Django's HTML 400 for the test host instead of the
+    API's own answers (the v0.46.1 release run).
+    """
+    from django.test import override_settings
+
+    with override_settings(ALLOWED_HOSTS=["*"], MIDDLEWARE=[]):
+        yield
+
+
 @pytest.fixture
 def served(_django):
     from django.test import override_settings
