@@ -9,9 +9,18 @@ import pytest
 pytest.importorskip("scitex_sdk.app.api_ops")
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="session", autouse=True)
 def _django():
+    """Settings configured AND the app registry ready, whatever ran before.
+
+    Another test module in the same process may have configured settings
+    (with its own middleware) without leaving the registry populated; serving
+    a request then fails with AppRegistryNotReady (the v0.46.0 release run).
+    So the registry is checked on its own, and every test here (the SDK
+    contract suite included) runs with it ready.
+    """
     import django
+    from django.apps import apps
     from django.conf import settings
 
     if not settings.configured:
@@ -21,6 +30,7 @@ def _django():
             INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.auth"],
             ROOT_URLCONF="tests.figrecipe._rest._host",
         )
+    if not apps.ready:
         django.setup()
 
 
