@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-11-29
+
+### Added
+
+- **REST API / MCP: `figrecipe.figures.render`** (`POST /api/v1/figrecipe/figures/render`),
+  declared on the scitex-sdk operation contract and published under the
+  `scitex.apis` entry point. It renders a declarative spec with inline data to
+  PNG, SVG or PDF and returns the image inline (base64, with its size in mm
+  and a sha256 of the checked spec); nothing is stored. Exposure
+  `public_eligible`, cost `standard`, synchronous. The spec is validated
+  strictly before rendering: unknown keys, `data_file`, strings where data is
+  expected, style paths, plot types outside `PLOT_TYPES` and matplotlib
+  keywords outside an allow-list are refused (400 `figrecipe.invalid_spec`);
+  value, panel, size, pixel and output caps answer 413. Requires
+  `scitex-sdk>=0.5.0`.
+
+### Fixed
+
+- **Fix: the figure check no longer records its temporary images with
+  scitex-clew.** `fr.save(..., validate=True)` (and `validate_recipe`) render
+  the figure and its replay into a temporary directory, compare them and
+  delete the directory. Inside a `@stx.session` those two PNGs were recorded
+  as run outputs, so `clew status` reported a new user's very first run as
+  `missing` as soon as the check finished. The check now runs inside
+  `figrecipe._serializer._clew.not_recording()`; the files the user asked for
+  are still recorded.
+
+- Figure skills teach direct labels and target-adjacent information (#536).
+
 ## [0.45.2] - 2026-11-28
 
 ### Security
@@ -327,7 +356,6 @@ Recorder and Django fixes since 0.36.1 (PR #447, #448, #449, #450; main #440, #4
 Migrate completion install to drop-in contract v1 (PR #445):
 vendored completion module (stdlib+click only), atomic+idempotent
 drop-in write, never touches rc files.
->>>>>>> origin/main
 
 ## [0.36.0] - 2026-10-02
 

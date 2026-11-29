@@ -144,12 +144,13 @@ def validate_recipe(
     # the moved modules but missed THIS file's internal relative imports back
     # to its (former) siblings. Bump one level.
     from .._reproducer import reproduce
+    from .._serializer._clew import not_recording
     from .._reproducer._warnings import ReplayFailureWarning
     from .._utils._image_diff import compare_images
 
     recipe_path = Path(recipe_path)
 
-    with tempfile.TemporaryDirectory() as tmpdir:
+    with not_recording(), tempfile.TemporaryDirectory() as tmpdir:
         tmpdir = Path(tmpdir)
 
         # Save original figure to temp image
