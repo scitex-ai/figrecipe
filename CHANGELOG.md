@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.1] - 2026-11-29
+
+The first published release of the 0.46 line. The v0.46.0 tag's release run
+stopped in its test step, so 0.46.0 was never published; 0.46.1 carries the
+same features plus the fixes below.
+
+### Fixed
+
+- `tests/figrecipe/_rest`: the Django app registry is made ready even when
+  another test module configured settings first, so the API tests no longer
+  fail with `AppRegistryNotReady` depending on test order (the v0.46.0
+  release run).
+- `tests/develop/test_release_controls.py`: the subprocess stall guard waits
+  60 s instead of 5 s, so a loaded runner no longer fails it.
+
 ## [0.46.0] - 2026-11-29
 
 ### Added
