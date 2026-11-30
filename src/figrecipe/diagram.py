@@ -64,6 +64,7 @@ from ._diagram import (
     get_preset,
     list_presets,
 )
+from ._diagram._diagram._icon_packs import register_icon_pack
 
 # Backend compilers (public entry points for Mermaid / Graphviz workflows).
 from ._diagram._graphviz._compile import compile_to_graphviz
@@ -75,6 +76,7 @@ __all__ = [
     "DiagramSVG",
     "GRAPH_STATES",
     "render_graph",
+    "register_icon_pack",
     # Graph compilation
     "GraphDiagram",
     # Schema

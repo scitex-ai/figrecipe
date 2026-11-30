@@ -78,6 +78,7 @@ class IconSpec:
     source: str
     color: Color = None
     opacity: float = 1.0
+    sha256: Optional[str] = None
 
 
 @dataclass

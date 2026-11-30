@@ -37,8 +37,12 @@ def diagram_to_dict(info: "Diagram") -> Dict[str, Any]:
     dict
         Dictionary representation suitable for YAML recipe.
     """
+    from dataclasses import asdict
+
+    icons = [asdict(icon) for icon in info._icons.values()]
     return {
         "title": info.title,
+        **({"icons": icons} if icons else {}),
         "width_mm": info.width_mm,
         "height_mm": info.height_mm,
         "xlim": list(info.xlim),
@@ -121,7 +125,7 @@ def diagram_from_dict(data: Dict[str, Any]) -> "Diagram":
     Diagram
         Reconstructed diagram.
     """
-    from ._core import ArrowSpec, BoxSpec, Diagram, PositionSpec
+    from ._core import ArrowSpec, BoxSpec, Diagram, IconSpec, PositionSpec
 
     width_mm = data.get("width_mm", 200.0)
     height_mm = data.get("height_mm", 120.0)
@@ -146,6 +150,10 @@ def diagram_from_dict(data: Dict[str, Any]) -> "Diagram":
             width_mm=pos.get("width_mm", 0.0),
             height_mm=pos.get("height_mm", 0.0),
         )
+
+    for icon_data in data.get("icons", []):
+        icon = IconSpec(**icon_data)
+        diagram._icons[icon.id] = icon
 
     # Restore boxes
     for box_data in data.get("boxes", []):
@@ -304,6 +312,8 @@ def _render_to_file(
     if fig._figrecipe_diagram_failed:
         path = path.with_stem(f"{path.stem}_FAILED")
 
+    from ..._serializer._clew import record_output
+
     # Save without bbox_inches='tight' — post-processing crop handles whitespace
     fig.savefig(path, dpi=dpi, facecolor="white")
 
@@ -316,7 +326,10 @@ def _render_to_file(
     if watermark:
         _add_watermark(path, dpi=dpi)
     if save_recipe and not fig._figrecipe_diagram_failed:
-        save_diagram_recipe(diagram, path.with_suffix(".yaml"), dpi=dpi)
+        recipe = save_diagram_recipe(diagram, path.with_suffix(".yaml"), dpi=dpi)
+        record_output(recipe)
+    if not fig._figrecipe_diagram_failed:
+        record_output(path)
     if save_hitmap:
         from ._hitmap import save_diagram_hitmap
 
