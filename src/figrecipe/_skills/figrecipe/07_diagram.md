@@ -165,3 +165,29 @@ from figrecipe._diagram import (
     PaperConstraints,
 )
 ```
+
+## Versioned icon packs
+
+Register an unpacked pack once per Python process. For example, use the
+`svgs` directory from a pinned Font Awesome Free release:
+
+```python
+from figrecipe.diagram import Diagram, register_icon_pack
+
+register_icon_pack("fontawesome@6.7.2", "/path/to/Font-Awesome-6.7.2/svgs")
+diagram = Diagram(width_mm=80, height_mm=40)
+diagram.add_icon("mail", "fontawesome@6.7.2:solid/envelope", 40, 20, color="#096b69")
+diagram.save("mail.svg", save_debug=False)
+```
+
+A directory provider resolves names to SVG files. A callable provider receives
+the name and returns a local SVG, PNG, or JPEG path, which lets you adapt other
+packs or your own cache. Register the same pack version before recipe replay.
+Recipes record the named reference and asset SHA-256 after rendering. Replay
+rejects a changed asset. Plain path-based SVG icons such as Font Awesome Free
+remain vector artwork in SVG and PDF exports. More complex SVGs use the existing
+SVG renderer and its optional dependencies. Retain each pack's license notices.
+
+During an active Clew session, FigRecipe records the resolved asset as an input
+and a successful standalone diagram and its saved recipe as outputs. This uses
+the existing optional Clew bridge. Rendering works offline with local packs.

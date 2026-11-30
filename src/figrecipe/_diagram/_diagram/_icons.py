@@ -183,7 +183,11 @@ def render_icon(
     icon: "IconSpec",
 ) -> None:
     """Render an icon (built-in path or image file)."""
-    from pathlib import Path as _Path
+    from hashlib import sha256
+    from pathlib import Path
+
+    from ..._serializer._clew import record_input
+    from ._icon_packs import resolve_named_icon
 
     pos = diagram._positions[iid]
     color = icon.color or "#333333"
@@ -194,11 +198,23 @@ def render_icon(
     if icon.source in _BUILTINS:
         _BUILTINS[icon.source](ax, cx, cy, w, h, color, alpha)
     else:
-        fpath = _Path(icon.source)
+        named_asset = resolve_named_icon(str(icon.source))
+        fpath = named_asset if named_asset is not None else Path(icon.source)
+        if named_asset is not None:
+            asset_bytes = fpath.read_bytes()
+            digest = sha256(asset_bytes).hexdigest()
+            if icon.sha256 is not None and icon.sha256 != digest:
+                raise ValueError(f"Icon {icon.source!r} does not match its recipe SHA-256")
+            icon.sha256 = digest
+        if fpath.is_file() and fpath.suffix.lower() in {".png", ".jpg", ".jpeg", ".svg"}:
+            record_input(fpath)
         if fpath.exists() and fpath.suffix.lower() in (".png", ".jpg", ".jpeg"):
             _render_image_icon(ax, fpath, cx, cy, w, alpha)
         elif fpath.exists() and fpath.suffix.lower() == ".svg":
-            _render_svg_icon(ax, fpath, cx, cy, w, alpha)
+            if named_asset is None or not _render_vector_icon(
+                ax, asset_bytes, cx, cy, w, h, color, alpha
+            ):
+                _render_svg_icon(ax, fpath, cx, cy, w, alpha, strict=named_asset is not None)
 
     diagram._render_info[iid] = {"pos": pos}
 
@@ -221,7 +237,7 @@ def _render_image_icon(ax, fpath, cx, cy, w, alpha):
     ax.add_artist(ab)
 
 
-def _render_svg_icon(ax, fpath, cx, cy, w, alpha):
+def _render_svg_icon(ax, fpath, cx, cy, w, alpha, *, strict=False):
     """Render an SVG icon (requires svglib + reportlab)."""
     try:
         from io import BytesIO
@@ -246,7 +262,9 @@ def _render_svg_icon(ax, fpath, cx, cy, w, alpha):
         im = OffsetImage(img, zoom=zoom, alpha=alpha)
         ab = AnnotationBbox(im, (cx, cy), frameon=False, zorder=6)
         ax.add_artist(ab)
-    except ImportError:
+    except ImportError as exc:
+        if strict:
+            raise ImportError("Rendering this SVG icon requires svglib and ReportLab") from exc
         ax.text(
             cx,
             cy,
@@ -257,6 +275,80 @@ def _render_svg_icon(ax, fpath, cx, cy, w, alpha):
             color="#999999",
             zorder=7,
         )
+
+
+def _render_vector_icon(ax, svg, cx, cy, width, height, color, alpha):
+    """Draw a viewBox with plain SVG paths using Matplotlib vector artists."""
+    from xml.etree import ElementTree
+
+    from fontTools.pens.basePen import BasePen
+    from fontTools.svgLib.path import parse_path
+    from matplotlib.patches import PathPatch
+    from matplotlib.path import Path
+    from matplotlib.transforms import Affine2D
+
+    root = ElementTree.fromstring(svg)
+    paths = list(root)
+    if (
+        "viewBox" not in root.attrib
+        or not paths
+        or any(
+            node.tag.rsplit("}", 1)[-1] != "path"
+            or not node.attrib.keys() <= {"d", "id"}
+            for node in paths
+        )
+        or not root.attrib.keys() <= {"viewBox", "width", "height", "id", "version"}
+    ):
+        return False
+
+    left, top, source_width, source_height = map(float, root.attrib["viewBox"].replace(",", " ").split())
+    scale = min(width / source_width, height / source_height)
+    transform = (
+        Affine2D()
+        .translate(-left - source_width / 2, -top - source_height / 2)
+        .scale(scale, -scale)
+        .translate(cx, cy)
+    )
+
+    class IconPen(BasePen):
+        def __init__(self):
+            super().__init__(None)
+            self.vertices = []
+            self.codes = []
+
+        def _moveTo(self, point):
+            self.vertices.append(point)
+            self.codes.append(Path.MOVETO)
+
+        def _lineTo(self, point):
+            self.vertices.append(point)
+            self.codes.append(Path.LINETO)
+
+        def _curveToOne(self, *points):
+            self.vertices.extend(points)
+            self.codes.extend([Path.CURVE4] * 3)
+
+        def _qCurveToOne(self, *points):
+            self.vertices.extend(points)
+            self.codes.extend([Path.CURVE3] * 2)
+
+        def _closePath(self):
+            self.vertices.append((0, 0))
+            self.codes.append(Path.CLOSEPOLY)
+
+    for node in paths:
+        pen = IconPen()
+        parse_path(node.attrib["d"], pen)
+        patch = PathPatch(
+            Path(pen.vertices, pen.codes),
+            transform=transform + ax.transData,
+            facecolor=color,
+            edgecolor="none",
+            alpha=alpha,
+            zorder=6,
+        )
+        ax.add_patch(patch)
+    return True
 
 
 # EOF

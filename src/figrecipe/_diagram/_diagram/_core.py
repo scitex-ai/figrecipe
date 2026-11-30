@@ -252,7 +252,7 @@ class Diagram:
         color: Optional[str] = None,
         opacity: float = 1.0,
     ) -> "Diagram":
-        """Add an icon (SVG/PNG or built-in: warning/check/cross/info/lock)."""
+        """Add a built-in icon, local image, or registered pack@version:name."""
         self._icons[id] = IconSpec(id=id, source=source, color=color, opacity=opacity)
         self._positions[id] = PositionSpec(x_mm, y_mm, width_mm, height_mm)
         return self
