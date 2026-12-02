@@ -45,6 +45,40 @@ reading raster dimensions. `tests/integration/test_diagram_svg_failure_logging.p
 checks actual PNG/SVG diagnostics through both save names, with debug output
 enabled and disabled, plus successful PNG exports and a file-write failure.
 
+## Fast in-memory SVG for web pages
+
+`diagram.to_svg(validate=False)` returns a `DiagramSVG` (`svg` text,
+`width`, `height`, and `boxes`: box id -> `(x, y, w, h)` in SVG user units,
+top-left origin). It crops from matplotlib's tight bounding box instead of
+the pixel scan `save("x.svg")` uses, so it stays fast on large diagrams
+(46 boxes: about 0.4 s end to end instead of about 4.3 s), writes no
+files, and is byte-stable for the same diagram. `validate=False` also skips
+the layout rules; use it for programmatic diagrams placed by `auto_layout`.
+Use `boxes` to lay clickable regions over the image.
+
+## Graph data to SVG: `render_graph` (figrecipe owns the graph engine)
+
+```python
+from figrecipe.diagram import render_graph
+
+drawn = render_graph(
+    [{"id": "a", "title": "data.csv", "subtitle": "Input", "shape": "file"},
+     {"id": "r", "title": "fit.py", "subtitle": "Processing", "shape": "box", "state": "run"},
+     {"id": "c", "title": "auc", "subtitle": "Claim", "shape": "stadium", "state": "supported"}],
+    [{"source": "a", "target": "r"}, {"source": "r", "target": "c"}],
+)          # -> DiagramSVG(svg, width, height, boxes)
+```
+
+`layout="auto"` uses Graphviz `dot` when the system binary is installed
+(`apt install graphviz`), else figrecipe's layered layout; force either with
+`layout="dot"` / `"layered"`. Colours come from `GRAPH_STATES`
+(run, file, supported, not_supported, not_checkable, failing, ...).
+
+Roles for provenance (claim) graphs: scitex-clew supplies the graph data and
+calls `render_graph`; scitex-live-paper displays the result (image + one
+button per box); the hub draws nothing. See the scitex-clew skill (evidence
+provider) and the scitex-live-paper skill (graph-render port).
+
 ## Mermaid diagrams
 
 ```python

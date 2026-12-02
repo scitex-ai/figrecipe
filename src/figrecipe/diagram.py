@@ -45,6 +45,9 @@ from ._diagram import (
     ColumnLayout,
     Diagram,
     DiagramPreset,
+    DiagramSVG,
+    GRAPH_STATES,
+    render_graph,
     DiagramSpec,
     DiagramType,
     EdgeSpec,
@@ -69,6 +72,9 @@ from ._diagram._mermaid._compile import compile_to_mermaid
 __all__ = [
     # Box-and-arrow builder
     "Diagram",
+    "DiagramSVG",
+    "GRAPH_STATES",
+    "render_graph",
     # Graph compilation
     "GraphDiagram",
     # Schema
