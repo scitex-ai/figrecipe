@@ -7,14 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **Fix: figrecipe no longer exports a whole `.env` into `os.environ`.** The
-  first public-API call walks `.env` files from cwd up to `$HOME` as before,
-  but exports only the variables figrecipe reads: `FIGRECIPE_*`,
-  `SCITEX_PLT_*`, `SCITEX_DIR` and `SCITEX_ALLOWED_HOSTS`. Other entries
-  (API keys, DSNs, tokens) stay out of the process and its subprocesses, and
-  the unkeyed `load_dotenv()` DeprecationWarning from scitex-config 0.4 is
-  gone. A process env var still wins over a `.env` value. Requires
-  `scitex-config>=0.4.1`.
+- **Breaking: figrecipe no longer reads `.env` files.** The first public-API
+  call used to walk `.env` files from cwd up to `$HOME` and copy every entry
+  into `os.environ`, credentials included, and its subprocesses inherited
+  them. SciTeX packages do not read `.env`. figrecipe settings
+  (`FIGRECIPE_*`, `SCITEX_PLT_*`, `SCITEX_DIR`, `SCITEX_ALLOWED_HOSTS`) come
+  from the process environment, and figrecipe files live under
+  `{~,<project-root>}/.scitex/figrecipe/` (scitex-config `local_state`). If
+  you kept these settings in a `.env`, export them in your shell instead.
+  Requires `scitex-config>=0.4.1`, which no longer loads `.env` implicitly
+  either.
 - **Fix: the figure check no longer records its temporary images with
   scitex-clew.** `fr.save(..., validate=True)` (and `validate_recipe`) render
   the figure and its replay into a temporary directory, compare them and
