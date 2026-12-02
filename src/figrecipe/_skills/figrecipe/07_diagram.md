@@ -56,10 +56,28 @@ files, and is byte-stable for the same diagram. `validate=False` also skips
 the layout rules; use it for programmatic diagrams placed by `auto_layout`.
 Use `boxes` to lay clickable regions over the image.
 
-Provenance (claim) graphs are not drawn here directly: scitex-clew owns
-claim-graph rendering and uses figrecipe as its engine when installed, and
-scitex-live-paper owns the display slot. See the scitex-clew skill
-(graph rendering) and the scitex-live-paper skill (graph-render port).
+## Graph data to SVG: `render_graph` (figrecipe owns the graph engine)
+
+```python
+from figrecipe.diagram import render_graph
+
+drawn = render_graph(
+    [{"id": "a", "title": "data.csv", "subtitle": "Input", "shape": "file"},
+     {"id": "r", "title": "fit.py", "subtitle": "Processing", "shape": "box", "state": "run"},
+     {"id": "c", "title": "auc", "subtitle": "Claim", "shape": "stadium", "state": "supported"}],
+    [{"source": "a", "target": "r"}, {"source": "r", "target": "c"}],
+)          # -> DiagramSVG(svg, width, height, boxes)
+```
+
+`layout="auto"` uses Graphviz `dot` when the system binary is installed
+(`apt install graphviz`), else figrecipe's layered layout; force either with
+`layout="dot"` / `"layered"`. Colours come from `GRAPH_STATES`
+(run, file, supported, not_supported, not_checkable, failing, ...).
+
+Roles for provenance (claim) graphs: scitex-clew supplies the graph data and
+calls `render_graph`; scitex-live-paper displays the result (image + one
+button per box); the hub draws nothing. See the scitex-clew skill (evidence
+provider) and the scitex-live-paper skill (graph-render port).
 
 ## Mermaid diagrams
 
