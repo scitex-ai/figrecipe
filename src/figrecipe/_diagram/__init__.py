@@ -11,6 +11,8 @@ Unified diagram package with four sub-packages:
 
 # Box-and-arrow Diagram builder (the primary public API: fr.Diagram)
 from ._diagram._core import Diagram
+from ._diagram._graph_svg import GRAPH_STATES, render_graph
+from ._diagram._svg import DiagramSVG
 
 # Graph compilation Diagram (for Mermaid/Graphviz workflows)
 from ._shared._graph import Diagram as GraphDiagram
@@ -42,6 +44,9 @@ from ._shared._split import SplitConfig, SplitResult, SplitStrategy
 __all__ = [
     # Box-and-arrow builder (public fr.Diagram)
     "Diagram",
+    "DiagramSVG",
+    "GRAPH_STATES",
+    "render_graph",
     # Graph compilation
     "GraphDiagram",
     # Schema
