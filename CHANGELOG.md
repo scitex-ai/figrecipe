@@ -17,6 +17,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you kept these settings in a `.env`, export them in your shell instead.
   Requires `scitex-config>=0.4.1`, which no longer loads `.env` implicitly
   either.
+
+- **New: `figrecipe.diagram.render_graph(nodes, edges, layout="auto")`,
+  figrecipe's graph-rendering engine.** It takes graph data (nodes with
+  title, subtitle, extra lines, shape and a `GRAPH_STATES` state; edges with
+  optional labels) and returns a `DiagramSVG` with every node's box. Layout:
+  Graphviz `dot` when that system binary is on PATH (`layout="dot"`), else
+  figrecipe's own layered left-to-right layout, with the canvas sized to the
+  layers so a tall fan-in is not stretched. Graphviz stays an optional
+  system dependency of figrecipe; callers (scitex-clew claim graphs) need
+  neither Graphviz nor drawing code. The double-column (185 mm) warning now
+  fires on `save()`, not on every diagram built for the web.
+
+- **New: `Diagram.to_svg()`, a fast in-memory SVG path for web pages.** It
+  returns `DiagramSVG(svg, width, height, boxes)`, where `boxes` maps each box
+  id to its `(x, y, w, h)` rectangle in SVG user units (top-left origin), so a
+  page can lay clickable regions over the image. It crops from matplotlib's
+  tight bounding box instead of the pixel scan that `save("x.svg")` uses,
+  writes no files and is byte-stable. Measured on a 46-box layered graph:
+  0.4 s instead of 4.3 s (render, validation and pixel-cropped SVG write).
+  `Diagram.render(validate=False)` and `to_svg(validate=False)` skip the
+  layout rules for programmatic diagrams placed by `auto_layout`.
+  `save()` is unchanged.
+
 - **Fix: the figure check no longer records its temporary images with
   scitex-clew.** `fr.save(..., validate=True)` (and `validate_recipe`) render
   the figure and its replay into a temporary directory, compare them and
@@ -319,7 +342,6 @@ Recorder and Django fixes since 0.36.1 (PR #447, #448, #449, #450; main #440, #4
 Migrate completion install to drop-in contract v1 (PR #445):
 vendored completion module (stdlib+click only), atomic+idempotent
 drop-in write, never touches rc files.
->>>>>>> origin/main
 
 ## [0.36.0] - 2026-10-02
 

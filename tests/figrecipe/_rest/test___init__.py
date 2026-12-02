@@ -14,11 +14,16 @@ def _render_op():
 
 
 def test_the_plugin_passes_the_contract_suite(_django):
-    # Arrange
+    # Arrange: the suite's client sends Host "testserver". Another test in the
+    # same xdist worker may have configured Django first with narrower
+    # ALLOWED_HOSTS (then ``_django`` keeps those settings), which turned every
+    # probe into a 400 DisallowedHost page.
+    from django.test import override_settings
     from scitex_sdk.testing.api_contract import assert_contract
 
     # Act
-    result = assert_contract(PLUGIN)
+    with override_settings(ALLOWED_HOSTS=["*"]):
+        result = assert_contract(PLUGIN)
     # Assert
     assert result is None
 
