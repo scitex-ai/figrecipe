@@ -53,10 +53,6 @@ class Diagram:
         padding_mm: float = 10.0,
         gap_mm: Optional[float] = None,
     ):
-        if width_mm > 185.0:
-            logger.warning(
-                f"Diagram width {width_mm}mm exceeds 185mm (double-column max)."
-            )
         self.title = title
         self.width_mm = width_mm
         self._padding_mm = padding_mm
@@ -417,6 +413,12 @@ class Diagram:
         watermark: bool = False,
     ) -> Path:
         """Render, crop, and save. watermark=True adds 'Plotted by scitex.ai'."""
+        # A journal-page check, so it belongs to the saved figure; to_svg
+        # (web display) may be any width.
+        if self.width_mm > 185.0:
+            logger.warning(
+                f"Diagram width {self.width_mm}mm exceeds 185mm (double-column max)."
+            )
         from ._io import render_to_file as _rtf
 
         return _rtf(
