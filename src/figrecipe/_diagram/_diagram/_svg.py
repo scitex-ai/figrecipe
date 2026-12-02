@@ -3,10 +3,11 @@
 """In-memory SVG export of a Diagram, with box geometry, for web embedding.
 
 ``Diagram.save("x.svg")`` crops the SVG by rasterising it and scanning the
-pixels, which costs seconds on a few dozen boxes. This path crops from
-matplotlib's exact tight bounding box instead (no raster pass) and returns
-the SVG text together with every box's rectangle in SVG user units, so a
-web page can lay clickable regions over the drawing without parsing it.
+pixels, which costs seconds on a few dozen boxes. This path crops to the
+bounding box of the drawn artists instead (no raster pass), draws on a
+pyplot-free Agg figure, and returns the SVG text together with every box's
+rectangle in SVG user units, so a web page can lay clickable regions over
+the drawing without parsing it.
 """
 
 from __future__ import annotations
@@ -15,8 +16,17 @@ import io
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Dict, Tuple
 
+from ..._utils._optional import missing_extra
+
+try:
+    import scitex_logging as slogging
+except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
+    raise missing_extra(exc) from exc
+
 if TYPE_CHECKING:
     from ._core import Diagram
+
+logger = slogging.getLogger(__name__)
 
 __all__ = ["DiagramSVG", "diagram_to_svg"]
 
@@ -56,41 +66,75 @@ def diagram_to_svg(
         Whitespace kept around the drawing's tight bounding box.
     """
     import matplotlib
-    import matplotlib.pyplot as plt
-    from matplotlib.transforms import Bbox
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
 
-    fig, ax = diagram.render(validate=validate)
-    try:
-        fig.canvas.draw()  # resolves the equal-aspect axes position
-        tight = fig.get_tightbbox(fig.canvas.get_renderer())
-        pad = margin_mm / _MM_PER_INCH
-        crop = Bbox.from_extents(
-            tight.x0 - pad, tight.y0 - pad, tight.x1 + pad, tight.y1 + pad
+    # A pyplot-free Agg figure: no GUI backend start-up (seconds under TkAgg
+    # with a display), no global figure registry, nothing to close.
+    diagram._finalize_canvas_size()
+    fig = Figure(figsize=(_span(diagram.xlim), _span(diagram.ylim)))
+    FigureCanvasAgg(fig)
+    ax = fig.add_subplot()
+    diagram.render(ax)
+    if validate:
+        from ._validate import validate_all
+
+        try:
+            validate_all(diagram, fig=fig, ax=ax)
+        except ValueError as exc:
+            logger.warning(str(exc))
+    fig.canvas.draw()  # resolves the equal-aspect axes position
+    crop = _drawing_bbox(fig, ax, margin_mm / _MM_PER_INCH)
+    boxes = {
+        box_id: _box_in_svg_units(fig, ax, diagram._positions[box_id], crop)
+        for box_id in diagram._boxes
+        if box_id in diagram._positions
+    }
+    buffer = io.StringIO()
+    # A fixed hash salt and no date make the SVG byte-stable for the same
+    # diagram, so callers can hash or cache it.
+    with matplotlib.rc_context({"svg.hashsalt": "figrecipe-diagram"}):
+        save = getattr(fig, "_figrecipe_original_savefig", fig.savefig)
+        save(
+            buffer,
+            format="svg",
+            bbox_inches=crop,
+            facecolor="white",
+            metadata={"Date": None},
         )
-        boxes = {
-            box_id: _box_in_svg_units(fig, ax, diagram._positions[box_id], crop)
-            for box_id in diagram._boxes
-            if box_id in diagram._positions
-        }
-        buffer = io.StringIO()
-        # A fixed hash salt and no date make the SVG byte-stable for the
-        # same diagram, so callers can hash or cache it.
-        with matplotlib.rc_context({"svg.hashsalt": "figrecipe-diagram"}):
-            save = getattr(fig, "_figrecipe_original_savefig", fig.savefig)
-            save(
-                buffer,
-                format="svg",
-                bbox_inches=crop,
-                facecolor="white",
-                metadata={"Date": None},
-            )
-    finally:
-        plt.close(fig)
     return DiagramSVG(
         svg=buffer.getvalue(),
         width=crop.width * _PT_PER_INCH,
         height=crop.height * _PT_PER_INCH,
         boxes=boxes,
+    )
+
+
+def _span(limits) -> float:
+    """Inches spanned by a pair of mm axis limits."""
+    return (limits[1] - limits[0]) / _MM_PER_INCH
+
+
+def _drawing_bbox(fig, ax, pad_in: float):
+    """Bounding box (inches) of what the diagram drew, plus *pad_in*.
+
+    Only the drawn artists count: the hidden axes background patch and the
+    spines still span the whole canvas, so ``fig.get_tightbbox`` would keep
+    the canvas's empty space.
+    """
+    from matplotlib.transforms import Bbox
+
+    renderer = fig.canvas.get_renderer()
+    drawn = [*ax.patches, *ax.texts, *ax.lines, *ax.collections, *ax.images]
+    extents = [a.get_window_extent(renderer) for a in drawn if a.get_visible()]
+    if not extents:
+        return fig.bbox_inches
+    px = Bbox.union(extents)
+    return Bbox.from_extents(
+        px.x0 / fig.dpi - pad_in,
+        px.y0 / fig.dpi - pad_in,
+        px.x1 / fig.dpi + pad_in,
+        px.y1 / fig.dpi + pad_in,
     )
 
 
