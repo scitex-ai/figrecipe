@@ -106,52 +106,30 @@ def test_import_in_subprocess_with_no_dotenv_succeeds(tmp_path):
     assert result.returncode == 0, result.stderr
 
 
-def _scitex_config_supports_walk_up() -> bool:
-    """Return True when the installed scitex_config.load_dotenv accepts walk_up."""
-    import inspect
+def _run_first_api_use(tmp_path, dotenv_text, probe_names):
+    """Run figrecipe's first public-API use in a child with a real .env in cwd.
 
-    try:
-        from scitex_config import load_dotenv as _ld
-
-        return "walk_up" in inspect.signature(_ld).parameters
-    except Exception:
-        return False
-
-
-@pytest.mark.skipif(
-    not _scitex_config_supports_walk_up(),
-    reason="installed scitex_config.load_dotenv predates walk_up=True kwarg",
-)
-def test_first_api_use_loads_dotenv_from_cwd(tmp_path):
-    """A .env in cwd must populate os.environ on first figrecipe API use.
-
-    The .env walk-up is DEFERRED out of bare `import figrecipe` (audit-cli §10:
-    importing scitex_config + the walk_up's filesystem stat calls dominate import
-    on a network filesystem). It runs once, lazily, on the first public-attribute
-    access — touching ``figrecipe.subplots`` here is what triggers it.
+    HOME is the work dir so the walk-up stops there; the child prints each
+    probe's os.environ value (empty when not exported) on its own line.
     """
-    # Arrange: write a real .env with a sentinel key and a fake HOME so the
-    # walk_up terminates at tmp_path.
     work = tmp_path / "with_env"
     work.mkdir()
-    (work / ".env").write_text("FIGRECIPE_ENV_RESPECT_PROBE=hello\n")
+    (work / ".env").write_text(dotenv_text)
     script = textwrap.dedent(
-        """
+        f"""
         import os
         import figrecipe
-        figrecipe.subplots  # first public-attr access triggers load_dotenv(walk_up=True)
-        print(os.environ.get("FIGRECIPE_ENV_RESPECT_PROBE", ""))
+        figrecipe.subplots  # first public-attr access triggers the .env load
+        for name in {list(probe_names)!r}:
+            print(os.environ.get(name, ""))
         """
     )
-    # Act: hand the subprocess PYTHONPATH=<this-package-src> so it picks up the
-    # *current* figrecipe (covers both editable installs pointing elsewhere and
-    # plain pip installs of an older release).
+    # PYTHONPATH=<this-package-src> so the child runs the *current* figrecipe
+    # (covers editable installs pointing elsewhere and older pip installs).
     import figrecipe as _fr_local
 
     pkg_src_dir = str(Path(_fr_local.__file__).resolve().parent.parent)
-    child_env = {
-        k: v for k, v in os.environ.items() if k != "FIGRECIPE_ENV_RESPECT_PROBE"
-    }
+    child_env = {k: v for k, v in os.environ.items() if k not in probe_names}
     child_env["HOME"] = str(work)
     child_env["PYTHONPATH"] = (
         pkg_src_dir + os.pathsep + child_env.get("PYTHONPATH", "")
@@ -163,8 +141,45 @@ def test_first_api_use_loads_dotenv_from_cwd(tmp_path):
         text=True,
         env=child_env,
     )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.splitlines()
+
+
+def test_first_api_use_loads_dotenv_from_cwd(tmp_path):
+    """A FIGRECIPE_* key in a cwd .env reaches os.environ on first API use.
+
+    The .env walk-up is DEFERRED out of bare `import figrecipe` (audit-cli §10:
+    importing scitex_config + the walk_up's filesystem stat calls dominate import
+    on a network filesystem). It runs once, lazily, on the first public-attribute
+    access -- touching ``figrecipe.subplots`` is what triggers it.
+    """
+    # Arrange
+    dotenv_text = "FIGRECIPE_ENV_RESPECT_PROBE=hello\n"
+    # Act
+    lines = _run_first_api_use(
+        tmp_path, dotenv_text, ["FIGRECIPE_ENV_RESPECT_PROBE"]
+    )
     # Assert
-    assert result.stdout.strip() == "hello", result.stderr
+    assert lines == ["hello"]
+
+
+def test_first_api_use_does_not_export_unrelated_dotenv_keys(tmp_path):
+    """A .env key figrecipe does not read must stay out of os.environ.
+
+    scitex-config >= 0.4.0: a .env is exported only by name, so credentials
+    kept next to figrecipe settings never reach figrecipe's subprocesses.
+    """
+    # Arrange
+    dotenv_text = (
+        "FIGRECIPE_ENV_RESPECT_PROBE=hello\n"
+        "UNRELATED_DOTENV_PROBE_TOKEN=should-not-leak\n"
+    )
+    # Act
+    lines = _run_first_api_use(
+        tmp_path, dotenv_text, ["UNRELATED_DOTENV_PROBE_TOKEN"]
+    )
+    # Assert
+    assert lines == [""]
 
 
 # ---------------------------------------------------------------------------
