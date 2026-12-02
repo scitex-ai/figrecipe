@@ -5,44 +5,6 @@
 # Branding support (must be imported first, before docstring is set)
 from __future__ import annotations
 
-from pathlib import Path as _Path
-
-# Best-effort .env loading: walk parent dirs from cwd up to $HOME and export
-# only figrecipe's own ``FIGRECIPE_*`` settings (closest .env wins; process env
-# always wins). Other variables -- API keys and other credentials -- are never
-# copied into os.environ, so subprocesses do not inherit them
-# (scitex-config#47). DEFERRED to first public-attribute access
-# (see _ensure_env_loaded / __getattr__) rather than run at import: importing
-# scitex_config pulls in importlib.metadata and the walk_up does many filesystem
-# stat calls, which on a network filesystem (e.g. Spartan gpfs) dominate
-# `import figrecipe` startup and trip audit-cli §10. A bare `import figrecipe`
-# that never touches the public API pays none of this; any real use loads it
-# once before the first API call.
-_env_loaded = False
-
-
-_ENV_PREFIX = "FIGRECIPE_"
-
-
-def _ensure_env_loaded() -> None:
-    """Export ``FIGRECIPE_*`` keys from .env once, on first public-API use."""
-    global _env_loaded
-    if _env_loaded:
-        return
-    _env_loaded = True
-    try:
-        from scitex_config import load_dotenv as _load_dotenv
-        from scitex_config import read_dotenv as _read_dotenv
-
-        home = str(_Path.home())
-        found = _read_dotenv(walk_up=True, stop_at=home)
-        keys = [k for k in found if k.startswith(_ENV_PREFIX)]
-        if keys:
-            _load_dotenv(walk_up=True, stop_at=home, keys=keys)
-    except Exception:
-        pass
-
-
 from ._branding import BRAND_NAME as _BRAND_NAME
 from ._branding import rebrand_text as _rebrand_text
 
@@ -253,8 +215,6 @@ def __getattr__(name: str):
     if name in _LAZY_ATTRS:
         import importlib
 
-        # Best-effort .env load on first real use (deferred from import).
-        _ensure_env_loaded()
         # Patch on first matplotlib-touching access — see _patch_pyplot_close.
         _patch_pyplot_close()
         module_path, attr = _LAZY_ATTRS[name]
@@ -265,7 +225,6 @@ def __getattr__(name: str):
     if name in _MODULE_ALIASES:
         import importlib
 
-        _ensure_env_loaded()
         value = importlib.import_module(_MODULE_ALIASES[name], __name__)
         globals()[name] = value
         return value
@@ -301,7 +260,6 @@ def __dir__() -> list[str]:
 # Lazy seaborn access (avoids import error if seaborn not installed)
 class _SnsModule:
     def __getattr__(self, name):
-        _ensure_env_loaded()
         from ._seaborn import get_seaborn_recorder
 
         return getattr(get_seaborn_recorder(), name)
