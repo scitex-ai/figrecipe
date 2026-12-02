@@ -7,11 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.46.1] - 2026-11-29
+## [0.46.2] - 2026-11-29
 
-The first published release of the 0.46 line. The v0.46.0 tag's release run
-stopped in its test step, so 0.46.0 was never published; 0.46.1 carries the
-same features plus the fixes below.
+The first published release of the 0.46 line. The v0.46.0 and v0.46.1 tags'
+release runs stopped in their test steps, so neither was published; 0.46.2
+carries the same features plus the fixes listed here and under 0.46.1.
+
+### Fixed
+
+- `tests/figrecipe/_rest`: requests run with the package's own `ALLOWED_HOSTS`
+  and no middleware, whatever another test module configured first, so the
+  SDK contract suite no longer gets Django's HTML 400 for its test host (the
+  v0.46.1 release run).
+
+## [0.46.1] - 2026-11-29 (tagged, not published)
 
 ### Fixed
 
