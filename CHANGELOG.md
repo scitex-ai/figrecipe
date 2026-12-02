@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **New: `figrecipe.diagram.render_graph(nodes, edges, layout="auto")`,
+  figrecipe's graph-rendering engine.** It takes graph data (nodes with
+  title, subtitle, extra lines, shape and a `GRAPH_STATES` state; edges with
+  optional labels) and returns a `DiagramSVG` with every node's box. Layout:
+  Graphviz `dot` when that system binary is on PATH (`layout="dot"`), else
+  figrecipe's own layered left-to-right layout, with the canvas sized to the
+  layers so a tall fan-in is not stretched. Graphviz stays an optional
+  system dependency of figrecipe; callers (scitex-clew claim graphs) need
+  neither Graphviz nor drawing code. The double-column (185 mm) warning now
+  fires on `save()`, not on every diagram built for the web.
+
 - **New: `Diagram.to_svg()`, a fast in-memory SVG path for web pages.** It
   returns `DiagramSVG(svg, width, height, boxes)`, where `boxes` maps each box
   id to its `(x, y, w, h)` rectangle in SVG user units (top-left origin), so a

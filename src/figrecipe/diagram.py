@@ -46,6 +46,8 @@ from ._diagram import (
     Diagram,
     DiagramPreset,
     DiagramSVG,
+    GRAPH_STATES,
+    render_graph,
     DiagramSpec,
     DiagramType,
     EdgeSpec,
@@ -71,6 +73,8 @@ __all__ = [
     # Box-and-arrow builder
     "Diagram",
     "DiagramSVG",
+    "GRAPH_STATES",
+    "render_graph",
     # Graph compilation
     "GraphDiagram",
     # Schema
