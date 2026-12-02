@@ -68,6 +68,16 @@ def test_to_svg_boxes_lie_inside_the_viewport():
     )
 
 
+def test_to_svg_crops_away_the_empty_canvas():
+    # Arrange: one row of boxes on a canvas far taller than the row.
+    diagram = _chain(4)
+    # Act
+    result = diagram.to_svg(validate=False)
+    tallest = max(h for _, _, _, h in result.boxes.values())
+    # Assert
+    assert result.height < 2 * tallest
+
+
 def test_to_svg_places_a_left_to_right_chain_left_to_right():
     # Arrange
     diagram = _chain(3)
