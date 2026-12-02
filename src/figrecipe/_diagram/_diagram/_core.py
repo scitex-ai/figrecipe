@@ -35,7 +35,6 @@ try:
 
     logger = getLogger(__name__)
 except ImportError:
-
     logger = slogging.getLogger(__name__)
 
 if TYPE_CHECKING:
@@ -353,8 +352,12 @@ class Diagram:
         ax: Optional[Axes] = None,
         auto_fix: bool = False,
         auto_curve: bool = True,
+        validate: bool = True,
     ) -> Tuple["Figure", Axes]:
-        """Render. auto_fix=True resolves violations; auto_curve=False skips R7."""
+        """Render. auto_fix=True resolves violations; auto_curve=False skips R7.
+
+        validate=False skips the layout rules (the fast path; see to_svg).
+        """
         import matplotlib.pyplot as plt
 
         from . import _render as _sr
@@ -389,67 +392,18 @@ class Diagram:
             fig._figrecipe_diagram_failed = False
             fig._figrecipe_validation_errors = []
             try:
-                _sv.validate_all(self, fig=fig, ax=ax)
+                if validate:
+                    _sv.validate_all(self, fig=fig, ax=ax)
             except ValueError as e:
                 fig._figrecipe_diagram_failed = True
                 fig._figrecipe_validation_errors = str(e).split("\n")
                 logger.warning(str(e))
             fig._figrecipe_diagram = self
 
-        # GH #139: record this render as a single high-level "diagram" call so
-        # the recipe's reproducer can replay it via replay_diagram_native_call
-        # (already wired to function="diagram" in _reproducer/_core.py via
-        # _replay_diagram.py). Without this hook, users who call
-        # `Diagram.render(ax)` directly on a figrecipe-recording axes get a
-        # recipe with NO record of the diagram render, so
-        # `fr.save(fig, validate=True)` round-trips into a blank panel and
-        # fails the MSE check (figrecipe-concept violation per #139). The
-        # `ax.diagram(...)` wrapper path already records via
-        # _wrappers/_axes_diagram::_record_diagram_call; this mirrors that
-        # for the direct-render path so the two entry points stay in sync.
-        if (
-            ax is not None
-            and getattr(ax, "_recorder", None) is not None
-            and getattr(ax, "_position", None) is not None
-        ):
-            try:
-                # NB: from figrecipe/_diagram/_diagram/_core.py, `..` is
-                # figrecipe._diagram (NOT figrecipe). To reach figrecipe.
-                # _wrappers we need a third dot. v0.28.15/16/17 had `..` here
-                # and the recording silently swallowed the ImportError, so
-                # `Diagram.render(ax)` looked fine but produced ZERO recipe
-                # entries — exactly the symptom that surfaced in #139.
-                from ..._wrappers._axes_diagram import _record_diagram_call
+        from ._render_hooks import install_svg_autocrop, record_render_call
 
-                _record_diagram_call(ax._recorder, ax._position, None, self)
-            except ImportError as _e:
-                # Make this LOUD, not silent — a silent ImportError here
-                # turns the round-trip fix back into the original bug.
-                logger.error(
-                    "Failed to import _record_diagram_call for GH #139 recording "
-                    "(diagram round-trip will silently regress): %s",
-                    _e,
-                )
-            except Exception as _e:  # noqa: BLE001 - defensive: never break render
-                logger.warning(f"Failed to record diagram for recipe replay: {_e}")
-
-        # Auto-crop SVG on any savefig call (stx.io.save, direct, etc.)
-        # Pixel-analysis approach: renders temp PNG → find_content_area → adjust viewBox
-        _original_savefig = fig.savefig
-        fig._figrecipe_original_savefig = _original_savefig  # exposed for crop_svg
-
-        def _savefig_with_svg_crop(fname, **kwargs):
-            result = _original_savefig(fname, **kwargs)
-            from pathlib import Path as _Path
-
-            _p = _Path(str(fname))
-            if _p.suffix.lower() == ".svg" and _p.exists():
-                from figrecipe._utils._crop import crop_svg
-
-                crop_svg(_p, fig, margin_mm=2.0)
-            return result
-
-        fig.savefig = _savefig_with_svg_crop
+        record_render_call(self, ax)
+        install_svg_autocrop(fig)
 
         return fig, ax
 
@@ -474,6 +428,15 @@ class Diagram:
             save_debug=save_debug,
             watermark=watermark,
         )
+
+    def to_svg(self, *, validate: bool = True, margin_mm: float = 2.0):
+        """SVG text + box rectangles in memory; crops without a raster pass.
+
+        Much faster than save("x.svg") on large diagrams. Returns DiagramSVG.
+        """
+        from ._svg import diagram_to_svg
+
+        return diagram_to_svg(self, validate=validate, margin_mm=margin_mm)
 
     # Backwards compatibility alias
     render_to_file = save

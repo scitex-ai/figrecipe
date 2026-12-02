@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **New: `Diagram.to_svg()`, a fast in-memory SVG path for web pages.** It
+  returns `DiagramSVG(svg, width, height, boxes)`, where `boxes` maps each box
+  id to its `(x, y, w, h)` rectangle in SVG user units (top-left origin), so a
+  page can lay clickable regions over the image. It crops from matplotlib's
+  tight bounding box instead of the pixel scan that `save("x.svg")` uses,
+  writes no files and is byte-stable. Measured on a 46-box layered graph:
+  0.4 s instead of 4.3 s (render, validation and pixel-cropped SVG write).
+  `Diagram.render(validate=False)` and `to_svg(validate=False)` skip the
+  layout rules for programmatic diagrams placed by `auto_layout`.
+  `save()` is unchanged.
+
 - **Fix: the figure check no longer records its temporary images with
   scitex-clew.** `fr.save(..., validate=True)` (and `validate_recipe`) render
   the figure and its replay into a temporary directory, compare them and

@@ -41,6 +41,22 @@ debug image. If layout validation fails, the returned path has a `_FAILED`
 suffix and an error reports the failed rule and offending element IDs;
 that diagnostic is not a valid output, and no recipe is written for it.
 
+## Fast in-memory SVG for web pages
+
+`diagram.to_svg(validate=False)` returns a `DiagramSVG` (`svg` text,
+`width`, `height`, and `boxes`: box id -> `(x, y, w, h)` in SVG user units,
+top-left origin). It crops from matplotlib's tight bounding box instead of
+the pixel scan `save("x.svg")` uses, so it stays fast on large diagrams
+(46 boxes: about 0.4 s end to end instead of about 4.3 s), writes no
+files, and is byte-stable for the same diagram. `validate=False` also skips
+the layout rules; use it for programmatic diagrams placed by `auto_layout`.
+Use `boxes` to lay clickable regions over the image.
+
+Provenance (claim) graphs are not drawn here directly: scitex-clew owns
+claim-graph rendering and uses figrecipe as its engine when installed, and
+scitex-live-paper owns the display slot. See the scitex-clew skill
+(graph rendering) and the scitex-live-paper skill (graph-render port).
+
 ## Mermaid diagrams
 
 ```python
