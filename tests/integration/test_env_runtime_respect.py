@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Tests for the .env-respect + runtime-separation pattern.
+"""Tests for the no-.env + runtime-separation pattern.
 
 Two coupled invariants:
 
-1. On first figrecipe API use (deferred out of bare import — audit-cli §10),
-   figrecipe walks parent dirs for ``.env`` (best-effort) and never raises when
-   scitex-config is missing/broken or when no .env exists. A bare ``import
-   figrecipe`` that never touches the public API performs no walk.
+1. figrecipe never reads a ``.env`` file -- not at import and not on first
+   API use. Settings come from the process environment or from
+   ``{~,<project-root>}/.scitex/figrecipe/`` through scitex-config.
 2. ``figrecipe._runtime_paths.runtime_dir(sub)`` resolves to
    ``<SCITEX_DIR>/figrecipe/runtime/<sub>/`` and creates it.
 
-No mocks / monkeypatch — env vars are flipped via yield-based fixtures and
+No mocks / monkeypatch -- env vars are flipped via yield-based fixtures and
 filesystem state via ``tmp_path``.
 """
 
@@ -58,7 +57,7 @@ def scitex_dir_unset():
 
 
 # ---------------------------------------------------------------------------
-# Change A: .env walk-up call must not break import
+# Change A: figrecipe never reads .env
 # ---------------------------------------------------------------------------
 
 
@@ -74,7 +73,7 @@ def test_import_figrecipe_exposes_version():
 def test_import_in_subprocess_with_no_dotenv_succeeds(tmp_path):
     """A subprocess `import figrecipe` from a dir with no .env must exit 0.
 
-    This exercises the real top-level dotenv try/except — no mocks. We run a
+    No mocks: we run a
     child Python so cwd is a clean tmp_path (no project .env up the chain).
     """
     # Arrange: pristine tmp dir, no .env anywhere up to it.
@@ -82,7 +81,7 @@ def test_import_in_subprocess_with_no_dotenv_succeeds(tmp_path):
     work.mkdir()
     # Inject PYTHONPATH=<repo>/src so the child does not depend on the
     # editable-install .pth file. Some editable backends bake ``$HOME`` into
-    # the .pth — when we override HOME below to suppress .env walk-up, those
+    # the .pth — when we override HOME below to isolate the child, those
     # backends strip the repo src/ from sys.path and `import figrecipe`
     # resolves to a namespace package without ``__version__``. PYTHONPATH is
     # honoured before any .pth processing, so the child always finds the
@@ -106,56 +105,38 @@ def test_import_in_subprocess_with_no_dotenv_succeeds(tmp_path):
     assert result.returncode == 0, result.stderr
 
 
-def _scitex_config_supports_walk_up() -> bool:
-    """Return True when the installed scitex_config.load_dotenv accepts walk_up."""
-    import inspect
+def test_first_api_use_does_not_read_dotenv(tmp_path):
+    """A .env in cwd/HOME never reaches os.environ, even for FIGRECIPE_* keys.
 
-    try:
-        from scitex_config import load_dotenv as _ld
-
-        return "walk_up" in inspect.signature(_ld).parameters
-    except Exception:
-        return False
-
-
-@pytest.mark.skipif(
-    not _scitex_config_supports_walk_up(),
-    reason="installed scitex_config.load_dotenv predates walk_up=True kwarg",
-)
-def test_first_api_use_loads_dotenv_from_cwd(tmp_path):
-    """A .env in cwd must populate os.environ on first figrecipe API use.
-
-    The .env walk-up is DEFERRED out of bare `import figrecipe` (audit-cli §10:
-    importing scitex_config + the walk_up's filesystem stat calls dominate import
-    on a network filesystem). It runs once, lazily, on the first public-attribute
-    access — touching ``figrecipe.subplots`` here is what triggers it.
+    The child touches ``figrecipe.subplots`` (first public-API use) and then
+    reports both probes; each must still be unset.
     """
-    # Arrange: write a real .env with a sentinel key and a fake HOME so the
-    # walk_up terminates at tmp_path.
+    # Arrange
     work = tmp_path / "with_env"
     work.mkdir()
-    (work / ".env").write_text("FIGRECIPE_ENV_RESPECT_PROBE=hello\n")
+    (work / ".env").write_text(
+        "FIGRECIPE_ENV_RESPECT_PROBE=hello\n"
+        "UNRELATED_DOTENV_PROBE_TOKEN=should-not-leak\n"
+    )
+    probes = ["FIGRECIPE_ENV_RESPECT_PROBE", "UNRELATED_DOTENV_PROBE_TOKEN"]
     script = textwrap.dedent(
-        """
+        f"""
         import os
         import figrecipe
-        figrecipe.subplots  # first public-attr access triggers load_dotenv(walk_up=True)
-        print(os.environ.get("FIGRECIPE_ENV_RESPECT_PROBE", ""))
+        figrecipe.subplots  # first public-attr access
+        for name in {probes!r}:
+            print(repr(os.environ.get(name, "")))
         """
     )
-    # Act: hand the subprocess PYTHONPATH=<this-package-src> so it picks up the
-    # *current* figrecipe (covers both editable installs pointing elsewhere and
-    # plain pip installs of an older release).
     import figrecipe as _fr_local
 
     pkg_src_dir = str(Path(_fr_local.__file__).resolve().parent.parent)
-    child_env = {
-        k: v for k, v in os.environ.items() if k != "FIGRECIPE_ENV_RESPECT_PROBE"
-    }
+    child_env = {k: v for k, v in os.environ.items() if k not in probes}
     child_env["HOME"] = str(work)
     child_env["PYTHONPATH"] = (
         pkg_src_dir + os.pathsep + child_env.get("PYTHONPATH", "")
     ).rstrip(os.pathsep)
+    # Act
     result = subprocess.run(
         [sys.executable, "-c", script],
         cwd=str(work),
@@ -164,7 +145,7 @@ def test_first_api_use_loads_dotenv_from_cwd(tmp_path):
         env=child_env,
     )
     # Assert
-    assert result.stdout.strip() == "hello", result.stderr
+    assert result.stdout.splitlines() == ["''", "''"], result.stderr
 
 
 # ---------------------------------------------------------------------------

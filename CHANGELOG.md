@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Breaking: figrecipe no longer reads `.env` files.** The first public-API
+  call used to walk `.env` files from cwd up to `$HOME` and copy every entry
+  into `os.environ`, credentials included, and its subprocesses inherited
+  them. SciTeX packages do not read `.env`. figrecipe settings
+  (`FIGRECIPE_*`, `SCITEX_PLT_*`, `SCITEX_DIR`, `SCITEX_ALLOWED_HOSTS`) come
+  from the process environment, and figrecipe files live under
+  `{~,<project-root>}/.scitex/figrecipe/` (scitex-config `local_state`). If
+  you kept these settings in a `.env`, export them in your shell instead.
+  Requires `scitex-config>=0.4.1`, which no longer loads `.env` implicitly
+  either.
+
 - **New: `figrecipe.diagram.render_graph(nodes, edges, layout="auto")`,
   figrecipe's graph-rendering engine.** It takes graph data (nodes with
   title, subtitle, extra lines, shape and a `GRAPH_STATES` state; edges with
@@ -331,7 +342,6 @@ Recorder and Django fixes since 0.36.1 (PR #447, #448, #449, #450; main #440, #4
 Migrate completion install to drop-in contract v1 (PR #445):
 vendored completion module (stdlib+click only), atomic+idempotent
 drop-in write, never touches rc files.
->>>>>>> origin/main
 
 ## [0.36.0] - 2026-10-02
 

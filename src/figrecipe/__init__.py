@@ -5,33 +5,6 @@
 # Branding support (must be imported first, before docstring is set)
 from __future__ import annotations
 
-from pathlib import Path as _Path
-
-# Best-effort .env loading: walk parent dirs from cwd up to $HOME, loading
-# every .env found (closest wins). DEFERRED to first public-attribute access
-# (see _ensure_env_loaded / __getattr__) rather than run at import: importing
-# scitex_config pulls in importlib.metadata and the walk_up does many filesystem
-# stat calls, which on a network filesystem (e.g. Spartan gpfs) dominate
-# `import figrecipe` startup and trip audit-cli §10. A bare `import figrecipe`
-# that never touches the public API pays none of this; any real use loads it
-# once before the first API call.
-_env_loaded = False
-
-
-def _ensure_env_loaded() -> None:
-    """Load .env files once, on first public-API use (best-effort, tolerant)."""
-    global _env_loaded
-    if _env_loaded:
-        return
-    _env_loaded = True
-    try:
-        from scitex_config import load_dotenv as _load_dotenv
-
-        _load_dotenv(walk_up=True, stop_at=str(_Path.home()))
-    except Exception:
-        pass
-
-
 from ._branding import BRAND_NAME as _BRAND_NAME
 from ._branding import rebrand_text as _rebrand_text
 
@@ -242,8 +215,6 @@ def __getattr__(name: str):
     if name in _LAZY_ATTRS:
         import importlib
 
-        # Best-effort .env load on first real use (deferred from import).
-        _ensure_env_loaded()
         # Patch on first matplotlib-touching access — see _patch_pyplot_close.
         _patch_pyplot_close()
         module_path, attr = _LAZY_ATTRS[name]
@@ -254,7 +225,6 @@ def __getattr__(name: str):
     if name in _MODULE_ALIASES:
         import importlib
 
-        _ensure_env_loaded()
         value = importlib.import_module(_MODULE_ALIASES[name], __name__)
         globals()[name] = value
         return value
@@ -290,7 +260,6 @@ def __dir__() -> list[str]:
 # Lazy seaborn access (avoids import error if seaborn not installed)
 class _SnsModule:
     def __getattr__(self, name):
-        _ensure_env_loaded()
         from ._seaborn import get_seaborn_recorder
 
         return getattr(get_seaborn_recorder(), name)
