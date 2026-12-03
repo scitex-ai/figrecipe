@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.1] - 2026-12-03
+
+### Changed (breaking)
+
+- **figrecipe no longer reads `.env` files.** Since 0.45.2 the first
+  public-API call walked `.env` files from cwd up to `$HOME` and exported
+  their `FIGRECIPE_*` entries. SciTeX packages do not read `.env`. figrecipe
+  settings (`FIGRECIPE_*`, `SCITEX_PLT_*`, `SCITEX_DIR`,
+  `SCITEX_ALLOWED_HOSTS`) come from the process environment, and figrecipe
+  files live under `{~,<project-root>}/.scitex/figrecipe/` (scitex-config
+  `local_state`). If you kept these settings in a `.env`, export them in your
+  shell instead. Requires `scitex-config>=0.4.1`, which no longer loads
+  `.env` implicitly either.
+
 ## [0.47.0] - 2026-12-03
 
 ### Added
