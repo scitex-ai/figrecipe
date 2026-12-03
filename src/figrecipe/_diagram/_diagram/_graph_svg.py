@@ -17,7 +17,7 @@ with your OS package manager); callers never need it.
 from __future__ import annotations
 
 import subprocess
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any, Dict, Optional, Tuple
 
@@ -40,32 +40,80 @@ GRAPH_STATES: Dict[str, Tuple[str, str]] = {
 }
 
 _SHAPES = {"rounded", "box", "stadium", "cylinder", "document", "file"}
-_MAX_CHARS = 44
-_MM_PER_CHAR = 1.8  # bold box-title glyph advance at the diagram font size
 _PAD_MM, _GAP_MM, _MARGIN_MM = 5.0, 10.0, 15.0
+_MIN_WIDTH_MM, _MAX_WIDTH_MM = 32.0, 84.0
+_PORT_SPAN = 0.6  # share of a box side over which fan-in/fan-out edges spread
 _MM_PER_INCH = 25.4
+_MM_PER_PT = _MM_PER_INCH / 72.0
 
 
-def _plain(text: Any) -> str:
+def _escape(text: Any) -> str:
     """Matplotlib text without mathtext (a ``$`` pair would parse as TeX)."""
-    text = str(text)
-    text = text if len(text) <= _MAX_CHARS else "…" + text[-(_MAX_CHARS - 1) :]
-    return text.replace("$", r"\$")
+    return str(text).replace("$", r"\$")
 
 
-def _box_size(nodes: Sequence[Mapping[str, Any]]) -> Tuple[float, float]:
-    """One box size (mm) fitting the longest line; uniform boxes read as a grid."""
-    longest = max(
-        (
-            len(_plain(t))
-            for n in nodes
-            for t in (n.get("title", ""), n.get("subtitle") or "")
-        ),
-        default=8,
+def _text_mm(text: str, size_pt: float, weight: str, family) -> float:
+    """Rendered width (mm) of one line in the diagram font (measured, not guessed)."""
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextToPath
+
+    prop = FontProperties(family=family, size=size_pt, weight=weight)
+    width_pt, _h, _d = TextToPath().get_text_width_height_descent(
+        text, prop, ismath=False
     )
-    width = min(max(longest * _MM_PER_CHAR + 2 * _PAD_MM, 32.0), 84.0)
+    return width_pt * _MM_PER_PT
+
+
+def _fit(text: Any, size_pt: float, weight: str, family, max_mm: float) -> str:
+    """``text`` if it fits ``max_mm``, else its tail behind "…" (paths end in the name)."""
+    text = _escape(text)
+    if _text_mm(text, size_pt, weight, family) <= max_mm:
+        return text
+    tail = text
+    while len(tail) > 1:
+        tail = tail[1:]
+        if _text_mm("…" + tail, size_pt, weight, family) <= max_mm:
+            break
+    return "…" + tail
+
+
+def _fit_labels(nodes: Sequence[Mapping[str, Any]]):
+    """Each node's (title, subtitle, lines) fitted to the widest box, and the box size.
+
+    One size for every box (uniform boxes read as a grid), wide enough for the
+    longest fitted line as actually rendered: title in the node font, bold;
+    subtitle and lines in the detail font.
+    """
+    from .._shared._styles_native import resolve_font_config
+
+    font = resolve_font_config()
+    family = font["family_chain"]
+    inner = _MAX_WIDTH_MM - 2 * _PAD_MM
+    title_pt, detail_pt = font["node_size"], font["edge_label_size"]
+    fitted = {}
+    widest = 0.0
+    for node in nodes:
+        title = _fit(node.get("title", ""), title_pt, "bold", family, inner)
+        subtitle = (
+            _fit(node["subtitle"], detail_pt, "normal", family, inner)
+            if node.get("subtitle")
+            else None
+        )
+        lines = [
+            _fit(line, detail_pt, "normal", family, inner)
+            for line in node.get("lines") or ()
+        ]
+        widest = max(
+            [widest, _text_mm(title, title_pt, "bold", family)]
+            + [
+                _text_mm(t, detail_pt, "normal", family)
+                for t in ([subtitle] if subtitle else []) + lines
+            ]
+        )
+        fitted[str(node["id"])] = (title, subtitle, lines)
+    width = min(max(widest + 2 * _PAD_MM, _MIN_WIDTH_MM), _MAX_WIDTH_MM)
     rows = 2 + max((len(n.get("lines") or ()) for n in nodes), default=0)
-    return width, 8.0 + 5.0 * rows
+    return fitted, (width, 8.0 + 5.0 * rows)
 
 
 def _layered_canvas(ids, edges, box) -> Tuple[float, float]:
@@ -79,6 +127,32 @@ def _layered_canvas(ids, edges, box) -> Tuple[float, float]:
         cols * box[0] + (cols - 1) * _GAP_MM + 2 * _MARGIN_MM,
         rows * box[1] + (rows - 1) * _GAP_MM + 2 * _MARGIN_MM,
     )
+
+
+def _spread_ports(diagram) -> None:
+    """Edges sharing a box side meet it at spaced points, not one midpoint.
+
+    Ordered by the far end's height, so a column fanning into one box (or one
+    box fanning out to a column) draws without crossings, and every arrow
+    visibly starts at its own box.
+    """
+    positions = diagram._positions
+    for end, far, attr in (
+        ("target", "source", "target_dy"),
+        ("source", "target", "source_dy"),
+    ):
+        groups: Dict[str, list] = defaultdict(list)
+        for arrow in diagram._arrows:
+            if arrow.source in positions and arrow.target in positions:
+                groups[getattr(arrow, end)].append(arrow)
+        for node_id, arrows in groups.items():
+            if len(arrows) < 2:
+                continue
+            arrows.sort(key=lambda a: -positions[getattr(a, far)].y_mm)
+            span = positions[node_id].height_mm * _PORT_SPAN
+            step = span / (len(arrows) - 1)
+            for i, arrow in enumerate(arrows):
+                setattr(arrow, attr, span / 2 - i * step)
 
 
 def _dot_available() -> bool:
@@ -160,7 +234,7 @@ def render_graph(
     use_dot = layout == "dot" or (layout == "auto" and _dot_available())
     ids = [str(n["id"]) for n in nodes]
     pairs = [(str(e["source"]), str(e["target"])) for e in edges]
-    box = _box_size(nodes)
+    fitted, box = _fit_labels(nodes)
 
     if use_dot:
         positions, width, height = _dot_positions(ids, pairs, box)
@@ -179,9 +253,9 @@ def render_graph(
             place = dict(x_mm=x, y_mm=y, width_mm=box[0], height_mm=box[1])
         diagram.add_box(
             str(node["id"]),
-            _plain(node.get("title", "")),
-            subtitle=_plain(node["subtitle"]) if node.get("subtitle") else None,
-            content=[_plain(line) for line in node.get("lines") or ()],
+            fitted[str(node["id"])][0],
+            subtitle=fitted[str(node["id"])][1],
+            content=fitted[str(node["id"])][2],
             shape=shape if shape in _SHAPES else "rounded",
             fill_color=fill,
             border_color=border,
@@ -195,10 +269,11 @@ def render_graph(
             # fans in without arrows crossing boxes.
             source_anchor="right",
             target_anchor="left",
-            label=_plain(edge["label"]) if edge.get("label") else None,
+            label=_escape(edge["label"]) if edge.get("label") else None,
         )
     if not use_dot:
         diagram.auto_layout(layout="lr", box_size_mm=box)
+    _spread_ports(diagram)
     return diagram.to_svg(validate=validate, margin_mm=margin_mm)
 
 

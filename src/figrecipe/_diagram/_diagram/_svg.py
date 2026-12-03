@@ -74,7 +74,11 @@ def diagram_to_svg(
     diagram._finalize_canvas_size()
     fig = Figure(figsize=(_span(diagram.xlim), _span(diagram.ylim)))
     FigureCanvasAgg(fig)
-    ax = fig.add_subplot()
+    # Axes fill the figure, so one diagram mm is one physical mm and text
+    # (sized in pt) keeps its true size against the boxes. add_subplot's
+    # default margins shrank the mm grid to ~0.78 of the page: labels sized
+    # to fit their boxes overflowed them.
+    ax = fig.add_axes((0.0, 0.0, 1.0, 1.0))
     diagram.render(ax)
     if validate:
         from ._validate import validate_all

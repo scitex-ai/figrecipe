@@ -174,3 +174,24 @@ def test_original_font_config_family_value_is_preserved(fallback_override):
     family = resolve_font_config()["family"]
     # Assert
     assert family == expected
+
+
+def test_a_steep_arrow_starts_at_its_source_anchor_height():
+    # Arrange: a source far above its target; the tail used to slide down the
+    # line (total_perp / |cos|, up to a quarter of its length), off its box.
+    from matplotlib.figure import Figure
+    from matplotlib.patches import FancyArrowPatch
+
+    from figrecipe.diagram import Diagram
+
+    diagram = Diagram(width_mm=120, height_mm=160)
+    diagram.add_box("src", "S", x_mm=20, y_mm=140, width_mm=30, height_mm=12)
+    diagram.add_box("tgt", "T", x_mm=80, y_mm=20, width_mm=30, height_mm=12)
+    diagram.add_arrow("src", "tgt", source_anchor="right", target_anchor="left")
+    ax = Figure().add_subplot()
+    # Act
+    diagram.render(ax, validate=False)
+    arrow = next(p for p in ax.patches if isinstance(p, FancyArrowPatch))
+    (_x0, y0), _end = arrow._posA_posB
+    # Assert
+    assert abs(y0 - 140) < 0.5
