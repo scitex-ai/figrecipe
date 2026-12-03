@@ -117,3 +117,39 @@ def test_dot_layout_boxes_every_node_left_to_right():
     boxes = render_graph(nodes, edges, layout="dot").boxes
     # Assert
     assert boxes["in"][0] < boxes["run"][0] < boxes["out"][0] < boxes["c"][0]
+
+
+def test_a_long_path_title_is_cut_to_fit_its_box():
+    # Arrange: a title wider than the widest box (it overflowed in 0.47.0).
+    from figrecipe._diagram._diagram._graph_svg import (
+        _PAD_MM,
+        _fit_labels,
+        _text_mm,
+    )
+    from figrecipe._diagram._shared._styles_native import resolve_font_config
+
+    long_title = "scripts/mnist/01_fetch_mnist_out/data/mnist/dataset_record.json"
+    font = resolve_font_config()
+    # Act
+    fitted, (width, _h) = _fit_labels([{"id": "o", "title": long_title}])
+    title = fitted["o"][0]
+    used = _text_mm(title, font["node_size"], "bold", font["family_chain"])
+    # Assert
+    assert title.startswith("…") and used <= width - 2 * _PAD_MM
+
+
+def test_fan_in_edges_meet_their_target_at_distinct_points():
+    # Arrange
+    from figrecipe._diagram._diagram._graph_svg import _spread_ports
+    from figrecipe.diagram import Diagram
+
+    diagram = Diagram(width_mm=120, height_mm=120)
+    for i, y in enumerate((100, 60, 20)):
+        diagram.add_box(f"i{i}", f"I{i}", x_mm=20, y_mm=y, width_mm=30, height_mm=12)
+        diagram.add_arrow(f"i{i}", "run", source_anchor="right", target_anchor="left")
+    diagram.add_box("run", "R", x_mm=90, y_mm=60, width_mm=30, height_mm=12)
+    # Act
+    _spread_ports(diagram)
+    offsets = [a.target_dy for a in diagram._arrows]
+    # Assert: top input enters highest, bottom input lowest.
+    assert offsets == sorted(offsets, reverse=True) and len(set(offsets)) == 3

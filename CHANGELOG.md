@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.2] - 2026-12-04
+
+### Fixed
+
+- **Fix: a steep arrow left from the wrong place.** An arrow end kept its
+  clearance by stepping along the arrow (`clearance / |cos|`, up to a quarter
+  of its length), so in a column fanning into one box each tail slid toward
+  the target and seemed to leave from the box below. Ends now step straight
+  out of the box at their anchor; horizontal and vertical arrows are
+  unchanged.
+- **Fix: `render_graph` labels overflowed their boxes.** Box widths came
+  from a per-character guess and `Diagram.to_svg` drew on default subplot
+  margins (one diagram mm was ~0.78 mm on the page, while text keeps its pt
+  size). `to_svg` axes now fill the figure, and `render_graph` sizes boxes
+  from the measured text width, cutting a too-long line to "…tail".
+  Edges sharing a box side meet it at spaced points, ordered by the far end.
+
 ## [0.47.1] - 2026-12-03
 
 ### Changed (breaking)

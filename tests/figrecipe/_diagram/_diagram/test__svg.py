@@ -105,3 +105,13 @@ def test_render_with_validate_false_skips_the_layout_rules():
     fig, _ = diagram.render(validate=False)
     # Assert
     assert fig._figrecipe_validation_errors == []
+
+
+def test_to_svg_draws_one_diagram_mm_as_one_physical_mm():
+    # Arrange: a 40 mm box; default subplot margins drew it ~0.78 as wide.
+    diagram = Diagram(width_mm=100, height_mm=40)
+    diagram.add_box("a", "A", x_mm=50, y_mm=20, width_mm=40, height_mm=20)
+    # Act
+    width_pt = diagram.to_svg(validate=False).boxes["a"][2]
+    # Assert
+    assert abs(width_pt - 40 * 72 / 25.4) < 1.0
