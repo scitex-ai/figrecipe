@@ -215,6 +215,24 @@ def _render_file(ax, pos, fill, border, zorder=2):
 _AESTHETIC_PAD = 1.0
 
 
+def _anchor_offset(anchor: str, distance: float):
+    """Step of ``distance`` (mm) off a box along ``anchor``'s outward normal.
+
+    Sides step straight out; corners step diagonally (``distance`` per axis).
+    ``None`` for an anchor with no outward direction (the centre).
+    """
+    from ._constants import ANCHOR_POINTS, normalize_anchor
+
+    try:
+        rx, ry = ANCHOR_POINTS[normalize_anchor(anchor)]
+    except (KeyError, ValueError):
+        return None
+    nx, ny = 2 * rx - 1, 2 * ry - 1
+    if abs(nx) < 1e-9 and abs(ny) < 1e-9:
+        return None
+    return nx * distance, ny * distance
+
+
 def render_container(diagram: "Diagram", ax: Axes, cid: str, container: Dict) -> None:
     """Render a container box."""
     pos = diagram._positions[cid]
@@ -365,26 +383,28 @@ def render_arrow(diagram: "Diagram", ax: Axes, arrow: "ArrowSpec") -> None:
     dx, dy = end[0] - start[0], end[1] - start[1]
     dist = math.hypot(dx, dy)
     if dist > 1e-6:
-        ux, uy = dx / dist, dy / dist
         clearance = (
             arrow.margin_mm if arrow.margin_mm is not None else _DEFAULT_CLEARANCE
         )
         total_perp = clearance + _AESTHETIC_PAD
-
-        def _margin_for_anchor(anc):
-            if anc in ("top-left", "top-right", "bottom-left", "bottom-right"):
-                return total_perp * math.sqrt(2)
-            elif anc in ("top", "bottom"):
-                return total_perp / abs(uy) if abs(uy) > 1e-6 else total_perp
-            elif anc in ("left", "right"):
-                return total_perp / abs(ux) if abs(ux) > 1e-6 else total_perp
-            return total_perp
-
-        margin = max(_margin_for_anchor(src_anc), _margin_for_anchor(tgt_anc))
-        margin = min(margin, dist * 0.25)
-        if dist > margin * 2:
-            start = (start[0] + ux * margin, start[1] + uy * margin)
-            end = (end[0] - ux * margin, end[1] - uy * margin)
+        # Each end steps off its box along the anchor's outward normal, so it
+        # stays at the anchor whatever the arrow's slope. (Stepping along the
+        # line by total_perp/|cos| slid steep arrows' tails toward the target,
+        # off the box they leave from.)
+        src_off = _anchor_offset(src_anc, total_perp)
+        tgt_off = _anchor_offset(tgt_anc, total_perp)
+        if src_off is None or tgt_off is None:
+            ux, uy = dx / dist, dy / dist
+            src_off, tgt_off = (
+                (ux * total_perp, uy * total_perp),
+                (
+                    -ux * total_perp,
+                    -uy * total_perp,
+                ),
+            )
+        if dist > 2 * total_perp:
+            start = (start[0] + src_off[0], start[1] + src_off[1])
+            end = (end[0] + tgt_off[0], end[1] + tgt_off[1])
     start = (start[0] + arrow.source_dx, start[1] + arrow.source_dy)
     end = (end[0] + arrow.target_dx, end[1] + arrow.target_dy)
     style = get_edge_style(arrow.style)
@@ -436,8 +456,8 @@ def draw_all_elements(diagram, ax):
     ax.axis("off")
     for cid in sorted(
         (c for c in diagram._containers if c in diagram._positions),
-        key=lambda c: -(
-            diagram._positions[c].width_mm * diagram._positions[c].height_mm
+        key=lambda c: (
+            -(diagram._positions[c].width_mm * diagram._positions[c].height_mm)
         ),
     ):
         render_container(diagram, ax, cid, diagram._containers[cid])
