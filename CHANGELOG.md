@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Require `scitex-config>=0.4.2`. In 0.4.2, `get_scitex_dir()` no longer
+  falls back to `SCITEX_DIR` from a `.env` file, so no part of the stack reads
+  `.env`.
+
 - **Breaking: figrecipe no longer reads `.env` files.** The first public-API
   call used to walk `.env` files from cwd up to `$HOME` and copy every entry
   into `os.environ`, credentials included, and its subprocesses inherited
