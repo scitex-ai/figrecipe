@@ -71,14 +71,29 @@ def _find_default_working_dir():
 _UNREADABLE = (OSError, UnicodeDecodeError, FileNotFoundError, ValueError)
 
 
+# How much of a recipe the key check scans. A saved recipe carries its whole
+# style block under `figure:` before the top-level `axes:` key, so the first
+# `axes:` of a real recipe sits ~5 KB in. The former 2 KB window found it only
+# by accident (inside `pie_show_axes:`), so any recipe saved without that
+# style key vanished from the file list. The file is read whole either way;
+# the bound only caps the substring search on a pathological file.
+_RECIPE_SCAN_CHARS = 1_000_000
+
+
+def _looks_like_recipe(text: str) -> bool:
+    """True when the text carries both recipe keys, `figure:` and `axes:`."""
+    head = text[:_RECIPE_SCAN_CHARS]
+    return "figure:" in head and "axes:" in head
+
+
 def _is_figrecipe_yaml(path: Path, files_backend=None) -> bool:
     """Check if a YAML file is a figrecipe recipe (has figure: and axes: keys)."""
     try:
         if files_backend is not None:
-            text = files_backend.read(str(path))[:2048]
+            text = files_backend.read(str(path))
         else:
-            text = path.read_text(errors="ignore")[:2048]
-        return "figure:" in text and "axes:" in text
+            text = path.read_text(errors="ignore")
+        return _looks_like_recipe(text)
     except _UNREADABLE:
         return False
 
@@ -86,8 +101,7 @@ def _is_figrecipe_yaml(path: Path, files_backend=None) -> bool:
 def _is_figrecipe_yaml_rel(rel_path: str, files_backend) -> bool:
     """Check if a YAML file is a figrecipe recipe using a relative path."""
     try:
-        text = files_backend.read(rel_path)[:2048]
-        return "figure:" in text and "axes:" in text
+        return _looks_like_recipe(files_backend.read(rel_path))
     except _UNREADABLE:
         return False
 
@@ -113,9 +127,7 @@ def workspace_has_a_recipe(working_dir, max_depth: int = 3, *, access=None) -> b
             dirnames[:] = []
         dirnames[:] = [d for d in dirnames if not d.startswith(".")]
         for name in filenames:
-            if not name.endswith((".yaml", ".yml")) or name.endswith(
-                ".overrides.yaml"
-            ):
+            if not name.endswith((".yaml", ".yml")) or name.endswith(".overrides.yaml"):
                 continue
             inspected += 1
             if inspected > 200:

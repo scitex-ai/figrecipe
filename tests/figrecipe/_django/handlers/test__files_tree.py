@@ -72,4 +72,61 @@ def test_enrich_tree_skips_value_error_file_without_raising(_django_ready):
     assert enriched == []
 
 
+def _saved_recipe_text() -> str:
+    """A recipe shaped like a saved one: a long style block before `axes:`."""
+    style = "\n".join(f"    style_key_{i:03d}_mm: {i}" for i in range(200))
+    return (
+        "figrecipe: '1.0'\n"
+        "figure:\n"
+        "  figsize: [2.7, 2.1]\n"
+        "  style:\n"
+        f"{style}\n"
+        "axes:\n"
+        "  ax_0_0:\n"
+        "    calls: []\n"
+    )
+
+
+class _TextBackend:
+    def __init__(self, text):
+        self._text = text
+
+    def read(self, path):
+        return self._text
+
+    def exists(self, path):
+        return False
+
+
+def test_recipe_whose_axes_key_follows_a_long_style_block_is_detected(
+    _django_ready,
+):
+    # Arrange -- the top-level `axes:` key sits well past the first 2 KB.
+    from figrecipe._django.handlers._files_tree import (
+        _is_figrecipe_yaml,
+        _is_figrecipe_yaml_rel,
+    )
+
+    text = _saved_recipe_text()
+    backend = _TextBackend(text)
+    # Act
+    detected = (
+        _is_figrecipe_yaml_rel("figures/sample_plot.yaml", backend),
+        _is_figrecipe_yaml(Path("figures/sample_plot.yaml"), backend),
+    )
+    # Assert
+    assert (text.index("\naxes:") > 2048, detected) == (True, (True, True))
+
+
+def test_yaml_without_recipe_keys_is_still_not_a_recipe(_django_ready):
+    # Arrange
+    from figrecipe._django.handlers._files_tree import _is_figrecipe_yaml_rel
+
+    backend = _TextBackend("name: ci\non: push\njobs:\n  build: {}\n" * 200)
+    # Act
+    detected = _is_figrecipe_yaml_rel(".github/workflows/ci.yml", backend)
+    # Assert
+    assert detected is False
+
+
 # EOF

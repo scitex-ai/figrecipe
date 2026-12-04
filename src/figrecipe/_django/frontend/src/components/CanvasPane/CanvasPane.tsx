@@ -9,6 +9,7 @@ import { useEditorStore } from "../../store/useEditorStore";
 import { canvasOf } from "../../types/editor";
 import { Canvas } from "../Canvas/Canvas";
 import { ExportDialog } from "../ExportDialog/ExportDialog";
+import { ProjectRecipeList } from "../ProjectRecipes/ProjectRecipeList";
 import { gettext, ngettext, interpolate } from "@scitex/sdk/ui/ts/_base/gettext.ts";
 
 export function CanvasPane({
@@ -225,6 +226,7 @@ export function CanvasPane({
         {canvasFigures.length === 0 ? (
           <div className="canvas-empty" role="note">
             <p className="canvas-empty__title">{gettext("No figures yet")}</p>
+            <ProjectRecipeList variant="block" />
             <p className="canvas-empty__model">
               {gettext("A figure depends on its panels — open Panels to draw one, or pick CSVs in Data.")}
             </p>
