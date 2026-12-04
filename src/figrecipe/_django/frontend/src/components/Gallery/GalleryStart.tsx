@@ -12,6 +12,7 @@
  */
 
 import { gettext } from "@scitex/sdk/ui/ts/_base/gettext.ts";
+import { ProjectRecipeList } from "../ProjectRecipes/ProjectRecipeList";
 
 interface GalleryStartProps {
   /** Jump to the full-width Data page (SigmaPlot-style worksheet). */
@@ -29,6 +30,7 @@ export function GalleryStart({ onRequestDataTab }: GalleryStartProps) {
         <p className="gallery-start-subtitle">
           {gettext("A panel shows one plot drawn from data.")}
         </p>
+        <ProjectRecipeList variant="block" />
       </div>
 
       {/* One way in, not two: the Tables row owns table-first entry
