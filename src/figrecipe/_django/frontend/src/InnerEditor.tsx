@@ -1,5 +1,3 @@
-import { NavigationTab } from "./components/NavigationTab";
-import { closeDataTab, selectDataTab } from "./store/editorNavigation";
 /** InnerEditor — React editor content (without shell chrome).
  *
  * This is what gets mounted inside Workspace's appContent slot.
@@ -17,8 +15,10 @@ import { closeDataTab, selectDataTab } from "./store/editorNavigation";
  */
 
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
 import { CanvasPane } from "./components/CanvasPane/CanvasPane";
+import { DataRowItems } from "./components/ModelRows/DataRowItems";
+import { FigureRowItems } from "./components/ModelRows/FigureRowItems";
+import { PanelRowItems } from "./components/ModelRows/PanelRowItems";
 import { DataTablePane } from "./components/DataTablePane/DataTablePane";
 import { FigureViewer } from "./components/FigureViewer/FigureViewer";
 import { PlotTypeNav } from "./components/PlotTypeNav/PlotTypeNav";
@@ -40,7 +40,7 @@ import { mountEditorPanes, releaseEditorPanes, showEditorPane, usePhoneLayout } 
 import { PANES_CHANGE } from "@scitex/sdk/ui/ts/app/panes";
 import type { PanesChangeDetail } from "@scitex/sdk/ui/ts/app/panes";
 import type { EditorPane } from "./components/mobilePanes";
-import { gettext, interpolate } from "@scitex/sdk/ui/ts/_base/gettext.ts";
+import { gettext } from "@scitex/sdk/ui/ts/_base/gettext.ts";
 import { api } from "./api/client";
 
 type AppTab = "plot" | "data" | "canvas";
@@ -69,10 +69,6 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
     clearToast,
     placedFigures,
     selectedFigureId,
-    removeFigure,
-    selectFigure,
-    datatableTabs,
-    activeTabId,
     addFigure,
     showToast,
   } = useEditorStore();
@@ -225,8 +221,6 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
   const activeCanvasIndex = activeCanvasKey
     ? canvasKeys.indexOf(activeCanvasKey)
     : -1;
-  const canvasPanels = placedFigures;
-  const tableList = Object.values(datatableTabs);
   // Restore navigation for every placed panel without switching the active
   // recipe or issuing writes. Reads retain the API session/ACL checks.
   const panelPaths = [...new Set(placedFigures.map(panel => panel.path))].join("\n");
@@ -244,18 +238,7 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
   }, [panelPaths, loadDatatable]);
 
   const detailsCollapsed = rightPanel.collapsed && !phone;
-  // Row groups, Chrome-style: each canvas owns a group color; its panel
-  // items carry it, and the active data item carries the selected panel's
-  // color. Related rows read as one group without naming text.
-  const GROUP_COLORS = [
-    "#e8a04c",
-    "#6aa8ff",
-    "#6fbf73",
-    "#b388ff",
-    "#ff7a90",
-    "#4cc9c0",
-  ];
-  const groupColor = (index: number) => GROUP_COLORS[index % GROUP_COLORS.length];
+  // Row groups (colors in ./components/ModelRows/groupColors).
   const selectedGroupIndex = activeCanvasIndex >= 0 ? activeCanvasIndex : null;
   // Folded rows (Chrome tab-group style): the scope tab stays, the items
   // hide. Page content is untouched — only the navigator row collapses.
@@ -264,6 +247,7 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
   // touch users get the same via tap-to-select.
   const [folded, setFolded] = useState<ReadonlySet<AppTab>>(new Set());
   const [hoveredGroup, setHoveredGroup] = useState<number | null>(null);
+  const rowHover = { hoveredGroup, setHoveredGroup };
   // Folding cascades downward (upper rows include the ones beneath):
   // folding Figures hides panels + data; folding Panels hides data.
   const panelsVisible = !folded.has("plot") && !folded.has("canvas");
@@ -349,51 +333,8 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
           </button>
           {!folded.has("canvas") ? (
             <span className="inner-editor__tabitems">
-              {canvasKeys.length === 0 ? (
-                <span className="inner-editor__tabhint">{gettext("No figures yet")}</span>
-              ) : (
-                canvasKeys.map((key, i) => {
-                  const first = placedFigures.find((f) => canvasOf(f) === key);
-                  const selected = !!selectedFig && canvasOf(selectedFig) === key;
-                  const related = !selected && hoveredGroup === i;
-                  const lit = selected || related;
-                  const color = groupColor(i);
-                  const base = key.split("/").pop() ?? key;
-                  const tracked = placedFigures.some(
-                    (f) => canvasOf(f) === key && f.clewTracked,
-                  );
-                  return (
-                    <NavigationTab
-                      key={key}
-                      onRemove={() => removeFigure(placedFigures.filter(f => canvasOf(f) === key).map(f => f.id))}
-                      removeLabel={interpolate(gettext("Remove Figure %s from composition"), [String(i + 1)])}
-                      type="button"
-                      className={`inner-editor__tabitem${selected ? " inner-editor__tabitem--active" : ""}${related ? " inner-editor__tabitem--related" : ""}`}
-                      style={lit ? ({ borderBottomColor: color } as CSSProperties) : undefined}
-                      aria-current={selected || undefined}
-                      title={base}
-                      onMouseEnter={() => setHoveredGroup(i)}
-                      onMouseLeave={() => setHoveredGroup(null)}
-                      onClick={() => {
-                        if (first) selectFigure(first.id);
-                        selectTab("canvas");
-                      }}
-                    >
-                      <span className="inner-editor__tabdot" aria-hidden="true" style={{ background: color }} />
-                      {interpolate(gettext("Figure %s"), [String(i + 1)])}
-                      {tracked ? (
-                        <span
-                          className="inner-editor__tracked"
-                          title={gettext("Tracked by clew")}
-                          aria-label={gettext("Tracked by clew")}
-                        >
-                          <i className="fas fa-link" aria-hidden="true" />
-                        </span>
-                      ) : null}
-                    </NavigationTab>
-                  );
-                })
-              )}
+              <FigureRowItems {...rowHover} canvasKeys={canvasKeys} selectedFig={selectedFig}
+                onShowCanvas={() => selectTab("canvas")} />
             </span>
           ) : null}
           <button
@@ -429,41 +370,8 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
           </button>
           {panelsVisible ? (
             <span className="inner-editor__tabitems">
-              {canvasPanels.length === 0 ? (
-                <span className="inner-editor__tabhint">{gettext("No figures yet")}</span>
-              ) : (
-                canvasPanels.map((f) => {
-                  const label = f.panelLetter
-                    ? interpolate(gettext("Panel %s"), [f.panelLetter])
-                    : (f.path.split("/").pop() ?? f.path);
-                  const selected = f.id === selectedFigureId;
-                  const gi = Math.max(0, canvasKeys.indexOf(canvasOf(f)));
-                  const related = !selected && hoveredGroup === gi;
-                  const lit = selected || related;
-                  const color = groupColor(gi);
-                  return (
-                    <NavigationTab
-                      key={f.id}
-                      onRemove={() => removeFigure(f.id)}
-                      removeLabel={interpolate(gettext("Remove %s from composition"), [label])}
-                      type="button"
-                      className={`inner-editor__tabitem${selected ? " inner-editor__tabitem--active" : ""}${related ? " inner-editor__tabitem--related" : ""}`}
-                      style={lit ? ({ borderBottomColor: color } as CSSProperties) : undefined}
-                      aria-current={selected || undefined}
-                      title={f.path}
-                      onMouseEnter={() => setHoveredGroup(gi)}
-                      onMouseLeave={() => setHoveredGroup(null)}
-                      onClick={() => {
-                        selectFigure(f.id);
-                        selectTab("plot");
-                      }}
-                    >
-                      <span className="inner-editor__tabdot" aria-hidden="true" style={{ background: color }} />
-                      {label}
-                    </NavigationTab>
-                  );
-                })
-              )}
+              <PanelRowItems {...rowHover} canvasKeys={canvasKeys}
+                onShowPanel={() => selectTab("plot")} />
             </span>
           ) : null}
           <button
@@ -499,41 +407,8 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
           </button>
           {dataVisible ? (
             <span className="inner-editor__tabitems">
-              {tableList.length === 0 ? (
-                <span className="inner-editor__tabhint">{gettext("No tables")}</span>
-              ) : (
-                tableList.map((t) => {
-                  const selected = t.id === activeTabId;
-                  const dataPanel = placedFigures.find(panel => panel.path === t.panelPath);
-                  const dataGroup = dataPanel ? canvasKeys.indexOf(canvasOf(dataPanel)) : selectedGroupIndex;
-                  const color = dataGroup !== null && dataGroup >= 0 ? groupColor(dataGroup) : undefined;
-                  const grouped = color !== undefined && (t.panelPath === selectedFig?.path || hoveredGroup === dataGroup);
-                  return (
-                    <NavigationTab
-                      key={t.id}
-                      title={t.sourceRef ?? t.label}
-                      onRemove={() => { closeDataTab(t.id); }}
-                      removalDisabled={t.source === "record"}
-                      removeLabel={interpolate(gettext("Remove %s data tab"), [t.label])}
-                      type="button"
-                      className={`inner-editor__tabitem${selected ? " inner-editor__tabitem--active" : ""}`}
-                      style={grouped ? ({ borderBottomColor: color } as CSSProperties) : undefined}
-                      aria-current={selected || undefined}
-                      onMouseEnter={() => {
-                        if (dataGroup !== null && dataGroup >= 0) setHoveredGroup(dataGroup);
-                      }}
-                      onMouseLeave={() => setHoveredGroup(null)}
-                      onClick={() => {
-                        selectDataTab(t.id);
-                        selectTab("data");
-                      }}
-                    >
-                      {grouped ? <span className="inner-editor__tabdot" aria-hidden="true" style={{ background: color }} /> : null}
-                      {t.label}
-                    </NavigationTab>
-                  );
-                })
-              )}
+              <DataRowItems {...rowHover} canvasKeys={canvasKeys} selectedFig={selectedFig}
+                selectedGroupIndex={selectedGroupIndex} onShowData={() => selectTab("data")} />
             </span>
           ) : null}
           <button

@@ -1804,3 +1804,19 @@ msgstr "X軸"
 #: frontend/src/components/DataTablePane/DataTablePane.tsx
 msgid "Y axis"
 msgstr "Y軸"
+
+#: frontend/src/components/ProjectRecipes/ProjectRecipeList.tsx
+msgid "Open %s from this project"
+msgstr "このプロジェクトの %s を開く"
+
+#: frontend/src/components/ProjectRecipes/ProjectRecipeList.tsx
+msgid "+%s more"
+msgstr "ほか %s 件"
+
+#: frontend/src/components/ProjectRecipes/ProjectRecipeList.tsx
+msgid "Figures in this project:"
+msgstr "このプロジェクトの図:"
+
+#: frontend/src/components/ProjectRecipes/ProjectRecipeList.tsx
+msgid "Open %s"
+msgstr "%s を開く"

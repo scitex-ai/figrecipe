@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.3] - 2026-12-04
+
+### Fixed
+
+- **Fix: a project's own figures were unreachable from an empty editor.**
+  A Hub project created from a template ships `figures/sample_plot.yaml`,
+  yet FigRecipe opened on "No figures yet" and pointed at a file tree the
+  host page need not show. The Figures row, the empty Figure canvas and the
+  empty Panel viewer now offer the recipes `api/files` lists; a click opens
+  one through the same path a tree click takes.
+- **Fix: recipe detection read only the first 2 KB.** A saved recipe puts
+  its style block under `figure:`, so its top-level `axes:` sits ~5 KB in
+  and was found only by accident inside `pie_show_axes:`. The check now
+  scans the text it already reads (bounded).
+
 ## [0.47.2] - 2026-12-04
 
 ### Fixed
