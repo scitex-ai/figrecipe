@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Fix: reopening a figure re-clipped its first plot.** Fitting the blank
+  panel fixed the live view, but the record kept the empty panel's saved
+  `final_xlim`/`final_ylim` (0..1). The editor's snapshot save wrote those
+  back, so the next replay clipped the data again. The record's frozen view
+  is now dropped when a blank panel receives its first data.
 - **Fix: the first plot into a new figure ran off its axes.** A blank recipe
   replays its saved view, matplotlib's empty 0..1 default, through
   `set_xlim`/`set_ylim`, and that switches autoscaling off. Plotting
