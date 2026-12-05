@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.5] - 2026-12-06
+
+### Fixed
+
+- **Fix: the first plot into a new figure ran off its axes.** A blank recipe
+  replays its saved view, matplotlib's empty 0..1 default, through
+  `set_xlim`/`set_ylim`, and that switches autoscaling off. Plotting
+  `data/sample.csv` (x 0..7, y 0.8..7.9) into a New Figure therefore drew
+  past the frame. The editor's plot action now fits a blank panel to the
+  data it receives. Limits the user set on the panel are kept.
+- **Fix: the address bar showed the server's directory layout.** `?recipe=`
+  held the absolute recipe path (for example
+  `/app/data/users/<user>/proj/<project>/...`). It now holds the path
+  relative to the working directory, which the server already resolves, so
+  a reloaded or shared URL opens the same recipe.
+
 ## [0.47.4] - 2026-12-05
 
 ### Fixed

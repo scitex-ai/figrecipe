@@ -19,6 +19,7 @@ import { resolveApiMount } from "./mountRouting";
 import { retireApiSession, setApiBase, setProject, setRecipe, setWorkingDir } from "../api/client";
 import { useEditorStore, resetEditorWorkspace } from "../store/useEditorStore";
 import { initUndoHistory } from "../hooks/useUndoRedo";
+import { setRecipeInUrl } from "../store/recipeUrl";
 
 let mountedContainer: HTMLElement | null = null;
 
@@ -82,11 +83,7 @@ export function mountFigrecipeEditor(options: FigrecipeMountOptions): void {
  */
 export function switchRecipeFile(path: string): void {
   setRecipe(path);
-  const params = new URLSearchParams(window.location.search);
-  params.set("recipe", path);
-  params.set("mode", "embedded");
-  const newUrl = `${window.location.pathname}?${params.toString()}`;
-  window.history.replaceState(null, "", newUrl);
+  setRecipeInUrl(path, useEditorStore.getState().workingDir, { mode: "embedded" });
 
   void useEditorStore.getState().switchFile(path);
 }
