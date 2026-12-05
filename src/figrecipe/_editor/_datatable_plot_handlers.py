@@ -56,8 +56,13 @@ def _fit_view_to_new_data(ax):
     through ``set_xlim``/``set_ylim``, which switches autoscaling off, so data
     plotted into it ran off the axes. Limits the user set on the panel (a
     recorded ``set_xlim``/``set_ylim`` decoration) are kept.
+
+    The record's frozen final view of the empty panel is dropped too: a
+    snapshot save (``save_recipe``) writes the record as is, so a kept
+    ``final_xlim: [0, 1]`` would clip the data again on the next replay.
     """
     explicit = set()
+    ax_record = None
     recorder = getattr(ax, "_recorder", None)
     record = getattr(recorder, "figure_record", None)
     position = getattr(ax, "_position", None)
@@ -69,6 +74,9 @@ def _fit_view_to_new_data(ax):
     mpl_ax.set_autoscaley_on("set_ylim" not in explicit)
     mpl_ax.relim()
     mpl_ax.autoscale_view()
+    if ax_record is not None:
+        ax_record.final_xlim = None
+        ax_record.final_ylim = None
 
 
 def _handle_decoration(ax, method_name, data_arrays):
