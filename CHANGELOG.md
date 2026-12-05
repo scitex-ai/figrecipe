@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Fix: a source checkout served an editor older than its source.** The
+  built editor under `_django/static/figrecipe` is tracked, but frontend
+  changes landed without rebuilding it; only the release job rebuilt it for
+  the wheel. A Hub mounting the 0.47.3 tag therefore still read "No figures
+  yet" for a project's own recipes. The bundle is rebuilt, `npm run build`
+  now stamps the SHA-256 of the frontend source next to it, and a test
+  refuses a bundle whose source has moved on.
 - **Fix: a steep arrow left from the wrong place.** An arrow end kept its
   clearance by stepping along the arrow (`clearance / |cos|`, up to a quarter
   of its length), so in a column fanning into one box each tail slid toward
