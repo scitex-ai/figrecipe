@@ -50,7 +50,7 @@ export function DraftDataGrid({ onImport }: { onImport: DraftImport }) {
       </div>
       <div className="datatable-empty-note">
         {gettext(
-          "Manual input is for plotting in the UI; clew provenance is not recorded for these entries.",
+          "Typed-in values are not linked to a source file, so where they came from is not recorded.",
         )}
       </div>
     </div>

@@ -1,6 +1,6 @@
 {
-  "_mobile-PB-GZq_j.js": {
-    "file": "assets/mobile-PB-GZq_j.js",
+  "_mobile-DB8sIzsf.js": {
+    "file": "assets/mobile-DB8sIzsf.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-PB-GZq_j.js"
+      "_mobile-DB8sIzsf.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -22,7 +22,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-PB-GZq_j.js"
+      "_mobile-DB8sIzsf.js"
     ]
   },
   "style.css": {
