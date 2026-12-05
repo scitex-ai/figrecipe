@@ -7,7 +7,7 @@ source checkout -- an editable install, or a host that mounts this repository
 wheel, so a source change that skips ``npm run build`` still ships on PyPI yet
 leaves every source checkout serving the old editor, silently.
 
-``npm run build`` ends with ``stamp``: it writes the SHA-256 of the frontend
+``npm run build`` runs ``stamp`` as its ``postbuild`` step: it writes the SHA-256 of the frontend
 source inputs next to the bundle. ``check`` (and the test suite) recompute it
 and refuse a bundle whose source has moved on.
 """

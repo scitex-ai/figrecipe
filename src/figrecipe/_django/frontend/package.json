@@ -21,7 +21,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && python3 ../../../../.github/ci/frontend-source-stamp.py stamp",
+    "build": "tsc && vite build",
+    "postbuild": "python3 ../../../../.github/ci/frontend-source-stamp.py stamp",
     "build:lib": "tsc && vite build --config vite.config.lib.ts",
     "preview": "vite preview",
     "configure": "python configure.py",

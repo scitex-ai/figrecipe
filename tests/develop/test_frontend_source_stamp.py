@@ -49,9 +49,14 @@ def test_build_script_writes_the_stamp():
     # Arrange
     package = json.loads((stamp.FRONTEND / "package.json").read_text())
     # Act
-    build = package["scripts"]["build"]
+    scripts = package["scripts"]
     # Assert
-    assert build.endswith("frontend-source-stamp.py stamp") and "vite build" in build
+    # npm runs `postbuild` after every `npm run build`; `build` itself stays the
+    # plain `tsc && vite build` the SDK's Vite-output detection recognises.
+    assert (
+        scripts["build"],
+        scripts["postbuild"].endswith("frontend-source-stamp.py stamp"),
+    ) == ("tsc && vite build", True)
 
 
 @pytest.fixture
