@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.6] - 2026-12-06
+
+### Fixed
+
+- **Fix: reopening a figure re-clipped its first plot.** Fitting the blank
+  panel fixed the live view, but the record kept the empty panel's saved
+  `final_xlim`/`final_ylim` (0..1). The editor's snapshot save wrote those
+  back, so the next replay clipped the data again. The record's frozen view
+  is now dropped when a blank panel receives its first data.
+
 ## [0.47.5] - 2026-12-06
 
 ### Fixed
