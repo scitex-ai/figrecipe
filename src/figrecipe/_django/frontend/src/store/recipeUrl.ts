@@ -8,6 +8,12 @@
  * A path outside the working directory is kept as given.
  */
 export function recipeUrlParam(path: string, workingDir: string | null | undefined): string {
+  return relativeToWorkingDir(path, workingDir);
+}
+
+/** `path` relative to the working directory; unchanged when outside it.
+ * User-facing text names project files this way, never by server path. */
+export function relativeToWorkingDir(path: string, workingDir: string | null | undefined): string {
   const root = (workingDir || "").replace(/\/+$/, "");
   if (!root || !path.startsWith(root + "/")) return path;
   return path.slice(root.length + 1);
