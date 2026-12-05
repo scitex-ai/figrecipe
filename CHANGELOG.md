@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.7] - 2026-12-06
+
+### Fixed
+
+- **Fix: new figures landed at the project root.** In a project with a
+  top-level `figures/` folder (the SciTeX templates have one), a New Figure,
+  a gallery copy and a composed canvas now go into `figures/` together with
+  their data. A working directory without that folder keeps its root, and
+  the editor never creates the folder.
+- **Fix: Save gave no clear confirmation.** The Save button now reads
+  "Saved" for a moment, and the toast names the file relative to the
+  project (`Saved: figures/composed.png`) instead of the server path. The
+  coloured dots on the Figure, Panel and Data tabs are group colours, not
+  unsaved markers. The Data pane's note on typed-in values no longer uses
+  the internal word "clew".
+
 ## [0.47.6] - 2026-12-06
 
 ### Fixed

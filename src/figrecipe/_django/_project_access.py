@@ -102,12 +102,18 @@ def prepare_request(request, endpoint=None):
         source = (TEMPLATES_DIR / f"{name}.yaml").resolve()
         if not source.is_relative_to(TEMPLATES_DIR.resolve()):
             raise AccessError("Invalid package asset name", 403)
-        check_output(request, working_dir / source.name)
-        check_output(request, working_dir / f"{name}_data")
+        from ._figure_dir import figure_dir
+
+        # A gallery click lands in the figure folder; the demo seeds the root.
+        target = figure_dir(working_dir) if endpoint.endswith("/add") else working_dir
+        check_output(request, target / source.name)
+        check_output(request, target / f"{name}_data")
     if endpoint == "api/compose":
+        from ._figure_dir import figure_dir
+
         name = data.get("filename", "composed")
         _relative(name)
-        check_output(request, working_dir / f"{name}.png")
+        check_output(request, figure_dir(working_dir) / f"{name}.png")
         # Compose has a separate body working_dir sink. Give it authority too.
         data["working_dir"] = str(working_dir)
     if endpoint == "add_image_from_url":

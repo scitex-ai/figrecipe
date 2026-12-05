@@ -83,6 +83,7 @@ def _files_tree():
 
     return module
 
+
 _PKG_ROOT = Path(__file__).resolve().parents[2]  # figrecipe/
 
 # Gallery templates are PACKAGE DATA, resolved inside the package.
@@ -114,42 +115,90 @@ _EXAMPLES_DIR = TEMPLATES_DIR
 GALLERY_TEMPLATES = {
     "line": [
         {"name": "plot_plot", "label": gettext_noop("Line"), "icon": "fa-chart-line"},
-        {"name": "plot_fill_between", "label": gettext_noop("Fill Between"), "icon": "fa-chart-area"},
-        {"name": "plot_stackplot", "label": gettext_noop("Stack"), "icon": "fa-layer-group"},
+        {
+            "name": "plot_fill_between",
+            "label": gettext_noop("Fill Between"),
+            "icon": "fa-chart-area",
+        },
+        {
+            "name": "plot_stackplot",
+            "label": gettext_noop("Stack"),
+            "icon": "fa-layer-group",
+        },
     ],
     "scatter": [
-        {"name": "plot_scatter", "label": gettext_noop("Scatter"), "icon": "fa-braille"},
+        {
+            "name": "plot_scatter",
+            "label": gettext_noop("Scatter"),
+            "icon": "fa-braille",
+        },
     ],
     "categorical": [
         {"name": "plot_bar", "label": gettext_noop("Bar"), "icon": "fa-chart-bar"},
         {"name": "plot_boxplot", "label": gettext_noop("Box"), "icon": "fa-box"},
-        {"name": "plot_violinplot", "label": gettext_noop("Violin"), "icon": "fa-guitar"},
+        {
+            "name": "plot_violinplot",
+            "label": gettext_noop("Violin"),
+            "icon": "fa-guitar",
+        },
     ],
     "distribution": [
-        {"name": "plot_hist", "label": gettext_noop("Histogram"), "icon": "fa-chart-column"},
+        {
+            "name": "plot_hist",
+            "label": gettext_noop("Histogram"),
+            "icon": "fa-chart-column",
+        },
         {"name": "plot_hist2d", "label": gettext_noop("Hist 2D"), "icon": "fa-th"},
         {"name": "plot_ecdf", "label": gettext_noop("ECDF"), "icon": "fa-chart-line"},
     ],
     "statistical": [
-        {"name": "plot_errorbar", "label": gettext_noop("Error Bar"), "icon": "fa-arrows-alt-v"},
+        {
+            "name": "plot_errorbar",
+            "label": gettext_noop("Error Bar"),
+            "icon": "fa-arrows-alt-v",
+        },
     ],
     "grid": [
         {"name": "plot_imshow", "label": gettext_noop("Image"), "icon": "fa-image"},
         {"name": "plot_matshow", "label": gettext_noop("Matrix"), "icon": "fa-th"},
     ],
     "area": [
-        {"name": "plot_fill_between", "label": gettext_noop("Fill Between"), "icon": "fa-chart-area"},
-        {"name": "plot_stackplot", "label": gettext_noop("Stack Plot"), "icon": "fa-layer-group"},
+        {
+            "name": "plot_fill_between",
+            "label": gettext_noop("Fill Between"),
+            "icon": "fa-chart-area",
+        },
+        {
+            "name": "plot_stackplot",
+            "label": gettext_noop("Stack Plot"),
+            "icon": "fa-layer-group",
+        },
     ],
     "contour": [
-        {"name": "plot_contourf", "label": gettext_noop("Contour"), "icon": "fa-mountain"},
+        {
+            "name": "plot_contourf",
+            "label": gettext_noop("Contour"),
+            "icon": "fa-mountain",
+        },
     ],
     "vector": [],
     "special": [
         {"name": "plot_pie", "label": gettext_noop("Pie"), "icon": "fa-chart-pie"},
-        {"name": "plot_specgram", "label": gettext_noop("Spectrogram"), "icon": "fa-wave-square"},
-        {"name": "plot_eventplot", "label": gettext_noop("Event"), "icon": "fa-timeline"},
-        {"name": "plot_graph", "label": gettext_noop("Graph"), "icon": "fa-project-diagram"},
+        {
+            "name": "plot_specgram",
+            "label": gettext_noop("Spectrogram"),
+            "icon": "fa-wave-square",
+        },
+        {
+            "name": "plot_eventplot",
+            "label": gettext_noop("Event"),
+            "icon": "fa-timeline",
+        },
+        {
+            "name": "plot_graph",
+            "label": gettext_noop("Graph"),
+            "icon": "fa-project-diagram",
+        },
     ],
 }
 
@@ -259,9 +308,7 @@ def copy_template_into(template_name: str, working_dir) -> str:
     data_dir_name = f"{template_name}_data"
     data_dir_src = TEMPLATES_DIR / data_dir_name
     if data_dir_src.is_dir():
-        shutil.copytree(
-            data_dir_src, working_dir / data_dir_name, dirs_exist_ok=True
-        )
+        shutil.copytree(data_dir_src, working_dir / data_dir_name, dirs_exist_ok=True)
     return yaml_src.name
 
 
@@ -282,8 +329,13 @@ def handle_gallery_add(request, editor):
         return JsonResponse({"error": "No template specified"}, status=400)
 
     working_dir = _files_tree().resolve_working_dir(request, editor)
+    from .._figure_dir import figure_dir_rel
+
+    folder = figure_dir_rel(working_dir)
     try:
-        recipe_name = copy_template_into(template_name, working_dir)
+        recipe_name = copy_template_into(template_name, working_dir / folder)
+        if folder:
+            recipe_name = f"{folder}/{recipe_name}"
     except FileNotFoundError:
         return JsonResponse(
             {"error": f"Template not found: {template_name}"}, status=404

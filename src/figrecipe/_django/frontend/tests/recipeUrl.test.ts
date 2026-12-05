@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { recipeUrlParam } from "../src/store/recipeUrl.ts";
+import { recipeUrlParam, relativeToWorkingDir } from "../src/store/recipeUrl.ts";
 
 let passed = 0;
 function ok(name: string, fn: () => void) {
@@ -38,6 +38,21 @@ ok("every address-bar write of ?recipe= goes through recipeUrlParam", () => {
     assert.equal(/params\.set\("recipe"/.test(source), false, `${file} writes recipe raw`);
     assert.match(source, /setRecipeInUrl\(/, `${file} must use setRecipeInUrl`);
   }
+});
+
+ok("the save toast names the project file, never the server path", () => {
+  assert.equal(relativeToWorkingDir(`${wd}/figures/composed.png`, wd), "figures/composed.png");
+  const here = dirname(fileURLToPath(import.meta.url));
+  const source = readFileSync(join(here, "../src/store/persistActions.ts"), "utf8");
+  assert.match(source, /relativeToWorkingDir\(result\.path/);
+  assert.equal(/\[result\.path\]/.test(source), false, "toast interpolates the raw server path");
+});
+
+ok("the Save button confirms in place", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const pane = readFileSync(join(here, "../src/components/CanvasPane/CanvasPane.tsx"), "utf8");
+  assert.match(pane, /useSaveFlash\(save\)/);
+  assert.match(pane, /justSaved \? gettext\("Saved"\) : gettext\("Save"\)/);
 });
 
 console.log(`recipeUrl: ${passed} passed`);

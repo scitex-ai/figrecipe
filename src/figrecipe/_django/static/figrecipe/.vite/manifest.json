@@ -1,6 +1,6 @@
 {
-  "_mobile-DyFAWfaA.js": {
-    "file": "assets/mobile-DyFAWfaA.js",
+  "_mobile-Bf2Y7kca.js": {
+    "file": "assets/mobile-Bf2Y7kca.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-DyFAWfaA.js"
+      "_mobile-Bf2Y7kca.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -22,7 +22,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-DyFAWfaA.js"
+      "_mobile-Bf2Y7kca.js"
     ]
   },
   "style.css": {
