@@ -1133,6 +1133,9 @@ msgstr "保存しました"
 msgid "Composed → %s"
 msgstr "合成しました → %s"
 
+msgid "Saved: %s"
+msgstr "保存しました: %s"
+
 #: frontend/src/store/persistActions.ts
 msgid "Restored to original"
 msgstr "元の状態に戻しました"
@@ -1771,8 +1774,8 @@ msgid "Create table"
 msgstr "テーブルを作成"
 
 #: frontend/src/components/DataTablePane/DraftDataGrid.tsx
-msgid "Manual input is for plotting in the UI; clew provenance is not recorded for these entries."
-msgstr "手動入力は画面上でのプロット用です。これらの入力の clew 来歴は記録されません。"
+msgid "Typed-in values are not linked to a source file, so where they came from is not recorded."
+msgstr "手入力した値は元のファイルにひも付かないため、出どころは記録されません。"
 
 #: frontend/src/InnerEditor.tsx
 #, python-format

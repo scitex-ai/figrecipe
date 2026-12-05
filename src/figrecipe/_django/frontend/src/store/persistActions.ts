@@ -7,6 +7,7 @@ import type {
   StyleOverrides,
 } from "../types/editor";
 import { gettext, interpolate } from "@scitex/sdk/ui/ts/_base/gettext.ts";
+import { relativeToWorkingDir } from "./recipeUrl";
 
 type Get = () => {
   placedFigures: PlacedFigure[];
@@ -131,7 +132,9 @@ export function createPersistActions(set: Set, get: Get) {
           "api/compose",
           { ...payload, filename: "composed" },
         );
-        get().showToast(interpolate(gettext("Composed → %s"), [result.path]), "success");
+        // Name the project file, never the server path, so the user can find it.
+        const saved = relativeToWorkingDir(result.path, get().workingDir);
+        get().showToast(interpolate(gettext("Saved: %s"), [saved]), "success");
       } catch (e) {
         if (e instanceof ApiSessionExpired) return;
         console.error("[Editor] Failed to compose:", e);

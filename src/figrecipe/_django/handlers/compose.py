@@ -161,7 +161,9 @@ def handle_compose_save(request, editor):
     filename = data.get("filename", "composed")
 
     if working_dir:
-        out_dir = Path(working_dir)
+        from .._figure_dir import figure_dir
+
+        out_dir = figure_dir(working_dir)
     elif editor and editor.recipe_path:
         out_dir = editor.recipe_path.parent
     else:
