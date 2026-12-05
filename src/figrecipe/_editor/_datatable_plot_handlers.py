@@ -40,13 +40,35 @@ def dispatch_plot(ax, plot_type, plot_data, columns, x_mode="guess"):
     if _handle_decoration(ax, method_name, data_arrays):
         return True
 
-    # Handle specialized plot types
-    if _handle_specialized(ax, plot_method, method_name, data_arrays, columns):
-        return True
-
-    # Handle standard xy plots
-    _handle_standard_xy(ax, plot_method, method_name, data_arrays, columns, x_mode)
+    was_blank = not ax.has_data()
+    # Handle specialized plot types, else standard xy plots
+    if not _handle_specialized(ax, plot_method, method_name, data_arrays, columns):
+        _handle_standard_xy(ax, plot_method, method_name, data_arrays, columns, x_mode)
+    if was_blank:
+        _fit_view_to_new_data(ax)
     return True
+
+
+def _fit_view_to_new_data(ax):
+    """Let a blank panel that just received data fit that data.
+
+    A blank recipe replays its saved view (matplotlib's empty 0..1 default)
+    through ``set_xlim``/``set_ylim``, which switches autoscaling off, so data
+    plotted into it ran off the axes. Limits the user set on the panel (a
+    recorded ``set_xlim``/``set_ylim`` decoration) are kept.
+    """
+    explicit = set()
+    recorder = getattr(ax, "_recorder", None)
+    record = getattr(recorder, "figure_record", None)
+    position = getattr(ax, "_position", None)
+    if record is not None and position is not None:
+        ax_record = record.axes.get(record.get_axes_key(*position))
+        explicit = {c.function for c in getattr(ax_record, "decorations", [])}
+    mpl_ax = getattr(ax, "_ax", ax)
+    mpl_ax.set_autoscalex_on("set_xlim" not in explicit)
+    mpl_ax.set_autoscaley_on("set_ylim" not in explicit)
+    mpl_ax.relim()
+    mpl_ax.autoscale_view()
 
 
 def _handle_decoration(ax, method_name, data_arrays):

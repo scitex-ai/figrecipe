@@ -4,6 +4,7 @@ import { api, ApiSessionExpired, apiSessionId, isApiSessionCurrent, setRecipe } 
 import { DPI, getPanelBboxes } from "../hooks/useSnap";
 import { prepareUndoState, pushUndoState } from "../hooks/useUndoRedo";
 import { newId } from "../utils/newId";
+import { setRecipeInUrl } from "./recipeUrl";
 import type {
   BBox,
   PlacedFigure,
@@ -96,11 +97,9 @@ export function createFigureActions(set: Set, get: Get) {
           activeTabId: null,
         }));
 
-        const params = new URLSearchParams(window.location.search);
         setRecipe(fullPath);
         session = apiSessionId();
-        params.set("recipe", fullPath);
-        window.history.replaceState(null, "", `?${params.toString()}`);
+        setRecipeInUrl(fullPath, wd);
 
         get().showToast(interpolate(gettext("Added: %s"), [path]), "success");
         pushUndoState();
