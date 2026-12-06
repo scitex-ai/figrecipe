@@ -227,9 +227,7 @@ def test_replay_does_not_mislabel_axis_for_legacy_ticklabels(ax):
         _replay_call(ax, call)
     ax.figure.canvas.draw()
     # Assert
-    assert not any(
-        t.get_text().startswith("CAT") for t in ax.get_xticklabels()
-    )
+    assert not any(t.get_text().startswith("CAT") for t in ax.get_xticklabels())
 
 
 def test_replay_applies_ticklabels_when_counts_agree(ax):
@@ -246,6 +244,82 @@ def test_replay_applies_ticklabels_when_counts_agree(ax):
     ax.figure.canvas.draw()
     # Assert
     assert [t.get_text() for t in ax.get_xticklabels()] == ["A", "B", "C"]
+
+
+# --------------------------------------------------------------------------
+# Automatic locator: matplotlib labels only the IN-VIEW ticks, by index. The
+# locator's out-of-view padding ticks must not count, or a correctly labelled
+# ``barh([0, 1, 2]); set_yticklabels(three)`` is dropped on replay (found
+# dog-fooding a paper figure, 2026-12-06).
+# --------------------------------------------------------------------------
+BAR_LABELS = ["Weights", "Activation", "KV cache"]
+
+
+@pytest.fixture
+def bar_ax(ax):
+    """Horizontal bars at 0..2 with an automatic (non-fixed) unit locator.
+
+    The locator yields [-1, 0, 1, 2, 3] for the view -0.54..2.54, the same
+    shape the SCITEX tick locator produces; only 0, 1, 2 are drawn.
+    """
+    from matplotlib.ticker import MultipleLocator
+
+    ax.barh([0, 1, 2], [10.0, 20.0, 30.0])
+    ax.yaxis.set_major_locator(MultipleLocator(1))
+    return ax
+
+
+def test_yticklabels_on_in_view_auto_ticks_are_applied(bar_ax):
+    # Arrange
+    labels = BAR_LABELS
+    # Act
+    result = _heal_quietly(bar_ax, "set_yticklabels", (labels,))
+    # Assert
+    assert result.action is ReplayAction.APPLY
+
+
+def test_yticklabels_more_than_in_view_auto_ticks_are_still_dropped(bar_ax):
+    # Arrange: five labels for three visible ticks remains a mismatch.
+    labels = BAR_LABELS + ["x", "y"]
+    # Act
+    result = _heal_quietly(bar_ax, "set_yticklabels", (labels,))
+    # Assert
+    assert result.action is ReplayAction.SKIP
+
+
+def test_barh_yticklabels_without_set_yticks_survive_reproduce(tmp_path):
+    # Arrange: the exact dog-food pattern, through save + reproduce.
+    import figrecipe as fr
+
+    fr.load_style("SCITEX")
+    fig, ax = fr.subplots(axes_width_mm=40, axes_height_mm=28)
+    ax.barh([0, 1, 2], [10.0, 20.0, 30.0])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # matplotlib's FixedFormatter warning
+        ax.set_yticklabels(BAR_LABELS)
+        fr.save(fig, tmp_path / "bars.png", validate=False, verbose=False)
+        _, ax2 = fr.reproduce(tmp_path / "bars.yaml")
+    ax2._ax.figure.canvas.draw()
+    # Act
+    shown = [t.get_text() for t in ax2._ax.get_yticklabels() if t.get_text()]
+    # Assert
+    assert shown == BAR_LABELS
+
+
+def test_barh_yticklabels_without_set_yticks_pass_validation(tmp_path):
+    # Arrange
+    import figrecipe as fr
+
+    fr.load_style("SCITEX")
+    fig, ax = fr.subplots(axes_width_mm=40, axes_height_mm=28)
+    ax.barh([0, 1, 2], [10.0, 20.0, 30.0])
+    # Act
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        ax.set_yticklabels(BAR_LABELS)
+        result = fr.save(fig, tmp_path / "bars.png", validate=True, verbose=False)
+    # Assert
+    assert result is not None
 
 
 # --------------------------------------------------------------------------
@@ -274,9 +348,7 @@ def test_skipped_is_true_for_a_skip_result():
     # Arrange
     reason = "the recipe does not say where the labels belong"
     # Act
-    result = ReplayArgs(
-        action=ReplayAction.SKIP, args=(), kwargs={}, reason=reason
-    )
+    result = ReplayArgs(action=ReplayAction.SKIP, args=(), kwargs={}, reason=reason)
     # Assert
     assert result.skipped is True
 
