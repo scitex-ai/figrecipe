@@ -49,9 +49,7 @@ def _subplots_capturing_warnings(**kwargs):
 
 def test_the_requested_width_is_the_rendered_width():
     # Arrange
-    fig, _ = fr.subplots(
-        axes_width_mm=60, axes_height_mm=20, constrained_layout=False
-    )
+    fig, _ = fr.subplots(axes_width_mm=60, axes_height_mm=20, constrained_layout=False)
     # Act
     width_mm = _axes_size_mm(fig)[0]
     # Assert
@@ -60,9 +58,7 @@ def test_the_requested_width_is_the_rendered_width():
 
 def test_the_requested_height_is_the_rendered_height():
     # Arrange
-    fig, _ = fr.subplots(
-        axes_width_mm=60, axes_height_mm=20, constrained_layout=False
-    )
+    fig, _ = fr.subplots(axes_width_mm=60, axes_height_mm=20, constrained_layout=False)
     # Act
     height_mm = _axes_size_mm(fig)[1]
     # Assert
@@ -71,9 +67,7 @@ def test_the_requested_height_is_the_rendered_height():
 
 def test_a_portrait_request_is_honoured_too():
     # Arrange: guards against a transposed-axis bug that a square would hide.
-    fig, _ = fr.subplots(
-        axes_width_mm=20, axes_height_mm=60, constrained_layout=False
-    )
+    fig, _ = fr.subplots(axes_width_mm=20, axes_height_mm=60, constrained_layout=False)
     # Act
     width_mm, height_mm = _axes_size_mm(fig)
     # Assert
@@ -128,6 +122,61 @@ def test_an_honoured_request_says_nothing():
     announced = bool(discarded)
     # Assert
     assert not announced
+
+
+# ---------------------------------------------------------------------------
+# the DEFAULT path: no layout kwarg at all, SCITEX style loaded. Before the
+# mm-wins fix the style's constrained_layout silently discarded the request
+# (60 x 40 mm -> 78 x 58 mm measured 2026-12-06 while dog-fooding a paper).
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def scitex_style():
+    fr.load_style("SCITEX")
+    yield
+    fr.load_style("SCITEX")
+
+
+def test_default_settings_honour_the_requested_mm_size(scitex_style):
+    # Arrange: exactly what a user writes -- no constrained_layout kwarg.
+    fig, _ = fr.subplots(axes_width_mm=60, axes_height_mm=40)
+    # Act
+    size_mm = _axes_size_mm(fig)
+    # Assert
+    assert size_mm == pytest.approx((60.0, 40.0), abs=0.01)
+
+
+def test_default_settings_with_decorations_still_honour_mm(scitex_style):
+    # Arrange: labels, title and a legend are what constrained_layout reacted
+    # to; the axes rectangle must not move because of them.
+    fig, ax = fr.subplots(axes_width_mm=60, axes_height_mm=40)
+    ax.plot([0, 1, 2], [1, 3, 2], label="a")
+    ax.set_xyt("x label", "y label", "Title")
+    ax.legend()
+    # Act
+    size_mm = _axes_size_mm(fig)
+    # Assert
+    assert size_mm == pytest.approx((60.0, 40.0), abs=0.01)
+
+
+def test_default_settings_do_not_warn_about_discarding(scitex_style):
+    # Arrange
+    _, discarded = _subplots_capturing_warnings(axes_width_mm=60, axes_height_mm=40)
+    # Act
+    announced = bool(discarded)
+    # Assert
+    assert not announced
+
+
+def test_no_mm_request_keeps_the_style_layout_engine(scitex_style):
+    # Arrange: the caller asked for no geometry, so the style's
+    # constrained_layout still governs (unchanged behaviour).
+    fig, _ = fr.subplots()
+    # Act
+    engine = fig.fig.get_layout_engine()
+    # Assert
+    assert engine is not None
 
 
 def test_style_supplied_defaults_do_not_warn():
