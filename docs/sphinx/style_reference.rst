@@ -117,9 +117,15 @@ Lines and Markers
    * - Parameter
      - Default
      - Description
+   * - ``linewidth_mm``
+     - 0.8
+     - General default line width in mm (``ax.plot``, KDE, single lines)
+   * - ``signal_linewidth_mm``
+     - 0.12
+     - Dense signal traces; opt in with ``lw="signal"``
    * - ``trace_mm``
      - 0.12
-     - Default line width in mm
+     - Back-compat alias of ``signal_linewidth_mm``
    * - ``scatter_mm``
      - 0.8
      - Default marker size in mm
