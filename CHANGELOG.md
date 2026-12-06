@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.8] - 2026-12-06
+
+### Fixed
+
+- **Fix: explicit mm sizes were ignored under the SCITEX style.**
+  `fr.subplots(axes_width_mm=60, axes_height_mm=40)` drew the axes at about
+  78 x 58 mm, because the style's `constrained_layout` re-solved the layout.
+  Any explicit `axes_*_mm`, `margin_*_mm` or `space_*_mm` now switches the
+  style's `constrained_layout` off, and the axes render at exactly the size
+  you asked for. Figures without mm arguments keep the style's layout. An
+  explicit `constrained_layout=True` still wins, with a warning that the mm
+  request is discarded. Panel labels now clear the axes title under exact-mm
+  layouts.
+- **Fix: SCITEX legends had a frame.** The SCITEX legend is frameless, as
+  the docs always said. `ax.legend(frameon=True)` still draws a box. The
+  style docs now also describe the line widths (0.8 mm by default, 0.12 mm
+  with `lw="signal"`) and the 7 pt suptitle the preset actually uses.
+- **Fix: `fr.compose` mixed up panels' data.** Two source panels with
+  data files of the same name (for example two `barh` panels, each with
+  `barh_000_width.csv`) ended up sharing one file. The composed figure then
+  replayed the wrong data and failed its reproducibility check. Each panel
+  now keeps its own file: the first keeps its name, and a later one gets its
+  panel label as a prefix.
+- **Fix: `set_yticklabels` was dropped on replay.** If you labelled bars
+  with `set_[xy]ticklabels` and no `set_[xy]ticks`, the labels were lost
+  when the recipe was reproduced. Ticks outside the visible range were being
+  counted against the labels. Now only the ticks in view count, so the labels
+  come back and the check passes.
+
 ## [0.47.7] - 2026-12-06
 
 ### Fixed

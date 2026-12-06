@@ -5,7 +5,6 @@ description: |
 tags: [figrecipe-styles, figrecipe]
 ---
 
-
 # Styles
 
 ## What the SCITEX style is
@@ -40,7 +39,7 @@ fonts:
   axis_label_pt: 7
   tick_label_pt: 7
   title_pt: 8
-  suptitle_pt: 9
+  suptitle_pt: 7
   legend_pt: 6
 ticks:
   length_mm: 0.8
@@ -49,12 +48,20 @@ ticks:
   n_ticks_min: 3      # 3–4 per axis
   n_ticks_max: 4
 lines:
-  trace_mm: 0.12
+  linewidth_mm: 0.8          # general default (ax.plot, KDE, single lines)
+  signal_linewidth_mm: 0.12  # dense signal traces: opt in with lw="signal"
+  trace_mm: 0.12             # back-compat alias of signal_linewidth_mm
 markers:
   scatter_mm: 0.8
-# + legend frameon=False, mathtext upright (regular fontset),
-#   300 DPI save, SCITEX colour palette ("blue" → SciTeX blue).
+legend:
+  frameon: false      # frameless; pass ax.legend(frameon=True) for a box
+# + mathtext upright (regular fontset), 300 DPI save,
+#   SCITEX colour palette ("blue" → SciTeX blue).
 ```
+
+Legend handles use the line width of the artist they stand for (an `ax.plot`
+entry at 0.8 mm, a `lw="signal"` entry at 0.12 mm). Explicit mm geometry
+overrides the style's `constrained_layout`: see `26_tight-layout-and-page-filling.md`.
 
 Variants: `SCITEX_DARK` (dark background), `MATPLOTLIB` (vanilla defaults).
 
@@ -143,18 +150,11 @@ fr.load_style(None)   # unload (same as MATPLOTLIB)
 fr.load_style(False)  # unload
 ```
 
-## fr.unload_style()
+## fr.unload_style() / fr.list_presets()
 
 ```python
-fr.unload_style()
-# Resets to matplotlib defaults; next subplots() is unstyled
-```
-
-## fr.list_presets()
-
-```python
-presets = fr.list_presets()
-# Returns list of available preset names
+fr.unload_style()            # reset to matplotlib defaults; next subplots() is unstyled
+presets = fr.list_presets()  # list of available preset names
 ```
 
 ## CLI: figrecipe style

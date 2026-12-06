@@ -161,11 +161,15 @@ def clear_panel_labels_above_titles(mpl_ax: Any, renderer: Any) -> None:
             _set_label_y(text, base_y)
             continue
 
+        # Measure where the title's TOP actually is, in axes-fraction. Adding
+        # only the title's height to 1.0 ignored the title pad (axes top ->
+        # title baseline), so the label was lifted by too little and still sat
+        # in the title's band whenever the pad exceeded ``pad_fraction`` of the
+        # axes height -- i.e. on every exact-mm axes of ordinary size.
         title_bbox = mpl_ax.title.get_window_extent(renderer)
-        title_height_pt = title_bbox.height * 72.0 / fig.dpi
-        title_height_frac = title_height_pt / ax_height_pt
+        title_top_frac = (title_bbox.y1 - ax_bbox.y0) / ax_bbox.height
 
-        target_y = max(base_y, 1.0 + title_height_frac + pad_fraction)
+        target_y = max(base_y, title_top_frac + pad_fraction)
         _set_label_y(text, target_y)
 
 

@@ -150,11 +150,11 @@ graph:
   font_size_pt: 6          # Label font size
 
 legend:
-  frameon: true          # Show frame with edge
-  fancybox: false        # Square corners for scientific style
+  frameon: false         # No frame (documented SCITEX look; see 05_styles.md)
+  fancybox: false        # Square corners if a caller turns the frame on
   bg: null               # Background (null = use theme.legend_bg)
-  edgecolor: "black"     # Black frame edge
-  edge_mm: 0.2           # Frame edge thickness (0.2mm)
+  edgecolor: "black"     # Frame edge, used only when frameon is true
+  edge_mm: 0.2           # Frame edge thickness, used only when frameon is true
   alpha: 1.0             # Transparency
   loc: "best"
 

@@ -1,6 +1,6 @@
 {
-  "_mobile-Bf2Y7kca.js": {
-    "file": "assets/mobile-Bf2Y7kca.js",
+  "_mobile-DGxsNtrv.js": {
+    "file": "assets/mobile-DGxsNtrv.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-Bf2Y7kca.js"
+      "_mobile-DGxsNtrv.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -22,7 +22,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-Bf2Y7kca.js"
+      "_mobile-DGxsNtrv.js"
     ]
   },
   "style.css": {

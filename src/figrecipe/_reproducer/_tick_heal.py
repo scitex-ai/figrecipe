@@ -23,6 +23,10 @@ Two mismatches are possible, and they are NOT the same problem:
     that is the worst outcome, because a blank axis reads as broken while a
     mislabeled axis reads as data. So the call is DROPPED and the axis keeps
     its default ticks — honest degradation instead of invented placement.
+    "Positions" here are the ones the labels actually land on: every fixed
+    location, or only the IN-VIEW ticks of an automatic locator (see
+    ``_positions_labels_land_on``). When that count equals the label count the
+    call is replayed verbatim, which reproduces the live figure exactly.
 
 Re-save a recipe with a current figrecipe for a faithful round-trip; current
 figrecipe pairs positions with labels and reaches neither branch.
@@ -54,6 +58,29 @@ def _warn(message: str) -> None:
     filtering or asserting on ``UserWarning`` keeps working unchanged.
     """
     warnings.warn(message, ReplayFailureWarning, stacklevel=3)
+
+
+def _positions_labels_land_on(ax: Any, axis: str) -> list:
+    """The tick positions a ``set_[xy]ticklabels`` call would label, in order.
+
+    With a ``FixedLocator`` (after ``set_[xy]ticks``) matplotlib pairs labels
+    with EVERY fixed location, so all of them count. Otherwise (``AutoLocator``
+    and friends) matplotlib installs a ``FixedFormatter`` that labels the
+    ticks INSIDE THE VIEW by index; the locator's out-of-view padding ticks
+    (``-1`` and ``3`` for bars at ``0..2``) are never drawn and never take a
+    label. Counting them made ``barh([0, 1, 2], w); set_yticklabels(three)``
+    look like "3 labels for 5 ticks", so a correctly labelled live figure was
+    replayed with its labels DROPPED and failed its own reproducibility check.
+    """
+    from matplotlib.ticker import FixedLocator
+
+    axis_obj = getattr(ax, f"{axis}axis")
+    ticks = list(getattr(ax, f"get_{axis}ticks")())
+    if isinstance(axis_obj.get_major_locator(), FixedLocator):
+        return ticks
+    lo, hi = sorted(getattr(ax, f"get_{axis}lim")())  # unstales autoscale
+    tol = 1e-10 * max(abs(hi - lo), 1.0)
+    return [t for t in ticks if lo - tol <= t <= hi + tol]
 
 
 def heal_tick_call(
@@ -90,7 +117,7 @@ def heal_tick_call(
     elif method_name in ("set_xticklabels", "set_yticklabels") and args:
         labels = args[0]
         axis = method_name[4]  # 'x' or 'y'
-        cur = list(getattr(ax, f"get_{axis}ticks")())
+        cur = _positions_labels_land_on(ax, axis)
         if labels is not None and len(labels) != len(cur):
             reason = (
                 f"figrecipe: DROPPING {method_name} from this recipe. It "
