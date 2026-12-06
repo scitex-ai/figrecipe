@@ -160,6 +160,17 @@ def to_subplots_kwargs(style: Optional["DotDict"] = None) -> Dict[str, Any]:
             "aspect": colorbar.get("aspect", 20),
         }
 
+    # Legend frame settings (legend.* in YAML). These were never exported, so
+    # apply_style_mm fell back to its literal ``legend_frameon=True`` default
+    # and every SCITEX legend was boxed whatever the preset said. ``null``
+    # values (MATPLOTLIB preset) are left out so matplotlib's default holds.
+    if "legend" in style:
+        legend = style.legend
+        for key in ("frameon", "fancybox", "edgecolor", "edge_mm"):
+            value = legend.get(key)
+            if value is not None:
+                result[f"legend_{key}"] = value
+
     # Legacy key aliases for backwards compatibility
     result.update(_get_legacy_aliases(result))
 

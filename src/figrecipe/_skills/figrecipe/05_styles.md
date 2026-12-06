@@ -40,7 +40,7 @@ fonts:
   axis_label_pt: 7
   tick_label_pt: 7
   title_pt: 8
-  suptitle_pt: 9
+  suptitle_pt: 7
   legend_pt: 6
 ticks:
   length_mm: 0.8
@@ -49,12 +49,30 @@ ticks:
   n_ticks_min: 3      # 3–4 per axis
   n_ticks_max: 4
 lines:
-  trace_mm: 0.12
+  linewidth_mm: 0.8          # general default (ax.plot, KDE, single lines)
+  signal_linewidth_mm: 0.12  # dense signal traces: opt in with lw="signal"
+  trace_mm: 0.12             # back-compat alias of signal_linewidth_mm
 markers:
   scatter_mm: 0.8
-# + legend frameon=False, mathtext upright (regular fontset),
-#   300 DPI save, SCITEX colour palette ("blue" → SciTeX blue).
+legend:
+  frameon: false      # frameless; pass ax.legend(frameon=True) for a box
+# + mathtext upright (regular fontset), 300 DPI save,
+#   SCITEX colour palette ("blue" → SciTeX blue).
 ```
+
+Legend handles use the line width of the artist they stand for, so a legend
+entry for an ordinary `ax.plot` line is drawn at `linewidth_mm` (0.8 mm) and an
+entry for `lw="signal"` at 0.12 mm.
+
+## Explicit mm sizes are exact
+
+`fr.subplots(axes_width_mm=..., axes_height_mm=...)` (or any `margin_*_mm` /
+`space_*_mm`) renders the axes rectangle at exactly the requested size. The
+SCITEX style's `behavior.constrained_layout: true` applies only when no mm
+geometry is passed; an explicit request switches it off, because
+constrained_layout re-solves the axes from its decorations and would discard the
+size. Passing `constrained_layout=True` together with mm geometry keeps
+constrained_layout and warns that the mm request was discarded.
 
 Variants: `SCITEX_DARK` (dark background), `MATPLOTLIB` (vanilla defaults).
 
