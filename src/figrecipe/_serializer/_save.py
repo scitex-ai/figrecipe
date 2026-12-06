@@ -23,7 +23,12 @@ from ._tick_faithfulness import (
     assert_tick_call_faithful,
     assert_ticklabel_calls_faithful,
 )
-from ._utils import _convert_numpy_types, _link_source_data, _sanitize_filename
+from ._utils import (
+    _convert_numpy_types,
+    _link_source_data,
+    _sanitize_filename,
+    claim_link_name,
+)
 
 # Sub-panel array args below this size stay inline on save: the inset/embed
 # replay path (_reproducer/_replay_insets.py) doesn't resolve file-reference
@@ -281,6 +286,7 @@ def _process_arrays_for_save(
     from the recipe dict, not through the file-reference resolver.
     """
     data_dir_created = False
+    claimed: Dict[str, Path] = {}  # data-dir name -> source (see claim_link_name)
 
     def _process_call_list(
         call_list, panel_prefix: str, id_prefix: str, in_subpanel: bool
@@ -318,7 +324,9 @@ def _process_arrays_for_save(
                             data_dir.mkdir(parents=True, exist_ok=True)
                             data_dir_created = True
 
-                        target_path = data_dir / source_file.name
+                        target_path = data_dir / claim_link_name(
+                            claimed, source_file, panel_prefix
+                        )
                         _link_source_data(source_file, target_path)
                         arg["data"] = str(target_path.relative_to(data_dir.parent))
                         record_output(target_path)
@@ -383,8 +391,16 @@ def _process_arrays_with_symlinks(
     re-filed (symlinked or written), never left inline, or a sizeable embedded
     array turns every save into a multi-minute ``_convert_numpy_types`` +
     ``ruamel.yaml.dump`` walk over a giant nested-list literal.
+
+    Source panels are usually single-panel recipes whose data files carry no
+    panel prefix, so two panels routinely both hold ``barh_000_width.csv``.
+    Linking each by its bare name made the second link replace the first and
+    every panel then replayed the last panel's data (a categorical ``barh``
+    failed with "shape mismatch"). ``claim_link_name`` keeps the bare name for
+    the first claimant and prefixes the panel label on a collision.
     """
     data_dir_created = False
+    claimed: Dict[str, Path] = {}
 
     def _process_call_list(call_list, panel_prefix: str, id_prefix: str) -> None:
         nonlocal data_dir_created
@@ -408,7 +424,9 @@ def _process_arrays_with_symlinks(
                         data_dir_created = True
 
                     source_file = Path(source_file_path)
-                    target_path = data_dir / source_file.name
+                    target_path = data_dir / claim_link_name(
+                        claimed, source_file, panel_prefix
+                    )
 
                     # Fail loud: composition references the REAL source data
                     # (single source of truth); a missing source must never

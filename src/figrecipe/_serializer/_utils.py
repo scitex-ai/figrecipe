@@ -44,6 +44,32 @@ def _sanitize_filename(name: str) -> str:
     return name.replace(".", "_")
 
 
+def claim_link_name(claimed: dict, source: Path, panel_prefix: str) -> str:
+    """Return a data-dir filename for *source* that no other source holds.
+
+    The bare source name is kept for the first claimant (so existing composed
+    recipes keep their file names). A different source that wants the same
+    name gets the panel label prefixed (``B_barh_000_width.csv``), then a
+    numeric suffix if even that is taken. The same source always maps to the
+    same name, so a panel that references one file twice links it once.
+
+    *claimed* maps name -> resolved source and is updated in place.
+    """
+    resolved = Path(source).resolve()
+    name = Path(source).name
+    candidates = [name]
+    if panel_prefix:
+        candidates.append(f"{panel_prefix}{name}")
+    stem, suffix = os.path.splitext(candidates[-1])
+    candidates += [f"{stem}_{i}{suffix}" for i in range(2, 1000)]
+    for candidate in candidates:
+        holder = claimed.get(candidate)
+        if holder is None or holder == resolved:
+            claimed[candidate] = resolved
+            return candidate
+    raise RuntimeError(f"no free data-file name for {source}")
+
+
 def _link_source_data(source: Path, target: Path) -> None:
     """Link from the physical output parent without removing its own source."""
     source = source.resolve(strict=True)
