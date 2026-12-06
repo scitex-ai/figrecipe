@@ -82,7 +82,11 @@ def _warn_mm_layout_discarded(mm_layout, explicitly_requested: bool) -> None:
     receives 82.57mm has no way to discover why, and nothing in the output
     looks wrong. See the card
     figrecipe-rendered-axes-exceeds-requested-mm-by-a-constant-20260809 for the
-    root cause and the pending decision on which side should win.
+    root cause.
+
+    Since the mm-wins fix, an explicit mm request turns a STYLE-level
+    constrained_layout off, so this fires only when the caller passed
+    ``constrained_layout=True`` together with mm geometry.
 
     Only warns when the mm values were asked for EXPLICITLY. Style-supplied
     defaults would fire on every figure, and a warning that is always on is
@@ -99,8 +103,9 @@ def _warn_mm_layout_discarded(mm_layout, explicitly_requested: bool) -> None:
         f"figrecipe: mm layout was computed ({aw}x{ah}mm per axes) but "
         "DISCARDED because constrained_layout is active -- the rendered axes "
         "will be LARGER than requested. The figure's overall size is still "
-        "correct, so this is not visible in the output. Pass "
-        "constrained_layout=False to get the mm sizing you asked for, or drop "
+        "correct, so this is not visible in the output. Omit "
+        "constrained_layout (or pass constrained_layout=False) to get the mm "
+        "sizing you asked for, or drop "
         "the axes_*_mm/margin_*_mm arguments to accept automatic layout.",
         UserWarning,
         stacklevel=3,
@@ -253,9 +258,7 @@ def _apply_style_to_axes(
             # from 7.0 to 8.0, and style={} reverted the spines as well.
             # Callers were working around it with {**fr.SCITEX_STYLE, ...};
             # that is what this does, so nobody has to know to do it.
-            base = (
-                to_subplots_kwargs(global_style) if global_style is not None else {}
-            )
+            base = to_subplots_kwargs(global_style) if global_style is not None else {}
             style_dict = {**(base or {}), **style}
             # A key in NEITHER the resolved style NOR SCITEX_STYLE is honored by
             # no consumer, and the merge above carries it silently — which is how
@@ -380,10 +383,29 @@ def create_subplots(
         style_dict_check = to_subplots_kwargs(global_style)
         style_constrained = style_dict_check.get("constrained_layout", False)
 
-    # Only use constrained_layout if explicitly requested (by user or style)
-    # Default is False to ensure mm-based layout is always applied
+    # An EXPLICIT mm request is a contract: the axes must render at the size
+    # asked for. constrained_layout re-solves axes positions from decoration
+    # extents and would discard it (60 mm requested -> 82.57 mm rendered), so a
+    # style-level constrained_layout only applies when the caller asked for no
+    # mm geometry. A caller who passes constrained_layout=True explicitly keeps
+    # it and is warned below that the mm request is discarded.
+    explicit_mm = any(
+        v is not None
+        for v in (
+            axes_width_mm,
+            axes_height_mm,
+            margin_left_mm,
+            margin_right_mm,
+            margin_bottom_mm,
+            margin_top_mm,
+            space_w_mm,
+            space_h_mm,
+        )
+    )
     if "constrained_layout" not in kwargs:
-        kwargs["constrained_layout"] = style_constrained
+        kwargs["constrained_layout"] = (
+            False if (explicit_mm and mm_layout is not None) else style_constrained
+        )
 
     # Create the recording subplots
     fig, axes = create_recording_subplots(nrows, ncols, **kwargs)
@@ -400,22 +422,7 @@ def create_subplots(
         if not use_constrained:
             _apply_mm_layout_to_figure(fig, mm_layout, nrows, ncols)
         else:
-            _warn_mm_layout_discarded(
-                mm_layout,
-                explicitly_requested=any(
-                    v is not None
-                    for v in (
-                        axes_width_mm,
-                        axes_height_mm,
-                        margin_left_mm,
-                        margin_right_mm,
-                        margin_bottom_mm,
-                        margin_top_mm,
-                        space_w_mm,
-                        space_h_mm,
-                    )
-                ),
-            )
+            _warn_mm_layout_discarded(mm_layout, explicitly_requested=explicit_mm)
 
     # Apply styling using helper
     _apply_style_to_axes(fig, axes, nrows, ncols, style, apply_style_mm, global_style)
