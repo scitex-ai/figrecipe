@@ -29,6 +29,15 @@ Principle-first; figrecipe APIs noted where they help.
   each at a size that tiles cleanly at TRUE 1:1 scale; let compose place them
   without scaling.
 
+## Explicit mm sizes are exact
+`fr.subplots(axes_width_mm=..., axes_height_mm=...)` (or any `margin_*_mm` /
+`space_*_mm`) renders the axes rectangle at exactly the requested size. The
+SCITEX style's `behavior.constrained_layout: true` applies only when no mm
+geometry is passed; an explicit request switches it off, because
+constrained_layout re-solves the axes from its decorations and would discard the
+size. Passing `constrained_layout=True` together with mm geometry keeps
+constrained_layout and warns that the mm request was discarded.
+
 ## Deterministic foundation before fiddling
 - **Detect, don't eyeball.** Encode the "no empty space" rule as code:
   - `fr.empty_cells(layout, sources)` → blank `(row, col)` list for GRID composes

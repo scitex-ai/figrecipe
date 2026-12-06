@@ -5,7 +5,6 @@ description: |
 tags: [figrecipe-styles, figrecipe]
 ---
 
-
 # Styles
 
 ## What the SCITEX style is
@@ -60,19 +59,9 @@ legend:
 #   SCITEX colour palette ("blue" → SciTeX blue).
 ```
 
-Legend handles use the line width of the artist they stand for, so a legend
-entry for an ordinary `ax.plot` line is drawn at `linewidth_mm` (0.8 mm) and an
-entry for `lw="signal"` at 0.12 mm.
-
-## Explicit mm sizes are exact
-
-`fr.subplots(axes_width_mm=..., axes_height_mm=...)` (or any `margin_*_mm` /
-`space_*_mm`) renders the axes rectangle at exactly the requested size. The
-SCITEX style's `behavior.constrained_layout: true` applies only when no mm
-geometry is passed; an explicit request switches it off, because
-constrained_layout re-solves the axes from its decorations and would discard the
-size. Passing `constrained_layout=True` together with mm geometry keeps
-constrained_layout and warns that the mm request was discarded.
+Legend handles use the line width of the artist they stand for (an `ax.plot`
+entry at 0.8 mm, a `lw="signal"` entry at 0.12 mm). Explicit mm geometry
+overrides the style's `constrained_layout`: see `26_tight-layout-and-page-filling.md`.
 
 Variants: `SCITEX_DARK` (dark background), `MATPLOTLIB` (vanilla defaults).
 
@@ -161,18 +150,11 @@ fr.load_style(None)   # unload (same as MATPLOTLIB)
 fr.load_style(False)  # unload
 ```
 
-## fr.unload_style()
+## fr.unload_style() / fr.list_presets()
 
 ```python
-fr.unload_style()
-# Resets to matplotlib defaults; next subplots() is unstyled
-```
-
-## fr.list_presets()
-
-```python
-presets = fr.list_presets()
-# Returns list of available preset names
+fr.unload_style()            # reset to matplotlib defaults; next subplots() is unstyled
+presets = fr.list_presets()  # list of available preset names
 ```
 
 ## CLI: figrecipe style
