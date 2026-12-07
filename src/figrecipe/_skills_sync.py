@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Warn when the installed figrecipe skill is older than this package.
 
-``scitex-dev skills install --package figrecipe`` copies this package's
+``scitex-dev dev skills install --package figrecipe`` copies this package's
 ``_skills/figrecipe`` into ``$SCITEX_DIR/skills/figrecipe/public/`` (linked
 from ``~/.claude/skills``) and records the source in
 ``.scitex-skills.json``. A later ``pip install -U figrecipe`` replaces the
@@ -11,7 +11,7 @@ package but not the copy, so agents read stale docs.
 On import, if that copy was installed from *this* installation and its files
 differ from this package's, one short warning names the fix. Nothing is
 written: the refresh itself belongs to scitex-dev
-(``scitex-dev skills sync`` / ``scitex-dev skills install --package
+(``scitex-dev dev skills sync`` / ``scitex-dev dev skills install --package
 figrecipe``).
 """
 
@@ -22,7 +22,7 @@ from typing import Optional
 
 _SKILL = "figrecipe"
 SOURCE_DIR = Path(__file__).resolve().parent / "_skills" / _SKILL
-FIX_COMMAND = "scitex-dev skills install --package figrecipe"
+FIX_COMMAND = "scitex-dev dev skills install --package figrecipe"
 _WARNED = False
 
 

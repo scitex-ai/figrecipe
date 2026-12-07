@@ -67,8 +67,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing refreshed it after `pip install -U figrecipe`. On import figrecipe
   now compares that copy with its own skill files and, if the copy came from
   this installation and differs, warns once per process naming the fix
-  (`scitex-dev skills install --package figrecipe`). It writes nothing; the
-  refresh is `scitex-dev skills sync` (scitex-dev 0.71.0), which detects and
+  (`scitex-dev dev skills install --package figrecipe`). It writes nothing; the
+  refresh is `scitex-dev dev skills sync` (scitex-dev 0.71.0), which detects and
   reinstalls every stale copy.
 - **Fix: `fr.save` read its own output back.** The image was written, then
   re-opened to crop it, and validation replayed the recipe and data files the
