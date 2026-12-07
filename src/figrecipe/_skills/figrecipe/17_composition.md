@@ -141,6 +141,14 @@ toggle_panel(ax)   # toggle visibility
 
 Composition accepts: `.yaml`, `.yml` (recipe files), `.png`, `.jpg`, `.jpeg`, `.tiff`, `.bmp`, `.gif`, `.webp`, `.svg` (SVG requires `cairosvg`).
 
+## Panel labels and colorbars
+
+`panel_labels=True` measures each rendered panel: the label sits left of its
+tick labels / y label, level with the top of the row's titles, at one height
+per row (or above the row when the gap is narrower than the letter). A
+colorbar drawn in a source panel (`fig.colorbar(im, ax=ax, label=...)`) is
+carried into the composed figure. Both survive save and `fr.reproduce`.
+
 ## Composition figures auto-crop
 
 Figures created by `compose()` are automatically marked for 1mm-margin cropping when saved with `fr.save()`. No manual crop step needed.
