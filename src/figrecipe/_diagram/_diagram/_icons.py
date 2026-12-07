@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """Icon rendering for diagram diagrams.
 
-Supports built-in icons (warning, check, cross, info, lock)
-and file-based icons (PNG, JPG, SVG).
+Supports built-in icons (warning, check, cross, info, lock), registered
+icon packs (``pack@version:name``) and file-based icons (PNG, JPG, SVG).
 """
 
 from typing import TYPE_CHECKING
@@ -15,6 +15,13 @@ if TYPE_CHECKING:
 
 
 # ── Built-in icon renderers ──────────────────────────────────────────
+
+
+def _glyph_pt(h_mm: float, frac: float) -> float:
+    """Point size for a glyph ``frac`` of an icon's height, never below 6 pt."""
+    from .._shared._styles_native import MIN_TEXT_PT
+
+    return max(MIN_TEXT_PT, h_mm * frac * 72.0 / 25.4)
 
 
 def _icon_warning(ax, cx, cy, w, h, color, alpha):
@@ -38,7 +45,7 @@ def _icon_warning(ax, cx, cy, w, h, color, alpha):
         "!",
         ha="center",
         va="center",
-        fontsize=h * 0.6,
+        fontsize=_glyph_pt(h, 0.45),
         fontweight="bold",
         color=color,
         zorder=7,
@@ -125,7 +132,7 @@ def _icon_info(ax, cx, cy, w, h, color, alpha):
         "i",
         ha="center",
         va="center",
-        fontsize=h * 0.55,
+        fontsize=_glyph_pt(h, 0.45),
         fontweight="bold",
         fontstyle="italic",
         color=color,
@@ -175,6 +182,8 @@ _BUILTINS = {
 
 # ── Main render function ─────────────────────────────────────────────
 
+_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg"}
+
 
 def render_icon(
     diagram: "Diagram",
@@ -182,7 +191,12 @@ def render_icon(
     iid: str,
     icon: "IconSpec",
 ) -> None:
-    """Render an icon (built-in path or image file)."""
+    """Render an icon: built-in, registered pack@version:name, or local file.
+
+    SVG artwork is drawn as Matplotlib vector paths. An SVG that uses features
+    the vector path cannot reproduce is rasterised instead, with a warning.
+    """
+    import warnings
     from hashlib import sha256
     from pathlib import Path
 
@@ -190,41 +204,64 @@ def render_icon(
     from ._icon_packs import resolve_named_icon
 
     pos = diagram._positions[iid]
-    color = icon.color or "#333333"
     alpha = icon.opacity
     cx, cy = pos.x_mm, pos.y_mm
     w, h = pos.width_mm, pos.height_mm
+    diagram._render_info[iid] = {"pos": pos}
 
     if icon.source in _BUILTINS:
-        _BUILTINS[icon.source](ax, cx, cy, w, h, color, alpha)
-    else:
-        named_asset = resolve_named_icon(str(icon.source))
-        fpath = named_asset if named_asset is not None else Path(icon.source)
-        if named_asset is not None:
-            asset_bytes = fpath.read_bytes()
-            digest = sha256(asset_bytes).hexdigest()
-            if icon.sha256 is not None and icon.sha256 != digest:
-                raise ValueError(f"Icon {icon.source!r} does not match its recipe SHA-256")
-            icon.sha256 = digest
-        if fpath.is_file() and fpath.suffix.lower() in {".png", ".jpg", ".jpeg", ".svg"}:
-            record_input(fpath)
-        if fpath.exists() and fpath.suffix.lower() in (".png", ".jpg", ".jpeg"):
-            _render_image_icon(ax, fpath, cx, cy, w, alpha)
-        elif fpath.exists() and fpath.suffix.lower() == ".svg":
-            if named_asset is None or not _render_vector_icon(
-                ax, asset_bytes, cx, cy, w, h, color, alpha
-            ):
-                _render_svg_icon(ax, fpath, cx, cy, w, alpha, strict=named_asset is not None)
+        _BUILTINS[icon.source](ax, cx, cy, w, h, icon.color or "#333333", alpha)
+        return
 
-    diagram._render_info[iid] = {"pos": pos}
+    named_asset = resolve_named_icon(str(icon.source))
+    fpath = named_asset if named_asset is not None else Path(icon.source)
+    suffix = fpath.suffix.lower()
+    if not fpath.is_file() or suffix not in _IMAGE_SUFFIXES | {".svg"}:
+        warnings.warn(
+            f"Icon {icon.id!r}: {icon.source!r} is not a built-in icon or a "
+            "readable PNG/JPEG/SVG file; nothing drawn",
+            UserWarning,
+            stacklevel=2,
+        )
+        return
+    asset_bytes = fpath.read_bytes()
+    if named_asset is not None:
+        digest = sha256(asset_bytes).hexdigest()
+        if icon.sha256 is not None and icon.sha256 != digest:
+            raise ValueError(f"Icon {icon.source!r} does not match its recipe SHA-256")
+        icon.sha256 = digest
+    record_input(fpath)
+
+    if suffix in _IMAGE_SUFFIXES:
+        _render_image_icon(ax, fpath, cx, cy, w, alpha)
+        return
+
+    from ._svg_vector import UnsupportedSVGError, draw_svg_vector
+
+    # Pack icons follow the diagram palette; plain SVGs keep SVG's black default.
+    current = icon.color or ("#333333" if named_asset is not None else "black")
+    try:
+        draw_svg_vector(ax, asset_bytes, cx, cy, w, h, current, alpha)
+    except UnsupportedSVGError as exc:
+        warnings.warn(
+            f"Icon {icon.id!r} ({icon.source}) cannot be drawn as vectors "
+            f"({exc}); rasterising it at 300 dpi instead",
+            UserWarning,
+            stacklevel=2,
+        )
+        _render_svg_icon(ax, fpath, cx, cy, w, alpha, strict=named_asset is not None)
 
 
 def _render_image_icon(ax, fpath, cx, cy, w, alpha):
     """Render a raster image icon (PNG/JPG)."""
     import matplotlib.image as mpimg
+
+    _place_raster(ax, mpimg.imread(str(fpath)), cx, cy, w, alpha)
+
+
+def _place_raster(ax, img, cx, cy, w, alpha):
     from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 
-    img = mpimg.imread(str(fpath))
     dpi = ax.figure.dpi
     fig_w_inch = ax.figure.get_figwidth()
     data_w = ax.get_xlim()[1] - ax.get_xlim()[0]
@@ -232,39 +269,34 @@ def _render_image_icon(ax, fpath, cx, cy, w, alpha):
     target_px = w * px_per_mm
     img_px = img.shape[1]
     zoom = target_px / img_px if img_px > 0 else 1.0
-    im = OffsetImage(img, zoom=zoom, alpha=alpha)
-    ab = AnnotationBbox(im, (cx, cy), frameon=False, zorder=6)
-    ax.add_artist(ab)
+    ax.add_artist(
+        AnnotationBbox(
+            OffsetImage(img, zoom=zoom, alpha=alpha), (cx, cy), frameon=False, zorder=6
+        )
+    )
 
 
 def _render_svg_icon(ax, fpath, cx, cy, w, alpha, *, strict=False):
-    """Render an SVG icon (requires svglib + reportlab)."""
+    """Rasterise an SVG icon (fallback; requires svglib + reportlab)."""
     try:
         from io import BytesIO
 
         import matplotlib.image as mpimg
-        from matplotlib.offsetbox import AnnotationBbox, OffsetImage
         from reportlab.graphics import renderPM
         from svglib.svglib import svg2rlg
-
-        drawing = svg2rlg(str(fpath))
-        bio = BytesIO()
-        renderPM.drawToFile(drawing, bio, fmt="PNG", dpi=300)
-        bio.seek(0)
-        img = mpimg.imread(bio, format="png")
-        dpi = ax.figure.dpi
-        fig_w_inch = ax.figure.get_figwidth()
-        data_w = ax.get_xlim()[1] - ax.get_xlim()[0]
-        px_per_mm = (fig_w_inch * dpi) / data_w
-        target_px = w * px_per_mm
-        img_px = img.shape[1]
-        zoom = target_px / img_px if img_px > 0 else 1.0
-        im = OffsetImage(img, zoom=zoom, alpha=alpha)
-        ab = AnnotationBbox(im, (cx, cy), frameon=False, zorder=6)
-        ax.add_artist(ab)
     except ImportError as exc:
         if strict:
-            raise ImportError("Rendering this SVG icon requires svglib and ReportLab") from exc
+            raise ImportError(
+                "Rasterising this SVG icon requires svglib and ReportLab"
+            ) from exc
+        import warnings
+
+        warnings.warn(
+            f"SVG icon {fpath} needs svglib and ReportLab to rasterise; "
+            "drawing an [SVG] placeholder",
+            UserWarning,
+            stacklevel=3,
+        )
         ax.text(
             cx,
             cy,
@@ -275,80 +307,11 @@ def _render_svg_icon(ax, fpath, cx, cy, w, alpha, *, strict=False):
             color="#999999",
             zorder=7,
         )
-
-
-def _render_vector_icon(ax, svg, cx, cy, width, height, color, alpha):
-    """Draw a viewBox with plain SVG paths using Matplotlib vector artists."""
-    from xml.etree import ElementTree
-
-    from fontTools.pens.basePen import BasePen
-    from fontTools.svgLib.path import parse_path
-    from matplotlib.patches import PathPatch
-    from matplotlib.path import Path
-    from matplotlib.transforms import Affine2D
-
-    root = ElementTree.fromstring(svg)
-    paths = list(root)
-    if (
-        "viewBox" not in root.attrib
-        or not paths
-        or any(
-            node.tag.rsplit("}", 1)[-1] != "path"
-            or not node.attrib.keys() <= {"d", "id"}
-            for node in paths
-        )
-        or not root.attrib.keys() <= {"viewBox", "width", "height", "id", "version"}
-    ):
-        return False
-
-    left, top, source_width, source_height = map(float, root.attrib["viewBox"].replace(",", " ").split())
-    scale = min(width / source_width, height / source_height)
-    transform = (
-        Affine2D()
-        .translate(-left - source_width / 2, -top - source_height / 2)
-        .scale(scale, -scale)
-        .translate(cx, cy)
-    )
-
-    class IconPen(BasePen):
-        def __init__(self):
-            super().__init__(None)
-            self.vertices = []
-            self.codes = []
-
-        def _moveTo(self, point):
-            self.vertices.append(point)
-            self.codes.append(Path.MOVETO)
-
-        def _lineTo(self, point):
-            self.vertices.append(point)
-            self.codes.append(Path.LINETO)
-
-        def _curveToOne(self, *points):
-            self.vertices.extend(points)
-            self.codes.extend([Path.CURVE4] * 3)
-
-        def _qCurveToOne(self, *points):
-            self.vertices.extend(points)
-            self.codes.extend([Path.CURVE3] * 2)
-
-        def _closePath(self):
-            self.vertices.append((0, 0))
-            self.codes.append(Path.CLOSEPOLY)
-
-    for node in paths:
-        pen = IconPen()
-        parse_path(node.attrib["d"], pen)
-        patch = PathPatch(
-            Path(pen.vertices, pen.codes),
-            transform=transform + ax.transData,
-            facecolor=color,
-            edgecolor="none",
-            alpha=alpha,
-            zorder=6,
-        )
-        ax.add_patch(patch)
-    return True
+        return
+    bio = BytesIO()
+    renderPM.drawToFile(svg2rlg(str(fpath)), bio, fmt="PNG", dpi=300)
+    bio.seek(0)
+    _place_raster(ax, mpimg.imread(bio, format="png"), cx, cy, w, alpha)
 
 
 # EOF

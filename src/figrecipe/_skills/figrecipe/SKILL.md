@@ -53,6 +53,7 @@ its final display size before choosing the exception.
 * [05_styles](05_styles.md) — Style presets, SCITEX/MATPLOTLIB, custom styles
 * [06_bundle](06_bundle.md) — ZIP bundle format (spec.json + data.csv + exports)
 * [07_diagram](07_diagram.md) — Box-and-arrow diagrams, Mermaid, Graphviz
+* [33_diagram-icons](33_diagram-icons.md) — Vector SVG icons, Font Awesome Free (pinned, cached, CC BY credit)
 * [15_quick-start](15_quick-start.md) — Legacy quick-start (preserved)
 * [16_plot-types](16_plot-types.md) — All supported plot types with examples
 * [17_composition](17_composition.md) — Multi-panel figure composition (grid and mm-based)

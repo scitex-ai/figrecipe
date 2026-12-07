@@ -1,24 +1,119 @@
-"""Registry of versioned local icon packs."""
+"""Registry of versioned local icon packs and their licence metadata."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Optional
 
 IconResolver = Callable[[str], str | Path]
 _PACKS: dict[str, Path | IconResolver] = {}
+_PACK_INFO: dict[str, dict] = {}
 _PACK_ID = r"[a-z][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9_.-]*"
 _REFERENCE = re.compile(rf"({_PACK_ID}):(.*)")
 _ASSET_NAME = re.compile(r"[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*")
 
 
-def register_icon_pack(pack: str, resolver: str | Path | IconResolver) -> None:
-    """Register a name@version with an SVG directory or local-file resolver."""
+def register_icon_pack(
+    pack: str,
+    resolver: str | Path | IconResolver,
+    *,
+    license: Optional[str] = None,
+    attribution: Optional[str] = None,
+    url: Optional[str] = None,
+) -> None:
+    """Register a name@version with an SVG directory or local-file resolver.
+
+    ``license`` (an SPDX id such as ``"CC-BY-4.0"``), ``attribution`` (the
+    credit line the licence asks for) and ``url`` are recorded in the recipe
+    of every diagram that uses the pack, and returned by
+    ``Diagram.icon_credits()`` for captions or acknowledgements.
+    """
     if not re.fullmatch(_PACK_ID, pack):
         raise ValueError(f"Invalid icon pack {pack!r}; expected name@version")
     provider = resolver if callable(resolver) else Path(resolver).resolve()
     if pack in _PACKS and _PACKS[pack] != provider:
         raise ValueError(f"Icon pack {pack!r} is already registered")
     _PACKS[pack] = provider
+    name, version = pack.split("@", 1)
+    info = {"pack": pack, "name": name, "version": version}
+    info.update(
+        {
+            k: v
+            for k, v in (
+                ("license", license),
+                ("attribution", attribution),
+                ("url", url),
+            )
+            if v is not None
+        }
+    )
+    _PACK_INFO[pack] = info
+
+
+def pack_of(source: str) -> Optional[str]:
+    """Return the ``name@version`` of a pack reference, else None."""
+    match = _REFERENCE.fullmatch(str(source))
+    return match.group(1) if match else None
+
+
+def icon_assets(icons: Iterable[dict]) -> list[dict]:
+    """Per-asset provenance for the pack icons among ``icons`` (IconSpec dicts).
+
+    Each record names the pack, its version, the icon, the SHA-256 of the
+    asset file (set when the diagram renders) and the pack's licence and
+    attribution, so the credit and the exact file are derivable from the
+    recipe alone. Plain file icons are not listed here; the file itself is
+    recorded as a Clew input when it is drawn.
+    """
+    records = []
+    for icon in icons:
+        pack = pack_of(icon.get("source", ""))
+        if pack is None:
+            continue
+        name, version = pack.split("@", 1)
+        info = _PACK_INFO.get(pack, {})
+        record = {
+            "id": icon.get("id"),
+            "pack": pack,
+            "name": name,
+            "version": version,
+            "icon": str(icon["source"]).split(":", 1)[1],
+            "sha256": icon.get("sha256"),
+        }
+        record.update(
+            {k: info[k] for k in ("license", "attribution", "url") if k in info}
+        )
+        records.append(record)
+    return records
+
+
+def find_icon_assets(obj) -> list[dict]:
+    """Collect every ``icon_assets`` record nested anywhere in a recipe."""
+    found: list[dict] = []
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if key == "icon_assets" and isinstance(value, list):
+                found.extend(v for v in value if isinstance(v, dict))
+            else:
+                found.extend(find_icon_assets(value))
+    elif isinstance(obj, (list, tuple)):
+        for value in obj:
+            found.extend(find_icon_assets(value))
+    return found
+
+
+def credits_text(records: Iterable[dict]) -> str:
+    """One caption sentence per pack used, from its attribution (deduplicated)."""
+    lines = []
+    for info in records:
+        line = info.get("attribution")
+        if line is None:
+            line = f"Icons: {info['pack']}"
+            if info.get("license"):
+                line += f" ({info['license']})"
+            line += "."
+        lines.append(line)
+    return " ".join(dict.fromkeys(lines))
 
 
 def resolve_named_icon(source: str) -> Path | None:

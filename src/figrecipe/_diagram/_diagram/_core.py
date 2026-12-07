@@ -257,6 +257,16 @@ class Diagram:
         self._positions[id] = PositionSpec(x_mm, y_mm, width_mm, height_mm)
         return self
 
+    def icon_credits(self) -> str:
+        """Caption/acknowledgement text crediting the icon packs used here.
+
+        Empty when no registered pack icon is used. CC BY packs such as Font
+        Awesome Free require this credit wherever the figure is published.
+        """
+        from ._icon_credits import icon_credits
+
+        return icon_credits(self)
+
     def validate_containers(self) -> None:
         """Check every container fully encloses its declared children."""
         from ._validate import validate_containers
@@ -310,9 +320,10 @@ class Diagram:
 
     def _finalize_canvas_size(self) -> None:
         """Compute canvas height from element positions when height_mm=None."""
-        from ._flex import resolve_flex_layout
+        from ._flex import enclose_containers, resolve_flex_layout
 
         resolve_flex_layout(self)
+        enclose_containers(self)
         if not self._auto_height:
             return
         if not self._positions:
@@ -364,13 +375,20 @@ class Diagram:
             from ._autofix import auto_fix as _af
 
             _af(self, auto_curve=auto_curve)
+            from ._flex import enclose_containers
+
+            enclose_containers(self)  # fixes may move children; re-honour padding
 
         w_mm = self.xlim[1] - self.xlim[0]
         h_mm = self.ylim[1] - self.ylim[0]
         figsize = (w_mm / 25.4, h_mm / 25.4)
         owns_fig = ax is None
         if owns_fig:
-            fig, ax = plt.subplots(figsize=figsize)
+            # Full-bleed axes: one diagram mm is one printed mm, so boxes,
+            # padding and arrows keep their declared size next to pt-sized
+            # text. plt.subplots' default margins drew them at ~0.77x.
+            fig = plt.figure(figsize=figsize)
+            ax = fig.add_axes((0.0, 0.0, 1.0, 1.0))
         else:
             fig = ax.figure
 
