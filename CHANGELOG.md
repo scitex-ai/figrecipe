@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.49.0] - 2026-12-07
 
+- **Change: SCITEX data line width is 0.32 mm (supersedes 0.48.1's
+  0.25 mm).** Ordinary data lines (`ax.plot`, KDE curves, single traces)
+  draw at 0.32 mm (about 0.9 pt), inside the 0.5-1 pt journal range and
+  clearly heavier than the 0.2 mm axes and ticks, so data reads before
+  frames. Dense traces keep the 0.12 mm hairline (`lw="signal"`, e.g. EEG);
+  axes and ticks stay 0.2 mm; diagram arrows follow the data width (0.32 mm).
 - **Fix: a saved diagram showed as stale in Clew.** `Diagram.save` wrote the
   image and then read it back to crop it (and to watermark it, and to log its
   size). Inside a session, Clew records every file a run opens for reading as
@@ -60,7 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   style's axes/frame thickness (SCITEX 0.2 mm, about 0.57 pt) because an
   outline frames content exactly as an axes frame does, and a diagram placed
   beside plots should draw its frames at the same weight. Arrows use the
-  style's ordinary data line width (SCITEX 0.25 mm), one step heavier than
+  style's ordinary data line width (SCITEX 0.32 mm), one step heavier than
   frames, so the flow reads before the frames. An explicit
   `add_arrow(linewidth_mm=...)`, and recipes that recorded one, still win.
 - **Fix: a stale installed figrecipe skill went unnoticed.** `scitex-dev

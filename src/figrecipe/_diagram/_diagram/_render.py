@@ -236,7 +236,7 @@ def render_arrow(diagram: "Diagram", ax: Axes, arrow: "ArrowSpec") -> None:
     conn = f"arc3,rad={arrow.curve}" if arrow.curve else "arc3,rad=0"
     if arrow.linewidth_mm is not None:
         linewidth_pt = mm_to_pt(arrow.linewidth_mm)
-    else:  # the style's ordinary data line width (SCITEX 0.25 mm)
+    else:  # the style's ordinary data line width (SCITEX 0.32 mm)
         from .._shared._styles_native import resolve_line_config
 
         linewidth_pt = mm_to_pt(resolve_line_config()["arrow_mm"])

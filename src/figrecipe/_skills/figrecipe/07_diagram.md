@@ -179,4 +179,4 @@ from figrecipe._diagram import (
   the saved file.
 - Strokes come from the style too: box and container outlines use the axes
   frame thickness (SCITEX 0.2 mm), arrows the data line width (SCITEX
-  0.25 mm). `add_arrow(..., linewidth_mm=...)` still overrides one arrow.
+  0.32 mm). `add_arrow(..., linewidth_mm=...)` still overrides one arrow.
