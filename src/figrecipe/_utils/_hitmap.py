@@ -131,7 +131,9 @@ def create_hitmap(
 
     # Save if output path provided
     if output_path is not None:
-        Image.fromarray(hitmap).save(output_path)
+        from ._write_image import write_image
+
+        write_image(Image.fromarray(hitmap), output_path)
 
     return hitmap, stats
 

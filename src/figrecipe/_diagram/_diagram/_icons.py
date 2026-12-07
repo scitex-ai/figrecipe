@@ -10,11 +10,21 @@ from typing import TYPE_CHECKING
 
 from matplotlib.axes import Axes
 
+# Label of glyph texts drawn as part of an icon (validation skips them).
+ICON_GLYPH_LABEL = "__icon_glyph__"
+
 if TYPE_CHECKING:
     from ._core import Diagram, IconSpec
 
 
 # ── Built-in icon renderers ──────────────────────────────────────────
+
+
+def _style_icon_color() -> str:
+    """Default colour of pack icons: the style's ``diagram.icon_color``."""
+    from .._shared._styles_native import resolve_icon_config
+
+    return str(resolve_icon_config()["icon_color"])
 
 
 def _glyph_pt(h_mm: float, frac: float) -> float:
@@ -49,6 +59,7 @@ def _icon_warning(ax, cx, cy, w, h, color, alpha):
         fontweight="bold",
         color=color,
         zorder=7,
+        label=ICON_GLYPH_LABEL,
     )
 
 
@@ -137,6 +148,7 @@ def _icon_info(ax, cx, cy, w, h, color, alpha):
         fontstyle="italic",
         color=color,
         zorder=7,
+        label=ICON_GLYPH_LABEL,
     )
 
 
@@ -213,7 +225,10 @@ def render_icon(
         _BUILTINS[icon.source](ax, cx, cy, w, h, icon.color or "#333333", alpha)
         return
 
-    named_asset = resolve_named_icon(str(icon.source))
+    from ._icon_local import local_icon_path
+
+    # A localized icon is drawn (and recorded) from its in-project copy.
+    named_asset = local_icon_path(diagram, iid) or resolve_named_icon(str(icon.source))
     fpath = named_asset if named_asset is not None else Path(icon.source)
     suffix = fpath.suffix.lower()
     if not fpath.is_file() or suffix not in _IMAGE_SUFFIXES | {".svg"}:
@@ -239,7 +254,9 @@ def render_icon(
     from ._svg_vector import UnsupportedSVGError, draw_svg_vector
 
     # Pack icons follow the diagram palette; plain SVGs keep SVG's black default.
-    current = icon.color or ("#333333" if named_asset is not None else "black")
+    current = icon.color or (
+        _style_icon_color() if named_asset is not None else "black"
+    )
     try:
         draw_svg_vector(ax, asset_bytes, cx, cy, w, h, current, alpha)
     except UnsupportedSVGError as exc:
@@ -306,6 +323,7 @@ def _render_svg_icon(ax, fpath, cx, cy, w, alpha, *, strict=False):
             fontsize=6,
             color="#999999",
             zorder=7,
+            label=ICON_GLYPH_LABEL,
         )
         return
     bio = BytesIO()

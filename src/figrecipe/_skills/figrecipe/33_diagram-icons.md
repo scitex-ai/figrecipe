@@ -59,6 +59,40 @@ acknowledgements, not inside the figure. Each diagram records what it used:
   `fontawesome_attribution("6.7.2")` returns it without a diagram:
   `Icons: Font Awesome Free 6.7.2 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).`
 
+## Icons inside boxes
+
+Give a box an icon slot instead of placing a free icon on top of it:
+
+```python
+d.add_box("hpc", "HPC cluster", icon=f"{fa}:solid/server",
+          icon_position="left")   # or "top"; size/gap/colour from the style
+```
+
+The size, gap and default colour come from the style's `diagram:` section
+(SCITEX: 8 mm, 2 mm, #333333; pass `icon_size_mm=` for one box). Layout grows
+auto-sized boxes by the icon plus the gap, places the icon
+inside the padding, and lays the text out in the rest. Validation knows about
+icons: R11 rejects a slot that does not fit its box, a free icon straddling a
+box/container outline and an icon off the canvas; R10 rejects text that
+overlaps any icon or overflows its own box's text area. `add_icon` (free
+placement) still works.
+
+## The icon file travels with the figure
+
+`Diagram.save("figures/fig.pdf")` copies each pack icon it uses into
+`figures/fig_icons/<pack>/<style>/<icon>.svg` (once; later saves reuse the
+copy and never touch the user cache) and draws it from there. That copy is
+the Clew input of the figure and is listed in the recipe as
+`icon_assets[].file`, so a provenance bundle carries it. Pass
+`copy_icons=False` to draw from the cache instead. For a diagram embedded in
+a figure with `ax.diagram(d)`, call `d.localize_icons("figures/fig_icons")`
+first. Saving never reads its own output back, so a re-saved diagram is
+never recorded as an input of the run that wrote it.
+
+The helpers are also top-level: `fr.use_fontawesome`, `fr.register_icon_pack`,
+`fr.list_icons`, `fr.icon_credits`, `fr.render_icon_previews`,
+`fr.fontawesome_attribution`.
+
 ## Other packs and your own icons
 
 ```python

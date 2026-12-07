@@ -12,17 +12,34 @@ at least half its width usable).
 
 from typing import TYPE_CHECKING
 
+import scitex_logging as slogging
+
 from ._geom import box_rect
+
+logger = slogging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from ._core import Diagram
 
 
 def _inner_rect(diagram: "Diagram", bid: str):
-    """Box rect shrunk by its horizontal padding (at most a quarter of the width)."""
-    left, bottom, right, top = box_rect(diagram._positions[bid])
+    """Text area of box ``bid`` (minus its icon slot) shrunk by horizontal padding.
+
+    The padding is capped at a quarter of the width per side.
+    """
+    from ._box_icons import text_area
+
+    area = text_area(diagram, bid, diagram._positions[bid])
+    left, bottom, right, top = box_rect(area)
     pad = min(diagram._boxes[bid].padding_mm, (right - left) / 4.0)
     return left + pad, bottom, right - pad, top
+
+
+def _overlap_mm(a, b) -> float:
+    """Smaller side of the intersection of two (x0, y0, x1, y1) rects, 0 if none."""
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    return max(0.0, min(w, h))
 
 
 def validate_text_within_own_box(fig, ax, diagram: "Diagram") -> None:
@@ -39,12 +56,23 @@ def validate_text_within_own_box(fig, ax, diagram: "Diagram") -> None:
         for b in diagram._boxes
         if b in diagram._positions
     }
+    icon_rects = {
+        iid: box_rect(diagram._positions[iid])
+        for iid in diagram._icons
+        if iid in diagram._positions
+    }
     problems = []
     for text in ax.texts:
         label = text.get_text().strip()
-        if not label or text.get_label() == "__codeblock_internal__":
+        if not label or text.get_label() in (
+            "__codeblock_internal__",
+            "__icon_glyph__",
+        ):
             continue
         bb = text.get_window_extent(renderer).transformed(to_data)
+        for iid, irect in icon_rects.items():
+            if _overlap_mm((bb.x0, bb.y0, bb.x1, bb.y1), irect) > 0.05:
+                problems.append(f"text '{label[:40]}' overlaps icon '{iid}'")
         cx, cy = (bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2
         owner = next(
             (
@@ -68,6 +96,34 @@ def validate_text_within_own_box(fig, ax, diagram: "Diagram") -> None:
         raise ValueError("; ".join(problems))
 
 
-__all__ = ["validate_text_within_own_box"]
+def validate_text_fits_boxes(diagram: "Diagram") -> None:
+    """Warn if a box has more text lines than fit within its padded area.
+
+    Estimates text height from font sizes (1pt ≈ 0.35mm) and checks
+    against the box inner height (height - 2*padding).
+    """
+    _PT_TO_MM = 0.35  # approximate pt → mm conversion
+
+    for bid, box in diagram._boxes.items():
+        if bid not in diagram._positions:
+            continue
+        pos = diagram._positions[bid]
+        inner_h = pos.height_mm - 2 * box.padding_mm
+
+        # Estimate total text height
+        text_h = 11 * _PT_TO_MM  # title always present
+        if box.subtitle:
+            text_h += 9 * _PT_TO_MM
+        text_h += len(box.content) * 8 * _PT_TO_MM
+
+        if text_h > inner_h:
+            logger.warning(
+                f"Box '{bid}' text (~{text_h:.1f}mm) exceeds "
+                f"inner height ({inner_h:.1f}mm). "
+                f"Increase box height or reduce content."
+            )
+
+
+__all__ = ["validate_text_fits_boxes", "validate_text_within_own_box"]
 
 # EOF
