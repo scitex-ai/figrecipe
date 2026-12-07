@@ -194,6 +194,61 @@ def _position_children(info: "Diagram", cid: str, connected: set) -> None:
                 _position_children(info, child_id, connected)
 
 
+_TITLE_RESERVE_MM = 8.0  # space above the children for a container title
+
+
+def enclose_containers(info: "Diagram") -> None:
+    """Grow every container to hold its children plus its padding on all sides.
+
+    The required box is the children's bounding box expanded by the
+    container's ``padding_mm`` on the left, right and bottom, and by
+    ``padding_mm`` plus the title reserve on top. An explicit container
+    geometry is kept where it is already larger (union), so this never
+    shrinks a container; a container without geometry (e.g. after
+    ``auto_layout``) gets exactly the required box. Nested containers are
+    resolved inside-out. Idempotent.
+    """
+    from ._core import PositionSpec
+
+    done: set = set()
+
+    def visit(cid: str, stack: tuple) -> None:
+        if cid in done or cid in stack:
+            return
+        container = info._containers[cid]
+        children = container.get("children", [])
+        for child in children:
+            if child in info._containers:
+                visit(child, stack + (cid,))
+        done.add(cid)
+        rects = [
+            info._positions[c]
+            for c in children
+            if c in info._positions and info._positions[c].width_mm > 0
+        ]
+        if not rects:
+            return
+        pad = container.get("padding_mm", 8.0)
+        title_h = _TITLE_RESERVE_MM if container.get("title") else 0.0
+        left = min(r.x_mm - r.width_mm / 2 for r in rects) - pad
+        right = max(r.x_mm + r.width_mm / 2 for r in rects) + pad
+        bottom = min(r.y_mm - r.height_mm / 2 for r in rects) - pad
+        top = max(r.y_mm + r.height_mm / 2 for r in rects) + pad + title_h
+        pos = info._positions.get(cid)
+        if pos is not None and pos.width_mm > 0 and pos.height_mm > 0:
+            left = min(left, pos.x_mm - pos.width_mm / 2)
+            right = max(right, pos.x_mm + pos.width_mm / 2)
+            bottom = min(bottom, pos.y_mm - pos.height_mm / 2)
+            top = max(top, pos.y_mm + pos.height_mm / 2)
+        if pos is None:
+            pos = info._positions[cid] = PositionSpec(0, 0, 0, 0)
+        pos.x_mm, pos.y_mm = (left + right) / 2, (bottom + top) / 2
+        pos.width_mm, pos.height_mm = right - left, top - bottom
+
+    for cid in info._containers:
+        visit(cid, ())
+
+
 def auto_box_width(box) -> float:
     """Compute box width from text content when width_mm is not specified.
 
@@ -213,4 +268,4 @@ def auto_box_width(box) -> float:
     return max(max_chars * mm_per_char + 2 * box.padding_mm, 24.0)
 
 
-__all__ = ["auto_box_width", "resolve_flex_layout"]
+__all__ = ["auto_box_width", "enclose_containers", "resolve_flex_layout"]

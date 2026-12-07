@@ -166,28 +166,14 @@ from figrecipe._diagram import (
 )
 ```
 
-## Versioned icon packs
+## Icons, container padding and text size
 
-Register an unpacked pack once per Python process. For example, use the
-`svgs` directory from a pinned Font Awesome Free release:
-
-```python
-from figrecipe.diagram import Diagram, register_icon_pack
-
-register_icon_pack("fontawesome@6.7.2", "/path/to/Font-Awesome-6.7.2/svgs")
-diagram = Diagram(width_mm=80, height_mm=40)
-diagram.add_icon("mail", "fontawesome@6.7.2:solid/envelope", 40, 20, color="#096b69")
-diagram.save("mail.svg", save_debug=False)
-```
-
-A directory provider resolves names to SVG files. A callable provider receives
-the name and returns a local SVG, PNG, or JPEG path, which lets you adapt other
-packs or your own cache. Register the same pack version before recipe replay.
-Recipes record the named reference and asset SHA-256 after rendering. Replay
-rejects a changed asset. Plain path-based SVG icons such as Font Awesome Free
-remain vector artwork in SVG and PDF exports. More complex SVGs use the existing
-SVG renderer and its optional dependencies. Retain each pack's license notices.
-
-During an active Clew session, FigRecipe records the resolved asset as an input
-and a successful standalone diagram and its saved recipe as outputs. This uses
-the existing optional Clew bridge. Rendering works offline with local packs.
+- Icons (built-in, local SVG/PNG, or versioned packs such as Font Awesome
+  Free) are drawn as vector paths: see [33_diagram-icons](33_diagram-icons.md).
+- A container always keeps `container_padding_mm` between its edges and its
+  children on every side (plus an 8 mm title reserve on top). An explicit
+  container geometry that is too tight is grown, never shrunk.
+- Diagram text uses the active style's sizes (SCITEX: title 8 pt, box labels
+  7 pt, detail and arrow labels 6 pt) and is never smaller than 6 pt. One
+  diagram mm is one printed mm, so these are final sizes unless you rescale
+  the saved file.

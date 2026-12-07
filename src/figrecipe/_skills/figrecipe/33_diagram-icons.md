@@ -1,0 +1,98 @@
+---
+description: |
+  [TOPIC] Vector icons in diagrams (Font Awesome Free, icon packs, plain SVG)
+  [DETAILS] Pinned + checksum-verified Font Awesome download cached once, then offline; icons drawn as vector paths in PDF/SVG; CC BY 4.0 credit recorded and returned for captions.
+tags: [figrecipe-diagram-icons, figrecipe-diagram]
+---
+
+# Diagram icons
+
+Icons in a `Diagram` are drawn as Matplotlib vector paths, so PDF and SVG
+exports contain no embedded raster for them.
+
+## Font Awesome Free (recommended)
+
+```python
+import figrecipe as fr
+from figrecipe.diagram import Diagram, icon_credits, use_fontawesome
+
+fr.load_style("SCITEX")
+fa = use_fontawesome()            # "fontawesome@6.7.2"; downloads once, verified
+d = Diagram(width_mm=60, height_mm=30)
+d.add_icon("srv", f"{fa}:solid/server", 30, 15, width_mm=10, height_mm=10,
+           color="#1f4e79")
+d.save("figures/server.pdf", save_debug=False)
+caption_credit = icon_credits("figures/server.yaml")  # for the caption
+```
+
+- **Pinned and verified.** `use_fontawesome()` accepts only versions pinned in
+  figrecipe (`FONTAWESOME_PINS`, version + SHA-256) or a version you pin
+  yourself with `sha256=`. A download whose checksum differs is refused and
+  nothing is cached. Only HTTPS downloads are attempted.
+- **Offline after the first call.** The `svgs/` tree is cached under
+  `~/.scitex/figrecipe/runtime/cache/icon-packs/` (`cache_dir=` to override).
+  Later calls do not touch the network. Pass `download=False` in build
+  scripts to fail loudly instead of downloading.
+- **Air-gapped machines:** `use_fontawesome(archive="fontawesome-free-6.7.2-desktop.zip")`
+  verifies a local copy of the release zip against the same checksum.
+- Names are `<style>/<icon>` as in the release: `solid/…`, `regular/…`,
+  `brands/…`.
+
+### Licence: CC BY 4.0 credit is required
+
+Font Awesome Free icons are CC BY 4.0. The credit goes in the caption or
+acknowledgements, not inside the figure. Each diagram records what it used:
+
+- The saved `.yaml` recipe (and `d.to_dict()["icon_assets"]`) has one entry
+  per pack icon: `pack`, `version`, `icon` (e.g. `solid/server`), `sha256` of
+  the SVG, `license: CC-BY-4.0`, `attribution`, `url`. A figure recipe that
+  embeds the diagram (`ax.diagram(d)`) carries the same entries.
+- Inside a `@stx.session`, the icon's SVG file is recorded as a Clew input of
+  the session, so it appears in the figure's provenance graph and is hashed
+  like any other source.
+- `icon_credits(recipe_yaml_or_diagram)` returns the caption sentence from
+  those records, e.g.
+  `fr.compose(..., caption=f"System overview. {icon_credits('fig.yaml')}")`.
+  `d.icon_credits()` is the same for an in-memory diagram, and
+  `fontawesome_attribution("6.7.2")` returns it without a diagram:
+  `Icons: Font Awesome Free 6.7.2 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).`
+
+## Other packs and your own icons
+
+```python
+from figrecipe.diagram import register_icon_pack
+
+register_icon_pack("lab-icons@2.1", "/data/lab-icons/svgs",
+                   license="CC-BY-4.0", attribution="Icons: Lab Icons 2.1 (CC BY 4.0).")
+d.add_icon("probe", "lab-icons@2.1:probe", 20, 10)
+```
+
+A callable can replace the directory: it receives the name and returns a local
+SVG/PNG/JPEG path. Recipes store the reference and the asset SHA-256; replay
+rejects a changed asset, so register the same pack version before replaying.
+
+A plain file path also works: `d.add_icon("x", "icons/x.svg", ...)`.
+
+## What is drawn as vectors
+
+Supported SVG subset: `path`, `rect`, `circle`, `ellipse`, `line`,
+`polyline`, `polygon` inside `g`, transforms, solid fill/stroke colours,
+opacity, `currentColor` and inline `style`.
+
+- Pack icons without an explicit fill use the icon `color`
+  (default `#333333`). Plain SVG files keep their own colours; unspecified
+  fills are black, or `color` if you pass one.
+- Gradients, `<use>`, clipping, masks, filters, CSS `<style>`, `<text>`,
+  embedded images, dashed strokes and even-odd fills cannot be reproduced.
+  Such an icon is rasterised at 300 dpi (needs `svglib` + `reportlab`) with a
+  `UserWarning` naming the feature. It is never silently replaced.
+- A missing or unreadable icon file raises a `UserWarning` and draws nothing.
+
+## Check that an icon stayed vector
+
+```python
+assert b"/Subtype /Image" not in open("figures/server.pdf", "rb").read()
+```
+
+See also: [07_diagram](07_diagram.md), [32_clew-provenance](32_clew-provenance.md)
+(the resolved icon file is recorded as a Clew input during a session).

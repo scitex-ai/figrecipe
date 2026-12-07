@@ -215,6 +215,13 @@ def _render_file(ax, pos, fill, border, zorder=2):
 _AESTHETIC_PAD = 1.0
 
 
+def _inset_for_pad(pos, pad: float):
+    """(xy, width, height) for a FancyBboxPatch whose padded outline is ``pos``."""
+    w = max(pos.width_mm - 2 * pad, 0.0)
+    h = max(pos.height_mm - 2 * pad, 0.0)
+    return (pos.x_mm - w / 2, pos.y_mm - h / 2), w, h
+
+
 def _anchor_offset(anchor: str, distance: float):
     """Step of ``distance`` (mm) off a box along ``anchor``'s outward normal.
 
@@ -242,10 +249,10 @@ def render_container(diagram: "Diagram", ax: Axes, cid: str, container: Dict) ->
     border = container.get("border_color")
     border = border if border is not None else colors["stroke"]
 
+    # The boxstyle pad grows the outline outward; inset by it so the drawn
+    # outline is exactly the container's declared geometry.
     box = FancyBboxPatch(
-        (pos.x_mm - pos.width_mm / 2, pos.y_mm - pos.height_mm / 2),
-        pos.width_mm,
-        pos.height_mm,
+        *_inset_for_pad(pos, 1.0),
         boxstyle="round,pad=1.0,rounding_size=3.0",
         facecolor=fill,
         edgecolor=border,
@@ -322,9 +329,7 @@ def render_box(diagram: "Diagram", ax: Axes, bid: str, box: "BoxSpec") -> None:
         boxstyle = shape_styles.get(box.shape, shape_styles["rounded"])
 
         patch = FancyBboxPatch(
-            (pos.x_mm - pos.width_mm / 2, pos.y_mm - pos.height_mm / 2),
-            pos.width_mm,
-            pos.height_mm,
+            *_inset_for_pad(pos, pad),
             boxstyle=boxstyle,
             facecolor=fill,
             edgecolor=border,

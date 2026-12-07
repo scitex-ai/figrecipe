@@ -99,7 +99,9 @@ def generate_diagram_hitmap(
         (diagram.xlim[1] - diagram.xlim[0]) / 25.4,
         (diagram.ylim[1] - diagram.ylim[0]) / 25.4,
     )
-    fig, ax = plt.subplots(figsize=figsize)
+    # Full-bleed, exactly like Diagram.render, so hitmap pixels line up.
+    fig = plt.figure(figsize=figsize)
+    ax = fig.add_axes((0.0, 0.0, 1.0, 1.0))
     ax.set_xlim(diagram.xlim)
     ax.set_ylim(diagram.ylim)
     ax.set_aspect("equal")
