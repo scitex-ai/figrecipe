@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """Icon rendering for diagram diagrams.
 
-Supports built-in icons (warning, check, cross, info, lock)
-and file-based icons (PNG, JPG, SVG).
+Supports built-in icons (warning, check, cross, info, lock), registered
+icon packs (``pack@version:name``) and file-based icons (PNG, JPG, SVG).
 """
 
 from typing import TYPE_CHECKING
@@ -15,6 +15,13 @@ if TYPE_CHECKING:
 
 
 # ── Built-in icon renderers ──────────────────────────────────────────
+
+
+def _glyph_pt(h_mm: float, frac: float) -> float:
+    """Point size for a glyph ``frac`` of an icon's height, never below 6 pt."""
+    from .._shared._styles_native import MIN_TEXT_PT
+
+    return max(MIN_TEXT_PT, h_mm * frac * 72.0 / 25.4)
 
 
 def _icon_warning(ax, cx, cy, w, h, color, alpha):
@@ -38,7 +45,7 @@ def _icon_warning(ax, cx, cy, w, h, color, alpha):
         "!",
         ha="center",
         va="center",
-        fontsize=h * 0.6,
+        fontsize=_glyph_pt(h, 0.45),
         fontweight="bold",
         color=color,
         zorder=7,
@@ -125,7 +132,7 @@ def _icon_info(ax, cx, cy, w, h, color, alpha):
         "i",
         ha="center",
         va="center",
-        fontsize=h * 0.55,
+        fontsize=_glyph_pt(h, 0.45),
         fontweight="bold",
         fontstyle="italic",
         color=color,
@@ -175,6 +182,8 @@ _BUILTINS = {
 
 # ── Main render function ─────────────────────────────────────────────
 
+_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg"}
+
 
 def render_icon(
     diagram: "Diagram",
@@ -182,33 +191,77 @@ def render_icon(
     iid: str,
     icon: "IconSpec",
 ) -> None:
-    """Render an icon (built-in path or image file)."""
-    from pathlib import Path as _Path
+    """Render an icon: built-in, registered pack@version:name, or local file.
+
+    SVG artwork is drawn as Matplotlib vector paths. An SVG that uses features
+    the vector path cannot reproduce is rasterised instead, with a warning.
+    """
+    import warnings
+    from hashlib import sha256
+    from pathlib import Path
+
+    from ..._serializer._clew import record_input
+    from ._icon_packs import resolve_named_icon
 
     pos = diagram._positions[iid]
-    color = icon.color or "#333333"
     alpha = icon.opacity
     cx, cy = pos.x_mm, pos.y_mm
     w, h = pos.width_mm, pos.height_mm
+    diagram._render_info[iid] = {"pos": pos}
 
     if icon.source in _BUILTINS:
-        _BUILTINS[icon.source](ax, cx, cy, w, h, color, alpha)
-    else:
-        fpath = _Path(icon.source)
-        if fpath.exists() and fpath.suffix.lower() in (".png", ".jpg", ".jpeg"):
-            _render_image_icon(ax, fpath, cx, cy, w, alpha)
-        elif fpath.exists() and fpath.suffix.lower() == ".svg":
-            _render_svg_icon(ax, fpath, cx, cy, w, alpha)
+        _BUILTINS[icon.source](ax, cx, cy, w, h, icon.color or "#333333", alpha)
+        return
 
-    diagram._render_info[iid] = {"pos": pos}
+    named_asset = resolve_named_icon(str(icon.source))
+    fpath = named_asset if named_asset is not None else Path(icon.source)
+    suffix = fpath.suffix.lower()
+    if not fpath.is_file() or suffix not in _IMAGE_SUFFIXES | {".svg"}:
+        warnings.warn(
+            f"Icon {icon.id!r}: {icon.source!r} is not a built-in icon or a "
+            "readable PNG/JPEG/SVG file; nothing drawn",
+            UserWarning,
+            stacklevel=2,
+        )
+        return
+    asset_bytes = fpath.read_bytes()
+    if named_asset is not None:
+        digest = sha256(asset_bytes).hexdigest()
+        if icon.sha256 is not None and icon.sha256 != digest:
+            raise ValueError(f"Icon {icon.source!r} does not match its recipe SHA-256")
+        icon.sha256 = digest
+    record_input(fpath)
+
+    if suffix in _IMAGE_SUFFIXES:
+        _render_image_icon(ax, fpath, cx, cy, w, alpha)
+        return
+
+    from ._svg_vector import UnsupportedSVGError, draw_svg_vector
+
+    # Pack icons follow the diagram palette; plain SVGs keep SVG's black default.
+    current = icon.color or ("#333333" if named_asset is not None else "black")
+    try:
+        draw_svg_vector(ax, asset_bytes, cx, cy, w, h, current, alpha)
+    except UnsupportedSVGError as exc:
+        warnings.warn(
+            f"Icon {icon.id!r} ({icon.source}) cannot be drawn as vectors "
+            f"({exc}); rasterising it at 300 dpi instead",
+            UserWarning,
+            stacklevel=2,
+        )
+        _render_svg_icon(ax, fpath, cx, cy, w, alpha, strict=named_asset is not None)
 
 
 def _render_image_icon(ax, fpath, cx, cy, w, alpha):
     """Render a raster image icon (PNG/JPG)."""
     import matplotlib.image as mpimg
+
+    _place_raster(ax, mpimg.imread(str(fpath)), cx, cy, w, alpha)
+
+
+def _place_raster(ax, img, cx, cy, w, alpha):
     from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 
-    img = mpimg.imread(str(fpath))
     dpi = ax.figure.dpi
     fig_w_inch = ax.figure.get_figwidth()
     data_w = ax.get_xlim()[1] - ax.get_xlim()[0]
@@ -216,37 +269,34 @@ def _render_image_icon(ax, fpath, cx, cy, w, alpha):
     target_px = w * px_per_mm
     img_px = img.shape[1]
     zoom = target_px / img_px if img_px > 0 else 1.0
-    im = OffsetImage(img, zoom=zoom, alpha=alpha)
-    ab = AnnotationBbox(im, (cx, cy), frameon=False, zorder=6)
-    ax.add_artist(ab)
+    ax.add_artist(
+        AnnotationBbox(
+            OffsetImage(img, zoom=zoom, alpha=alpha), (cx, cy), frameon=False, zorder=6
+        )
+    )
 
 
-def _render_svg_icon(ax, fpath, cx, cy, w, alpha):
-    """Render an SVG icon (requires svglib + reportlab)."""
+def _render_svg_icon(ax, fpath, cx, cy, w, alpha, *, strict=False):
+    """Rasterise an SVG icon (fallback; requires svglib + reportlab)."""
     try:
         from io import BytesIO
 
         import matplotlib.image as mpimg
-        from matplotlib.offsetbox import AnnotationBbox, OffsetImage
         from reportlab.graphics import renderPM
         from svglib.svglib import svg2rlg
+    except ImportError as exc:
+        if strict:
+            raise ImportError(
+                "Rasterising this SVG icon requires svglib and ReportLab"
+            ) from exc
+        import warnings
 
-        drawing = svg2rlg(str(fpath))
-        bio = BytesIO()
-        renderPM.drawToFile(drawing, bio, fmt="PNG", dpi=300)
-        bio.seek(0)
-        img = mpimg.imread(bio, format="png")
-        dpi = ax.figure.dpi
-        fig_w_inch = ax.figure.get_figwidth()
-        data_w = ax.get_xlim()[1] - ax.get_xlim()[0]
-        px_per_mm = (fig_w_inch * dpi) / data_w
-        target_px = w * px_per_mm
-        img_px = img.shape[1]
-        zoom = target_px / img_px if img_px > 0 else 1.0
-        im = OffsetImage(img, zoom=zoom, alpha=alpha)
-        ab = AnnotationBbox(im, (cx, cy), frameon=False, zorder=6)
-        ax.add_artist(ab)
-    except ImportError:
+        warnings.warn(
+            f"SVG icon {fpath} needs svglib and ReportLab to rasterise; "
+            "drawing an [SVG] placeholder",
+            UserWarning,
+            stacklevel=3,
+        )
         ax.text(
             cx,
             cy,
@@ -257,6 +307,11 @@ def _render_svg_icon(ax, fpath, cx, cy, w, alpha):
             color="#999999",
             zorder=7,
         )
+        return
+    bio = BytesIO()
+    renderPM.drawToFile(svg2rlg(str(fpath)), bio, fmt="PNG", dpi=300)
+    bio.seek(0)
+    _place_raster(ax, mpimg.imread(bio, format="png"), cx, cy, w, alpha)
 
 
 # EOF

@@ -71,16 +71,19 @@ def test_failed_opaque_save_restores_explicit_patch_alpha(tmp_path):
     fig, ax = fr.subplots(figsize=(3, 2), constrained_layout=False)
     fig.fig.patch.set_alpha(0.25)
     ax.ax.patch.set_alpha(0.4)
+    # Saving creates missing parent folders, so make the write fail by
+    # occupying the target path with a directory.
+    target = tmp_path / "image.png"
+    target.mkdir()
     error = None
     # Act
     try:
-        fr.save(fig, tmp_path / "absent" / "image.png", facecolor="white",
-                dpi=100, verbose=False)
-    except FileNotFoundError as exc:
+        fr.save(fig, target, facecolor="white", dpi=100, verbose=False)
+    except IsADirectoryError as exc:
         error = type(exc)
     actual = (fig.fig.patch.get_alpha(), ax.ax.patch.get_alpha())
     # Assert
-    assert (error, actual) == (FileNotFoundError, (0.25, 0.4))
+    assert (error, actual) == (IsADirectoryError, (0.25, 0.4))
 
 
 def test_invalid_color_keeps_matplotlib_error(tmp_path):

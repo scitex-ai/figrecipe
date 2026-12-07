@@ -57,13 +57,17 @@ def test_failed_file_write_does_not_log_export_success(tmp_path, caplog):
     fr.load_style("SCITEX")
     diagram = fr.Diagram(width_mm=120, height_mm=60)
     diagram.add_box("single", "Single", x_mm=60, y_mm=30, width_mm=30, height_mm=18)
+    # Saving creates missing parent folders, so make the write fail by
+    # occupying the target path with a directory.
+    target = tmp_path / "image.png"
+    target.mkdir()
     error = None
     # Act
     with caplog.at_level(logging.INFO, logger=LOGGER):
         try:
-            diagram.save(tmp_path / "absent" / "image.png", save_debug=False)
-        except FileNotFoundError as exc:
+            diagram.save(target, save_debug=False)
+        except IsADirectoryError as exc:
             error = type(exc)
     successes = [r for r in caplog.records if r.name == LOGGER and r.levelno == SUCCESS]
     # Assert
-    assert (error, successes) == (FileNotFoundError, [])
+    assert (error, successes) == (IsADirectoryError, [])

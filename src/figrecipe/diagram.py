@@ -39,16 +39,15 @@ from __future__ import annotations
 # Box-and-arrow Diagram builder + graph-compilation schema/presets/split.
 from ._diagram import (
     DECISION_PRESET,
+    GRAPH_STATES,
     PIPELINE_PRESET,
     SCIENTIFIC_PRESET,
     WORKFLOW_PRESET,
     ColumnLayout,
     Diagram,
     DiagramPreset,
-    DiagramSVG,
-    GRAPH_STATES,
-    render_graph,
     DiagramSpec,
+    DiagramSVG,
     DiagramType,
     EdgeSpec,
     GraphDiagram,
@@ -63,7 +62,12 @@ from ._diagram import (
     get_available_backends,
     get_preset,
     list_presets,
+    render_graph,
 )
+from ._diagram._diagram._fontawesome import fontawesome_attribution, use_fontawesome
+from ._diagram._diagram._icon_credits import icon_credits
+from ._diagram._diagram._icon_packs import list_icons, register_icon_pack
+from ._diagram._diagram._icon_previews import render_icon_previews
 
 # Backend compilers (public entry points for Mermaid / Graphviz workflows).
 from ._diagram._graphviz._compile import compile_to_graphviz
@@ -75,6 +79,12 @@ __all__ = [
     "DiagramSVG",
     "GRAPH_STATES",
     "render_graph",
+    "register_icon_pack",
+    "use_fontawesome",
+    "fontawesome_attribution",
+    "icon_credits",
+    "list_icons",
+    "render_icon_previews",
     # Graph compilation
     "GraphDiagram",
     # Schema
