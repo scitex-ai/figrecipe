@@ -280,7 +280,9 @@ def _crop_to_axes_size(
         save_kwargs["compress_level"] = 0
         save_kwargs["optimize"] = False
 
-    cropped_img.save(image_path, **save_kwargs)
+    from .._utils._write_image import write_image
+
+    write_image(cropped_img, image_path, **save_kwargs)
 
     return {
         "left": crop_left,

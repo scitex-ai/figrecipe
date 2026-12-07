@@ -22,7 +22,6 @@ try:
 
     logger = getLogger(__name__)
 except ImportError:
-
     logger = slogging.getLogger(__name__)
 
 if TYPE_CHECKING:

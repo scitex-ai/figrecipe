@@ -55,8 +55,9 @@ markers:
   scatter_mm: 0.8
 legend:
   frameon: false      # frameless; pass ax.legend(frameon=True) for a box
-# + mathtext upright (regular fontset), 300 DPI save,
-#   SCITEX colour palette ("blue" → SciTeX blue).
+diagram:              # add_box(icon=...) slot; outlines = ticks/axes 0.2 mm, arrows = lines 0.25 mm
+  icon_size_mm: 8.0   # >= text block of a 7 pt box; gap icon_gap_mm 2.0, colour icon_color #333333
+# + mathtext upright, 300 DPI save, SCITEX colour palette ("blue" → SciTeX blue).
 ```
 
 Legend handles use the line width of the artist they stand for (an `ax.plot`

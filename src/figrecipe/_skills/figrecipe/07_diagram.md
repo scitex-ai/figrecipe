@@ -173,3 +173,6 @@ from figrecipe._diagram import (
   7 pt, detail and arrow labels 6 pt) and is never smaller than 6 pt. One
   diagram mm is one printed mm, so these are final sizes unless you rescale
   the saved file.
+- Strokes come from the style too: box and container outlines use the axes
+  frame thickness (SCITEX 0.2 mm), arrows the data line width (SCITEX
+  0.25 mm). `add_arrow(..., linewidth_mm=...)` still overrides one arrow.

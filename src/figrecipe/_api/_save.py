@@ -2,6 +2,8 @@
 # -*- coding: utf-8 -*-
 """Save function helpers for the public API."""
 
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -41,6 +43,7 @@ from ._save_helpers import (
 from ._save_prepare import prepare_figure_for_save, save_bundle_if_requested
 from ._save_recipe_stage import (  # noqa: F401  (re-export for tests)
     _roll_back_image_side_on_recipe_failure,
+    scratch_recipe,
     validate_and_report,
 )
 
@@ -226,6 +229,12 @@ def save_figure(
     # and the flag would wrongly report "pre-existed", leaving a half-saved pair.
     _image_pre_existed = image_path.exists() or image_path.is_symlink()
 
+    # Render and crop in a scratch file outside the project, then copy the
+    # result in once: reading the output back (crop, validation) inside a
+    # Clew session would record it as an input of the run that wrote it.
+    _work = tempfile.TemporaryDirectory(prefix="figrecipe-save-")
+    work_path = Path(_work.name) / image_path.name
+
     # Handle facecolor override - make patches opaque if needed
     restore_patches = None
     if _is_opaque_facecolor(facecolor):
@@ -278,14 +287,14 @@ def save_figure(
                 use_tight = False
                 fig.record.layout_collapsed = True
                 fig.fig.savefig(
-                    image_path, dpi=dpi, transparent=transparent, facecolor=facecolor
+                    work_path, dpi=dpi, transparent=transparent, facecolor=facecolor
                 )
             elif use_content_crop:
                 # Save FULL-CANVAS; cropped to the recorded content_bbox below so the
                 # saved SIZE is a deterministic function of content (no tight re-
                 # measure). Replaces bbox_inches="tight" for constrained_layout.
                 fig.fig.savefig(
-                    image_path, dpi=dpi, transparent=transparent, facecolor=facecolor
+                    work_path, dpi=dpi, transparent=transparent, facecolor=facecolor
                 )
             else:
                 # LEGACY constrained path (content_bbox unavailable): crop at save
@@ -299,7 +308,7 @@ def save_figure(
                 pad_inches = avg_margin_mm / 25.4  # mm to inches
                 try:
                     fig.fig.savefig(
-                        image_path,
+                        work_path,
                         dpi=dpi,
                         transparent=transparent,
                         bbox_inches="tight",
@@ -316,7 +325,7 @@ def save_figure(
                         "constrained_layout save failed, falling back to standard save"
                     )
                     fig.fig.savefig(
-                        image_path,
+                        work_path,
                         dpi=dpi,
                         transparent=transparent,
                         facecolor=facecolor,
@@ -326,7 +335,7 @@ def save_figure(
         else:
             # Standard save without bbox_inches to preserve mm layout
             fig.fig.savefig(
-                image_path, dpi=dpi, transparent=transparent, facecolor=facecolor
+                work_path, dpi=dpi, transparent=transparent, facecolor=facecolor
             )
     finally:
         # Restore original patch alphas
@@ -342,7 +351,7 @@ def save_figure(
     #   * skipped when bbox_inches="tight" already cropped at save time (use_tight).
     crop_offset = dispatch_crop(
         fig,
-        image_path,
+        work_path,
         is_croppable=is_croppable,
         is_svg=is_svg,
         use_tight=use_tight,
@@ -357,6 +366,8 @@ def save_figure(
         mm_layout=mm_layout,
         dpi=dpi,
     )
+
+    shutil.copyfile(work_path, image_path)  # the one write of the output
 
     # Capture axes bounding boxes (adjusted for crop if cropping occurred)
     _capture_axes_bboxes(fig, crop_offset)
@@ -453,7 +464,7 @@ def save_figure(
         _pre_existing[_single_csv] = _single_csv.exists() or _single_csv.is_symlink()
 
     try:
-        saved_yaml = fig.save_recipe(
+        fig.save_recipe(
             yaml_path,
             include_data=include_data,
             data_format=data_format,
@@ -474,7 +485,9 @@ def save_figure(
     if validate:
         return validate_and_report(
             fig,
-            saved_yaml,
+            scratch_recipe(
+                fig, Path(_work.name), yaml_path, include_data, data_format, csv_format
+            ),
             image_path,
             yaml_path,
             validate_mse_threshold=validate_mse_threshold,

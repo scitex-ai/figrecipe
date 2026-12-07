@@ -65,7 +65,7 @@ class ArrowSpec:
     style: str = "solid"
     color: Color = None
     curve: float = 0.0
-    linewidth_mm: float = 0.5
+    linewidth_mm: Optional[float] = None  # None: the active style's data line width
     label_offset_mm: Optional[Tuple[float, float]] = None
     margin_mm: Optional[float] = None
 
@@ -79,6 +79,15 @@ class IconSpec:
     color: Color = None
     opacity: float = 1.0
     sha256: Optional[str] = None
+    # Set for an icon that sits in a box's icon slot (add_box(icon=...)):
+    # the owning box id, the slot ("left" or "top") and the icon edge in mm.
+    box: Optional[str] = None
+    slot: Optional[str] = None
+    size_mm: Optional[float] = None
+    gap_mm: Optional[float] = None
+    # Project-local copy the icon was drawn from (relative to the figure's
+    # folder), so a provenance bundle can carry it; see Diagram.localize_icons.
+    local_file: Optional[str] = None
 
 
 @dataclass

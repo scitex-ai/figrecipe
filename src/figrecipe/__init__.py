@@ -150,6 +150,19 @@ _LAZY_ATTRS: dict[str, tuple[str, str]] = {
     "configure_mpl": ("._configure_mpl", "configure_mpl"),
     # ._diagram
     "Diagram": ("._diagram", "Diagram"),
+    # diagram icons (also in figrecipe.diagram)
+    "use_fontawesome": ("._diagram._diagram._fontawesome", "use_fontawesome"),
+    "fontawesome_attribution": (
+        "._diagram._diagram._fontawesome",
+        "fontawesome_attribution",
+    ),
+    "register_icon_pack": ("._diagram._diagram._icon_packs", "register_icon_pack"),
+    "list_icons": ("._diagram._diagram._icon_packs", "list_icons"),
+    "icon_credits": ("._diagram._diagram._icon_credits", "icon_credits"),
+    "render_icon_previews": (
+        "._diagram._diagram._icon_previews",
+        "render_icon_previews",
+    ),
     "StatResult": ("._annotations", "StatResult"),
     "hints_for": ("._annotations", "hints_for"),
     "known_figure_types": ("._annotations", "known_figure_types"),
@@ -311,6 +324,12 @@ __all__ = [
     "list_presets",
     # Diagram
     "Diagram",
+    "use_fontawesome",
+    "fontawesome_attribution",
+    "register_icon_pack",
+    "list_icons",
+    "icon_credits",
+    "render_icon_previews",
     # Statistics display port (six-stat annotation doctrine)
     "StatResult",
     # Per-figure-type annotation hints (advisory; never enforced)
@@ -394,3 +413,16 @@ def _patch_pyplot_close() -> None:
     close.__wrapped__ = _orig_close  # type: ignore[attr-defined]
     close.__doc__ = _orig_close.__doc__
     _plt.close = close
+
+
+def _check_installed_skill() -> None:
+    """Warn once if the installed figrecipe skill is stale (see _skills_sync)."""
+    try:
+        from ._skills_sync import warn_if_installed_skill_is_stale
+
+        warn_if_installed_skill_is_stale()
+    except Exception:  # an import must not fail over skill docs
+        pass
+
+
+_check_installed_skill()

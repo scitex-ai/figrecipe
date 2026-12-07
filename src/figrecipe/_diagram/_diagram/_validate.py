@@ -29,11 +29,14 @@ try:
 
     logger = getLogger(__name__)
 except ImportError:
-
     logger = slogging.getLogger(__name__)
 
 from ._geom import bbox_gap, box_rect, rects_overlap, seg_rect_clip_len
-from ._validate_text_fit import validate_text_within_own_box
+from ._validate_icons import validate_icons
+from ._validate_text_fit import (  # noqa: F401  (R3 re-exported)
+    validate_text_fits_boxes,
+    validate_text_within_own_box,
+)
 
 # Centralised thresholds
 MIN_MARGIN_MM = 2.0  # R5, R6
@@ -229,34 +232,6 @@ def validate_container_title_clearance(
                     f"'{child_id}': gap={gap:.1f}mm (min={min_gap_mm}mm). "
                     f"Increase container height or lower child."
                 )
-
-
-def validate_text_fits_boxes(diagram: "Diagram") -> None:
-    """Warn if a box has more text lines than fit within its padded area.
-
-    Estimates text height from font sizes (1pt ≈ 0.35mm) and checks
-    against the box inner height (height - 2*padding).
-    """
-    _PT_TO_MM = 0.35  # approximate pt → mm conversion
-
-    for bid, box in diagram._boxes.items():
-        if bid not in diagram._positions:
-            continue
-        pos = diagram._positions[bid]
-        inner_h = pos.height_mm - 2 * box.padding_mm
-
-        # Estimate total text height
-        text_h = 11 * _PT_TO_MM  # title always present
-        if box.subtitle:
-            text_h += 9 * _PT_TO_MM
-        text_h += len(box.content) * 8 * _PT_TO_MM
-
-        if text_h > inner_h:
-            logger.warning(
-                f"Box '{bid}' text (~{text_h:.1f}mm) exceeds "
-                f"inner height ({inner_h:.1f}mm). "
-                f"Increase box height or reduce content."
-            )
 
 
 def validate_text_arrow_no_overlap(fig, ax, diagram=None, min_visible=MIN_VISIBLE):
@@ -476,6 +451,7 @@ def validate_all(diagram, fig=None, ax=None):
         ("R2", validate_no_overlap),
         ("R8", validate_arrow_label_side),
         ("R9", validate_canvas_bounds),
+        ("R11", validate_icons),
     ]
     for tag, fn in pre_checks:
         try:
