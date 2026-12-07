@@ -97,13 +97,15 @@ A plain file path also works: `d.add_icon("x", "icons/x.svg", ...)`.
 ## What is drawn as vectors
 
 Supported SVG subset: `path`, `rect`, `circle`, `ellipse`, `line`,
-`polyline`, `polygon` inside `g`, transforms, solid fill/stroke colours,
+`polyline`, `polygon` inside `g`, transforms, solid fill/stroke colours
+(stroke width, caps, joins), one level of `clip-path` to a shape-only
+`<clipPath>`,
 opacity, `currentColor` and inline `style`.
 
 - Pack icons without an explicit fill use the icon `color`
   (default `#333333`). Plain SVG files keep their own colours; unspecified
   fills are black, or `color` if you pass one.
-- Gradients, `<use>`, clipping, masks, filters, CSS `<style>`, `<text>`,
+- Gradients, `<use>`, nested clipping, masks, filters, CSS `<style>`, `<text>`,
   embedded images, dashed strokes and even-odd fills cannot be reproduced.
   Such an icon is rasterised at 300 dpi (needs `svglib` + `reportlab`) with a
   `UserWarning` naming the feature. It is never silently replaced.
