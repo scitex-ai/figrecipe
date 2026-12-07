@@ -47,7 +47,7 @@ def _cache_root(cache_dir: Optional[Union[str, Path]]) -> Path:
         return Path(cache_dir)
     from scitex_config._ecosystem import local_state
 
-    return local_state.user_path("figrecipe", "runtime", "cache", "icon-packs")
+    return local_state.user_path("figrecipe", "icon-packs")
 
 
 def _sha256(path: Path) -> str:
@@ -95,6 +95,7 @@ def use_fontawesome(
     archive: Optional[Union[str, Path]] = None,
     download: bool = True,
     cache_dir: Optional[Union[str, Path]] = None,
+    previews: bool = True,
 ) -> str:
     """Make Font Awesome Free available as the ``fontawesome@<version>`` pack.
 
@@ -111,7 +112,11 @@ def use_fontawesome(
     download : bool
         If False, never touch the network: use the cache or ``archive`` only.
     cache_dir : path, optional
-        Cache root; defaults to ``~/.scitex/figrecipe/runtime/cache/icon-packs``.
+        Cache root; defaults to ``~/.scitex/figrecipe/icon-packs`` (``fontawesome@<version>/``).
+        The release is stored unzipped there as ``<style>/<icon>.svg``.
+    previews : bool
+        Also write ``<style>/<icon>.png`` previews beside the SVGs when the
+        pack is installed, for browsing (figures always use the SVG vectors).
 
     Returns
     -------
@@ -136,7 +141,7 @@ def use_fontawesome(
         )
     )
     sha256 = sha256.lower()
-    target = _cache_root(cache_dir) / f"fontawesome-free-{version}"
+    target = _cache_root(cache_dir) / f"fontawesome@{version}"
     marker = target / _MARKER
     cached = False
     if marker.is_file():
@@ -170,6 +175,10 @@ def use_fontawesome(
                     raise ValueError(
                         f"No svgs/ icons found in the Font Awesome {version} archive"
                     )
+                if previews:
+                    from ._icon_previews import render_icon_previews
+
+                    render_icon_previews(staging)
                 (staging / _MARKER).write_text(
                     json.dumps(
                         {"version": version, "archive_sha256": sha256, "url": url}

@@ -30,7 +30,9 @@ caption_credit = icon_credits("figures/server.yaml")  # for the caption
   yourself with `sha256=`. A download whose checksum differs is refused and
   nothing is cached. Only HTTPS downloads are attempted.
 - **Offline after the first call.** The `svgs/` tree is cached under
-  `~/.scitex/figrecipe/runtime/cache/icon-packs/` (`cache_dir=` to override).
+  `~/.scitex/figrecipe/icon-packs/fontawesome@<version>/`, unzipped, with a
+  PNG preview beside every SVG for browsing (`previews=False` to skip;
+  `cache_dir=` to override).
   Later calls do not touch the network. Pass `download=False` in build
   scripts to fail loudly instead of downloading.
 - **Air-gapped machines:** `use_fontawesome(archive="fontawesome-free-6.7.2-desktop.zip")`
@@ -66,6 +68,25 @@ register_icon_pack("lab-icons@2.1", "/data/lab-icons/svgs",
                    license="CC-BY-4.0", attribution="Icons: Lab Icons 2.1 (CC BY 4.0).")
 d.add_icon("probe", "lab-icons@2.1:probe", 20, 10)
 ```
+
+A local folder (e.g. your organisation's unzipped icon set) is a pack as is;
+keep it outside the repository and register it by path:
+
+```python
+from figrecipe.diagram import list_icons, register_icon_pack, render_icon_previews
+
+register_icon_pack("lab-brand@2026.12", "/path/to/unzipped/icon-set")
+list_icons("lab-brand@2026.12")   # ['clew', 'icons/clew', 'rocket-solid-full-3', ...]
+render_icon_previews("/path/to/unzipped/icon-set", "/tmp/previews")  # PNGs to browse
+```
+
+- Names: the relative path without `.svg` (`icons/clew`), the bare stem when
+  unique (`clew`); file names are normalised (`rocket (3).svg` → `rocket-3`).
+- An `icon_mapping.csv` in the folder adds aliases (`name`/`module`/`icon_id`
+  column → file in `included_svg`/`svg`/`file`/`path`) and a per-icon credit
+  (`included_source`/`source`/`attribution`), recorded as `source` in
+  `icon_assets` and used by `icon_credits()` when the pack has no
+  `attribution=`.
 
 A callable can replace the directory: it receives the name and returns a local
 SVG/PNG/JPEG path. Recipes store the reference and the asset SHA-256; replay

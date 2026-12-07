@@ -3,7 +3,7 @@
 """Font Awesome Free icons in a diagram, drawn as vectors.
 
 Fetches the pinned Font Awesome Free release once (SHA-256 verified, cached
-under ~/.scitex/figrecipe/runtime/cache/icon-packs), then builds a small
+under ~/.scitex/figrecipe/icon-packs/fontawesome@6.7.2), then builds a small
 architecture diagram with icons and saves it as PDF. The icon credit required
 by CC BY 4.0 is written next to the figure for the caption.
 

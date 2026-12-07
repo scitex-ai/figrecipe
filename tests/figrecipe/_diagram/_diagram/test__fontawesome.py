@@ -90,7 +90,7 @@ def test_checksum_mismatch_caches_nothing(tmp_path):
     except ValueError:
         pass  # the refusal itself is asserted in test_checksum_mismatch_is_refused
     # Assert
-    assert not (tmp_path / "c" / "fontawesome-free-9.9.1").exists()
+    assert not (tmp_path / "c" / "fontawesome@9.9.1").exists()
 
 
 def test_cached_pack_is_served_offline(cached_pack, version):
@@ -107,7 +107,7 @@ def test_cached_pack_is_served_offline(cached_pack, version):
 def test_only_svgs_are_extracted_from_the_archive(cached_pack, version):
     # Arrange
     cache, _ = cached_pack
-    root = cache / f"fontawesome-free-{version}"
+    root = cache / f"fontawesome@{version}"
     # Act
     svgs = sorted(p.relative_to(root).as_posix() for p in root.rglob("*.svg"))
     # Assert
@@ -177,7 +177,7 @@ def test_default_version_is_pinned_to_an_https_url_and_sha256():
 def test_icon_asset_records_name_and_svg_sha256(fa_diagram, cached_pack, version):
     # Arrange
     cache, _ = cached_pack
-    svg = cache / f"fontawesome-free-{version}" / "solid" / "server.svg"
+    svg = cache / f"fontawesome@{version}" / "solid" / "server.svg"
     fa_diagram.render()
     # Act
     (record,) = fa_diagram.to_dict()["icon_assets"]

@@ -83,6 +83,9 @@ def icon_assets(icons: Iterable[dict]) -> list[dict]:
         record.update(
             {k: info[k] for k in ("license", "attribution", "url") if k in info}
         )
+        source = _icon_source(pack, record["icon"])
+        if source:
+            record["source"] = source  # per-icon credit from icon_mapping.csv
         records.append(record)
     return records
 
@@ -107,6 +110,8 @@ def credits_text(records: Iterable[dict]) -> str:
     lines = []
     for info in records:
         line = info.get("attribution")
+        if line is None and info.get("source"):
+            line = f"Icons: {info['source']}."
         if line is None:
             line = f"Icons: {info['pack']}"
             if info.get("license"):
@@ -114,6 +119,90 @@ def credits_text(records: Iterable[dict]) -> str:
             line += "."
         lines.append(line)
     return " ".join(dict.fromkeys(lines))
+
+
+def normalize_icon_name(stem: str) -> str:
+    """``"rocket-solid-full (3)"`` -> ``"rocket-solid-full-3"`` (valid icon name)."""
+    return re.sub(r"[^a-zA-Z0-9_]+", "-", stem).strip("-")
+
+
+MAPPING_FILE = "icon_mapping.csv"
+_FILE_COLUMNS = ("included_svg", "svg", "file", "path")
+_NAME_COLUMNS = ("name", "module", "icon_id")
+_SOURCE_COLUMNS = ("included_source", "source", "attribution")
+
+
+def _first(row: dict, columns) -> str:
+    return next((row[c].strip() for c in columns if (row.get(c) or "").strip()), "")
+
+
+def _pack_mapping(root: Path) -> list[tuple[str, Path, str]]:
+    """Rows of an optional ``icon_mapping.csv``: (alias, svg path, source).
+
+    Recognised columns: the file (``included_svg``/``svg``/``file``/``path``,
+    relative to the pack folder), an alias (``name``/``module``/``icon_id``)
+    and a per-icon credit (``included_source``/``source``/``attribution``).
+    """
+    import csv
+
+    mapping = root / MAPPING_FILE
+    if not mapping.is_file():
+        return []
+    rows = []
+    with mapping.open(encoding="utf-8-sig", newline="") as fh:
+        for row in csv.DictReader(fh):
+            rel = _first(row, _FILE_COLUMNS)
+            if not rel:
+                continue
+            path = (root / rel).resolve()
+            if path.is_relative_to(root) and path.is_file():
+                alias = normalize_icon_name(_first(row, _NAME_COLUMNS))
+                rows.append((alias, path, _first(row, _SOURCE_COLUMNS)))
+    return rows
+
+
+def _pack_index(root: Path) -> dict[str, Path]:
+    """Icon name -> SVG path for a directory pack.
+
+    Names are the normalised relative paths (``solid/server``,
+    ``icons/clew``), the bare file stem when it is unique (``clew``), and
+    the aliases from an ``icon_mapping.csv`` when the folder has one.
+    """
+    index: dict[str, Path] = {}
+    stems: dict[str, list[Path]] = {}
+    for svg in sorted(root.rglob("*.svg")):
+        rel = svg.relative_to(root).with_suffix("")
+        parts = [normalize_icon_name(p) for p in rel.parts]
+        index.setdefault("/".join(parts), svg.resolve())
+        stems.setdefault(parts[-1], []).append(svg.resolve())
+    for stem, paths in stems.items():
+        if len(paths) == 1:
+            index.setdefault(stem, paths[0])
+    for alias, path, _source in _pack_mapping(root):
+        if alias:
+            index.setdefault(alias, path)
+    return index
+
+
+def _icon_source(pack: str, icon: str) -> str:
+    """Per-icon credit from the pack's ``icon_mapping.csv``, else ""."""
+    provider = _PACKS.get(pack)
+    if provider is None or callable(provider):
+        return ""
+    path = _pack_index(provider).get(icon)
+    return next((src for _a, p, src in _pack_mapping(provider) if p == path), "")
+
+
+def list_icons(pack: str) -> list[str]:
+    """Names usable as ``"<pack>:<name>"`` for a registered directory pack."""
+    provider = _PACKS.get(pack)
+    if provider is None:
+        raise ValueError(f"Icon pack {pack!r} is not registered")
+    if callable(provider):
+        raise ValueError(
+            f"Icon pack {pack!r} uses a resolver; its names cannot be listed"
+        )
+    return sorted(_pack_index(provider))
 
 
 def resolve_named_icon(source: str) -> Path | None:
@@ -131,6 +220,10 @@ def resolve_named_icon(source: str) -> Path | None:
         asset = Path(provider(name)).resolve()
     else:
         asset = (provider / f"{name}.svg").resolve()
+        if not asset.is_file():
+            # Downloaded files are often named "rocket-solid-full (3).svg";
+            # they are addressed by their normalised name "rocket-solid-full-3".
+            asset = _pack_index(provider).get(name, asset)
         if not asset.is_relative_to(provider):
             raise ValueError(f"Icon {source!r} resolves outside its pack directory")
     if not asset.is_file():
