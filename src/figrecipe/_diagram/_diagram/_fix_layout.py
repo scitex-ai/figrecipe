@@ -22,7 +22,6 @@ try:
 
     logger = getLogger(__name__)
 except ImportError:
-
     logger = slogging.getLogger(__name__)
 
 if TYPE_CHECKING:
@@ -126,7 +125,7 @@ def fix_container_enclosure(diagram: "Diagram") -> int:
             per_container[cid][edge] = max(per_container[cid][edge], v["excess"][edge])
     for cid, excess in per_container.items():
         pos = diagram._positions[cid]
-        pad = _CONTAINER_PAD_MM
+        pad = diagram._containers[cid].get("padding_mm", _CONTAINER_PAD_MM)
         grow_w = excess["left"] + excess["right"] + 2 * pad
         grow_h = excess["bottom"] + excess["top"] + 2 * pad
         pos.width_mm += grow_w

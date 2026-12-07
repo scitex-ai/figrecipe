@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **New: Font Awesome Free icons in diagrams, as vectors.**
+  `use_fontawesome()` downloads a pinned release once (SHA-256 verified;
+  unpinned versions and mismatched archives are refused), caches its SVGs
+  unzipped under `~/.scitex/figrecipe/icon-packs/fontawesome@<version>/`
+  with PNG previews beside the SVGs for browsing, and registers the
+  `fontawesome@6.7.2` pack, so later builds need no network.
+  `Diagram.add_icon(..., "fontawesome@6.7.2:solid/server")` draws the icon
+  as vector paths. `register_icon_pack(name@version, dir_or_callable,
+  license=, attribution=)` adds other packs. Recipes record each icon's
+  SHA-256, pack, version and licence (`icon_assets`), the SVG is a Clew input of the session, and `icon_credits(recipe)` and
+  `fontawesome_attribution()` return the CC BY 4.0 credit for captions.
+- **New: local icon folders as packs, and PNG previews.** A folder such as
+  an organisation's unzipped icon set registers with
+  `register_icon_pack("name@version", folder)`; downloaded file names are
+  addressable in normalised form (`rocket (3).svg` → `rocket-3`), unique
+  stems work without their subfolder, and an `icon_mapping.csv` adds aliases
+  and per-icon credits. `list_icons(pack)` lists the names, and
+  `render_icon_previews(folder, out_dir=None)` writes PNG previews for
+  browsing; figures still draw the SVG vectors.
+- **Change: plain SVG icons are vectors too.** SVG icon files used to be
+  rasterised at 300 dpi. Paths, basic shapes, groups, transforms, fills,
+  strokes (width, caps, joins), opacity and a single level of `clip-path`
+  are now drawn as vector paths. An SVG with gradients, nested clipping,
+  masks, filters, CSS, text or dashes is still rasterised, with a
+  warning naming the feature. A missing icon file now warns instead of
+  drawing nothing.
+- **Fix: saving into a new subdirectory failed.** `fr.save`,
+  `fig.savefig` and `Diagram.save` now create missing parent directories,
+  like `stx.io.save`.
+- **Fix: container padding was not honoured.** Children placed explicitly
+  or by `auto_layout` could sit almost on a container's edge whatever
+  `container_padding_mm` said, and a container without geometry in
+  `auto_layout` was not drawn. Containers now keep their padding on every
+  side (plus the title reserve on top), growing if needed and never
+  shrinking.
+- **Fix: diagrams printed smaller than declared.** `Diagram.render` drew
+  into an axes with matplotlib's default margins, so boxes, arrows and
+  padding came out at about 0.77 of their `*_mm` sizes while text kept its
+  true point size, and labels crowded their boxes. The axes now fill the
+  figure (as `to_svg` already did): one diagram mm prints as one mm. Box and
+  container outlines also no longer grow 1 mm past their declared edges for
+  the rounded-corner pad; a 30 mm box prints 30 mm wide.
+- **Fix: diagram text could fall below 6 pt.** Text in built-in icons was
+  sized from the icon's height in mm read as points (4.8 pt for an 8 mm
+  icon), and a style with smaller fonts shrank diagram text with it.
+  Diagram text now has a 6 pt floor at final size.
 - **Fix: composed panel labels sat on tick labels and at uneven heights.**
   `fr.compose(..., panel_labels=True)` placed each label at a fixed offset
   from the axes box, so a label could cover a y tick label ("1.00"), and an

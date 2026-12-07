@@ -2,7 +2,6 @@
 # -*- coding: utf-8 -*-
 """Save function helpers for the public API."""
 
-import shutil
 from pathlib import Path
 from typing import Optional
 
@@ -39,76 +38,13 @@ from ._save_helpers import (
 from ._save_helpers import (
     save_hitmap as _save_hitmap,
 )
+from ._save_prepare import prepare_figure_for_save, save_bundle_if_requested
+from ._save_recipe_stage import (  # noqa: F401  (re-export for tests)
+    _roll_back_image_side_on_recipe_failure,
+    validate_and_report,
+)
 
 _log = get_logger("figrecipe")
-
-
-def _roll_back_image_side_on_recipe_failure(
-    image_path: Path,
-    yaml_path: Path,
-    data_dir: Path,
-    single_csv: Optional[Path],
-    pre_existing: dict,
-) -> bool:
-    """Undo the artifacts THIS save created, after its recipe write failed.
-
-    A figure save declares a pair (image + recipe); a recipe write that raises
-    (e.g. a non-YAML-able object in the record) leaves the already-written
-    image on disk with no recipe to replay it -- a half-saved figure that looks
-    saved (card figrecipe-save-leaves-a-png-with-no-recipe-when-the-recipe-
-    write-fails). ``save_recipe`` also writes data sidecars (<stem>_data/ for
-    separate format, <stem>.csv for single) before the YAML, which would be
-    orphaned too.
-
-    Destructive-safety (the card's explicit caution): only artifacts that THIS
-    call CREATED are removed. ``pre_existing`` maps each artifact path to
-    whether it existed before the save began; an artifact that pre-existed was
-    displaced by an overwrite and is KEPT (deleting it would empty the user's
-    path -- worse than the half-save). The YAML itself is NEVER deleted here:
-    the serializer writes it via an atomic temp-file + os.replace, so a failed
-    recipe write never leaves a partial YAML at the final path -- the old YAML
-    (if any) is intact, and deleting it would be pure data loss.
-
-    Returns True if the image was removed, False if it was kept.
-    """
-    removed, kept = [], []
-
-    def _cleanup(p: Path, name: str):
-        if not (p.exists() or p.is_symlink()):
-            return
-        if pre_existing.get(p, False):
-            kept.append(f"{name} (KEPT -- pre-existed; this save overwrote it)")
-            return
-        try:
-            if p.is_dir():
-                shutil.rmtree(p)
-            else:
-                p.unlink()
-            removed.append(name)
-        except OSError as e:
-            kept.append(f"{name} (remove failed: {e})")
-
-    img_removed = True
-    _cleanup(image_path, image_path.name)
-    img_removed = image_path.name in removed
-    _cleanup(data_dir, f"{data_dir.name}/ (dir)")
-    if single_csv is not None and single_csv != image_path:
-        _cleanup(single_csv, single_csv.name)
-
-    state = "removed" if img_removed else "KEPT"
-    _log.warning(
-        f"Recipe write failed after the image was written. "
-        f"image={image_path} [{state}]; recipe={yaml_path} [kept -- the "
-        f"serializer's atomic write left it intact or absent]. "
-        f"Removed this save's artifacts: {', '.join(removed) or '-'}. "
-        f"Kept pre-existing: {', '.join(kept) or '-'}. "
-        + (
-            "No (image-without-recipe) half-pair left on disk."
-            if img_removed
-            else "NOTE: the image path was KEPT because a figure already existed there; it now has no matching recipe for THIS save."
-        )
-    )
-    return img_removed
 
 
 def save_figure(
@@ -217,92 +153,19 @@ def save_figure(
     dpi = get_save_dpi(dpi)
     transparent = get_save_transparency()
 
-    # Finalize tick configuration and special plot types for all axes
-    from ..styles._kwargs_converter import to_subplots_kwargs
-    from ..styles._style_applier import finalize_special_plots, finalize_ticks
+    prepare_figure_for_save(
+        fig,
+        path,
+        validate_axis_range_alignment=validate_axis_range_alignment,
+        validate_axis_range_alignment_error_level=(
+            validate_axis_range_alignment_error_level
+        ),
+    )
 
-    style_dict = to_subplots_kwargs()
-
-    for ax in fig.fig.get_axes():
-        finalize_ticks(ax)
-        finalize_special_plots(ax, style_dict)
-
-    # Lift auto panel labels above their axes titles (titles set via set_xyt
-    # exist by now; panel_labels=True added the labels before them).
-    from .._wrappers._panel_labels import finalize_panel_labels
-
-    finalize_panel_labels(fig.fig)
-
-    # Runtime axis-range-alignment check (complements static STX-FIG001).
-    # Default warning-level — per operator preference (figrecipe #134), never
-    # kill the script after the PNG has been written.
-    if validate_axis_range_alignment:
-        from .._quality._axis_range_alignment import run_axis_range_alignment
-
-        run_axis_range_alignment(
-            fig.fig,
-            validate_error_level=validate_axis_range_alignment_error_level,
-        )
-
-    # Save-time layout-conflict (overlap) check. Enumerates every visual
-    # component, then consults one policy table to decide which overlaps are
-    # forbidden, emitting a single warning (never raises). Opt out via the
-    # style behavior flag ``behavior.check_overlap = false``.
-    if style_dict.get("behavior_check_overlap", True):
-        from .._quality._overlap import run_overlap_check
-
-        run_overlap_check(fig, style=style_dict)
-
-    # Refresh the record's figsize/dpi from the LIVE figure before anything
-    # serializes or renders. The record is seeded from fig.get_size_inches()
-    # at creation (_subplots), so for a figure that never resizes this is
-    # byte-identical to the creation-time values -- but
-    # fig.set_size_inches(...) (delegated to the matplotlib figure, not
-    # recorded as a call) would otherwise leave the recipe holding the
-    # ORIGINAL size while the saved PNG has the NEW one, and the replay is
-    # built at record.figsize (_reproducer) -> size mismatch, validation has
-    # nothing to compare. Same save-time-capture pattern as record.rcparams.
-    # The mm-composed aspect path (_composition/_tile.py::_source_aspect) reads
-    # record.figsize only as a FALLBACK after content_size_mm, and the saved
-    # figure's true aspect IS the live figsize, so the refresh is safe and more
-    # correct there. (card figrecipe-set-size-inches-after-subplots-size-
-    # mismatch-20260906)
-    _w, _h = (float(v) for v in fig.fig.get_size_inches())
-    if (_w, _h) != (float(fig.record.figsize[0]), float(fig.record.figsize[1])):
-        fig.record.figsize = (_w, _h)
-    _live_dpi = int(fig.fig.get_dpi())
-    if _live_dpi != int(fig.record.dpi):
-        fig.record.dpi = _live_dpi
-
-    # Check for .fig.zip (multi-panel Figz bundle) or .plt.zip (single-plot Pltz bundle)
-    suffixes = [s.lower() for s in path.suffixes]
-    if suffixes[-2:] == [".fig", ".zip"]:
-        from .._bundle._figz import Figz
-        from .._bundle._pltz import Pltz
-
-        # Create a Figz bundle with the current figure as a single panel
-        figz = Figz.create(path, name=path.stem.split(".")[0])
-        # Save figure as a temporary .plt.zip, then add as panel
-        import tempfile
-
-        tmp_pltz = Path(tempfile.mktemp(suffix=".plt.zip"))
-        try:
-            Pltz.create(tmp_pltz, fig)
-            figz.add_panel("A", tmp_pltz)
-        finally:
-            if tmp_pltz.exists():
-                tmp_pltz.unlink()
-        if verbose:
-            _log.success(f"Saved: {path} (Figz bundle)")
-        return path, None, None
-
-    if suffixes[-2:] == [".plt", ".zip"]:
-        from .._bundle._pltz import Pltz
-
-        Pltz.create(path, fig)
-        if verbose:
-            _log.success(f"Saved: {path} (Pltz bundle)")
-        return path, None, None
+    # .fig.zip (multi-panel Figz) or .plt.zip (single-plot Pltz) bundles
+    bundle_result = save_bundle_if_requested(fig, path, verbose)
+    if bundle_result is not None:
+        return bundle_result
 
     # Bare .zip (no .plt./.fig. infix) and directory-bundle dispatch are
     # intentionally NOT supported. figrecipe owns I/O via .plt.zip / .fig.zip;
@@ -608,46 +471,16 @@ def save_figure(
 
     warn_if_cjk_without_font(fig.fig if hasattr(fig, "fig") else fig)
 
-    # Validate if requested
     if validate:
-        from .._quality._validator import validate_on_save
-
-        result = validate_on_save(
+        return validate_and_report(
             fig,
             saved_yaml,
-            mse_threshold=validate_mse_threshold,
-            image_path=image_path,
+            image_path,
+            yaml_path,
+            validate_mse_threshold=validate_mse_threshold,
+            validate_error_level=validate_error_level,
+            verbose=verbose,
         )
-        if verbose:
-            # image + recipe collapse to fig.{png,yaml}. Through scitex-logging:
-            # green SUCC when reproducible, red ERROR *with the reason* otherwise
-            # (not a bare "FAILED"). "Reproducibility Validation" = we validated
-            # that the recipe reproduces the figure.
-            target = format_saved_target(image_path, yaml_path)
-            if result.valid:
-                _log.success(f"Saved: {target} (Reproducibility Validation: PASSED)")
-            else:
-                # Point at the persisted reproduced figure so the divergence is
-                # inspectable (saved beside the figure as <stem>-not-reproduced.<ext>).
-                hint = ""
-                if getattr(result, "not_reproduced_path", None):
-                    from pathlib import Path as _P
-
-                    hint = f"; see {_P(result.not_reproduced_path).name}"
-                _log.error(
-                    f"Saved: {target} "
-                    f"(Reproducibility Validation: FAILED - {result.message}{hint})"
-                )
-        if not result.valid:
-            msg = f"Reproducibility validation failed (MSE={result.mse:.1f}): {result.message}"
-            if validate_error_level == "error":
-                raise ValueError(msg)
-            elif validate_error_level == "warning":
-                import warnings
-
-                warnings.warn(msg, UserWarning)
-            # "debug" level: silent, just return the result
-        return image_path, yaml_path, result
 
     if verbose:
         _log.success(f"Saved: {format_saved_target(image_path, yaml_path)}")

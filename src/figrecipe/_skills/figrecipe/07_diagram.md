@@ -161,3 +161,15 @@ from figrecipe._diagram import (
     PaperConstraints,
 )
 ```
+
+## Icons, container padding and text size
+
+- Icons (built-in, local SVG/PNG, or versioned packs such as Font Awesome
+  Free) are drawn as vector paths: see [33_diagram-icons](33_diagram-icons.md).
+- A container always keeps `container_padding_mm` between its edges and its
+  children on every side (plus an 8 mm title reserve on top). An explicit
+  container geometry that is too tight is grown, never shrunk.
+- Diagram text uses the active style's sizes (SCITEX: title 8 pt, box labels
+  7 pt, detail and arrow labels 6 pt) and is never smaller than 6 pt. One
+  diagram mm is one printed mm, so these are final sizes unless you rescale
+  the saved file.

@@ -19,7 +19,6 @@ import matplotlib
 
 matplotlib.use("Agg")
 
-import pytest
 
 import figrecipe as fr
 from figrecipe.diagram import Diagram
@@ -109,3 +108,49 @@ def test_no_active_style_warns_about_font_config_fallback():
         fr.load_style("SCITEX")
     # Assert
     assert any("FONT_CONFIG fallback" in str(w.message) for w in caught)
+
+
+def test_style_below_6pt_is_floored_to_6pt_for_diagram_text():
+    # Arrange
+    fr.load_style("SCITEX")
+    fr.STYLE.fonts.legend_pt = 4
+    try:
+        # Act
+        from figrecipe._diagram._shared._styles_native import resolve_font_config
+
+        size = resolve_font_config()["edge_label_size"]
+    finally:
+        fr.load_style("SCITEX")
+    # Assert
+    assert size == 6.0
+
+
+def test_every_scitex_diagram_text_is_at_least_6pt_at_final_size():
+    # Arrange
+    import matplotlib.pyplot as plt
+
+    fr.load_style("SCITEX")
+    d = Diagram(title="T", width_mm=120, height_mm=60)
+    d.add_box(
+        "a",
+        "Editor",
+        subtitle="local",
+        content=["edits"],
+        x_mm=35,
+        y_mm=28,
+        width_mm=34,
+        height_mm=24,
+    )
+    d.add_box("b", "CLI", x_mm=90, y_mm=28, width_mm=30, height_mm=14)
+    d.add_arrow("a", "b", label="ssh")
+    d.add_icon("w", "warning", 60, 50, width_mm=4, height_mm=4)
+    # Act
+    fig, ax = d.render()
+    sizes = [
+        t.get_fontsize()
+        for t in fig.findobj(matplotlib.text.Text)
+        if t.get_text().strip()
+    ]
+    plt.close(fig)
+    # Assert
+    assert min(sizes) >= 6.0

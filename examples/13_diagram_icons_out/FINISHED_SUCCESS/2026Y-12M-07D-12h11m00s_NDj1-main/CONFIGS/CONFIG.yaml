@@ -1,0 +1,559 @@
+ID: 2026Y-12M-07D-12h11m00s_NDj1
+PID: 2589988
+START_DATETIME: 2026-12-07 12:11:01.137243
+FILE:
+    /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/examples/13_diagram_icons.py
+SDIR_OUT:
+    /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/examples/13_diagram_icons_out
+SDIR_RUN:
+    /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/examples/13_diagram_icons_out/FINISHED_SUCCESS/2026Y-12M-07D-12h11m00s_NDj1-main
+_PROVENANCE:
+    argv:
+      - 13_diagram_icons.py
+    args: {}
+    seed: 42
+    cwd: /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/examples
+    python:
+        version: 3.12.13
+        executable: /home/ywatanabe/.venv-3.12/bin/python
+    sdir_run:
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/examples/13_diagram_icons_out/RUNNING/2026Y-12M-07D-12h11m00s_NDj1-main/
+    sdir_out:
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/examples/13_diagram_icons_out
+    started_at: '2026-12-07T12:11:00.793117'
+    entry:
+        kind: script
+        path:
+            /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/examples/13_diagram_icons.py
+    git:
+        root: /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs
+        commit: a6f2de0da9296ae08e317c68dbaecbf11e8060fa
+        branch: feature/diagram-icon-packs-v2
+        dirty: true
+        dirty_paths:
+          - CHANGELOG.md
+          - examples/13_diagram_icons.py
+          - pyproject.toml
+          - src/figrecipe/_api/_save.py
+          - src/figrecipe/_api/_save_prepare.py
+          - src/figrecipe/_api/_save_recipe_stage.py
+          - src/figrecipe/_api/_validate.py
+          - src/figrecipe/_diagram/_diagram/_core.py
+          - src/figrecipe/_diagram/_diagram/_editor.py
+          - src/figrecipe/_diagram/_diagram/_fix_layout.py
+          - src/figrecipe/_diagram/_diagram/_flex.py
+          - src/figrecipe/_diagram/_diagram/_fontawesome.py
+          - src/figrecipe/_diagram/_diagram/_hitmap.py
+          - src/figrecipe/_diagram/_diagram/_icon_credits.py
+          - src/figrecipe/_diagram/_diagram/_icon_packs.py
+          - src/figrecipe/_diagram/_diagram/_icons.py
+          - src/figrecipe/_diagram/_diagram/_io.py
+          - src/figrecipe/_diagram/_diagram/_render.py
+          - src/figrecipe/_diagram/_diagram/_svg_vector.py
+          - src/figrecipe/_diagram/_shared/_styles_native.py
+          - src/figrecipe/_skills/figrecipe/07_diagram.md
+          - src/figrecipe/_skills/figrecipe/33_diagram-icons.md
+          - src/figrecipe/_skills/figrecipe/SKILL.md
+          - src/figrecipe/diagram.py
+          - tests/examples/test_13_diagram_icons.py
+          - tests/figrecipe/_api/test__save_prepare.py
+          - tests/figrecipe/_api/test__save_recipe_stage.py
+          - tests/figrecipe/_cli/test__validate.py
+          - tests/figrecipe/_diagram/_diagram/test__flex.py
+          - tests/figrecipe/_diagram/_diagram/test__fontawesome.py
+          - tests/figrecipe/_diagram/_diagram/test__icon_packs.py
+          - tests/figrecipe/_diagram/_diagram/test__icons.py
+          - tests/figrecipe/_diagram/_diagram/test__svg_vector.py
+          - tests/integration/test_diagram_font_from_style.py
+    project_root: /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs
+    project_root_source: git
+    project_root_marker:
+    unresolved_imports:
+        _virtualenv:
+            /home/ywatanabe/.venv-3.12/lib/python3.12/site-packages/_virtualenv.py
+    packages:
+        PySocks: 1.7.1
+        PyYAML: 6.0.4
+        Pygments: 2.21.0
+        absl-py: 2.5.1
+        astunparse: 1.6.3
+        brotli: 1.2.1
+        certifi: 2026.11.20
+        chardet: 5.2.0
+        charset-normalizer: 3.5.3
+        click: 8.5.1
+        cloudpickle: 3.1.3
+        coverage: 7.17.5
+        cuda-bindings: 13.5.0
+        cuda-pathfinder: 1.9.1
+        cycler: 0.12.1
+        filelock: 4.3.1
+        flatbuffers: 25.12.19
+        fonttools: 4.69.1
+        gast: 0.7.0
+        google-api-core: 2.33.0
+        google-auth: 2.63.1
+        google-genai: 3.6.1
+        googleapis-common-protos: 1.75.0
+        greenlet: 3.5.6
+        h5py: 3.16.0
+        huggingface_hub: 2.4.0
+        idna: '3.21'
+        ipython: 9.19.1
+        jax: 0.12.1
+        jaxlib: 0.12.1
+        joblib: 1.6.0
+        keras: 3.15.1
+        kiwisolver: 1.5.1
+        lxml: 6.1.3
+        matplotlib: 3.11.2
+        ml_dtypes: 0.7.0
+        namex: 0.1.0
+        narwhals: 2.29.0
+        natsort: 8.4.0
+        numpy: 2.5.5
+        nvidia-cublas: 13.4.1.3
+        nvidia-cuda-cccl: 13.3.5.0.6
+        nvidia-cuda-cupti: 13.2.86
+        nvidia-cuda-nvrtc: 13.2.86
+        nvidia-cuda-runtime: 13.2.86
+        nvidia-cudnn-cu13: 9.26.0.51
+        nvidia-cufft: 12.2.0.57
+        nvidia-cufile: 1.17.1.22
+        nvidia-cusolver: 12.2.0.11
+        nvidia-cusparse: 12.7.10.12
+        nvidia-nccl-cu13: 2.30.7
+        nvidia-nvjitlink: 13.5.37
+        nvidia-nvshmem-cu13: 3.7.2
+        nvidia-nvtx: 13.2.86
+        opencv-python: 5.1.0.95
+        opencv-python-headless: 5.1.0.95
+        opt_einsum: 3.4.0
+        optree: 0.20.0
+        packaging: '26.4'
+        pandas: 3.1.2
+        pillow: 13.0.0
+        playwright: 1.65.3
+        protobuf: 7.36.2
+        psutil: 7.2.2
+        pyarrow: 26.0.1
+        pyparsing: 3.3.3
+        python-dateutil: 4.0.0
+        python-docx: 1.2.0
+        readchar: 4.2.2
+        requests: 2.34.2
+        rich: 15.0.0
+        ruamel.yaml: 0.19.1
+        scikit-learn: 1.9.1
+        scipy: 1.18.1
+        scitex: 2.30.11
+        scitex-app: 0.26.1
+        scitex-audio: 0.3.0
+        scitex-benchmark: 0.1.5
+        scitex-browser: 0.1.17
+        scitex-clew: 0.38.1
+        scitex-compat: 0.1.9
+        scitex-config: 0.4.2
+        scitex-context: 0.1.5
+        scitex-cv: 0.4.0
+        scitex-db: 0.2.1
+        scitex-dev: 0.70.1
+        scitex-dict: 0.1.8
+        scitex-etc: 0.2.1
+        scitex-genai: 0.2.1
+        scitex-gists: 0.1.8
+        scitex-introspect: 0.1.8
+        scitex-io: 0.7.2
+        scitex-logging: 0.3.0
+        scitex-ml: 0.2.0
+        scitex-msword: 0.3.2
+        scitex-notebook: 0.1.4
+        scitex-notification: 0.8.2
+        scitex-os: 0.1.9
+        scitex-parallel: 0.1.9
+        scitex-path: 0.1.7
+        scitex-pd: 0.1.6
+        scitex-repro: 0.1.7
+        scitex-resource: 0.4.4
+        scitex-scholar: 1.29.7
+        scitex-security: 0.6.0
+        scitex-session: 0.7.0
+        scitex-stats: 1.0.0
+        scitex-str: 0.1.14
+        scitex-template: 0.7.4
+        scitex-tex: 0.1.8
+        scitex-types: 0.1.7
+        scitex-ui: 0.23.1
+        scitex-writer: 2.45.3
+        setuptools: 84.2.1
+        six: 1.17.0
+        tensorflow: 2.20.0
+        termcolor: 3.3.0
+        threadpoolctl: 3.8.0
+        torch: 2.15.0
+        tqdm: 4.70.1
+        traitlets: 5.16.1
+        typing_extensions: 4.16.0
+        urllib3: 2.8.0
+        wrapt: 2.5.2
+        xarray: 2026.9.0
+    local_modules:
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/__init__.py:
+            a17d977be504b6b0fcf8ca5d77758ed7d2014fa5212a7cbf73f8405f9f416e51
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/__init__.py:
+            ab08a223bb1d07ebb73e41d1ae97d8ea8e62c3d6685d45d6a552f71b2d62d357
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_extract.py:
+            cdffa2e60c30cb131f51078ee982c4d416a1a0968f63cf80fc8986318a1dbda8
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_notebook.py:
+            2eb72ea1fce5087aa62fc0141c7b93d09005534e10ca341914b0889b2cd604d5
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_panel.py:
+            433a92c0c506bc328ed6c2d2070cfbdf44ac991d4f08d3262e2f16e13c0ba9ab
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_save.py:
+            34c45ddd6e24b78aab7f8f41088b48d42a804efc5b04dd6a00b2c81d827cb216
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_save_capture.py:
+            8243fc3fbf9f7e1fe73878c6036c03a3ef095bd81a8a22a7ac29d71f5709ded8
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_save_config.py:
+            10532eb634fe65aa9e37c64330e9d7bb2e7c8c079aa9a48a6c158f77b4495d98
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_save_crop.py:
+            2cda9fba11cf917abc73ecdc4fd01d35cb71eedc43e5c12bb6051bfa10b86232
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_save_helpers.py:
+            2f549921868ba0602a24f4e4e74b005e03b183f0fd56c993fdd24693cb322fd2
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_save_prepare.py:
+            5a3b5ba7393a63461ffb0dab7f22629788f9a76084291a310543dc2831a23846
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_save_recipe_stage.py:
+            d97a58f288f04cd26b079a53d2394a81bd3d257e48c6f5bd5d292b859b267475
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_seaborn_proxy.py:
+            f9256385773a36c275039e96b9fe19adf366eab60ea84464c07cc7f79641e068
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_signature.py:
+            fe3d8bcb61f9e8097f670c423be71800c764bfabc4c8cb554dd19c78c3b48fc0
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_style_manager.py:
+            f1c6d54c4dd631df5b1624da82027b5cc6793311358cf81290da152ffbe69af0
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_api/_subplots.py:
+            75de7b07dbbc72e73c84f11139e778c4ce93283024c6f0e5b522d9388705d1be
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_branding.py:
+            8e25bf1fdb7f70f3583f86dd4b2044c84b3d1bedc475999354b58e25bf2171dd
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_compat/__init__.py:
+            191d88d78a6b9fa6a4cbd3e410e4a5f0ef092fee7329d68c72cdd8124e2b58bb
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_compat/_module_aliases.py:
+            c0dd57a562e94d184cd4674bf7fa2b1ff82681eadf8eb7099abaad27f771dc65
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/__init__.py:
+            6617364303c0ddb9eadb9b61b52d5b5a909878903abd369326d4b2e675707049
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_alignment.py:
+            b3d1af5c84ff715334a7afb153f9ed41a7051b23c74f6f1ee22c55bbae58382f
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_caption_carry.py:
+            5d6424a4ded5a5e8fe68ab269a1db0fd511853857b365a6ec908502fa6aac8cb
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_compose.py:
+            c01c366bcd23f2a0df34d3f98e2227f0a5c77540a06e045186875ce629eb230e
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_compose_builders.py:
+            b409de29e6b68eadbb1462cc7c3abfa8d0c4255806b235b59fa0e4c47705b15d
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_crop_aware.py:
+            dcfc09540063b6afe207c1980f401bd7d6d98ba87b6ca75f81be290dc33187ab
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_import_axes.py:
+            6befe37314c9e96370d92ee79bb7f26f78a4547ba441aea7495bcdad9cdece66
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_layout_solver.py:
+            a2f80cf78a22cd64db3530f64ac42c7ddda19d31e3bfd392f923a51c74f7b707
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_panel_labels.py:
+            bd68960a5e36272e43464bd7d437646d85452e00c87931ef853dd7b19c8d0c7d
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_replay_record.py:
+            6478c693c994a12cdf1958818dd43fa3a6b190aa4e38d4bf8a8af985324d4309
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_source_parser.py:
+            1171a7b4fdd7a11a68cec33501875e9bd0274c16f67e4f002ba52f42f1883b28
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_tile.py:
+            d964e699565958ce05b3c6cdca0a18c91ef895c1fbf0f055b7249b21262147b9
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_composition/_visibility.py:
+            992970370a4cbd8d6b23b05371d267177538084ddc9c2979d178d6e456af4646
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/__init__.py:
+            073acd3c14e5db2fba40f38a534a6bf87adf0e4058cc66c9c8a29fa09eb707c7
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/__init__.py:
+            3c9d2f64762fc163c37e89bac377ef9ee45c02ccbf2b13f1b3c1eb074f2743ac
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_color.py:
+            28507a3a72c7004b90488685f2b789be3971e19ea1a6d5529a2231d0ef7e3423
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_constants.py:
+            bbe4f7f106d1c27928badfb34a012dfb54cb93cacfa76d53a2cfa2144bf76b4e
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_core.py:
+            ffe95632d5c6293fbca2c6d6ea68b0591c3ff6cc59c38db9f242b6e5c3fbc9d4
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_flex.py:
+            5e6351ce3c92188db7d6b3edcf27086e52174ad2b540d55bf3ff2020c328cc84
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_fontawesome.py:
+            0e3546c7992e11beb6c3660ab0a2236b0ba8c9b9302aad1f24c9dcdc76158383
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_geom.py:
+            6ebb45fa7a59979077951cc3ed13ce1b3b98e19e7b2ef2470511da72d7fcf651
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_graph_svg.py:
+            180d08ae69293fbacf87a8e4a91b85523ac086bd56fcc86dce5bf2fd8fd32d26
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_icon_credits.py:
+            800b67ec04af62998f6e704a2a10565aca04b498fc68168bbb812fef1e236e49
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_icon_packs.py:
+            5d95f02173df0859f6fd50c1e5e763d1e688a32075757f49b39b414ef24fa784
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_icons.py:
+            fd04ee426cf4d5771acd6e8fe4f0d20ed1268af0d22c7b82935664709e89f970
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_io.py:
+            87a9053b3125b982ef2f0eb9bb16cf1de5e88e99d344e61337f344196b98e4da
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_render.py:
+            1ef62ab4d277f7b1132a1a18c0a4675eb902ff13eb16ed7df93c61a011d0aa58
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_render_box_text.py:
+            f34735737a0b77f267a4d5d2a5acb1033a28d0943ed0336689e7eaac9472492d
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_render_hooks.py:
+            2611bdab5cf7e7a207fbcc81a168783081b6bc2da362cc96bbd61e206524dda2
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_specs.py:
+            7dae24305666ee9e28459394cc60ef1fcc7749ff5e4e79b97196b4059363b6c6
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_svg.py:
+            f01cccdf8212aaabe27555d1ebb450d1d1c439ac0215a77311ace78d4a644e87
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_svg_vector.py:
+            496b8f93116408f70ff227797e5cd876ba408911551481011c4cba2aaffeee1e
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_diagram/_validate.py:
+            c73ed2cbfe2b478d74dcb1e3d53ed6fb369a971f15a6af4eea15331a970b06d6
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_graphviz/__init__.py:
+            74a0c49552b609e6f52d99982a4cb7e52fb8a444f0361b9317b60b8e030ec2b2
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_graphviz/_compile.py:
+            5ff36f0399f315cfa2b5cb20d4dabbfd481e7f14b65828827447ca5e49c40057
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_graphviz/_render.py:
+            2336266a0563f6e1ac1f926ae9b7a64385249e0f6a24b69b4f3a21c9451c6f37
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_mermaid/__init__.py:
+            da21e1536b14a0fcd0146b1d513dfc73aa9a2cf1b6a1e371265dbc19a07a7edf
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_mermaid/_compile.py:
+            7ca33141bacd02c329abfcfaf228ecad6fc64d7e945cbaadea72d1dfbcca3747
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_mermaid/_render.py:
+            e0fecdd1960994e7ef7db072571611480e6fb9ba8a74680aebe8bfdb5ab64758
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_shared/__init__.py:
+            b6bac6a16a34a1269d3d3560d9f90f87512233166acd0589fcbe077efc51bdfe
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_shared/_compile_utils.py:
+            d522a8c385e6092bc87496b537547f268bfd04e9b99e19627d78651a424d144f
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_shared/_graph.py:
+            ebdb1fa6b4b09cf2891144eaf2aa686529572c28ec56d47f8a872d4c6c078ea9
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_shared/_presets.py:
+            e886b06fd996ba90ea6ac13beeab148d67bfb7354fcc2d9808eea0843ef58eff
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_shared/_render.py:
+            a1e9bb0567e583f27ce92ffb34b52b77dc62d353442622143751df3ee7858bc4
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_shared/_schema.py:
+            5be5e4833123292573b33ef9d19e816c8ffe3d6b59f5c99d0c792fa3089a8ded
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_shared/_split.py:
+            bacff11aa5d14b10614e47fa1ad8298c20220cc2df412a4f4e56f02d765bdccc
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_diagram/_shared/_styles_native.py:
+            70688630d142fc0ac5334550e9b1e3535172c9e0da837c70a1ef507f9066f6e9
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_integrations/__init__.py:
+            9c3d1c44011ba30f142954a51d7d89f33d66b5a60583274741946efeab8e2884
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_integrations/_scitex_stats.py:
+            3273b783287f610241db7d4b294ff182df1c542e0aea04a024f2e16857a30a4b
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_logging.py:
+            ed6fd4dcf9cda71c80335fe85d20357654b3c7765fc8dc08e9e740dedba688eb
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_params/_DECORATION_METHODS.py:
+            7ff931c6e30ec53cabe977bacd3461cd808b2f6312e345b575ac68bdde6d5dec
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_params/_PLOTTING_METHODS.py:
+            68f3365559ad7d605b4c4ad2ffea43c19cc3857321d222ccdcf0a39b6e4f8aa2
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_params/_REPRESENTATIVE_PLOTS.py:
+            170406ec03a91a72f1b002e052ef6dd66ec474d1a31801085da82f3526afa0dd
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_params/__init__.py:
+            9bc957fa09ede5f0b30192ec1707e6179b608dfa99c210aacfb2f691072b6054
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_quality/__init__.py:
+            b86f9530e5ebbccd0cb980c1aefc27cbdc501af9280fbe849feea9383079f56e
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_quality/_axis_alignment_checker.py:
+            5145078abb5901d6b30deac46fc9aa5d504a9f503fa5795456930e97cc0632d4
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_quality/_axis_range_alignment.py:
+            b6b225ebdfc96bf4bfaf8f226aae6599f2e291781b175aac91195be4aa97e6be
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_quality/_linter_checkers.py:
+            8c22a659d4d45ee9a960959e00d6f1df1159ee4dd6cf326d5873fc6c81c00598
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_quality/_linter_plugin.py:
+            71f8b3a0ec0239a28c896e8cea9badf5896cd94bdf3bfd5f722e85f5c2ae3f4d
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_quality/_linter_rules.py:
+            63ab40a5a772022f751d5206400209be33c46253b68a4463a1228265ba49cfc6
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_quality/_linter_rules_fig_plot.py:
+            f6ec1fdb1b59628c03e9c8aab3b5e46f4aea37bf85ea0fddb3eb13aa413e1431
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_quality/_overlap.py:
+            b98f9a9c24b47f9e5b402d96e5e9c07b6f7b2ca3a3863e8b4bec69386bc46d60
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_quality/_overlap_ink.py:
+            ff953c9ebd16fea0be9a6561c6eee365bdefcc18deafd3019f2745485f1b918a
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_quality/_validator.py:
+            e652cd215c9d3689cdadcebe2747d77dba0a02699cdc6dec8f49d14f9a6eb328
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_recorder/__init__.py:
+            9c12f1f2c501f1627b4a0018a3df22a66176668d3929aaa5a712e969b10a0935
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_recorder/_core.py:
+            a3dd04abe2bea34385e6601c657cf8819cb4d7013945b41ed0797e9d70c719fa
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_recorder/_panel_id.py:
+            8427c6d46629bc8bf269bc2b86852e51b8b6daca31dac79a11c108484a0dbbaf
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_recorder/_recorder.py:
+            7bcb3e6543be40b7ea7bb60c502a8f3c6ff82c53848dac28c8c0e098cca14c79
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_recorder/_utils.py:
+            1227c2fd0877162afaf657c03ada619942d10324167c3ddb2c4bfeabf603a0bb
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_reproducer/__init__.py:
+            823ca7a044f4638e86129f44dae84b65634f55122cf0db3b0dc0d35b76094d66
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_reproducer/_colorbars.py:
+            330fcba418fe02e70d1c313cda75688813da5c958a4041e7ce186e6529710713
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_reproducer/_core.py:
+            2cfbdfc96887e8f5c1fec9ccff3f53fc4dad501d18786af01457fc3e2289672f
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_reproducer/_recipe_info.py:
+            06c0215cec4eb0a4df1829af5ea67362239111b2695aebb906d2c8c587426b22
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_reproducer/_replay_action.py:
+            e3d934a9a668165a2ac066bbb24a48c0a2d7f39f15680766d2e38bbaee9c87ca
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_reproducer/_replay_argfix.py:
+            eedfdcf764bded3238fd6692555b53222d889b6145ba47ca5a566559fa494556
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_reproducer/_replay_dispatch.py:
+            774234b3e8f029fe7684ee3f32cc591d1d8dc7699326b0849d044aa7cb7c4fd5
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_reproducer/_warnings.py:
+            a865ba1b0d5b85daaf26aa489a9bf773c4dd5bd0c9fd3ac3602f667e4d5e8c8a
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_serializer/__init__.py:
+            00750e0792ade0f1c879a50cb721cd569199ce0a2056b0e6b00ecac81236c9fc
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_serializer/_clew.py:
+            600475005071e13888a942ee53337d6176d416d48cacc61a07cc9e321752c008
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_serializer/_derived_sources.py:
+            775ac7f02635b9960ccc4f7135a7fc6f79521e0b5a1903601ee4547bed295913
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_serializer/_load.py:
+            2f5823e59a02ab0aebf20a1164b5de927add7cd38b968637492d35a48f2cdb3e
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_serializer/_save.py:
+            967745f4cb6aac42f1540e35c64be81ffdebf0c00460795b23e8a54d3aa9f3fa
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_serializer/_tick_faithfulness.py:
+            919977acdd940ba70dc1ae62fefe0a5ef34c0da0a240c705e45247cf33158908
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_serializer/_utils.py:
+            5c3070a7ec5fd345c545934388f33cb4f0c97635a7dcc141376235809ea7306f
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/__init__.py:
+            5c80f76a8348a7a4c113e63d1481bc5d656d2f690dd3f4a50bcf84090418053b
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_bundle.py:
+            37d4b9cf4059f7b8176e4c92cde47103a7889cbe0fb415d824b76cfbd05cc6d7
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_calc_nice_ticks.py:
+            b656488402c349d307f9a515e70c2b96b716cce95c848254eacf0dbe033363d2
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_close.py:
+            3d3e4eddc6f4aa951de95b83de25141416db71323d1312d6af086154f9f56122
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_colorbar.py:
+            5a2dbc47b513141bafa8422c6e50a74ce16b943906a9a68e83d4f99bb6ffbe98
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_console.py:
+            ba050c0857311e5503ba1c9208fedf605664f99fbbe9aceafdf1cb45b9690fd0
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_crop.py:
+            d5c4d72239cea714a4e14192df3309ddc61d0124576948f51e6a0d5acc2e8bba
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_csv_column_naming.py:
+            a2f9a74b763967ff08eca4467b09323a74fb6286db1734fa04f1ea55d535c958
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_diff.py:
+            7234578ccadf5c52b3eae650399f976227dcd26ce61d9c915e7fcb635dcad526
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_dimension_info.py:
+            9e19083036ac6af973572765bcedbb1d74fccc69175b9aaab4cbaa369b2e28b8
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_dimension_viewer.py:
+            300a98ddbe015d887c50bb720f32a66f88f24fc6c2c5ff6d37b73aa2999b7791
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_get_actual_font.py:
+            34e08ee3f64bf7421f02d8d1f36fe9526c104eb24a9ce923a5b95e8019122e64
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_grid.py:
+            d3c9baed968135b45cad70ffe50d6f94bb25be56ad70cf7df4c69702e66490b1
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_histogram_utils.py:
+            4a7143f0e8ffc4a3059af6313cb9fecbc661235bc6da1a09853533e5cd541d08
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_hitmap.py:
+            90c3b9ae0131531c9df749682ff72586cc81cfd7bc08600c8332f92a2da607c1
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_im2grid.py:
+            f079f188022e370f9cf7d97096a5b352b8d573a3e058aaab0a51d0903fd33ffa
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_image_diff.py:
+            be697401ab16d584482223fe07c7b23a87684be2c9ae2714a8c502eeb3de22c3
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_is_valid_axis.py:
+            6edb7bd6fcbce57ab9d8e5a5b5573a0ad0b39d3551bc0d160fb3c7b96ff88194
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_mk_colorbar.py:
+            cc801950218b5c944ed3f79651ed7fb245dba1cc7ba97e5b8ca9856cd2b8e12a
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_mk_patches.py:
+            a42afafbd10eff82217915788fb25873206b3a6e1ebcb25e712fff1bb4adb682
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_nice_lim.py:
+            ca6bda9fbf648acaec6da0c29c0ae9252f08983c3fe3864e6cb6efaa006a172a
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_numpy_io.py:
+            84ac3bc7e16b4107c3af1d576d799642f1067be5be87a53beff7f077df5f5f85
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_optional.py:
+            1c1c042e3d763c683e2bd2143b18307eea57988bbf150995a6d03c9a555bae1a
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_utils/_units.py:
+            e37bb59a8817a49978f9f86617184ede86f8ad9c0ec87f6076085f26be8ddc09
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/__init__.py:
+            ca766de2f7d847bb8a142e62f847e9d3d1881009b59125d141a6ebb8735eda00
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/_axes.py:
+            88df9938faecb812117a124f80906fc929e66ca83f32a96ce63c0280ee30bed3
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/_axes_diagram.py:
+            8b3630d214c74fc10899ab9117b8c17bc06fa36773626a7776e0b6892ccc00d0
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/_axes_methods.py:
+            091b96815c332037af186f57513a8892ceb83677aac40b07e285b5517fddbfb1
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/_axes_scatter_labels.py:
+            3718dc237abf7e365d9c892164ba9f1af33c2da8d89d2f4f4e62eeaa2fc9434e
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/_axes_scitex.py:
+            ecd2a0744e6d58fb9da872646d91ef1deb00d84ce43dd97eda37a9a1a617923a
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/_axes_style_mixin.py:
+            472d4ea25b0c0b5e8635a59ec28284e57d93ebd3a7e770b1c599504c07bf2f51
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/_figure.py:
+            f88ecbbbec361232e9dff78d3b93dfbafed44781126aed4809cbec696e86c515
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/_figure_registry.py:
+            da01e870b17f9a6b54ab6f69862549d34cf69b13c1fd4f2b9b9485c88fa349b1
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/_figure_text.py:
+            c06965cd860f50e7acb9734a30bcc57940f1384f914cdf02e6a0e784fb0ab2a3
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/_wrappers/_subplots.py:
+            545286469a3f9ddb27e1b52ae1ff82abf54426262dabaa372a0e3998c4701c21
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/diagram.py:
+            5c2a3e83cc645bc143ba1b27d94e86569c1a88c6d3a5315a00c1e246ac2a356f
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/__init__.py:
+            ade7b45a411abd9050519bf4b8f0af85ccb7d02e68f398930b608959fdbe087a
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_axis_helpers/__init__.py:
+            e1d5d034b9fc25fc278f980062cde436b84a87517c8f2cdf7c5a34c6c49d5777
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_axis_helpers/_base.py:
+            74c3b78e8fada237bfaf13f1438be74e7714aebb072abf5b616bca674b5b649b
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_axis_helpers/_comma_format.py:
+            ebc5be3e41a9d37864b3252722fa0f306fcb3a62fd77bd466b4c94c7a3dc3a75
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_axis_helpers/_geometry.py:
+            9fdc4f0e0bc869f213266aff13e94a3ac753173a8719edd4807acb1cdda6be2a
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_axis_helpers/_rotate_labels.py:
+            dfc840e21ec4739a17bfc2510c49f6eb2257789930ad9fd4c09009eb60c18604
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_axis_helpers/_sci_note.py:
+            82fdf5c8becc8bd37c7d1c103c4a536229a16084b2cc7fa5cba7019e162ffc45
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_axis_helpers/_spines.py:
+            e878b35bad1d18db33ff935ef5674741a27c8d85476779e3768c690459c31e38
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_axis_helpers/_ticks.py:
+            baa46016e7cc8d15dcf5a1c6bb7c74e64efffa081a9e736d7ebf846316d150c4
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_dotdict.py:
+            cf89c215040f666e0467e0575bce94ba1bb3e700eaa84b49a0395e30fb5ead39
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_finalize.py:
+            04b3facbd4d16fd3224a1dc568239fa30df3cf5e3736210cd66d79de7b48e4d8
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_fonts.py:
+            59feb59e8828a368d48c9b08dde5946ad8a331ea681046d128b4890de00485d1
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_kwargs_converter.py:
+            324cda170f9eb2025d1bf312a34622ab9b61192f905e48084e03ac01cccc9056
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_plot_styles.py:
+            fc7fbbc407d0b6e3cec0e64878d25f480c49b49062596d226becc437a59a120c
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_style_applier.py:
+            6916e563cce3b00db7a192bf83c2478288d3b4e88b708047f65099adbef3dc75
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_style_loader.py:
+            0c9bb12e755576cd2daee7c1d31f22f2c2111cc85bd73d956cc6dae904ecceaa
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/styles/_themes.py:
+            bf15f2478b8f67b03dc5b7fb20962c7e6b4c8f0c41effc552678bc6fdd1d03ce
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/src/figrecipe/utils.py:
+            4e5a8d7e2ad0972cb9636e0067eb15accfb75176bb7d511d6a980d2dc307d79a
+    capture_errors: {}
+    relocations:
+      - from:
+            /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/examples/13_diagram_icons_out/RUNNING/2026Y-12M-07D-12h11m00s_NDj1-main
+        to: /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/examples/13_diagram_icons_out/FINISHED_SUCCESS/2026Y-12M-07D-12h11m00s_NDj1-main
+    sdir_run_final:
+        /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/examples/13_diagram_icons_out/FINISHED_SUCCESS/2026Y-12M-07D-12h11m00s_NDj1-main
+    close_capture_errors: {}
+    io_provenance:
+        total: 0
+        by_kind: {}
+        events: []
+        unscoped_saves: 0
+        unscoped_loads: 0
+        scope: 2026Y-12M-07D-12h11m00s_NDj1
+        strict: false
+    package_provenance_ref:
+        format: scitex-session/package-provenance/v1
+        sha256: 6c399cf5b733f82f8a9bc7288378962f709de8810590d6ac3e7f4907a7d182fd
+        distributions: 125
+        path:
+            .scitex/session/environments/6c399cf5b733f82f8a9bc7288378962f709de8810590d6ac3e7f4907a7d182fd.json
+        abspath:
+            /home/ywatanabe/proj/figrecipe/.worktrees/icon-packs/.scitex/session/environments/6c399cf5b733f82f8a9bc7288378962f709de8810590d6ac3e7f4907a7d182fd.json
+_HOOK_FAILURES:
+  - phase: start
+    hook: register_with_scitex_session.<locals>._start_adapter
+    error: "StoreTargetError: SCITEX_STORE_DSN is unset, and this host manages a node
+        of a shared SciTeX store (/home/ywatanabe/.scitex/pg exists). A process here
+        that reaches the local default has lost its configuration; starting a private
+        store for it would accept every write and reach nobody.\n\nFIX: export SCITEX_STORE_DSN
+        with this deployment's DSN in the environment of this process (shell profile,
+        service unit, or container spec)."
+  - phase: start
+    hook: register_with_scitex_session.<locals>._start_adapter
+    error: "StoreTargetError: SCITEX_STORE_DSN is unset, and this host manages a node
+        of a shared SciTeX store (/home/ywatanabe/.scitex/pg exists). A process here
+        that reaches the local default has lost its configuration; starting a private
+        store for it would accept every write and reach nobody.\n\nFIX: export SCITEX_STORE_DSN
+        with this deployment's DSN in the environment of this process (shell profile,
+        service unit, or container spec)."
+ARGS: {}
+EXIT_STATUS: 0
+END_DATETIME: 2026-12-07 12:11:07.239759
+RUN_DURATION: 00:00:06

@@ -74,7 +74,7 @@ class TestFixOverlaps:
         s.add_box("a", title="A", x_mm=50, y_mm=50, width_mm=40, height_mm=25)
         s.add_box("b", title="B", x_mm=50, y_mm=50, width_mm=40, height_mm=25)
         s._finalize_canvas_size()
-        violations_before = _collect_overlap_violations(s)
+        _collect_overlap_violations(s)
         fig, ax = s.render(auto_fix=True)
         violations_after = _collect_overlap_violations(s)
         assert len(violations_after) == 0
@@ -114,7 +114,7 @@ class TestFixContainerEnclosure:
             height_mm=50,
         )
         s.add_box("a", title="A", x_mm=150, y_mm=80, width_mm=30, height_mm=20)
-        s._finalize_canvas_size()
+        # Detection only: rendering would already enclose the child.
         violations_before = _collect_container_violations(s)
         assert len(violations_before) > 0
 
@@ -135,7 +135,7 @@ class TestFixContainerEnclosure:
         )
         s.add_box("a", title="A", x_mm=150, y_mm=80, width_mm=30, height_mm=20)
         s._finalize_canvas_size()
-        violations_before = _collect_container_violations(s)
+        _collect_container_violations(s)
         fig, ax = s.render(auto_fix=True)
         violations_after = _collect_container_violations(s)
         assert len(violations_after) == 0
@@ -163,7 +163,7 @@ class TestFixCanvasBounds:
         s = fr.Diagram(width_mm=170, height_mm=100)
         s.add_box("far", title="Far", x_mm=200, y_mm=50, width_mm=40, height_mm=25)
         s._finalize_canvas_size()
-        violations_before = _collect_canvas_violations(s)
+        _collect_canvas_violations(s)
         fig, ax = s.render(auto_fix=True)
         violations_after = _collect_canvas_violations(s)
         assert len(violations_after) == 0
@@ -176,9 +176,9 @@ class TestFixCanvasBounds:
         s = fr.Diagram(width_mm=170, height_mm=100)
         s.add_box("far", title="Far", x_mm=200, y_mm=50, width_mm=40, height_mm=25)
         s._finalize_canvas_size()
-        violations_before = _collect_canvas_violations(s)
+        _collect_canvas_violations(s)
         fig, ax = s.render(auto_fix=True)
-        violations_after = _collect_canvas_violations(s)
+        _collect_canvas_violations(s)
         assert s.xlim[1] >= 220  # box center=200 + half_width=20
 
     def test_box_below_canvas_fixed_part_1(self):
@@ -200,7 +200,7 @@ class TestFixCanvasBounds:
         s = fr.Diagram(width_mm=180, height_mm=100)
         s.add_box("low", title="Low", x_mm=90, y_mm=-20, width_mm=40, height_mm=25)
         s._finalize_canvas_size()
-        violations_before = _collect_canvas_violations(s)
+        _collect_canvas_violations(s)
         fig, ax = s.render(auto_fix=True)
         violations_after = _collect_canvas_violations(s)
         assert len(violations_after) == 0
@@ -213,9 +213,9 @@ class TestFixCanvasBounds:
         s = fr.Diagram(width_mm=180, height_mm=100)
         s.add_box("low", title="Low", x_mm=90, y_mm=-20, width_mm=40, height_mm=25)
         s._finalize_canvas_size()
-        violations_before = _collect_canvas_violations(s)
+        _collect_canvas_violations(s)
         fig, ax = s.render(auto_fix=True)
-        violations_after = _collect_canvas_violations(s)
+        _collect_canvas_violations(s)
         assert s.ylim[0] <= -32.5  # box center=-20 - half_height=12.5
 
 
@@ -266,8 +266,8 @@ class TestDefaultNoFix:
         fig, ax = s.render()
         assert fig._figrecipe_diagram_failed is True
 
-    def test_child_outside_container_warns_without_autofix(self):
-        """Child outside container marks diagram as failed with default auto_fix=False."""
+    def test_child_outside_container_is_enclosed_without_autofix(self):
+        """A container always grows to enclose its children plus padding (no R1 failure)."""
         # Arrange
         # Act
         # Assert
@@ -284,7 +284,7 @@ class TestDefaultNoFix:
         s.add_box("a", title="A", x_mm=100, y_mm=50, width_mm=40, height_mm=25)
 
         fig, ax = s.render()
-        assert fig._figrecipe_diagram_failed is True
+        assert fig._figrecipe_diagram_failed is False
 
     def test_canvas_bounds_violation_warns_without_autofix(self):
         """Element beyond canvas bounds marks diagram as failed with default auto_fix=False."""
@@ -308,10 +308,11 @@ class TestFixPostRender:
         # Assert
         s = fr.Diagram(width_mm=180, height_mm=100)
         s.add_box("a", title="A", x_mm=40, y_mm=50, width_mm=40, height_mm=25)
-        s.add_box("b", title="B", x_mm=130, y_mm=50, width_mm=40, height_mm=25)
+        s.add_box("b", title="B", x_mm=82, y_mm=50, width_mm=40, height_mm=25)
         s.add_arrow("a", "b", label="Label")
 
-        # Without auto_fix, the label occludes the arrow (R7 violation)
+        # A short arrow: without auto_fix the label occludes it (R7 violation).
+        # Diagrams print at true mm scale, so a long arrow is no longer occluded.
         fig, ax = s.render()
         assert fig._figrecipe_diagram_failed is True
 

@@ -107,6 +107,9 @@ FONT_CONFIG = {
     "weight": "normal",
 }
 
+# Legibility floor for diagram text at final size (SCITEX body text is 6 pt).
+MIN_TEXT_PT = 6.0
+
 # Emit the "no active style, using fallback fonts" warning at most once so a
 # render loop does not spam the log (no-silent-fallback: still surfaced once).
 _FALLBACK_WARNED = False
@@ -189,9 +192,11 @@ def resolve_font_config() -> Dict[str, object]:
         return config
 
     kwargs = to_subplots_kwargs(_STYLE_CACHE)
-    config["title_size"] = kwargs["fonts_title_pt"]
-    config["node_size"] = kwargs["fonts_axis_label_pt"]
-    config["edge_label_size"] = kwargs["fonts_legend_pt"]
+    # Diagrams render at 1 data mm = 1 physical mm, so these are final sizes;
+    # never go below the 6 pt floor even if a style asks for smaller text.
+    config["title_size"] = max(MIN_TEXT_PT, kwargs["fonts_title_pt"])
+    config["node_size"] = max(MIN_TEXT_PT, kwargs["fonts_axis_label_pt"])
+    config["edge_label_size"] = max(MIN_TEXT_PT, kwargs["fonts_legend_pt"])
     return config
 
 

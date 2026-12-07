@@ -8,10 +8,10 @@ from typing import Union
 
 import numpy as np
 
-from .._reproducer import reproduce
-from .._utils._image_diff import compare_images
 from .._quality._validator import ValidationResult
+from .._reproducer import reproduce
 from .._serializer._clew import not_recording
+from .._utils._image_diff import compare_images
 
 
 def validate_recipe(

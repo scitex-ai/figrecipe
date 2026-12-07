@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Recipe stage of ``save_figure``: half-save rollback and validation report.
+
+Extracted from ``_save.py`` to keep it under the module line limit.
+"""
+
+import shutil
+from pathlib import Path
+from typing import Optional
+
+from .._logging import get_logger
+from ._save_config import format_saved_target
+
+_log = get_logger("figrecipe")
+
+
+def _roll_back_image_side_on_recipe_failure(
+    image_path: Path,
+    yaml_path: Path,
+    data_dir: Path,
+    single_csv: Optional[Path],
+    pre_existing: dict,
+) -> bool:
+    """Undo the artifacts THIS save created, after its recipe write failed.
+
+    A figure save declares a pair (image + recipe); a recipe write that raises
+    (e.g. a non-YAML-able object in the record) leaves the already-written
+    image on disk with no recipe to replay it -- a half-saved figure that looks
+    saved (card figrecipe-save-leaves-a-png-with-no-recipe-when-the-recipe-
+    write-fails). ``save_recipe`` also writes data sidecars (<stem>_data/ for
+    separate format, <stem>.csv for single) before the YAML, which would be
+    orphaned too.
+
+    Destructive-safety (the card's explicit caution): only artifacts that THIS
+    call CREATED are removed. ``pre_existing`` maps each artifact path to
+    whether it existed before the save began; an artifact that pre-existed was
+    displaced by an overwrite and is KEPT (deleting it would empty the user's
+    path -- worse than the half-save). The YAML itself is NEVER deleted here:
+    the serializer writes it via an atomic temp-file + os.replace, so a failed
+    recipe write never leaves a partial YAML at the final path -- the old YAML
+    (if any) is intact, and deleting it would be pure data loss.
+
+    Returns True if the image was removed, False if it was kept.
+    """
+    removed, kept = [], []
+
+    def _cleanup(p: Path, name: str):
+        if not (p.exists() or p.is_symlink()):
+            return
+        if pre_existing.get(p, False):
+            kept.append(f"{name} (KEPT -- pre-existed; this save overwrote it)")
+            return
+        try:
+            if p.is_dir():
+                shutil.rmtree(p)
+            else:
+                p.unlink()
+            removed.append(name)
+        except OSError as e:
+            kept.append(f"{name} (remove failed: {e})")
+
+    img_removed = True
+    _cleanup(image_path, image_path.name)
+    img_removed = image_path.name in removed
+    _cleanup(data_dir, f"{data_dir.name}/ (dir)")
+    if single_csv is not None and single_csv != image_path:
+        _cleanup(single_csv, single_csv.name)
+
+    state = "removed" if img_removed else "KEPT"
+    _log.warning(
+        f"Recipe write failed after the image was written. "
+        f"image={image_path} [{state}]; recipe={yaml_path} [kept -- the "
+        f"serializer's atomic write left it intact or absent]. "
+        f"Removed this save's artifacts: {', '.join(removed) or '-'}. "
+        f"Kept pre-existing: {', '.join(kept) or '-'}. "
+        + (
+            "No (image-without-recipe) half-pair left on disk."
+            if img_removed
+            else "NOTE: the image path was KEPT because a figure already existed there; it now has no matching recipe for THIS save."
+        )
+    )
+    return img_removed
+
+
+def validate_and_report(
+    fig,
+    saved_yaml,
+    image_path: Path,
+    yaml_path: Path,
+    *,
+    validate_mse_threshold: float,
+    validate_error_level: str,
+    verbose: bool,
+):
+    """Validate the saved recipe reproduces the figure; report and return."""
+    from .._quality._validator import validate_on_save
+
+    result = validate_on_save(
+        fig,
+        saved_yaml,
+        mse_threshold=validate_mse_threshold,
+        image_path=image_path,
+    )
+    if verbose:
+        # image + recipe collapse to fig.{png,yaml}. Through scitex-logging:
+        # green SUCC when reproducible, red ERROR *with the reason* otherwise
+        # (not a bare "FAILED"). "Reproducibility Validation" = we validated
+        # that the recipe reproduces the figure.
+        target = format_saved_target(image_path, yaml_path)
+        if result.valid:
+            _log.success(f"Saved: {target} (Reproducibility Validation: PASSED)")
+        else:
+            # Point at the persisted reproduced figure so the divergence is
+            # inspectable (saved beside the figure as <stem>-not-reproduced.<ext>).
+            hint = ""
+            if getattr(result, "not_reproduced_path", None):
+                from pathlib import Path as _P
+
+                hint = f"; see {_P(result.not_reproduced_path).name}"
+            _log.error(
+                f"Saved: {target} "
+                f"(Reproducibility Validation: FAILED - {result.message}{hint})"
+            )
+    if not result.valid:
+        msg = f"Reproducibility validation failed (MSE={result.mse:.1f}): {result.message}"
+        if validate_error_level == "error":
+            raise ValueError(msg)
+        elif validate_error_level == "warning":
+            import warnings
+
+            warnings.warn(msg, UserWarning)
+        # "debug" level: silent, just return the result
+    return image_path, yaml_path, result
+
+
+__all__ = ["_roll_back_image_side_on_recipe_failure", "validate_and_report"]
+
+# EOF
