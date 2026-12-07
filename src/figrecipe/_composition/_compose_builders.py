@@ -24,6 +24,7 @@ from numpy.typing import NDArray
 from .._utils._grid import grid_id, parse_grid_id
 from .._wrappers import RecordingAxes, RecordingFigure
 from ._caption_carry import auto_panel_captions_grid, auto_panel_captions_seq
+from ._compose_colorbars import replay_colorbars_grid, replay_colorbars_mm
 from ._crop_aware import _apply_source_style, panel_rel_bbox, replay_panel_suptitle
 from ._panel_labels import (
     _add_panel_labels_grid,
@@ -113,7 +114,10 @@ def _compose_grid_based(
             )
 
         target_ax = _get_axes_at(axes, row, col, nrows, ncols)
-        _replay_axes_record(target_ax, ax_record, fig.record, row, col)
+        cache = _replay_axes_record(target_ax, ax_record, fig.record, row, col)
+        # Colorbars are figure-level records: re-create the ones drawn from
+        # this axes, or the composed panel silently loses them.
+        replay_colorbars_grid(fig, target_ax, source_record, ax_key, ax_record, cache)
 
         if source_path is not None:
             data_dir = source_path.parent / f"{source_path.stem}_data"
@@ -132,10 +136,6 @@ def _compose_grid_based(
         "crop_margin_bottom_mm": 1,
     }
 
-    # Add panel labels if requested
-    if panel_labels:
-        _add_panel_labels_grid(axes, nrows, ncols, label_style)
-
     # Carry source panel captions forward when the caller didn't pass any:
     # each panel's own record.caption becomes its (A)/(B)/... entry. Without
     # this the composed figure silently drops panel captions (same gap class
@@ -146,7 +146,29 @@ def _compose_grid_based(
     # Render caption and panel captions
     render_compose_captions(fig, axes, caption, panel_captions)
 
+    # Panel labels last: they are placed from the rendered decorations.
+    if panel_labels:
+        _add_panel_labels_grid(axes, nrows, ncols, label_style, fig.record)
+
     return fig, axes
+
+
+_OVERFLOW_TOL_MM = 0.05
+
+
+def _ink_overflow_mm(mpl_fig) -> Tuple[float, float, float, float]:
+    """How far (mm) the figure's ink reaches past each canvas edge (l, t, r, b).
+
+    Panel labels sit left of / above the outermost decorations, and a panel
+    scaled into a smaller rectangle keeps its full-size text, so either can
+    reach past the canvas -- where a full-canvas save would cut it off.
+    """
+    mpl_fig.canvas.draw()
+    bb = mpl_fig.get_tightbbox(mpl_fig.canvas.get_renderer())
+    w, h = mpl_fig.get_size_inches()
+    if bb is None:
+        return 0.0, 0.0, 0.0, 0.0
+    return tuple(max(0.0, v * 25.4) for v in (-bb.x0, bb.y1 - h, bb.x1 - w, -bb.y0))
 
 
 def _compose_mm_based(
@@ -159,14 +181,15 @@ def _compose_mm_based(
     panel_captions: Optional[List[str]],
     **kwargs,
 ) -> Tuple[RecordingFigure, List[RecordingAxes]]:
-    """Mm-based composition using fig.add_axes() for precise positioning."""
-    import matplotlib
-    import matplotlib.pyplot
+    """Mm-based composition using fig.add_axes() for precise positioning.
 
-    from .._recorder import Recorder
-    from .._wrappers import RecordingAxes as RA
-    from .._wrappers import RecordingFigure as RF
-    from ._caption_render import render_compose_captions
+    The canvas always contains all ink: when a first build reaches past an
+    edge (a panel label left of the leftmost tick labels, decorations of a
+    scaled panel), every panel is shifted and the canvas grown by exactly the
+    overflow, and the figure is rebuilt. Panels keep their mm size; the save
+    crop then trims the canvas to the ink.
+    """
+    import matplotlib.pyplot
 
     if canvas_size_mm is None:
         max_x = 0
@@ -177,6 +200,39 @@ def _compose_mm_based(
             max_x = max(max_x, xy[0] + size[0])
             max_y = max(max_y, xy[1] + size[1])
         canvas_size_mm = (max_x + 5, max_y + 5)
+
+    args = (dpi, panel_labels, label_style, caption, panel_captions)
+    fig, axes = _compose_mm_once(sources, canvas_size_mm, *args, **kwargs)
+    left, top, right, bottom = _ink_overflow_mm(fig.fig)
+    if max(left, top, right, bottom) <= _OVERFLOW_TOL_MM:
+        return fig, axes
+    matplotlib.pyplot.close(fig.fig)
+    shifted = {
+        k: {**v, "xy_mm": (v["xy_mm"][0] + left, v["xy_mm"][1] + top)}
+        for k, v in sources.items()
+    }
+    grown = (canvas_size_mm[0] + left + right, canvas_size_mm[1] + top + bottom)
+    return _compose_mm_once(shifted, grown, *args, **kwargs)
+
+
+def _compose_mm_once(
+    sources: Dict[str, Dict[str, Any]],
+    canvas_size_mm: Tuple[float, float],
+    dpi: int,
+    panel_labels: bool,
+    label_style: str,
+    caption: Optional[str],
+    panel_captions: Optional[List[str]],
+    **kwargs,
+) -> Tuple[RecordingFigure, List[RecordingAxes]]:
+    """One mm-based build at a fixed canvas (see ``_compose_mm_based``)."""
+    import matplotlib
+    import matplotlib.pyplot
+
+    from .._recorder import Recorder
+    from .._wrappers import RecordingAxes as RA
+    from .._wrappers import RecordingFigure as RF
+    from ._caption_render import render_compose_captions
 
     width_inch = _mm_to_inch(canvas_size_mm[0])
     height_inch = _mm_to_inch(canvas_size_mm[1])
@@ -195,6 +251,7 @@ def _compose_mm_based(
     mm_axis_counts: List[int] = []
 
     sub_idx = 0  # global counter for ax_mm_* keys across all panels + subplots
+    panel_groups: List[Dict[str, Any]] = []  # per source: its axes, for labels
     for source_path, spec in sources.items():
         xy_mm = spec["xy_mm"]
         size_mm = spec["size_mm"]
@@ -245,6 +302,7 @@ def _compose_mm_based(
             if candidate.exists():
                 data_dir = candidate
 
+        replayed = []
         for src_key, ax_record in selected.items():
             # Place this source-axes inside the panel rectangle relative to the
             # source's tight content box (crop-aware), so the composed panel
@@ -271,14 +329,29 @@ def _compose_mm_based(
             target_ax = RA(mpl_ax, recorder, position=(0, sub_idx))
             axes_list.append(target_ax)
 
-            _replay_axes_record_mm(
+            cache = _replay_axes_record_mm(
                 mpl_ax, ax_record, recorder.figure_record, sub_idx, spec
             )
+            replayed.append((src_key, mpl_ax, ax_record, cache, f"ax_mm_{sub_idx}"))
 
             if data_dir is not None:
                 source_data_dirs[f"ax_mm_{sub_idx}"] = data_dir
 
             sub_idx += 1
+        replay_colorbars_mm(
+            mpl_fig,
+            recorder.figure_record,
+            source_record,
+            replayed,
+            (panel_left, panel_bottom, panel_width, panel_height),
+        )
+        panel_groups.append(
+            {
+                "axes": [r[1] for r in replayed],
+                "ax_keys": [r[4] for r in replayed],
+                "row": round(float(xy_mm[1]), 3),
+            }
+        )
         replay_panel_suptitle(
             mpl_fig, source_record, panel_left, panel_bottom, panel_width, panel_height
         )
@@ -296,9 +369,6 @@ def _compose_mm_based(
         "crop_margin_bottom_mm": 1,
     }
 
-    if panel_labels:
-        _add_panel_labels_mm(mpl_fig, sources, canvas_size_mm, label_style)
-
     # Carry source panel captions forward when the caller didn't pass any
     # (only when each source contributed exactly one axes — see helper).
     if panel_captions is None:
@@ -306,6 +376,10 @@ def _compose_mm_based(
 
     # Render caption and panel captions for mm-based
     render_compose_captions(fig, axes_list, caption, panel_captions)
+
+    # Panel labels last: they are placed from the rendered decorations.
+    if panel_labels:
+        _add_panel_labels_mm(mpl_fig, panel_groups, label_style, fig.record)
 
     return fig, axes_list
 

@@ -53,6 +53,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sized from the icon's height in mm read as points (4.8 pt for an 8 mm
   icon), and a style with smaller fonts shrank diagram text with it.
   Diagram text now has a 6 pt floor at final size.
+- **Fix: composed panel labels sat on tick labels and at uneven heights.**
+  `fr.compose(..., panel_labels=True)` placed each label at a fixed offset
+  from the axes box, so a label could cover a y tick label ("1.00"), and an
+  equal-aspect image (whose axes box is shorter than its cell) dropped its
+  label far below its neighbours. Labels are now measured from the rendered
+  panel: each sits left of its panel's tick labels and y label, level with
+  the top of the row's titles, and every label in a row shares one height.
+  When a gap is too narrow for the letter, the whole row's labels move above
+  the row instead. The placement is re-run at save and on reproduce.
+- **Fix: composing a panel dropped its colorbar.** A colorbar is a
+  figure-level record, so replaying a panel's axes left it out: a confusion
+  matrix composed from its recipe lost its colorbar. Grid and mm/tiled
+  composition now re-create every colorbar drawn from a composed axes, with
+  its label, ticks and size, and the composed recipe reproduces it.
+- **Fix: mm/tiled composition cut off ink at the canvas edge.** A panel
+  label left of the leftmost panel, or the full-size text of a panel scaled
+  into a smaller tile, could reach past the canvas and be clipped on save.
+  The canvas now grows by exactly the overflow (panels keep their mm size);
+  the save crop trims the surplus.
+- **Fix: reproducing a composed recipe could colour-map the wrong image.**
+  Call ids repeat across composed panels (each has an `imshow_000`), so a
+  colorbar's mappable is now looked up in its own axes' replay results.
 
 - **Fix: new figures landed at the project root.** In a project with a
   top-level `figures/` folder (the SciTeX templates have one), a New Figure,
