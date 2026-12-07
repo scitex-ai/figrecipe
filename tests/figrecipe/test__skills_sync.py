@@ -101,7 +101,7 @@ def test_stale_check_writes_nothing(tmp_path):
 
 def test_fix_command_names_the_scitex_dev_installer():
     # Arrange
-    expected = "scitex-dev skills install --package figrecipe"
+    expected = "scitex-dev dev skills install --package figrecipe"
     # Act
     command = FIX_COMMAND
     # Assert
