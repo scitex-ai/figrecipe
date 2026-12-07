@@ -61,19 +61,51 @@ def finalize_ticks(ax: Axes) -> None:
     if StrCategoryLocator is not None:
         _fixed_types = _fixed_types + (StrCategoryLocator,)
 
-    # Check if x-axis is categorical (string labels) or uses a discrete locator
-    x_labels = [t.get_text() for t in ax.get_xticklabels()]
-    x_is_categorical = any(not _is_numeric_label(lbl) for lbl in x_labels)
-    x_is_fixed = isinstance(ax.xaxis.get_major_locator(), _fixed_types)
-    if not x_is_categorical and not x_is_fixed:
-        ax.xaxis.set_major_locator(MaxNLocator(nbins=nbins, min_n_ticks=n_ticks_min))
+    for axis, labels in (
+        (ax.xaxis, ax.get_xticklabels()),
+        (ax.yaxis, ax.get_yticklabels()),
+    ):
+        if isinstance(axis.get_major_locator(), _fixed_types):
+            continue  # explicit ticks or a categorical axis
+        if axis.get_scale() == "log":
+            # Log tick labels ("$10^{2}$") are not plain numbers, so the
+            # categorical check below would skip them and leave matplotlib's
+            # size-dependent LogLocator: the same panel then showed different
+            # decades whenever it was drawn at another size (compose).
+            _finalize_log_axis(axis, n_ticks_min, n_ticks_max)
+            continue
+        is_categorical = any(not _is_numeric_label(t.get_text()) for t in labels)
+        if not is_categorical:
+            axis.set_major_locator(MaxNLocator(nbins=nbins, min_n_ticks=n_ticks_min))
 
-    # Check if y-axis is categorical (string labels) or uses a discrete locator
-    y_labels = [t.get_text() for t in ax.get_yticklabels()]
-    y_is_categorical = any(not _is_numeric_label(lbl) for lbl in y_labels)
-    y_is_fixed = isinstance(ax.yaxis.get_major_locator(), _fixed_types)
-    if not y_is_categorical and not y_is_fixed:
-        ax.yaxis.set_major_locator(MaxNLocator(nbins=nbins, min_n_ticks=n_ticks_min))
+
+def _finalize_log_axis(axis, n_ticks_min: int, n_ticks_max: int) -> None:
+    """Size-independent log ticks: at most ``n_ticks_max`` labelled majors.
+
+    Over several decades the majors are every k-th decade (k chosen by
+    ``LogLocator(numticks=...)`` from the view limits only). When the view
+    spans too few decades to give ``n_ticks_min`` decade ticks, majors fall
+    on 1-2-5 multiples instead, labelled, so short log axes still read.
+    """
+    import math
+
+    from matplotlib.ticker import LogFormatterSciNotation, LogLocator
+
+    lo, hi = sorted(axis.get_view_interval())
+    if lo <= 0 or hi <= 0:
+        return  # degenerate log view; leave matplotlib's choice
+    base = getattr(axis.get_transform(), "base", 10.0)
+    decades = math.log(hi / lo, base)
+    if decades + 1 >= n_ticks_min:
+        axis.set_major_locator(LogLocator(base=base, numticks=n_ticks_max))
+        axis.set_major_formatter(LogFormatterSciNotation(base=base))
+    else:
+        axis.set_major_locator(
+            LogLocator(base=base, subs=(1.0, 2.0, 5.0), numticks=n_ticks_max + 2)
+        )
+        axis.set_major_formatter(
+            LogFormatterSciNotation(base=base, labelOnlyBase=False)
+        )
 
 
 def finalize_special_plots(ax: Axes, style: Dict[str, Any] = None) -> None:
