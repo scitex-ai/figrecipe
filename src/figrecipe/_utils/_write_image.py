@@ -16,7 +16,12 @@ from typing import Union
 
 def write_image(img, path: Union[str, Path], format=None, **save_kwargs) -> Path:
     """Encode ``img`` in memory and write it to ``path`` with mode ``"wb"``."""
-    from PIL import Image
+    try:
+        from PIL import Image
+    except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
+        from ._optional import missing_extra
+
+        raise missing_extra(exc) from exc
 
     path = Path(path)
     if format is None:
