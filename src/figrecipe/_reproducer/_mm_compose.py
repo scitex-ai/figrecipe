@@ -61,6 +61,10 @@ def _build_mm_composed(record):
 
     result_cache: Dict[str, Any] = {}
     mpl_axes: List[Any] = []
+    axes_by_key: Dict[str, Any] = {}
+    # Per-axes results: call ids repeat across composed panels (imshow_000 in
+    # each), so a colorbar's mappable is looked up in its own axes' results.
+    axes_caches: Dict[str, Dict[str, Any]] = {}
 
     # Sorted by the numeric ax_mm index so panels are added in record order.
     def _idx(key: str) -> int:
@@ -88,6 +92,7 @@ def _build_mm_composed(record):
             continue
         ax = fig.add_axes((bbox[0], bbox[1], bbox[2], bbox[3]))
         mpl_axes.append(ax)
+        axes_by_key[ax_key] = ax
 
         if record.style is not None:
             from ..styles._internal import apply_style_mm
@@ -108,6 +113,9 @@ def _build_mm_composed(record):
             result = _replay_call(ax, call, result_cache)
             if result is not None:
                 result_cache[call.id] = result
+        axes_caches[ax_key] = {
+            c.id: result_cache[c.id] for c in ax_record.calls if c.id in result_cache
+        }
 
         # Mirror the live imshow wrapper's tick/spine suppression (keyed on the
         # recorded call name) so an imshow panel reproduces without the numeric
@@ -119,6 +127,12 @@ def _build_mm_composed(record):
         if not getattr(ax_record, "visible", True):
             ax.set_visible(False)
 
+    # Colorbars compose carried over from the source panels, pinned to the
+    # composed cax rectangle compose recorded.
+    from .._composition._compose_colorbars import replay_mm_composed_colorbars
+
+    replay_mm_composed_colorbars(fig, record, axes_by_key, axes_caches)
+
     # Figure-level annotations (suptitle / fig.text panel labels etc.)
     if record.suptitle is not None:
         fig.suptitle(
@@ -126,6 +140,12 @@ def _build_mm_composed(record):
         )
     for txt in record.figure_texts:
         fig.text(txt["x"], txt["y"], txt.get("s", ""), **txt.get("kwargs", {}))
+
+    panel_labels = getattr(record, "panel_labels", None)
+    if panel_labels and panel_labels.get("mode") == "compose":
+        from .._composition._panel_labels import replay_compose_panel_labels
+
+        replay_compose_panel_labels(fig, panel_labels, axes_by_key)
 
     recorder = Recorder()
     recorder._figure_record = record
