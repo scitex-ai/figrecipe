@@ -35,19 +35,19 @@ def _close(fig):
     plt.close(fig._fig if hasattr(fig, "_fig") else fig)
 
 
-@pytest.fixture(scope="module")
-def panel_recipes(tmp_path_factory):
+@pytest.fixture
+def panel_recipes(tmp_path):
     import figrecipe as fr
 
-    out = tmp_path_factory.mktemp("panels")
+    out = tmp_path / "panels"
+    out.mkdir()
     rng = np.random.default_rng(0)
-    paths = []
+    paths = [out / "a.png", out / "b.png", out / "c.png"]
 
     fig, ax = fr.subplots(axes_width_mm=40, axes_height_mm=40)
     ax.imshow(rng.random((20, 50)), cmap="gray_r")
     ax.set_title("Wide image")
-    paths.append(out / "a.png")
-    fr.save(fig, paths[-1], validate=False, verbose=False)
+    fr.save(fig, paths[0], validate=False, verbose=False)
     _close(fig)
 
     fig, ax = fr.subplots(axes_width_mm=40, axes_height_mm=40)
@@ -58,8 +58,7 @@ def panel_recipes(tmp_path_factory):
     ax.set_xlabel("Predicted")
     ax.set_ylabel("True")
     ax.set_title("Heatmap")
-    paths.append(out / "b.png")
-    fr.save(fig, paths[-1], validate=False, verbose=False)
+    fr.save(fig, paths[1], validate=False, verbose=False)
     _close(fig)
 
     fig, ax = fr.subplots(axes_width_mm=40, axes_height_mm=40)
@@ -69,8 +68,7 @@ def panel_recipes(tmp_path_factory):
     ax.set_ylabel("Recall (test set)")
     ax.set_title("Recall")
     ax.legend()
-    paths.append(out / "c.png")
-    fr.save(fig, paths[-1], validate=False, verbose=False)
+    fr.save(fig, paths[2], validate=False, verbose=False)
     _close(fig)
 
     return [str(p.with_suffix(".yaml")) for p in paths]
