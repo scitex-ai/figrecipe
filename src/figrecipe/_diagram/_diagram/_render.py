@@ -20,196 +20,13 @@ from .._shared._styles_native import (
 
 if TYPE_CHECKING:
     from ._core import ArrowSpec, BoxSpec, Diagram
-
-
-def _render_cylinder(ax, pos, fill, border, zorder=2):
-    """Draw a database cylinder shape (rectangle body + top/bottom ellipses)."""
-    from matplotlib.patches import Ellipse, Rectangle
-
-    x = pos.x_mm - pos.width_mm / 2
-    y = pos.y_mm - pos.height_mm / 2
-    w = pos.width_mm
-    h = pos.height_mm
-    ry = min(h * 0.18, w * 0.15)  # ellipse half-height
-
-    # Body rectangle (between ellipse centers)
-    body = Rectangle(
-        (x, y + ry), w, h - 2 * ry, facecolor=fill, edgecolor="none", zorder=zorder
-    )
-    ax.add_patch(body)
-
-    # Left and right edges of body
-    ax.plot(
-        [x, x], [y + ry, y + h - ry], color=border, linewidth=2, zorder=zorder + 0.1
-    )
-    ax.plot(
-        [x + w, x + w],
-        [y + ry, y + h - ry],
-        color=border,
-        linewidth=2,
-        zorder=zorder + 0.1,
-    )
-
-    # Bottom ellipse (front half only — arc)
-    bot = Ellipse(
-        (x + w / 2, y + ry),
-        w,
-        2 * ry,
-        facecolor=fill,
-        edgecolor=border,
-        linewidth=2,
-        zorder=zorder + 0.2,
-    )
-    ax.add_patch(bot)
-
-    # Top ellipse (full, visible)
-    top = Ellipse(
-        (x + w / 2, y + h - ry),
-        w,
-        2 * ry,
-        facecolor=fill,
-        edgecolor=border,
-        linewidth=2,
-        zorder=zorder + 0.3,
-    )
-    ax.add_patch(top)
-
-
-def _render_codeblock(ax, pos, fill, border, zorder=2):
-    """Draw a code block shape (rounded rectangle with a colored title bar)."""
-    x = pos.x_mm - pos.width_mm / 2
-    y = pos.y_mm - pos.height_mm / 2
-    w = pos.width_mm
-    h = pos.height_mm
-    bar_h = min(h * 0.18, 4.5)
-
-    # Full rounded box (body + bar as one shape)
-    outer = FancyBboxPatch(
-        (x, y),
-        w,
-        h,
-        boxstyle="round,pad=0,rounding_size=2.0",
-        facecolor=fill,
-        edgecolor=border,
-        linewidth=2,
-        zorder=zorder,
-    )
-    ax.add_patch(outer)
-
-    # Title bar overlay — plain Rectangle clipped to the outer rounded box
-    # so it has rounded top corners but a flat bottom (no seam artifacts)
-    from matplotlib.patches import Rectangle
-
-    bar = Rectangle(
-        (x, y + h - bar_h),
-        w,
-        bar_h + 10,
-        facecolor=border,
-        edgecolor="none",
-        zorder=zorder + 0.05,
-    )
-    bar.set_clip_path(outer)
-    ax.add_patch(bar)
-
-    # Window dots (three small circles in the title bar)
-    dot_r = min(bar_h * 0.2, 0.8)
-    dot_y = y + h - bar_h / 2
-    for i, dot_color in enumerate(["#FF5F56", "#FFBD2E", "#27C93F"]):
-        dot_x = x + 2.5 + i * (dot_r * 3)
-        ax.plot(
-            dot_x,
-            dot_y,
-            "o",
-            color=dot_color,
-            markersize=max(dot_r * 1.5, 2),
-            zorder=zorder + 0.2,
-            markeredgewidth=0,
-        )
-
-
-def _render_document(ax, pos, fill, border, zorder=2):
-    """Draw a document/paper shape (rectangle with folded top-right corner)."""
-    from matplotlib.patches import Polygon
-
-    x = pos.x_mm - pos.width_mm / 2
-    y = pos.y_mm - pos.height_mm / 2
-    w = pos.width_mm
-    h = pos.height_mm
-    fold = min(w * 0.15, h * 0.2, 5.0)
-
-    # Main body (pentagon — top-right corner cut)
-    body = Polygon(
-        [
-            (x, y),
-            (x + w, y),
-            (x + w, y + h - fold),
-            (x + w - fold, y + h),
-            (x, y + h),
-        ],
-        closed=True,
-        facecolor=fill,
-        edgecolor=border,
-        linewidth=2,
-        zorder=zorder,
-    )
-    ax.add_patch(body)
-
-    # Fold triangle (dog-ear)
-    fold_tri = Polygon(
-        [
-            (x + w - fold, y + h),
-            (x + w - fold, y + h - fold),
-            (x + w, y + h - fold),
-        ],
-        closed=True,
-        facecolor=border,
-        edgecolor=border,
-        linewidth=1,
-        alpha=0.3,
-        zorder=zorder + 0.1,
-    )
-    ax.add_patch(fold_tri)
-
-
-def _render_file(ax, pos, fill, border, zorder=2):
-    """Draw a file/folder shape (rectangle with tab on top-left)."""
-    from matplotlib.patches import Polygon, Rectangle
-
-    x = pos.x_mm - pos.width_mm / 2
-    y = pos.y_mm - pos.height_mm / 2
-    w = pos.width_mm
-    h = pos.height_mm
-    tab_w = w * 0.35
-    tab_h = min(h * 0.15, 3.0)
-
-    # Main body
-    body = Rectangle(
-        (x, y),
-        w,
-        h - tab_h,
-        facecolor=fill,
-        edgecolor=border,
-        linewidth=2,
-        zorder=zorder,
-    )
-    ax.add_patch(body)
-
-    # Tab on top-left
-    tab = Polygon(
-        [
-            (x, y + h - tab_h),
-            (x + tab_w, y + h - tab_h),
-            (x + tab_w + tab_h, y + h),
-            (x, y + h),
-        ],
-        closed=True,
-        facecolor=fill,
-        edgecolor=border,
-        linewidth=2,
-        zorder=zorder + 0.1,
-    )
-    ax.add_patch(tab)
-
+from ._render_shapes import (  # noqa: F401  (re-exported)
+    _border_pt,
+    _render_codeblock,
+    _render_cylinder,
+    _render_document,
+    _render_file,
+)
 
 # Aesthetic pad for FancyBboxPatch rounding (does NOT affect layout) - now 1mm
 _AESTHETIC_PAD = 1.0
@@ -256,7 +73,7 @@ def render_container(diagram: "Diagram", ax: Axes, cid: str, container: Dict) ->
         boxstyle="round,pad=1.0,rounding_size=3.0",
         facecolor=fill,
         edgecolor=border,
-        linewidth=2.5,
+        linewidth=_border_pt(),
         zorder=1,
     )
     ax.add_patch(box)
@@ -333,7 +150,7 @@ def render_box(diagram: "Diagram", ax: Axes, bid: str, box: "BoxSpec") -> None:
             boxstyle=boxstyle,
             facecolor=fill,
             edgecolor=border,
-            linewidth=2,
+            linewidth=_border_pt(),
             zorder=2,
         )
         ax.add_patch(patch)
@@ -349,9 +166,11 @@ def render_box(diagram: "Diagram", ax: Axes, bid: str, box: "BoxSpec") -> None:
     # Title / subtitle / content text layout lives in _render_box_text so this
     # file stays under the 512-line limit (see that module for the per-line
     # vertical stacking rules).
+    from ._box_icons import text_area
     from ._render_box_text import render_box_text
 
-    render_box_text(ax, pos, box, fill, title_color, colors)
+    # A box with an icon slot lays its text out beside/below the icon.
+    render_box_text(ax, text_area(diagram, bid, pos), box, fill, title_color, colors)
 
     diagram._render_info[bid] = {"pos": pos}
 
@@ -415,7 +234,12 @@ def render_arrow(diagram: "Diagram", ax: Axes, arrow: "ArrowSpec") -> None:
     style = get_edge_style(arrow.style)
     color = _COLORS.get(arrow.color, arrow.color) if arrow.color else style["color"]
     conn = f"arc3,rad={arrow.curve}" if arrow.curve else "arc3,rad=0"
-    linewidth_pt = mm_to_pt(arrow.linewidth_mm)
+    if arrow.linewidth_mm is not None:
+        linewidth_pt = mm_to_pt(arrow.linewidth_mm)
+    else:  # the style's ordinary data line width (SCITEX 0.32 mm)
+        from .._shared._styles_native import resolve_line_config
+
+        linewidth_pt = mm_to_pt(resolve_line_config()["arrow_mm"])
 
     patch = FancyArrowPatch(
         posA=start,

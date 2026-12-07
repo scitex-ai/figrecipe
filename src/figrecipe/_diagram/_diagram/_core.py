@@ -21,6 +21,7 @@ from ._constants import (
     VERIFICATION_STATES,
     normalize_anchor,
 )  # noqa: F401
+from ._core_icons import DiagramIconsMixin
 from ._specs import (  # noqa: F401
     Anchor,
     ArrowSpec,
@@ -42,7 +43,7 @@ if TYPE_CHECKING:
     from matplotlib.figure import Figure
 
 
-class Diagram:
+class Diagram(DiagramIconsMixin):
     """Builder for rich box-and-arrow diagrams with mm-based coordinates."""
 
     def __init__(
@@ -93,8 +94,17 @@ class Diagram:
         state: Optional[str] = None,
         language: Optional[str] = None,
         bullet: Optional[str] = None,
+        icon: Optional[str] = None,
+        icon_position: str = "left",
+        icon_size_mm: Optional[float] = None,
+        icon_color: Color = None,
     ) -> "Diagram":
         """Add a rich text box, optionally placed by its centre in millimetres.
+
+        ``icon`` (any add_icon source) puts an icon in the box's slot on the
+        ``icon_position`` side ("left" or "top"); layout and validation treat
+        it as part of the box, and the text uses the rest. Size, gap and default
+        colour come from the style's ``diagram:`` section (SCITEX 8 mm, 2 mm).
 
         ``x_mm`` and ``y_mm`` locate the box centre, not its top-left corner.
         With an explicit canvas height, the origin is the bottom-left and y
@@ -137,17 +147,37 @@ class Diagram:
             bullet=bullet,
         )
         self._boxes[id] = box
+        grow_w = grow_h = 0.0
+        if icon is not None:
+            from .._shared._styles_native import resolve_icon_config
+            from ._box_icons import SLOTS, box_icon_id, slot_growth
+
+            if icon_position not in SLOTS:
+                raise ValueError(f"icon_position must be one of {SLOTS}")
+            cfg = resolve_icon_config()
+            size = float(cfg["icon_size_mm"] if icon_size_mm is None else icon_size_mm)
+            spec = IconSpec(
+                id=box_icon_id(id),
+                source=icon,
+                color=normalize_color(icon_color),
+                box=id,
+                slot=icon_position,
+                size_mm=size,
+                gap_mm=float(cfg["icon_gap_mm"]),
+            )
+            self._icons[spec.id] = spec
+            grow_w, grow_h = slot_growth(icon_position, size, spec.gap_mm)
         if self._gap_mm is not None and x_mm is None and y_mm is None:
             if height_mm is None:
-                height_mm = self._auto_box_height(box)
+                height_mm = self._auto_box_height(box) + grow_h
             from ._flex import auto_box_width
 
-            w = width_mm if width_mm is not None else auto_box_width(box)
+            w = width_mm if width_mm is not None else auto_box_width(box) + grow_w
             self._positions[id] = PositionSpec(0, 0, w, height_mm)
             self._flow_items.append(id)
             return self
         if height_mm is None and None not in (x_mm, y_mm, width_mm):
-            height_mm = self._auto_box_height(box)
+            height_mm = self._auto_box_height(box) + grow_h
         if None not in (x_mm, y_mm, width_mm, height_mm):
             self._positions[id] = PositionSpec(x_mm, y_mm, width_mm, height_mm)
         return self
@@ -212,7 +242,7 @@ class Diagram:
         style: str = "solid",
         color: Color = None,
         curve: float = 0.0,
-        linewidth_mm: float = 0.5,
+        linewidth_mm: Optional[float] = None,
         label_offset_mm: Optional[Tuple[float, float]] = None,
         margin_mm: Optional[float] = None,
     ) -> "Diagram":
@@ -240,32 +270,6 @@ class Diagram:
             )
         )
         return self
-
-    def add_icon(
-        self,
-        id: str,
-        source: str,
-        x_mm: float,
-        y_mm: float,
-        width_mm: float = 8.0,
-        height_mm: float = 8.0,
-        color: Optional[str] = None,
-        opacity: float = 1.0,
-    ) -> "Diagram":
-        """Add a built-in icon, local image, or registered pack@version:name."""
-        self._icons[id] = IconSpec(id=id, source=source, color=color, opacity=opacity)
-        self._positions[id] = PositionSpec(x_mm, y_mm, width_mm, height_mm)
-        return self
-
-    def icon_credits(self) -> str:
-        """Caption/acknowledgement text crediting the icon packs used here.
-
-        Empty when no registered pack icon is used. CC BY packs such as Font
-        Awesome Free require this credit wherever the figure is published.
-        """
-        from ._icon_credits import icon_credits
-
-        return icon_credits(self)
 
     def validate_containers(self) -> None:
         """Check every container fully encloses its declared children."""
@@ -378,6 +382,9 @@ class Diagram:
             from ._flex import enclose_containers
 
             enclose_containers(self)  # fixes may move children; re-honour padding
+        from ._box_icons import place_box_icons
+
+        place_box_icons(self)  # slot icons follow their boxes' final geometry
 
         w_mm = self.xlim[1] - self.xlim[0]
         h_mm = self.ylim[1] - self.ylim[0]
@@ -429,8 +436,13 @@ class Diagram:
         save_hitmap: bool = False,
         save_debug: bool = True,
         watermark: bool = False,
+        copy_icons: bool = True,
     ) -> Path:
-        """Render, crop, and save. watermark=True adds 'Plotted by scitex.ai'."""
+        """Render, crop, and save. watermark=True adds 'Plotted by scitex.ai'.
+
+        copy_icons=True copies each pack icon into ``<stem>_icons/`` next to
+        the file and draws it from there (see localize_icons).
+        """
         # A journal-page check, so it belongs to the saved figure; to_svg
         # (web display) may be any width.
         if self.width_mm > 185.0:
@@ -447,6 +459,7 @@ class Diagram:
             save_hitmap=save_hitmap,
             save_debug=save_debug,
             watermark=watermark,
+            copy_icons=copy_icons,
         )
 
     def to_svg(self, *, validate: bool = True, margin_mm: float = 2.0):

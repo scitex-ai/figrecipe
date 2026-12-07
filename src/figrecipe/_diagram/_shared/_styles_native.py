@@ -200,6 +200,57 @@ def resolve_font_config() -> Dict[str, object]:
     return config
 
 
+# Used when no style is loaded: the SCITEX values.
+_DEFAULT_BORDER_MM = 0.2
+_DEFAULT_ARROW_MM = 0.32
+
+
+_DEFAULT_ICON = {"icon_size_mm": 8.0, "icon_gap_mm": 2.0, "icon_color": "#333333"}
+
+
+def resolve_icon_config() -> Dict[str, object]:
+    """Box icon-slot size, icon-text gap and default icon colour from the style.
+
+    Read from the active style's ``diagram:`` section (SCITEX: 8 mm, 2 mm,
+    #333333); the same values when no style is loaded or a key is absent.
+    """
+    out = dict(_DEFAULT_ICON)
+    try:
+        from ...styles._style_loader import _STYLE_CACHE
+    except Exception:  # pragma: no cover - styles package always importable
+        return out
+    section = _STYLE_CACHE.get("diagram") if _STYLE_CACHE is not None else None
+    if section:
+        for key in out:
+            value = section.get(key)
+            if value is not None:
+                out[key] = value if key == "icon_color" else float(value)
+    return out
+
+
+def resolve_line_config() -> Dict[str, float]:
+    """Diagram stroke widths from the active style (final size, 1 data mm = 1 mm).
+
+    - ``border_mm``: box and container outlines = the style's axes/frame
+      thickness (SCITEX 0.2 mm). An outline frames content the way an axes
+      frame does, so it uses the same weight as the figures beside it.
+    - ``arrow_mm``: connectors = the style's ordinary data line width
+      (SCITEX 0.32 mm), one step heavier than frames so flow reads first.
+    """
+    out = {"border_mm": _DEFAULT_BORDER_MM, "arrow_mm": _DEFAULT_ARROW_MM}
+    try:
+        from ...styles._kwargs_converter import to_subplots_kwargs
+        from ...styles._style_loader import _STYLE_CACHE
+    except Exception:  # pragma: no cover - styles package always importable
+        return out
+    if _STYLE_CACHE is None:
+        return out
+    kwargs = to_subplots_kwargs(_STYLE_CACHE)
+    out["border_mm"] = float(kwargs.get("axes_thickness_mm") or _DEFAULT_BORDER_MM)
+    out["arrow_mm"] = float(kwargs.get("lines_linewidth_mm") or _DEFAULT_ARROW_MM)
+    return out
+
+
 # Named colors (hex) for direct access
 COLORS = {name: _rgb_to_hex(rgb) for name, rgb in _SCITEX_RGB.items()}
 COLORS_LIGHT = {name: _lighten(rgb, _FILL_FACTOR) for name, rgb in _SCITEX_RGB.items()}

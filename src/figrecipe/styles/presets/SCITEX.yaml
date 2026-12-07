@@ -50,7 +50,7 @@ lines:
   #     (KDE curves, single plots, etc.). Pushed onto matplotlib's
   #     rcParam lines.linewidth so plt.plot()/ax.plot() inherit it.
   signal_linewidth_mm: 0.12   # Dense signal traces (opt-in token "signal")
-  linewidth_mm: 0.25          # General/default ordinary line width (~0.7 pt)
+  linewidth_mm: 0.32          # General/default ordinary line width (~0.9 pt)
   trace_mm: 0.12              # Back-compat alias of signal_linewidth_mm
   errorbar_mm: 0.12
   errorbar_cap_mm: 0.8
@@ -148,6 +148,15 @@ graph:
   node_size_mm: 1.5        # Node marker size
   node_edge_width_mm: 0.12 # Node border thickness
   font_size_pt: 6          # Label font size
+
+diagram:
+  # Icon slot of add_box(..., icon=...). 8 mm sits a little above the box
+  # text block (title + one line at 7 pt and 1.2 leading ~ 6 mm) so the icon
+  # reads as the box's symbol, and is ~4.6x the 7 pt cap height (~1.7 mm),
+  # well clear of the 2x-cap-height legibility floor (~3.5 mm).
+  icon_size_mm: 8.0
+  icon_gap_mm: 2.0         # Icon-to-text gap inside the box
+  icon_color: "#333333"    # Pack icons without their own fill
 
 legend:
   frameon: false         # No frame (documented SCITEX look; see 05_styles.md)

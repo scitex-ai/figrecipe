@@ -83,6 +83,28 @@ def _roll_back_image_side_on_recipe_failure(
     return img_removed
 
 
+def scratch_recipe(
+    fig, work_dir: Path, yaml_path: Path, include_data, data_format, csv_format
+) -> Path:
+    """Write a second copy of the recipe (and data) into ``work_dir`` for validation.
+
+    Validation replays a recipe; replaying the one just saved would read the
+    run's own outputs back (a Clew input). The scratch copy lives outside the
+    project and is written without recording.
+    """
+    from .._serializer._clew import not_recording
+
+    with not_recording():
+        return Path(
+            fig.save_recipe(
+                Path(work_dir) / yaml_path.name,
+                include_data=include_data,
+                data_format=data_format,
+                csv_format=csv_format,
+            )
+        )
+
+
 def validate_and_report(
     fig,
     saved_yaml,
@@ -134,6 +156,10 @@ def validate_and_report(
     return image_path, yaml_path, result
 
 
-__all__ = ["_roll_back_image_side_on_recipe_failure", "validate_and_report"]
+__all__ = [
+    "_roll_back_image_side_on_recipe_failure",
+    "scratch_recipe",
+    "validate_and_report",
+]
 
 # EOF

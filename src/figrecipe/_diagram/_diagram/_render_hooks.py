@@ -77,15 +77,21 @@ def install_svg_autocrop(fig) -> None:
     fig._figrecipe_original_savefig = _original_savefig
 
     def _savefig_with_svg_crop(fname, **kwargs):
-        result = _original_savefig(fname, **kwargs)
         from pathlib import Path as _Path
 
-        _p = _Path(str(fname))
-        if _p.suffix.lower() == ".svg" and _p.exists():
-            from figrecipe._utils._crop import crop_svg
+        is_path = isinstance(fname, (str, _Path))
+        if not (is_path and _Path(fname).suffix.lower() == ".svg"):
+            return _original_savefig(fname, **kwargs)
+        # Render into memory, crop the viewBox, write the file once: the
+        # saved SVG is never read back (a read-back is a provenance input).
+        from io import StringIO
 
-            crop_svg(_p, fig, margin_mm=2.0)
-        return result
+        from figrecipe._utils._crop import crop_svg
+
+        buf = StringIO()
+        _original_savefig(buf, **{**kwargs, "format": "svg"})
+        crop_svg(_Path(fname), fig, margin_mm=2.0, svg_text=buf.getvalue())
+        return None
 
     fig.savefig = _savefig_with_svg_crop
 

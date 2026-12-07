@@ -83,6 +83,8 @@ def icon_assets(icons: Iterable[dict]) -> list[dict]:
         record.update(
             {k: info[k] for k in ("license", "attribution", "url") if k in info}
         )
+        if icon.get("local_file"):
+            record["file"] = icon["local_file"]  # in-project copy (bundle-able)
         source = _icon_source(pack, record["icon"])
         if source:
             record["source"] = source  # per-icon credit from icon_mapping.csv

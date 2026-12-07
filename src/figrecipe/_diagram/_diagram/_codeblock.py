@@ -149,8 +149,16 @@ _BUILTIN_LIGHT_FACES: Dict[str, Dict] = {
     "font-lock-keyword-face": {"color": "#a626a4", "bold": True, "italic": False},
     "font-lock-string-face": {"color": "#50a14f", "bold": False, "italic": False},
     "font-lock-comment-face": {"color": "#8a8f98", "bold": False, "italic": True},
-    "font-lock-function-name-face": {"color": "#4078f2", "bold": False, "italic": False},
-    "font-lock-variable-name-face": {"color": "#986801", "bold": False, "italic": False},
+    "font-lock-function-name-face": {
+        "color": "#4078f2",
+        "bold": False,
+        "italic": False,
+    },
+    "font-lock-variable-name-face": {
+        "color": "#986801",
+        "bold": False,
+        "italic": False,
+    },
     "font-lock-constant-face": {"color": "#986801", "bold": False, "italic": False},
     "font-lock-type-face": {"color": "#0184bc", "bold": False, "italic": False},
     "font-lock-builtin-face": {"color": "#c18401", "bold": False, "italic": False},

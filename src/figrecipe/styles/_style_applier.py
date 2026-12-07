@@ -192,7 +192,7 @@ def apply_style_mm(ax: Axes, style: Dict[str, Any]) -> float:
         ax.spines["right"].set_visible(False)
 
     # Set matplotlib's default line width from the GENERAL/default line width
-    # (lines.linewidth_mm; 0.25mm in SCITEX). Ordinary lines (KDE curves, single plots)
+    # (lines.linewidth_mm; 0.32mm in SCITEX). Ordinary lines (KDE curves, single plots)
     # that pass no lw= inherit this. The thin signal/trace width is opt-in via
     # lw="signal". Fall back to trace_thickness_mm on legacy presets.
     general_lw_mm = style.get(
