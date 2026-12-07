@@ -12,13 +12,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **New: Font Awesome Free icons in diagrams, as vectors.**
   `use_fontawesome()` downloads a pinned release once (SHA-256 verified;
   unpinned versions and mismatched archives are refused), caches its SVGs
-  under `~/.scitex/figrecipe/runtime/cache/icon-packs`, and registers the
+  unzipped under `~/.scitex/figrecipe/icon-packs/fontawesome@<version>/`
+  with PNG previews beside the SVGs for browsing, and registers the
   `fontawesome@6.7.2` pack, so later builds need no network.
   `Diagram.add_icon(..., "fontawesome@6.7.2:solid/server")` draws the icon
   as vector paths. `register_icon_pack(name@version, dir_or_callable,
   license=, attribution=)` adds other packs. Recipes record each icon's
   SHA-256, pack, version and licence (`icon_assets`), the SVG is a Clew input of the session, and `icon_credits(recipe)` and
   `fontawesome_attribution()` return the CC BY 4.0 credit for captions.
+- **New: local icon folders as packs, and PNG previews.** A folder such as
+  an organisation's unzipped icon set registers with
+  `register_icon_pack("name@version", folder)`; downloaded file names are
+  addressable in normalised form (`rocket (3).svg` → `rocket-3`), unique
+  stems work without their subfolder, and an `icon_mapping.csv` adds aliases
+  and per-icon credits. `list_icons(pack)` lists the names, and
+  `render_icon_previews(folder, out_dir=None)` writes PNG previews for
+  browsing; figures still draw the SVG vectors.
 - **Change: plain SVG icons are vectors too.** SVG icon files used to be
   rasterised at 300 dpi. Paths, basic shapes, groups, transforms, fills,
   strokes and opacity are now drawn as vector paths. An SVG with gradients,

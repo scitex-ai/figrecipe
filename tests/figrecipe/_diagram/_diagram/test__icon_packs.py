@@ -106,3 +106,96 @@ def test_diagram_without_pack_icons_has_no_credits():
     credits = diagram.icon_credits()
     # Assert
     assert credits == ""
+
+
+@pytest.mark.parametrize(
+    "stem, expected",
+    [
+        ("rocket-solid-full (3)", "rocket-solid-full-3"),
+        ("server", "server"),
+        ("a b.c", "a-b-c"),
+    ],
+)
+def test_normalize_icon_name_makes_file_stems_addressable(stem, expected):
+    # Arrange
+    from figrecipe._diagram._diagram._icon_packs import normalize_icon_name
+
+    # Act
+    name = normalize_icon_name(stem)
+    # Assert
+    assert name == expected
+
+
+_SQUARE = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">'
+    '<path d="M0 0H8V8H0Z"/></svg>'
+)
+
+
+@pytest.fixture
+def local_folder_pack(tmp_path):
+    """An unzipped organisation icon set: icons/, a mapping CSV, a download name."""
+    import uuid
+
+    from figrecipe._diagram._diagram._icon_packs import register_icon_pack
+
+    (tmp_path / "icons").mkdir()
+    (tmp_path / "icons" / "clew.svg").write_text(_SQUARE)
+    (tmp_path / "rocket-solid-full (3).svg").write_text(_SQUARE)
+    (tmp_path / "icon_mapping.csv").write_text(
+        "﻿layer,module,included_svg,included_source\n"
+        "main,scitex (scitex-python),icons/clew.svg,"
+        "Font Awesome Free 6.7.2 Solid (CC BY 4.0)\n",
+        encoding="utf-8",
+    )
+    pack = f"local-{uuid.uuid4().hex[:8]}@1"
+    register_icon_pack(pack, tmp_path)
+    return pack
+
+
+def test_list_icons_includes_paths_stems_and_mapping_aliases(local_folder_pack):
+    # Arrange
+    from figrecipe.diagram import list_icons
+
+    # Act
+    names = list_icons(local_folder_pack)
+    # Assert
+    assert names == [
+        "clew",
+        "icons/clew",
+        "rocket-solid-full-3",
+        "scitex-scitex-python",
+    ]
+
+
+@pytest.mark.parametrize("name", ["clew", "scitex-scitex-python", "icons/clew"])
+def test_mapping_alias_and_bare_stem_resolve_to_the_same_file(local_folder_pack, name):
+    # Arrange
+    from figrecipe._diagram._diagram._icon_packs import resolve_named_icon
+
+    # Act
+    path = resolve_named_icon(f"{local_folder_pack}:{name}")
+    # Assert
+    assert path.as_posix().endswith("icons/clew.svg")
+
+
+def test_downloaded_file_resolves_by_its_normalised_name(local_folder_pack):
+    # Arrange
+    from figrecipe._diagram._diagram._icon_packs import resolve_named_icon
+
+    # Act
+    path = resolve_named_icon(f"{local_folder_pack}:rocket-solid-full-3")
+    # Assert
+    assert path.name == "rocket-solid-full (3).svg"
+
+
+def test_mapping_source_becomes_the_icon_credit(local_folder_pack):
+    # Arrange
+    from figrecipe.diagram import Diagram
+
+    d = Diagram(width_mm=40, height_mm=20)
+    d.add_icon("c", f"{local_folder_pack}:clew", 20, 10)
+    # Act
+    credit = d.icon_credits()
+    # Assert
+    assert credit == "Icons: Font Awesome Free 6.7.2 Solid (CC BY 4.0)."

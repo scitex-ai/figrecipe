@@ -66,7 +66,8 @@ from ._diagram import (
 )
 from ._diagram._diagram._fontawesome import fontawesome_attribution, use_fontawesome
 from ._diagram._diagram._icon_credits import icon_credits
-from ._diagram._diagram._icon_packs import register_icon_pack
+from ._diagram._diagram._icon_packs import list_icons, register_icon_pack
+from ._diagram._diagram._icon_previews import render_icon_previews
 
 # Backend compilers (public entry points for Mermaid / Graphviz workflows).
 from ._diagram._graphviz._compile import compile_to_graphviz
@@ -82,6 +83,8 @@ __all__ = [
     "use_fontawesome",
     "fontawesome_attribution",
     "icon_credits",
+    "list_icons",
+    "render_icon_previews",
     # Graph compilation
     "GraphDiagram",
     # Schema
