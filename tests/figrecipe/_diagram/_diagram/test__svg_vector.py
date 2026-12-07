@@ -23,6 +23,107 @@ _GRADIENT = (
     "</linearGradient></defs>"
     '<rect width="10" height="10" fill="url(#g)"/></svg>'
 )
+# Synthetic stroke-only artwork with a clip-path: an outlined disc whose
+# strands are clipped to the disc, plus an unclipped tail with round caps.
+_STROKE_CLIP = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+    "<title>yarn</title>"
+    '<defs><clipPath id="disc"><circle cx="50" cy="50" r="30"/></clipPath></defs>'
+    '<circle cx="50" cy="50" r="30" fill="none" stroke="#111111" stroke-width="5"/>'
+    '<g clip-path="url(#disc)" fill="none" stroke="#111111" stroke-width="4" '
+    'stroke-linecap="round">'
+    '<path d="M0 40 C30 30 70 30 100 40"/><path d="M0 60 C30 50 70 50 100 60"/></g>'
+    '<path d="M78 70 C88 72 92 80 90 88" fill="none" stroke="#111111" '
+    'stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+)
+
+
+@pytest.fixture
+def stroke_clip_patches():
+    """Draw the stroke+clip fixture into a 50 x 50 mm axes; return the patches."""
+    import matplotlib.pyplot as plt
+
+    from figrecipe._diagram._diagram._svg_vector import draw_svg_vector
+
+    fig = plt.figure(figsize=(50 / 25.4, 50 / 25.4))
+    ax = fig.add_axes((0, 0, 1, 1))
+    ax.set_xlim(0, 50)
+    ax.set_ylim(0, 50)
+    draw_svg_vector(ax, _STROKE_CLIP.encode(), 25, 25, 20, 20, "#333333", 1.0)
+    patches = list(ax.patches)
+    plt.close(fig)
+    return patches
+
+
+def test_clip_path_is_applied_only_to_the_clipped_group(stroke_clip_patches):
+    # Arrange
+    patches = stroke_clip_patches
+    # Act
+    clipped = [p.get_clip_path() is not None for p in patches]
+    # Assert
+    assert clipped == [False, True, True, False]
+
+
+def test_stroke_width_scales_with_the_icon_size(stroke_clip_patches):
+    # Arrange: 5 user units in a 100-unit viewBox drawn 20 mm wide = 1 mm
+    expected_pt = 1.0 * 72 / 25.4
+    # Act
+    width = stroke_clip_patches[0].get_linewidth()
+    # Assert
+    assert width == pytest.approx(expected_pt, rel=1e-6)
+
+
+def test_stroke_caps_and_joins_are_kept(stroke_clip_patches):
+    # Arrange
+    tail = stroke_clip_patches[-1]
+    # Act
+    styles = (tail.get_capstyle(), tail.get_joinstyle())
+    # Assert
+    assert styles == ("round", "round")
+
+
+def test_stroke_clip_icon_stays_vector_in_pdf(tmp_path):
+    # Arrange
+    from figrecipe.diagram import Diagram
+
+    icon = tmp_path / "yarn.svg"
+    icon.write_text(_STROKE_CLIP)
+    diagram = Diagram(width_mm=50, height_mm=30)
+    diagram.add_icon("y", str(icon), 25, 15, width_mm=12, height_mm=12)
+    # Act
+    out = diagram.save(tmp_path / "yarn.pdf", save_debug=False)
+    # Assert
+    assert b"/Subtype /Image" not in out.read_bytes()
+
+
+@pytest.mark.parametrize(
+    "variant, reason",
+    [
+        (
+            _STROKE_CLIP.replace(
+                'clipPath id="disc"',
+                'clipPath id="disc" clipPathUnits="objectBoundingBox"',
+            ),
+            "clipPathUnits",
+        ),
+        (_STROKE_CLIP.replace("url(#disc)", "url(#missing)"), "clip-path"),
+        (
+            _STROKE_CLIP.replace(
+                '<path d="M0 40', '<path clip-path="url(#disc)" d="M0 40'
+            ),
+            "nested",
+        ),
+    ],
+)
+def test_clip_paths_it_cannot_reproduce_are_rejected(variant, reason):
+    # Arrange
+    from figrecipe._diagram._diagram._svg_vector import UnsupportedSVGError, parse_svg
+
+    # Act
+    data = variant.encode()
+    # Assert
+    with pytest.raises(UnsupportedSVGError, match=reason):
+        parse_svg(data, "black")
 
 
 @pytest.fixture

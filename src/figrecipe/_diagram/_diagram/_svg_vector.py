@@ -4,9 +4,10 @@
 
 Covers the subset that icon sets use: ``path``, ``rect``, ``circle``,
 ``ellipse``, ``line``, ``polyline`` and ``polygon`` inside ``g`` groups, with
-SVG transforms, solid fills and strokes, opacity, ``currentColor`` and
-inline ``style`` declarations. Anything else that changes the picture
-(gradients, ``<use>``, clipping, masks, filters, CSS ``<style>``, text,
+SVG transforms, solid fills and strokes (width, caps, joins), opacity,
+``currentColor``, inline ``style`` declarations and one ``clip-path`` level
+pointing at a shape-only ``<clipPath>``. Anything else that changes the picture
+(gradients, ``<use>``, masks, filters, CSS ``<style>``, text, nested clips,
 embedded images, dashes, even-odd fills) raises :class:`UnsupportedSVGError`
 so the caller can fall back loudly instead of drawing something wrong.
 """
@@ -18,9 +19,8 @@ from typing import List, Optional, Tuple
 
 _SVG_NS = "http://www.w3.org/2000/svg"
 _SHAPES = {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"}
-_SKIPPED = {"title", "desc", "metadata", "defs"}
+_SKIPPED = {"title", "desc", "metadata", "defs", "clipPath"}
 _UNSUPPORTED_PROPS = {
-    "clip-path",
     "mask",
     "filter",
     "marker-start",
@@ -45,6 +45,7 @@ class VectorShape:
     stroke_width: float
     capstyle: str
     joinstyle: str
+    clip: Optional[tuple] = None  # (vertices, codes) in the same coordinates
 
 
 def _local(tag: str) -> Tuple[Optional[str], str]:
@@ -232,7 +233,33 @@ _INHERITED = (
 )
 
 
-def _walk(node, inherited, transform, opacity, shapes, current):
+def _clip_outline(clip_el, transform):
+    """Union outline of a <clipPath>'s shapes, in the referencing user space."""
+    if clip_el.attrib.get("clipPathUnits", "userSpaceOnUse") != "userSpaceOnUse":
+        raise UnsupportedSVGError("clipPathUnits other than userSpaceOnUse")
+    if "transform" in clip_el.attrib:
+        transform = _parse_transform(clip_el.attrib["transform"]) + transform
+    vertices, codes = [], []
+    for child in clip_el:
+        _ns, name = _local(child.tag) if isinstance(child.tag, str) else ("", "")
+        if name in ("title", "desc"):
+            continue
+        if name not in _SHAPES or "clip-path" in child.attrib:
+            raise UnsupportedSVGError(f"<{name}> inside <clipPath>")
+        props = _style(child)
+        t = transform
+        if "transform" in props:
+            t = _parse_transform(props["transform"]) + transform
+        v, c = _outline(_shape_d(name, props), t)
+        if v is not None:
+            vertices.extend(v)
+            codes.extend(c)
+    if not vertices:
+        raise UnsupportedSVGError("empty <clipPath>")
+    return vertices, codes
+
+
+def _walk(node, inherited, transform, opacity, shapes, current, clips=None, clip=None):
     ns, name = _local(node.tag) if isinstance(node.tag, str) else ("", "")
     if ns not in (None, _SVG_NS):
         return  # editor metadata in a foreign namespace (Inkscape, Sketch…)
@@ -259,6 +286,14 @@ def _walk(node, inherited, transform, opacity, shapes, current):
     if "transform" in props:
         transform = _parse_transform(props["transform"]) + transform
     own_opacity = _number(props["opacity"], "opacity") if "opacity" in props else 1.0
+    ref = props.get("clip-path", "none")
+    if ref != "none":
+        match = re.fullmatch(r"url\(\s*#([^)\s]+)\s*\)", ref)
+        if match is None or match.group(1) not in (clips or {}):
+            raise UnsupportedSVGError(f"clip-path {ref!r} on <{name}>")
+        if clip is not None:
+            raise UnsupportedSVGError("nested clip-paths")
+        clip = _clip_outline(clips[match.group(1)], transform)
 
     if name in ("svg", "g", "a"):
         if (
@@ -267,7 +302,16 @@ def _walk(node, inherited, transform, opacity, shapes, current):
         ):
             raise UnsupportedSVGError("group opacity over overlapping shapes")
         for child in node:
-            _walk(child, state, transform, opacity * own_opacity, shapes, current)
+            _walk(
+                child,
+                state,
+                transform,
+                opacity * own_opacity,
+                shapes,
+                current,
+                clips,
+                clip,
+            )
         return
     if name not in _SHAPES:
         raise UnsupportedSVGError(f"<{name}> element")
@@ -301,6 +345,7 @@ def _walk(node, inherited, transform, opacity, shapes, current):
             joinstyle=state.get("stroke-linejoin", "miter")
             .replace("miter-clip", "miter")
             .replace("arcs", "miter"),
+            clip=clip,
         )
     )
 
@@ -347,7 +392,14 @@ def parse_svg(
     else:
         raise UnsupportedSVGError("no viewBox and no width/height")
     shapes: List[VectorShape] = []
-    _walk(root, {}, Affine2D(), 1.0, shapes, to_rgba(current_color))
+    clips = {
+        el.attrib["id"]: el
+        for el in root.iter()
+        if isinstance(el.tag, str)
+        and _local(el.tag)[1] == "clipPath"
+        and "id" in el.attrib
+    }
+    _walk(root, {}, Affine2D(), 1.0, shapes, to_rgba(current_color), clips)
     if not shapes:
         raise UnsupportedSVGError("no drawable shapes")
     return tuple(box), shapes
@@ -380,7 +432,7 @@ def draw_svg_vector(ax, svg: bytes, cx, cy, width, height, current_color, alpha)
             if shape.stroke is None
             else (*shape.stroke[:3], shape.stroke[3] * alpha)
         )
-        ax.add_patch(
+        patch = ax.add_patch(
             PathPatch(
                 Path(shape.vertices, shape.codes),
                 transform=place + ax.transData,
@@ -393,6 +445,8 @@ def draw_svg_vector(ax, svg: bytes, cx, cy, width, height, current_color, alpha)
                 zorder=6,
             )
         )
+        if shape.clip is not None:
+            patch.set_clip_path(Path(*shape.clip), place + ax.transData)
     return len(shapes)
 
 

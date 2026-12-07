@@ -28,8 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   browsing; figures still draw the SVG vectors.
 - **Change: plain SVG icons are vectors too.** SVG icon files used to be
   rasterised at 300 dpi. Paths, basic shapes, groups, transforms, fills,
-  strokes and opacity are now drawn as vector paths. An SVG with gradients,
-  clipping, masks, filters, CSS, text or dashes is still rasterised, with a
+  strokes (width, caps, joins), opacity and a single level of `clip-path`
+  are now drawn as vector paths. An SVG with gradients, nested clipping,
+  masks, filters, CSS, text or dashes is still rasterised, with a
   warning naming the feature. A missing icon file now warns instead of
   drawing nothing.
 - **Fix: saving into a new subdirectory failed.** `fr.save`,
