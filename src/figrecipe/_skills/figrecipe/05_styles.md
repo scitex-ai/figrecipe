@@ -48,7 +48,7 @@ ticks:
   n_ticks_min: 3      # 3–4 per axis
   n_ticks_max: 4
 lines:
-  linewidth_mm: 0.8          # general default (ax.plot, KDE, single lines)
+  linewidth_mm: 0.25         # general default (ax.plot, KDE, single lines)
   signal_linewidth_mm: 0.12  # dense signal traces: opt in with lw="signal"
   trace_mm: 0.12             # back-compat alias of signal_linewidth_mm
 markers:
@@ -60,7 +60,7 @@ legend:
 ```
 
 Legend handles use the line width of the artist they stand for (an `ax.plot`
-entry at 0.8 mm, a `lw="signal"` entry at 0.12 mm). Explicit mm geometry
+entry at 0.25 mm, a `lw="signal"` entry at 0.12 mm). Explicit mm geometry
 overrides the style's `constrained_layout`: see `26_tight-layout-and-page-filling.md`.
 
 Variants: `SCITEX_DARK` (dark background), `MATPLOTLIB` (vanilla defaults).
