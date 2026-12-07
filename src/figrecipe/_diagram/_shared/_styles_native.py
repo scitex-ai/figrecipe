@@ -202,7 +202,7 @@ def resolve_font_config() -> Dict[str, object]:
 
 # Used when no style is loaded: the SCITEX values.
 _DEFAULT_BORDER_MM = 0.2
-_DEFAULT_ARROW_MM = 0.25
+_DEFAULT_ARROW_MM = 0.32
 
 
 _DEFAULT_ICON = {"icon_size_mm": 8.0, "icon_gap_mm": 2.0, "icon_color": "#333333"}
@@ -235,7 +235,7 @@ def resolve_line_config() -> Dict[str, float]:
       thickness (SCITEX 0.2 mm). An outline frames content the way an axes
       frame does, so it uses the same weight as the figures beside it.
     - ``arrow_mm``: connectors = the style's ordinary data line width
-      (SCITEX 0.25 mm), one step heavier than frames so flow reads first.
+      (SCITEX 0.32 mm), one step heavier than frames so flow reads first.
     """
     out = {"border_mm": _DEFAULT_BORDER_MM, "arrow_mm": _DEFAULT_ARROW_MM}
     try:

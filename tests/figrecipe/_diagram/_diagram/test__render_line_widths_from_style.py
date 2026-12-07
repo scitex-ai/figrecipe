@@ -40,8 +40,8 @@ def test_box_and_container_outlines_use_the_axes_thickness():
 
 
 def test_arrows_use_the_data_line_width():
-    # Arrange: SCITEX ordinary data lines 0.25 mm
-    expected = 0.25 * MM_TO_PT
+    # Arrange: SCITEX ordinary data lines 0.32 mm
+    expected = 0.32 * MM_TO_PT
     # Act
     widths = _render()["arrow"]
     # Assert
