@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.1] - 2026-12-07
+
+- **Fix: text running out of the side of its own box passed validation.**
+  The text-margin rules skipped the box a text belongs to, and the box-fit
+  check estimated height only. A new rule (R10) measures each rendered text
+  against its own box's inner width (edges minus `padding_mm`, at most a
+  quarter of the width each side); a label that overflows sideways now
+  fails validation like any other layout error.
+- **Fix: a composed log-scale panel showed different ticks.** The style's
+  3-4 tick rule skipped log axes (their `$10^{n}$` labels looked
+  categorical), so matplotlib's size-dependent log locator chose the decades:
+  a panel composed at another width came back with every decade labelled
+  instead of the ticks in its own recipe. Log axes now get a size-independent
+  locator from the view limits (every k-th decade, at most 4 labels; 1-2-5
+  multiples when the range is too short for 3 decades), so the source panel,
+  its replay and the composed panel show the same y-range and tick labels.
+- **Change: SCITEX ordinary line width is 0.25 mm (was 0.8 mm).** The 0.8 mm
+  general width (about 2.3 pt) chosen when the signal/general split was
+  introduced drew ordinary plot lines far heavier than journal practice
+  (data lines about 0.5-1 pt, axes and ticks thinner). Decision: data lines
+  0.25 mm (about 0.7 pt); dense signal traces stay 0.12 mm (`lw="signal"`);
+  axes and ticks stay 0.2 mm. The preset and the styles skill now state the
+  same values.
+
 ## [0.48.0] - 2026-12-07
 
 - **New: Font Awesome Free icons in diagrams, as vectors.**

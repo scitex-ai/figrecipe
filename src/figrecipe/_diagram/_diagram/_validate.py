@@ -10,6 +10,7 @@ Rules (all enforced programmatically):
   R5  Text-to-text margin >= MIN_MARGIN_MM          → ValueError
   R6  Text-to-edge margin >= MIN_MARGIN_MM          → ValueError
   R7  Arrow visible-length ratio >= MIN_VISIBLE     → ValueError
+  R10 Text within its own box's padded width       → ValueError
   R8  Curved-arrow label on same side as arc        → ValueError
   R9  All elements within canvas bounds              → ValueError
 """
@@ -32,6 +33,7 @@ except ImportError:
     logger = slogging.getLogger(__name__)
 
 from ._geom import bbox_gap, box_rect, rects_overlap, seg_rect_clip_len
+from ._validate_text_fit import validate_text_within_own_box
 
 # Centralised thresholds
 MIN_MARGIN_MM = 2.0  # R5, R6
@@ -490,6 +492,7 @@ def validate_all(diagram, fig=None, ax=None):
         post_checks = [
             ("R5/R6", validate_text_margins),
             ("R7", validate_text_arrow_no_overlap),
+            ("R10", validate_text_within_own_box),
         ]
         for tag, fn in post_checks:
             try:
