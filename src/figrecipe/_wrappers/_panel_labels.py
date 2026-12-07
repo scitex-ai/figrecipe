@@ -124,6 +124,12 @@ def finalize_panel_labels(mpl_fig: Any) -> None:
     for mpl_ax in mpl_fig.get_axes():
         clear_panel_labels_above_titles(mpl_ax, renderer)
 
+    # Composed-figure labels: re-measure every panel's decorations so a label
+    # stays clear of them after any edit made since compose (no-op otherwise).
+    from .._composition._panel_labels import layout_compose_panel_labels
+
+    layout_compose_panel_labels(mpl_fig)
+
 
 def clear_panel_labels_above_titles(mpl_ax: Any, renderer: Any) -> None:
     """Lift title-aware panel labels above their axes title.

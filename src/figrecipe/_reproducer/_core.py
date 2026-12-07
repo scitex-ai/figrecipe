@@ -14,7 +14,7 @@ from .._serializer import load_recipe
 from .._serializer._clew import collecting_inputs, record_input
 from .._serializer._derived_sources import snapshot_sources
 from .._utils._bundle import resolve_recipe_path
-from .._utils._grid import parse_grid_id
+from .._utils._grid import grid_id, parse_grid_id
 from ._colorbars import _replay_colorbars
 from ._replay_argfix import apply_arg_fixups
 from ._replay_dispatch import find_special_handler
@@ -216,6 +216,11 @@ def _reproduce_grid(
 
     # Result cache for resolving references (e.g., clabel needs ContourSet from contour)
     result_cache: Dict[str, Any] = {}
+    # Each axes' own results, snapshotted right after it replays. Call ids are
+    # only unique per axes in a composed recipe (every panel has its own
+    # ``imshow_000``), so a colorbar must look its mappable up here, not in the
+    # shared cache a later panel may have overwritten.
+    axes_caches: Dict[str, Dict[str, Any]] = {}
 
     # Replay calls on each axes
     for ax_key, ax_record in record.axes.items():
@@ -230,13 +235,16 @@ def _reproduce_grid(
         replay_axes_calls(
             ax, ax_record, calls, skip_decorations, result_cache, record.style
         )
+        axes_caches[ax_key] = {
+            c.id: result_cache[c.id] for c in ax_record.calls if c.id in result_cache
+        }
 
         # Apply panel visibility
         if not getattr(ax_record, "visible", True):
             ax.set_visible(False)
 
     # Replay recorded colorbars (exact reproduction)
-    _replay_colorbars(fig, axes_2d, record, result_cache)
+    _replay_colorbars(fig, axes_2d, record, result_cache, axes_caches)
 
     # Per-axes post-replay finalization passes (tick/special-plot finalizers,
     # imshow tick-suppression, recorded-limit reapply). Order is load-bearing;
@@ -296,8 +304,16 @@ def _reproduce_grid(
     if record.mm_layout is not None:
         wrapped_fig._mm_layout = record.mm_layout
 
-    # Reproduce panel labels if recorded
-    if record.panel_labels is not None:
+    # Reproduce panel labels if recorded. Composed figures re-run the same
+    # decoration-aware placement compose used (see _composition._panel_labels).
+    if record.panel_labels is not None and record.panel_labels.get("mode") == "compose":
+        from .._composition._panel_labels import replay_compose_panel_labels
+
+        axes_by_key = {
+            grid_id(i, j): axes_2d[i, j] for i in range(nrows) for j in range(ncols)
+        }
+        replay_compose_panel_labels(fig, record.panel_labels, axes_by_key)
+    elif record.panel_labels is not None:
         labels = record.panel_labels.get("labels")
         loc = record.panel_labels.get("loc", "upper left")
         offset = tuple(record.panel_labels.get("offset", (-0.1, 1.05)))

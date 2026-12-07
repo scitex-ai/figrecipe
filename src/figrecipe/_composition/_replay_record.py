@@ -32,8 +32,8 @@ def _replay_axes_record_mm(
     fig_record: FigureRecord,
     idx: int,
     spec: Dict[str, Any],
-) -> None:
-    """Replay axes record for mm-based composition."""
+) -> Dict[str, Any]:
+    """Replay axes record for mm-based composition; return the result cache."""
     from .._reproducer._core import _replay_call
 
     result_cache: Dict[str, Any] = {}
@@ -57,6 +57,7 @@ def _replay_axes_record_mm(
     ax_record_copy = ax_record
     ax_record_copy.mm_position = spec
     fig_record.axes[ax_key] = ax_record_copy
+    return result_cache
 
 
 def _replay_axes_record(
@@ -65,8 +66,12 @@ def _replay_axes_record(
     fig_record: FigureRecord,
     row: int,
     col: int,
-) -> None:
-    """Replay all calls from ax_record onto target axes."""
+) -> Dict[str, Any]:
+    """Replay all calls from ax_record onto target axes; return the result cache.
+
+    The cache maps each call id to its matplotlib result, so a caller can find
+    the mappable a recorded colorbar was drawn from.
+    """
     from .._reproducer._core import _replay_call
 
     mpl_ax = target_ax._ax if hasattr(target_ax, "_ax") else target_ax
@@ -89,6 +94,7 @@ def _replay_axes_record(
 
     ax_key = grid_id(row, col)
     fig_record.axes[ax_key] = ax_record
+    return result_cache
 
 
 __all__ = ["_replay_axes_record", "_replay_axes_record_mm"]

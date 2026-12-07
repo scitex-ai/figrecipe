@@ -123,7 +123,7 @@ def _pin_source_axes(record, axes_2d, ax_keys):
             ax.set_position(bbox)
 
 
-def _replay_colorbars(fig, axes_2d, record, result_cache):
+def _replay_colorbars(fig, axes_2d, record, result_cache, axes_caches=None):
     """Replay recorded colorbars for exact reproduction.
 
     For each recorded colorbar:
@@ -154,9 +154,10 @@ def _replay_colorbars(fig, axes_2d, record, result_cache):
         # recorded ``mappable_spec`` (a manual colorbar over a freestanding
         # ``cm.ScalarMappable`` -- no plot call to recover it from).
         parsed = parse_grid_id(ax_key) if ax_key is not None else None
-        mappable = (
-            _find_mappable(record, ax_key, result_cache) if parsed is not None else None
-        )
+        # Prefer the owning axes' own results (``axes_caches``): call ids are
+        # unique only per axes in a composed recipe.
+        cache = (axes_caches or {}).get(ax_key, result_cache)
+        mappable = _find_mappable(record, ax_key, cache) if parsed is not None else None
         if mappable is None:
             mappable = _rebuild_standalone_mappable(cbar_info.get("mappable_spec"))
         if mappable is None:
