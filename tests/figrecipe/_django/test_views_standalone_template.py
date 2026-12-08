@@ -18,6 +18,7 @@ import os
 
 import django
 import pytest
+from django.test import RequestFactory
 
 
 @pytest.fixture(scope="module")
@@ -68,6 +69,17 @@ def test_app_stylesheet_survives_the_override_removal(_django_ready):
     html = _render(_django_ready, working_dir="/tmp")
     # Assert
     assert "index.css" in html
+
+
+def test_editor_page_defaults_to_the_system_theme(_django_ready):
+    # Arrange
+    from figrecipe._django.views import editor_page
+
+    request = RequestFactory().get("/")
+    # Act
+    html = editor_page(request).content.decode()
+    # Assert
+    assert 'data-theme-default="system"' in html
 
 
 # EOF

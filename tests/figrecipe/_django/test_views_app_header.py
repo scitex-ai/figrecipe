@@ -59,6 +59,16 @@ def test_standalone_renders_one_shared_header_port(_django_ready):
     assert html.count('id="figrecipe-app-header"') == 1
 
 
+@pytest.mark.parametrize("hosted", [False, True])
+def test_header_uses_scitex_brand_only_in_standalone(_django_ready, hosted):
+    # Arrange
+    template = "figrecipe/_app_header.html"
+    # Act
+    html = _render(_django_ready, template, hosted=hosted)
+    # Assert
+    assert ('data-stx-app-brand="scitex"' in html) is (not hosted)
+
+
 def test_standalone_renders_no_header_element_server_side(_django_ready):
     # Arrange: the SDK module creates the header inside the server-owned port.
     # Act
