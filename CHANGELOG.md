@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.1] - 2026-12-09
+
+- The standalone editor follows the operating system theme unless the user
+  chooses a theme, and uses the shared SciTeX icon in its header.
+- Set `FIGRECIPE_AI=0` to hide the Console and Chat pane in standalone mode.
+- On Windows, the GUI launcher uses the platform process check to determine
+  whether an existing editor is still running.
+
 ## [0.49.0] - 2026-12-07
 
 - The Figure editor fits the page to the available width on first arrival
