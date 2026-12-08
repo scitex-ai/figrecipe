@@ -391,8 +391,9 @@ ok("the arrival fit targets FIGURE content, falling back to the page", () => {
     join(here, "..", "src", "components", "Canvas", "Canvas.tsx"),
     "utf8",
   );
-  assert.match(canvas, /unionFigureBox\(canvasFigures\)/);
-  assert.match(canvas, /unionFigureBox\(figs\)/);
+  assert.match(canvas, /querySelectorAll<HTMLElement>\(":scope > \.placed-figure"\)/);
+  assert.match(canvas, /height: figure\.offsetHeight/);
+  assert.equal(canvas.match(/measurePlacedFigures\(canvasRef\.current\)/g)?.length, 2);
   assert.match(canvas, /if \(box\) zoomToContent\(box\);\s*\n?\s*else zoomToFit\(CANVAS_W, CANVAS_H\)/);
   const hook = readFileSync(
     join(here, "..", "src", "components", "Canvas", "useZoomPan.ts"),
