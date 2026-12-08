@@ -1,6 +1,6 @@
 {
-  "_mobile-DJVlpZwh.js": {
-    "file": "assets/mobile-DJVlpZwh.js",
+  "_mobile-BmjG7HUZ.js": {
+    "file": "assets/mobile-BmjG7HUZ.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-DJVlpZwh.js"
+      "_mobile-BmjG7HUZ.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -22,7 +22,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-DJVlpZwh.js"
+      "_mobile-BmjG7HUZ.js"
     ]
   },
   "style.css": {
