@@ -159,3 +159,29 @@ class TestEditorJSErrors:
 
             browser.close()
         assert True  # TQ001-placeholder: body exercises code under test
+
+
+def test_font_override_preserves_japanese_legend_glyphs():
+    import warnings
+
+    import pytest
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    from figrecipe._editor._render_overrides import apply_overrides
+    from figrecipe.styles._fonts import cjk_font
+
+    if cjk_font() is None:
+        pytest.skip("A Japanese-capable system font is required")
+    figure = Figure()
+    axes = figure.subplots()
+    axes.plot([1, 2], label="静岡県")
+    legend = axes.legend()
+
+    apply_overrides(figure, {"fonts_family": "DejaVu Sans"})
+    with warnings.catch_warnings(record=True) as rendered:
+        warnings.simplefilter("always")
+        FigureCanvasAgg(figure).draw()
+
+    assert legend.get_texts()[0].get_fontfamily()[0] == "DejaVu Sans"
+    assert not [warning for warning in rendered if "Glyph" in str(warning.message)]
