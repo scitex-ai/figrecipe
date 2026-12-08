@@ -30,6 +30,10 @@ msgstr "キャンバス"
 msgid "Figure"
 msgstr "図"
 
+#: src/components/Canvas/Canvas.tsx
+msgid "Figure canvas"
+msgstr "図のキャンバス"
+
 #: frontend/src/InnerEditor.tsx
 msgid "Viewer"
 msgstr "ビューワー"

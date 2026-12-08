@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.49.0] - 2026-12-07
 
+- The Figure editor fits the page to the available width on first arrival
+  and preserves pan and zoom when a panel is selected.
+- Zoom shortcuts apply to the Figure or Viewer pane under the pointer.
+- Japanese text retains its fallback fonts when a specific font is chosen.
+- The Details sections fill the pane width and support keyboard toggling.
+
 - **Change: SCITEX data line width is 0.32 mm (supersedes 0.48.1's
   0.25 mm).** Ordinary data lines (`ax.plot`, KDE curves, single traces)
   draw at 0.32 mm (about 0.9 pt), inside the 0.5-1 pt journal range and
