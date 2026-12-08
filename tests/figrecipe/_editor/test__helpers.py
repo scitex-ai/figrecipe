@@ -108,3 +108,149 @@ class TestEditorProperties:
 
         critical = [e for e in js_errors if "SyntaxError" in e or "TypeError" in e]
         assert len(critical) == 0, "Color picker errors:\n" + "\n".join(critical)
+
+
+@requires_playwright
+def test_recipe_canvas_initially_fits_publication_page_width(editor_server):
+    # Arrange
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1536, "height": 864})
+
+        # Act
+        page.goto(editor_server.recipe_url)
+        page.locator('button[role="tab"]').filter(has_text="Figures").click()
+        page.locator(".canvas-outer .placed-figure img").first.wait_for()
+        fitted = page.wait_for_function(
+            """() => {
+                const outer = document.querySelector(".canvas-outer");
+                const frame = outer?.querySelector(".vis-rulers-area");
+                const sheet = frame?.querySelector(".vis-canvas-container");
+                if (!sheet?.querySelector(".placed-figure img")?.naturalWidth) return false;
+                const pane = outer.getBoundingClientRect();
+                const content = frame.getBoundingClientRect();
+                const pxPerMm = Math.round(window.devicePixelRatio * 96) / 25.4;
+                return content.left >= pane.left - 1 && content.top >= pane.top - 1
+                    && content.right <= pane.right + 1
+                    && Math.abs(content.width - (pane.width - 40)) < 2
+                    && Math.abs(sheet.offsetWidth / pxPerMm - 180) < 1;
+            }""",
+            timeout=15_000,
+        ).json_value()
+
+        # Assert
+        assert fitted is True
+
+
+@requires_playwright
+def test_arrange_disclosure_fills_panel_and_toggles_with_keyboard(editor_server):
+    # Arrange
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1536, "height": 864})
+        page.goto(editor_server.recipe_url)
+        page.locator('button[role="tab"]').filter(has_text="Figures").click()
+        page.locator(".canvas-outer .placed-figure img").first.wait_for()
+        # Act
+        page.locator(".properties-tab").filter(has_text="Arrange").click()
+
+        # Assert
+        header = page.get_by_role("button", name="Figure Align", exact=True)
+        body = header.locator("..").locator(".prop-section__body")
+        expect(header).to_have_attribute("aria-expanded", "true")
+        expect(body).to_be_visible()
+        assert header.evaluate(
+            "el => Math.abs(el.offsetWidth - el.parentElement.clientWidth) <= 1"
+        )
+        expect(header).to_have_css("border-top-width", "0px")
+
+        header.focus()
+        header.press("Space")
+        expect(header).to_have_attribute("aria-expanded", "false")
+        expect(body).to_have_count(0)
+        header.press("Enter")
+        expect(header).to_have_attribute("aria-expanded", "true")
+        expect(body).to_be_visible()
+
+
+@requires_playwright
+def test_selecting_a_panel_keeps_the_current_canvas_view(editor_server):
+    # Arrange
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1536, "height": 864})
+        page.goto(editor_server.recipe_url)
+        page.locator('button[role="tab"]').filter(has_text="Figures").click()
+        panel = page.locator(".object-tree__item").first
+        panel.click()
+        page.keyboard.press("Escape")
+        page.wait_for_function(
+            """() => document.querySelector('.object-tree__item').getAttribute('aria-current') === 'false'"""
+        )
+        position = page.locator(".vis-rulers-area")
+        page.locator("button", has=page.locator(".fa-compress-arrows-alt")).first.click()
+        fit = position.evaluate("node => getComputedStyle(node).transform")
+
+        # Act
+        panel.click()
+        page.wait_for_function(
+            """() => document.querySelector('.object-tree__item').getAttribute('aria-current') === 'true'"""
+        )
+        selected = position.evaluate("node => getComputedStyle(node).transform")
+
+        # Assert
+        assert selected == fit
+
+
+@requires_playwright
+def test_keyboard_zoom_applies_to_the_pane_under_the_pointer(editor_server):
+    # Arrange
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1536, "height": 864})
+        page.goto(editor_server.recipe_url)
+        page.locator('button[role="tab"]').filter(has_text="Figures").click()
+        page.locator(".canvas-outer .placed-figure img").first.wait_for()
+        canvas = page.locator(".canvas-outer")
+        details = page.locator(".split-pane-right")
+        frame = page.locator(".vis-rulers-area")
+        scale = "(node) => new DOMMatrixReadOnly(getComputedStyle(node).transform).a"
+        page.wait_for_function(
+            """() => Number(document.querySelector(".split-pane-right").style.zoom) >= 0.7"""
+        )
+        figure_before = frame.evaluate(scale)
+        details_before = details.evaluate("node => Number(node.style.zoom)")
+
+        # Act
+        canvas.hover()
+        page.keyboard.press("Control+Equal")
+        page.wait_for_function(
+            """before => {
+                const frame = document.querySelector(".vis-rulers-area");
+                return new DOMMatrixReadOnly(getComputedStyle(frame).transform).a > before;
+            }""",
+            arg=figure_before,
+        )
+        figure_after = frame.evaluate(scale)
+        details_after_canvas_zoom = details.evaluate("node => Number(node.style.zoom)")
+        details.hover()
+        page.keyboard.press("Control+Equal")
+        page.wait_for_function(
+            """before => Number(document.querySelector(".split-pane-right").style.zoom) > before""",
+            arg=details_before,
+        )
+        figure_after_details_zoom = frame.evaluate(scale)
+
+        # Assert
+        assert (details_after_canvas_zoom, figure_after_details_zoom) == (
+            details_before,
+            figure_after,
+        )

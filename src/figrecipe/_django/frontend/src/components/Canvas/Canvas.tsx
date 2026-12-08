@@ -6,8 +6,9 @@
  * Rulers and canvas move as one object.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useContextMenu } from "../../hooks/useContextMenu";
+import { useScopedZoom } from "../../hooks/useScopedZoom";
 import { CANVAS_H, CANVAS_W, DPI } from "../../hooks/useSnap";
 import { useEditorStore } from "../../store/useEditorStore";
 import { canvasOf } from "../../types/editor";
@@ -21,6 +22,18 @@ import { unionFigureBox } from "./canvasPan";
 import { useZoomPan } from "./useZoomPan";
 import { gettext } from "@scitex/sdk/ui/ts/_base/gettext.ts";
 
+// Fit the unscaled rendered footprints, including captions beneath the images.
+function measurePlacedFigures(page: HTMLDivElement | null) {
+  if (!page) return null;
+  return unionFigureBox(
+    Array.from(page.querySelectorAll<HTMLElement>(":scope > .placed-figure"), (figure) => ({
+      x: figure.offsetLeft,
+      y: figure.offsetTop,
+      imgSize: { width: figure.offsetWidth, height: figure.offsetHeight },
+    })),
+  );
+}
+
 // ── Main Canvas ──────────────────────────────────────────────
 export function Canvas({ active = true }: { active?: boolean }) {
   const {
@@ -33,16 +46,23 @@ export function Canvas({ active = true }: { active?: boolean }) {
     darkMode,
     activeSnapGuides,
   } = useEditorStore();
-  // 1 Figure = 1 Canvas: render only the selected figure's panels. With no
-  // selection the fallback shows everything, so a stale selection can never
-  // strand existing figures on a blank canvas.
+  // A page retains its identity when its last selected panel is deselected.
+  // With several pages and no selection, keep the mixed-board fallback.
   const selectedCanvasKey = (() => {
-    const sel = placedFigures.find((f) => f.id === selectedFigureId);
-    return sel ? canvasOf(sel) : null;
+    const selected = placedFigures.find((figure) => figure.id === selectedFigureId);
+    if (selected) return canvasOf(selected);
+
+    const first = placedFigures[0];
+    if (!first) return null;
+    const key = canvasOf(first);
+    return placedFigures.every((figure) => canvasOf(figure) === key) ? key : null;
   })();
-  const canvasFigures = selectedCanvasKey
-    ? placedFigures.filter((f) => canvasOf(f) === selectedCanvasKey)
-    : placedFigures;
+  const canvasFigures = useMemo(
+    () => selectedCanvasKey
+      ? placedFigures.filter((f) => canvasOf(f) === selectedCanvasKey)
+      : placedFigures,
+    [placedFigures, selectedCanvasKey],
+  );
 
   const {
     menu,
@@ -73,17 +93,32 @@ export function Canvas({ active = true }: { active?: boolean }) {
     handleRulerDoubleClick,
   } = useZoomPan(outerRef, selectedCanvasKey);
 
+  const fitPublicationPage = useCallback(() => {
+    const page = canvasRef.current;
+    const frame = page?.parentElement;
+    if (!page || !frame) return false;
+    return zoomToContent(
+      {
+        x: -page.offsetLeft,
+        y: -page.offsetTop,
+        w: frame.offsetWidth,
+        h: frame.offsetHeight,
+      },
+      "width",
+    );
+  }, [zoomToContent]);
+
+  const handleKeyboardZoom = useCallback((action: "in" | "out" | "reset") => {
+    if (action === "reset") return fitPublicationPage();
+    else if (action === "in") zoomIn();
+    else zoomOut();
+  }, [fitPublicationPage, zoomIn, zoomOut]);
+  useScopedZoom(outerRef, handleKeyboardZoom, active);
+
   // Expose zoom controls to store for toolbar access
   const fitCanvas = useCallback(() => {
-    // Fit the FIGURE content when figures exist (max-size, centered);
-    // an empty canvas falls back to the page. Scoped to this canvas:
-    // hidden figures on other canvases must not widen the fit.
-    const st = useEditorStore.getState();
-    const sel = st.placedFigures.find((f) => f.id === st.selectedFigureId);
-    const figs = sel
-      ? st.placedFigures.filter((f) => canvasOf(f) === canvasOf(sel))
-      : st.placedFigures;
-    const box = unionFigureBox(figs);
+    // The page contains only the selected canvas's figures.
+    const box = measurePlacedFigures(canvasRef.current);
     if (box) zoomToContent(box);
     else zoomToFit(CANVAS_W, CANVAS_H);
   }, [zoomToContent, zoomToFit]);
@@ -94,54 +129,33 @@ export function Canvas({ active = true }: { active?: boolean }) {
     });
   }, [zoomIn, zoomOut, fitCanvas, resetView]);
 
-  // Auto-fit once per FIGURE SET, remembered in the session store rather than in
-  // a component ref: the canvas unmounts on every editor tab switch, so a ref
-  // came back as "not yet fitted" on each remount and the refit discarded the
-  // viewport the user had panned to — measured live at 1440px: a 180/90 pan
-  // returned as 0/0 after Canvas -> Plot -> Canvas. Keyed by the figures present,
-  // so a genuinely different figure is still fitted on arrival.
+  // Fit the publication page to the pane width on first arrival. Panels keep their relative
+  // size on the page; the toolbar can zoom in to their occupied area.
   const figuresKey = canvasFigures.map((figure) => figure.id).join("|");
   useEffect(() => {
-    // The phone pane is stable even while hidden. Do not fit a zero-sized
-    // viewport or mark a new figure set fitted before the Figure pane opens.
-    if (!active) return;
-    // A canvas with a remembered view restores it instead of fitting: the
-    // hook initializer already applied it, so fitting here would throw the
-    // user's size and position away on every return visit.
-    if (selectedCanvasKey && useEditorStore.getState().canvasViews[selectedCanvasKey]) {
+    const outer = outerRef.current;
+    if (!active || !outer) return;
+
+    const fitWhenReady = () => {
       const store = useEditorStore.getState();
-      if (store.canvasFitKey !== figuresKey) store.setCanvasFitKey(figuresKey);
-      return;
-    }
-    // Empty canvas: fit the PAGE max-size (not the 0.22 default). Skip when
-    // the pane is still zero-size — retry on the next effect run instead of
-    // poisoning the key with an unfitted mark.
-    if (canvasFigures.length === 0) {
-      const el = outerRef.current;
-      if (!el || el.clientWidth <= 0 || el.clientHeight <= 0) return;
-      const store = useEditorStore.getState();
-      if (store.canvasFitKey === figuresKey) return;
-      zoomToFit(CANVAS_W, CANVAS_H);
+      if (selectedCanvasKey && store.canvasViews[selectedCanvasKey]) {
+        if (store.canvasFitKey !== figuresKey) store.setCanvasFitKey(figuresKey);
+        return true;
+      }
+      if (store.canvasFitKey === figuresKey) return true;
+      const fitted = fitPublicationPage();
+      if (!fitted) return false;
       store.setCanvasFitKey(figuresKey);
-      return;
-    }
-    const store = useEditorStore.getState();
-    if (store.canvasFitKey === figuresKey) return;
-    // Max-size default: fit the FIGURE content at its top-left inset.
-    // Mark fitted ONLY when a fit actually applied — a zero-size container
-    // returns null from zoomToContent, and marking it would lock the tiny
-    // default view in (hard-reload shrink bug 2026-10-20).
-    const box = unionFigureBox(canvasFigures);
-    if (!box) {
-      zoomToFit(CANVAS_W, CANVAS_H);
-      store.setCanvasFitKey(figuresKey);
-      return;
-    }
-    const el = outerRef.current;
-    if (!el || el.clientWidth <= 0 || el.clientHeight <= 0) return;
-    zoomToContent(box);
-    store.setCanvasFitKey(figuresKey);
-  }, [active, figuresKey, canvasFigures.length, zoomToContent, zoomToFit]);
+      return true;
+    };
+
+    if (fitWhenReady()) return;
+    const observer = new ResizeObserver(() => {
+      if (fitWhenReady()) observer.disconnect();
+    });
+    observer.observe(outer);
+    return () => observer.disconnect();
+  }, [active, figuresKey, selectedCanvasKey, fitPublicationPage]);
 
   // Mousedown on empty canvas → the view pans (useZoomPan reads the same
   // mousedown). Shift+left-drag keeps the marquee for rubber-band selection, and
@@ -257,6 +271,8 @@ export function Canvas({ active = true }: { active?: boolean }) {
     <div
       className={`canvas-outer${isPanning ? " panning" : ""}`}
       ref={outerRef}
+      tabIndex={0}
+      aria-label={gettext("Figure canvas")}
     >
       {/* The entire rulers-area transforms together (vis_app architecture).
           Toggle Rulers collapses the ruler tracks: the toggle used to flip

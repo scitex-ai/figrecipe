@@ -40,7 +40,7 @@ def replayed(tmp_path):
     diagram.render()
     restored = Diagram.from_dict(diagram.to_dict())
     with collecting_inputs() as paths:
-        output = restored.save(root / "icon.svg", save_debug=False)
+        output = restored.save(root / "icon.svg", save_debug=False, copy_icons=False)
     return {
         "asset": asset,
         "paths": paths,

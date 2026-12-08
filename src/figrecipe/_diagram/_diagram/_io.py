@@ -23,6 +23,21 @@ if TYPE_CHECKING:
     from ._core import Diagram
 
 
+def _plain(obj):
+    """Recursively convert numpy scalars/arrays, tuples and paths to plain YAML types."""
+    from pathlib import PurePath
+
+    if isinstance(obj, dict):
+        return {str(k): _plain(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_plain(v) for v in obj]
+    if isinstance(obj, PurePath):
+        return str(obj)
+    if hasattr(obj, "tolist") and not isinstance(obj, (str, bytes)):
+        return _plain(obj.tolist())  # numpy scalar (-> Python) or array
+    return obj
+
+
 def diagram_to_dict(info: "Diagram") -> Dict[str, Any]:
     """Convert diagram specification to dictionary for serialization.
 
@@ -42,79 +57,81 @@ def diagram_to_dict(info: "Diagram") -> Dict[str, Any]:
 
     icons = [asdict(icon) for icon in info._icons.values()]
     assets = icon_assets(icons)
-    return {
-        "title": info.title,
-        **({"icons": icons} if icons else {}),
-        **({"icon_assets": assets} if assets else {}),
-        "width_mm": info.width_mm,
-        "height_mm": info.height_mm,
-        "xlim": list(info.xlim),
-        "ylim": list(info.ylim),
-        "boxes": [
-            {
-                "id": box.id,
-                "title": box.title,
-                "subtitle": box.subtitle,
-                "content": box.content,
-                "emphasis": box.emphasis,
-                "shape": box.shape,
-                "fill_color": box.fill_color,
-                "border_color": box.border_color,
-                "title_color": box.title_color,
-                "padding_mm": box.padding_mm,
-                "margin_mm": box.margin_mm,
-            }
-            for box in info._boxes.values()
-        ],
-        "containers": [
-            {
-                "id": cid,
-                "title": cont.get("title"),
-                "children": cont.get("children", []),
-                "emphasis": cont.get("emphasis", "muted"),
-                "fill_color": cont.get("fill_color"),
-                "border_color": cont.get("border_color"),
-                "direction": cont.get("direction", "row"),
-                "gap_mm": cont.get("gap_mm", 8.0),
-                "padding_mm": cont.get("padding_mm", 8.0),
-            }
-            for cid, cont in info._containers.items()
-        ],
-        "arrows": [
-            {
-                "id": arrow.id,
-                "source": arrow.source,
-                "target": arrow.target,
-                "source_dx": arrow.source_dx,
-                "source_dy": arrow.source_dy,
-                "target_dx": arrow.target_dx,
-                "target_dy": arrow.target_dy,
-                "label_offset_mm": (
-                    list(arrow.label_offset_mm)
-                    if arrow.label_offset_mm is not None
-                    else None
-                ),
-                "margin_mm": arrow.margin_mm,
-                "source_anchor": arrow.source_anchor,
-                "target_anchor": arrow.target_anchor,
-                "label": arrow.label,
-                "style": arrow.style,
-                "color": arrow.color,
-                "curve": arrow.curve,
-                "linewidth_mm": arrow.linewidth_mm,
-            }
-            for arrow in info._arrows
-        ],
-        "positions": {
-            pid: {
-                "x_mm": pos.x_mm,
-                "y_mm": pos.y_mm,
-                "width_mm": pos.width_mm,
-                "height_mm": pos.height_mm,
-            }
-            for pid, pos in info._positions.items()
-        },
-    }
+    return _plain(
+        {
+            "title": info.title,
+            **({"icons": icons} if icons else {}),
+            **({"icon_assets": assets} if assets else {}),
+            "width_mm": info.width_mm,
+            "height_mm": info.height_mm,
+            "xlim": list(info.xlim),
+            "ylim": list(info.ylim),
+            "boxes": [
+                {
+                    "id": box.id,
+                    "title": box.title,
+                    "subtitle": box.subtitle,
+                    "content": box.content,
+                    "emphasis": box.emphasis,
+                    "shape": box.shape,
+                    "fill_color": box.fill_color,
+                    "border_color": box.border_color,
+                    "title_color": box.title_color,
+                    "padding_mm": box.padding_mm,
+                    "margin_mm": box.margin_mm,
+                }
+                for box in info._boxes.values()
+            ],
+            "containers": [
+                {
+                    "id": cid,
+                    "title": cont.get("title"),
+                    "children": cont.get("children", []),
+                    "emphasis": cont.get("emphasis", "muted"),
+                    "fill_color": cont.get("fill_color"),
+                    "border_color": cont.get("border_color"),
+                    "direction": cont.get("direction", "row"),
+                    "gap_mm": cont.get("gap_mm", 8.0),
+                    "padding_mm": cont.get("padding_mm", 8.0),
+                }
+                for cid, cont in info._containers.items()
+            ],
+            "arrows": [
+                {
+                    "id": arrow.id,
+                    "source": arrow.source,
+                    "target": arrow.target,
+                    "source_dx": arrow.source_dx,
+                    "source_dy": arrow.source_dy,
+                    "target_dx": arrow.target_dx,
+                    "target_dy": arrow.target_dy,
+                    "label_offset_mm": (
+                        list(arrow.label_offset_mm)
+                        if arrow.label_offset_mm is not None
+                        else None
+                    ),
+                    "margin_mm": arrow.margin_mm,
+                    "source_anchor": arrow.source_anchor,
+                    "target_anchor": arrow.target_anchor,
+                    "label": arrow.label,
+                    "style": arrow.style,
+                    "color": arrow.color,
+                    "curve": arrow.curve,
+                    "linewidth_mm": arrow.linewidth_mm,
+                }
+                for arrow in info._arrows
+            ],
+            "positions": {
+                pid: {
+                    "x_mm": pos.x_mm,
+                    "y_mm": pos.y_mm,
+                    "width_mm": pos.width_mm,
+                    "height_mm": pos.height_mm,
+                }
+                for pid, pos in info._positions.items()
+            },
+        }
+    )
 
 
 def diagram_from_dict(data: Dict[str, Any]) -> "Diagram":
@@ -212,7 +229,7 @@ def diagram_from_dict(data: Dict[str, Any]) -> "Diagram":
                 style=arrow_data.get("style", "solid"),
                 color=arrow_data.get("color"),
                 curve=arrow_data.get("curve", 0.0),
-                linewidth_mm=arrow_data.get("linewidth_mm", 0.5),
+                linewidth_mm=arrow_data.get("linewidth_mm"),
             )
         )
 
@@ -258,13 +275,69 @@ def save_diagram_recipe(
 
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        yaml.dump(recipe, f, default_flow_style=False, sort_keys=False)
+        # safe_dump: plain YAML only, so yaml.safe_load (icon_credits, other
+        # tools) can read every recipe; a non-plain value fails here, loudly.
+        yaml.safe_dump(_plain(recipe), f, default_flow_style=False, sort_keys=False)
 
     return path
 
 
+_RASTER_SUFFIXES = {".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp"}
+
+
+def _save_raster_cropped(fig, path, dpi, watermark=False):
+    """Render, crop and (optionally) watermark in memory; write ``path`` once.
+
+    The output file is never read back. Inside a Clew session, reading the
+    file just written would be captured as an input of the run, hashed
+    before the new bytes landed, so a changed diagram looked stale and the
+    run was linked to whichever earlier run produced that file.
+    Returns the written image size in pixels.
+    """
+    from io import BytesIO
+
+    try:
+        from PIL import Image
+    except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
+        raise missing_extra(exc) from exc
+
+    from figrecipe._utils._crop import crop
+
+    buf = BytesIO()
+    ext = path.suffix.lower().lstrip(".")
+    fmt = {"jpg": "jpeg", "tif": "tiff"}.get(ext, ext)
+    fig.savefig(buf, format=fmt, dpi=dpi, facecolor="white")
+    buf.seek(0)
+    with Image.open(buf) as img:
+        img.load()
+        cropped = crop(img, margin_mm=1.0, return_image=True)
+    if watermark:
+        cropped = _watermark_image(cropped, dpi)
+    # crop() with an explicit full-image box only writes (keeps its DPI and
+    # PNG-text handling); nothing is read from ``path``.
+    crop(
+        cropped,
+        output_path=path,
+        crop_box=(0, 0, cropped.width, cropped.height),
+        margin_px=0,
+    )
+    return cropped.size
+
+
 def _add_watermark(path, dpi=200):
     """Stamp 'Plotted by {BRAND_NAME}' on bottom-right of a saved image."""
+    try:
+        from PIL import Image
+    except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
+        raise missing_extra(exc) from exc
+
+    from ..._utils._write_image import write_image
+
+    write_image(_watermark_image(Image.open(path), dpi), path)
+
+
+def _watermark_image(img, dpi=200):
+    """Return ``img`` with 'Plotted by {BRAND_NAME}' stamped bottom-right."""
     try:
         from PIL import Image, ImageDraw, ImageFont
     except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
@@ -272,7 +345,8 @@ def _add_watermark(path, dpi=200):
 
     from figrecipe._branding import BRAND_NAME
 
-    img = Image.open(path).convert("RGBA")
+    dpi_info = img.info.get("dpi")
+    img = img.convert("RGBA")
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     font_size = max(8, int(7 * dpi / 72))  # 7pt → pixels
@@ -289,8 +363,10 @@ def _add_watermark(path, dpi=200):
     x, y = img.width - tw - 8, img.height - th - 6
     draw.text((x, y), text, font=font, fill=(170, 170, 170, 217))  # alpha~0.85
     img = Image.alpha_composite(img, overlay).convert("RGB")
-    img.save(path)
+    if dpi_info is not None:
+        img.info["dpi"] = dpi_info
     logger.info("watermark added: '%s' (%dpx font at %d DPI)", text, font_size, dpi)
+    return img
 
 
 def _render_to_file(
@@ -301,6 +377,7 @@ def _render_to_file(
     save_hitmap: bool = False,
     save_debug: bool = True,
     watermark: bool = False,
+    copy_icons: bool = True,
 ):
     """Render diagram and save to file. On validation failure, saves as *_FAILED.png.
 
@@ -315,23 +392,24 @@ def _render_to_file(
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if copy_icons:
+        from ._icon_local import localize_icons
+
+        localize_icons(diagram, path.parent / f"{path.stem}_icons", path.parent)
     fig, ax = diagram.render()
     if fig._figrecipe_diagram_failed:
         path = path.with_stem(f"{path.stem}_FAILED")
 
     from ..._serializer._clew import record_output
 
-    # Save without bbox_inches='tight' — post-processing crop handles whitespace
-    fig.savefig(path, dpi=dpi, facecolor="white")
-
-    # Raster: pixel-based content-aware crop (SVG is handled by patched savefig)
-    if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp"}:
-        from figrecipe._utils._crop import crop
-
-        crop(path, output_path=path, margin_mm=1.0, overwrite=True, verbose=False)
-
-    if watermark:
-        _add_watermark(path, dpi=dpi)
+    # Raster: render, crop (and watermark) in memory, write once. SVG is
+    # cropped in memory by the patched savefig; PDF is written as is. The
+    # output file is never read back (see _save_raster_cropped).
+    size_px = None
+    if path.suffix.lower() in _RASTER_SUFFIXES:
+        size_px = _save_raster_cropped(fig, path, dpi, watermark=watermark)
+    else:
+        fig.savefig(path, dpi=dpi, facecolor="white")
     if save_recipe and not fig._figrecipe_diagram_failed:
         recipe = save_diagram_recipe(diagram, path.with_suffix(".yaml"), dpi=dpi)
         record_output(recipe)
@@ -346,18 +424,10 @@ def _render_to_file(
 
         debug_fig = generate_debug_image(diagram, dpi=dpi)
         debug_path = path.with_stem(path.stem + "_debug")
-        # Debug figure: plain save + post-processing crop
-        debug_fig.savefig(debug_path, dpi=dpi, facecolor="white")
-        if debug_path.suffix.lower() in {".png", ".jpg", ".jpeg"}:
-            from figrecipe._utils._crop import crop
-
-            crop(
-                debug_path,
-                output_path=debug_path,
-                margin_mm=1.0,
-                overwrite=True,
-                verbose=False,
-            )
+        if debug_path.suffix.lower() in _RASTER_SUFFIXES:
+            _save_raster_cropped(debug_fig, debug_path, dpi)
+        else:
+            debug_fig.savefig(debug_path, dpi=dpi, facecolor="white")
         plt.close(debug_fig)
     plt.close(fig)
     if fig._figrecipe_diagram_failed:
@@ -368,9 +438,9 @@ def _render_to_file(
         )
         return path
     try:
-        from PIL import Image
-
-        w, h = Image.open(path).size
+        if size_px is None:
+            raise ValueError("size known only for raster output")
+        w, h = size_px
         w_mm, h_mm = w / dpi * 25.4, h / dpi * 25.4
         _log = getattr(logger, "success", logger.info)
         _log("diagram saved: %s [W: %.1fmm, H: %.1fmm]", path.name, w_mm, h_mm)

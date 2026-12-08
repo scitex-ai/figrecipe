@@ -370,7 +370,7 @@ const figrecipeSessionAdapter: SessionAdapter = {
 const sessionsPanel = new SessionsPanel();
 const sessionsListEl = document.getElementById("stx-shell-ai-sessions-list");
 
-if (sessionsListEl) {
+if (sessionsListEl && root?.dataset.chatHistoryAvailable === "true") {
   sessionsPanel.init(
     sessionsListEl,
     figrecipeSessionAdapter,
@@ -393,6 +393,10 @@ if (sessionsListEl) {
 
   // Wire ChatMode -> SessionsPanel for auto-saving messages
   chatMode.setSessionsPanel(sessionsPanel);
+} else if (sessionsListEl) {
+  sessionsListEl.hidden = true;
+  document.querySelector<HTMLButtonElement>(".stx-shell-ai-new-chat")
+    ?.addEventListener("click", () => chatMode.clearChat());
 }
 
 // Wire Enter-to-send, C-p/C-n history, auto-resize on the chat textarea
@@ -509,7 +513,7 @@ document.addEventListener("stx-shell:files-changed", () => {
 });
 
 // Register zoom on app-specific panes
-bootstrapContextZoom(
+if (!root.hasAttribute("data-scoped-zoom-url")) bootstrapContextZoom(
   [
     {
       selector: ".data-page",

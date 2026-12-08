@@ -7,6 +7,92 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-07
+
+- The Figure editor fits the page to the available width on first arrival
+  and preserves pan and zoom when a panel is selected.
+- Zoom shortcuts apply to the Figure or Viewer pane under the pointer.
+- Japanese text retains its fallback fonts when a specific font is chosen.
+- The Details sections fill the pane width and support keyboard toggling.
+
+- **Change: SCITEX data line width is 0.32 mm (supersedes 0.48.1's
+  0.25 mm).** Ordinary data lines (`ax.plot`, KDE curves, single traces)
+  draw at 0.32 mm (about 0.9 pt), inside the 0.5-1 pt journal range and
+  clearly heavier than the 0.2 mm axes and ticks, so data reads before
+  frames. Dense traces keep the 0.12 mm hairline (`lw="signal"`, e.g. EEG);
+  axes and ticks stay 0.2 mm; diagram arrows follow the data width (0.32 mm).
+- **Fix: a saved diagram showed as stale in Clew.** `Diagram.save` wrote the
+  image and then read it back to crop it (and to watermark it, and to log its
+  size). Inside a session, Clew records every file a run opens for reading as
+  an input, hashed at that moment, so the diagram became an input of the run
+  that wrote it: a changed diagram looked stale, and a rebuild into a store
+  with an earlier run was linked to that run. Rasters are now rendered,
+  cropped and watermarked in memory and written once; SVGs are rendered to
+  memory, their viewBox cropped and written once (the content probe renders
+  to memory too). The output file is never read back. Checked in a real
+  session against a private store: the second run also recorded the diagram
+  as an input because `PIL.Image.save(path)` opens with `"w+b"`
+  (read-write), which Clew hashes as a read of the existing file; every
+  PIL write to an output now encodes in memory and writes with `"wb"`.
+- **Change: icons inside boxes.** `add_box(..., icon=..., icon_position=
+  "left"|"top", icon_size_mm=None, icon_color=None)` gives a box an icon
+  slot: auto-sized boxes grow by the icon plus the gap, the icon is placed
+  inside the padding after layout, and the text uses the rest. New rule R11
+  rejects a slot that does not fit its box, a free icon straddling a
+  box/container outline and an icon off the canvas; R10 also rejects text
+  overlapping an icon and measures box text against the area left by the
+  slot. `add_icon` is unchanged.
+- **New: the style owns the icon slot.** The SCITEX preset gains a
+  `diagram:` section: `icon_size_mm: 8.0`, `icon_gap_mm: 2.0`,
+  `icon_color: "#333333"`, used whenever `add_box` gets no explicit size or
+  colour. 8 mm sits a little above a box's text block (title plus one line
+  at 7 pt with 1.2 leading is about 6 mm), so the icon reads as the box's
+  symbol, and is about 4.6x the 7 pt cap height (about 1.7 mm), well clear
+  of a 2x-cap-height legibility floor (about 3.5 mm); operators found 6 mm
+  icons too small on real figures.
+- **Change: pack icons travel with the figure.** `Diagram.save` copies each
+  pack icon it uses into `<figure>_icons/<pack>/...` next to the file (once;
+  later saves do not touch the user cache) and draws it from there, so the
+  in-project copy is the figure's Clew input and a provenance bundle carries
+  it; the recipe lists it as `icon_assets[].file`. `copy_icons=False` keeps
+  drawing from the cache; `Diagram.localize_icons(folder)` does the same for
+  a diagram embedded with `ax.diagram()`.
+- **Fix: icon helpers were missing at top level.** `fr.use_fontawesome`,
+  `fr.register_icon_pack`, `fr.list_icons`, `fr.icon_credits`,
+  `fr.render_icon_previews` and `fr.fontawesome_attribution` now resolve
+  (they were only in `figrecipe.diagram`).
+- **Fix: diagram recipes with numpy coordinates were not plain YAML.**
+  `add_icon` kept numpy scalars, which `yaml.dump` wrote as Python-object
+  tags that `yaml.safe_load` (and so `icon_credits(recipe)`) rejected.
+  Coordinates are stored as floats, and diagram recipes are written with
+  `yaml.safe_dump` after converting numpy values, so any non-plain value
+  fails at save time instead of producing an unreadable recipe.
+- **Change: diagram strokes follow the style.** Box and container outlines
+  were hard-coded at 2 and 2.5 pt and arrows at 0.5 mm. Outlines now use the
+  style's axes/frame thickness (SCITEX 0.2 mm, about 0.57 pt) because an
+  outline frames content exactly as an axes frame does, and a diagram placed
+  beside plots should draw its frames at the same weight. Arrows use the
+  style's ordinary data line width (SCITEX 0.32 mm), one step heavier than
+  frames, so the flow reads before the frames. An explicit
+  `add_arrow(linewidth_mm=...)`, and recipes that recorded one, still win.
+- **Fix: a stale installed figrecipe skill went unnoticed.** `scitex-dev
+  skills install --package figrecipe` copies the package's skill into
+  `~/.scitex/skills/figrecipe/public/` (linked from `~/.claude/skills`), and
+  nothing refreshed it after `pip install -U figrecipe`. On import figrecipe
+  now compares that copy with its own skill files and, if the copy came from
+  this installation and differs, warns once per process naming the fix
+  (`scitex-dev dev skills install --package figrecipe`). It writes nothing; the
+  refresh is `scitex-dev dev skills sync` (scitex-dev 0.71.0), which detects and
+  reinstalls every stale copy.
+- **Fix: `fr.save` read its own output back.** The image was written, then
+  re-opened to crop it, and validation replayed the recipe and data files the
+  same save had just written. Inside a Clew session those reads are recorded
+  as inputs of the run that wrote them (the stale-input effect fixed for
+  diagrams above). The image is now rendered and cropped in a scratch file
+  outside the project and copied in once, and validation replays a scratch
+  copy of the recipe written without recording. Nothing the save writes is
+  read back.
+
 ## [0.48.1] - 2026-12-07
 
 - **Fix: text running out of the side of its own box passed validation.**

@@ -46,7 +46,6 @@ def _spring_layout(
 
             _logger = getLogger(__name__)
         except ImportError:
-
             _logger = slogging.getLogger(__name__)
         _logger.warning("networkx not available, falling back to flow layout")
         return _flow_layout(box_ids, edges, "lr", x_min, x_max, y_min, y_max)

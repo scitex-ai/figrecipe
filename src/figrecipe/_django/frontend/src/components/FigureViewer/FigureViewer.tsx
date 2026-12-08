@@ -10,6 +10,7 @@
  * tab. A figure now exposes the same ExportDialog directly here.
  */
 
+import { useScopedZoom } from "../../hooks/useScopedZoom";
 import { useRef, useState, useCallback } from "react";
 import { useEditorStore } from "../../store/useEditorStore";
 import { GalleryStart } from "../Gallery/GalleryStart";
@@ -65,6 +66,14 @@ export function FigureViewer({ onRequestDataTab }: { onRequestDataTab?: () => vo
     setTranslate({ x: 0, y: 0 });
   }, []);
 
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const handleKeyboardZoom = useCallback((action: "in" | "out" | "reset") => {
+    if (action === "reset") handleDoubleClick();
+    else setScale((current) => Math.max(0.1, Math.min(10,
+      current * (action === "in" ? 1.1 : 1 / 1.1))));
+  }, [handleDoubleClick]);
+  useScopedZoom(viewerRef, handleKeyboardZoom, Boolean(previewImage));
+
   // Nothing open yet. The empty Panel names the two real ways in — the
   // Data tab (table-first) and the file tree — instead of an example the
   // visitor did not ask for (operator batch apps-figrecipe-ui-feedback-20261023
@@ -93,6 +102,9 @@ export function FigureViewer({ onRequestDataTab }: { onRequestDataTab?: () => vo
   return (
     <div
       className="figure-viewer"
+      ref={viewerRef}
+      tabIndex={0}
+      aria-label={gettext("Figure preview")}
       onWheel={handleWheel}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}

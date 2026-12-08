@@ -150,10 +150,15 @@ def editor_page(request, view_path=""):
         favicon_color = os.environ.get("FIGRECIPE_FAVICON_COLOR", "")
         from scitex_sdk.ui import branding
 
+        from .handlers.chat import _database_is_configured
+        from .workspace import has_scoped_zoom
+
         html = render_to_string(
             "figrecipe/standalone.html",
             {
                 "app_name": "figrecipe",
+                "chat_history_available": _database_is_configured(),
+                "has_scoped_zoom": has_scoped_zoom(),
                 "app_label": os.environ.get("FIGRECIPE_APP_LABEL", "SciTeX FigRecipe"),
                 "app_version": app_version,
                 "working_dir": working_dir,

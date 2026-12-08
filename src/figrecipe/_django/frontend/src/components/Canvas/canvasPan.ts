@@ -226,6 +226,7 @@ export function fitContentView(
   box: ContentBox,
   buffer = 40,
   contentOrigin: Point = { x: 0, y: 0 },
+  fit: "bounds" | "width" = "bounds",
 ): ViewState | null {
   if (
     !Number.isFinite(containerW) ||
@@ -242,7 +243,10 @@ export function fitContentView(
   const availW = containerW - buffer;
   const availH = containerH - buffer;
   if (!(availW > 0) || !(availH > 0)) return null;
-  const zoom = clampZoom(Math.min(availW / box.w, availH / box.h));
+  const widthZoom = availW / box.w;
+  const zoom = clampZoom(
+    fit === "width" ? widthZoom : Math.min(widthZoom, availH / box.h),
+  );
   // The transform starts at the ruler grid; figure coordinates start at
   // the page inside it. Anchor the actual image at the inset in either
   // ruler state; unused room belongs at the right/bottom.

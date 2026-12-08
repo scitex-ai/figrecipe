@@ -13,6 +13,7 @@ def _save_expanded_content_crop(
     The explicit Matplotlib bbox renders those artists without resizing axes.
     """
     from matplotlib.transforms import Bbox
+
     try:
         from PIL import Image
     except ImportError as exc:
@@ -70,3 +71,27 @@ def _save_expanded_content_crop(
         "new_height": new_height,
     }
     return offset, bbox
+
+
+def save_canvas(
+    fig, path, *, use_content_crop, dpi, crop_margin_mm, crop_margins_mm, **kw
+):
+    """Save ``fig`` to ``path``: overflowing extent when content-cropping, else full canvas.
+
+    Returns ``(crop_offset, bbox)`` from the expanded save, or ``(None, None)``
+    when the plain full-canvas save was used (in-bounds figures keep the
+    deterministic downstream crop).
+    """
+    if use_content_crop:
+        offset, bbox = _save_expanded_content_crop(
+            fig,
+            path,
+            dpi=dpi,
+            crop_margin_mm=crop_margin_mm,
+            crop_margins_mm=crop_margins_mm,
+            **kw,
+        )
+        if offset is not None:
+            return offset, bbox
+    fig.fig.savefig(path, dpi=dpi, **kw)
+    return None, None

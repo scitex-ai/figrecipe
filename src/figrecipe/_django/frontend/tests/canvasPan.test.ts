@@ -345,6 +345,15 @@ ok("fitContentView maximizes content and anchors its bounds at top-left", () => 
   }
 });
 
+ok("width fit fills the pane and lets the publication page extend below it", () => {
+  const box = { x: 0, y: 0, w: 800, h: 1100 };
+  const view = fitContentView(1200, 600, box, 40, { x: 0, y: 0 }, "width")!;
+  assert.equal(view.zoom, 1160 / 800);
+  assert.equal(view.panX, 20);
+  assert.equal(view.panY, 20);
+  assert.ok(view.zoom * box.h > 600);
+});
+
 ok("Fit keeps figure bounds inside the viewport with visible or hidden rulers", () => {
   const box = { x: 12, y: 24, w: 718, h: 251 };
   for (const origin of [{ x: 60, y: 60 }, { x: 0, y: 0 }]) {
@@ -382,18 +391,16 @@ ok("fitContentView rejects degenerate input instead of NaN", () => {
   );
 });
 
-ok("the arrival fit targets FIGURE content, falling back to the page", () => {
-  // Operator mandate (max-size default): the auto-fit effect and the Fit
-  // control fit the union box when figures exist; the page fit is only the
-  // empty-canvas fallback. Scoped per canvas (1 Figure = 1 Canvas): the
-  // effect fits this canvas's figures, the control the selected one's.
+ok("arrival fits the publication page and the Fit control targets content", () => {
   const canvas = readFileSync(
     join(here, "..", "src", "components", "Canvas", "Canvas.tsx"),
     "utf8",
   );
-  assert.match(canvas, /unionFigureBox\(canvasFigures\)/);
-  assert.match(canvas, /unionFigureBox\(figs\)/);
+  assert.match(canvas, /querySelectorAll<HTMLElement>\(":scope > \.placed-figure"\)/);
+  assert.match(canvas, /height: figure\.offsetHeight/);
+  assert.equal(canvas.match(/measurePlacedFigures\(canvasRef\.current\)/g)?.length, 1);
   assert.match(canvas, /if \(box\) zoomToContent\(box\);\s*\n?\s*else zoomToFit\(CANVAS_W, CANVAS_H\)/);
+  assert.match(canvas, /w: frame\.offsetWidth,\s*h: frame\.offsetHeight,/);
   const hook = readFileSync(
     join(here, "..", "src", "components", "Canvas", "useZoomPan.ts"),
     "utf8",

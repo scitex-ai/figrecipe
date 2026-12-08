@@ -90,24 +90,25 @@ export function useZoomPan(
   // unmount), so a new canvas key must pull its own remembered view here —
   // the useState initializer above runs only on mount.
   const keyRef = useRef(canvasKey);
+  const restoredView = useRef(state);
   useEffect(() => {
-    if (keyRef.current === canvasKey) return;
-    keyRef.current = canvasKey;
-    setState(readCanvasView(canvasKey));
-  }, [canvasKey]);
+    if (keyRef.current !== canvasKey) {
+      keyRef.current = canvasKey;
+      restoredView.current = readCanvasView(canvasKey);
+      setState(restoredView.current);
+      return;
+    }
+    // Persist transforms applied by a fit or a user gesture. The fallback
+    // initial view must not look like a restored view to the arrival fitter.
+    if (canvasKey && state !== restoredView.current) {
+      useEditorStore.getState().setCanvasView(canvasKey, state);
+    }
+  }, [canvasKey, state]);
 
   const [isPanning, setIsPanning] = useState(false);
 
   const stateRef = useRef(state);
   stateRef.current = state;
-
-  // Mirror every view change into the session store, so the next mount resumes
-  // from here (and a fit/reset is persisted just like a manual pan). Skipped
-  // with no canvas (mixed-figures board): transient views are not remembered.
-  useEffect(() => {
-    if (!canvasKey) return;
-    useEditorStore.getState().setCanvasView(canvasKey, state);
-  }, [canvasKey, state]);
 
   // Pan tracking refs
   const isPanningRef = useRef(false);
@@ -440,13 +441,11 @@ export function useZoomPan(
     setState({ zoom: INITIAL_ZOOM, panX: 0, panY: 0 });
   }, []);
 
-  // Operator mandate (max-size default): fit the FIGURE content — union of
-  // placed footprints — at the top-left, not the whole page. Null/degenerate input keeps
-  // the current view; the caller falls back to page fit.
+  // Fit the requested extent inside the viewport, with a stable inset.
   const zoomToContent = useCallback(
-    (box: ContentBox) => {
+    (box: ContentBox, fit: "bounds" | "width" = "bounds") => {
       const container = containerRef.current;
-      if (!container) return;
+      if (!container) return false;
       const page = container.querySelector<HTMLElement>(".vis-canvas-container");
       const fitted = fitContentView(
         container.clientWidth,
@@ -454,8 +453,11 @@ export function useZoomPan(
         box,
         40,
         { x: page?.offsetLeft ?? 0, y: page?.offsetTop ?? 0 },
+        fit,
       );
-      if (fitted) setState(fitted);
+      if (!fitted) return false;
+      setState(fitted);
+      return true;
     },
     [containerRef],
   );

@@ -7,116 +7,152 @@ import subprocess
 import pytest
 import yaml
 
-#: A stall guard, not a performance bound: `git init` alone has taken over 5 s on a
-#: loaded CI runner (figrecipe #544), so 5 s turned load into failures.
+# A stall guard, not a performance bound. Git has taken over 5 s on a loaded runner.
 STALL_SECONDS = 60
-
-
-WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/pypi-publish-and-github-release-on-tag.yml"
-
-
-@pytest.mark.parametrize("job", ["frontend", "test", "build"])
-@pytest.mark.parametrize("tag", ["v0.44.6", "$(touch CANARY)", "v0.44.6;touch CANARY", "v0.44.6\nother"])
-def test_manual_release_tag_is_data_and_refuses_noncanonical_versions(tmp_path, job, tag):
-    # Arrange
-    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
-    step = next(s for s in jobs[job]["steps"] if s.get("id") == "ver")
-    output = tmp_path / "output"
-    output.write_text("")
-    env = dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_OUTPUT=str(output),
-               FIGRECIPE_RELEASE_TAG=tag)
-    script = step["run"].replace("${{ github.event_name }}", "workflow_dispatch").replace("${{ inputs.version }}", tag)
-    # Act
-    result = subprocess.run(["bash", "-euo", "pipefail"], input=script, text=True,
-                            cwd=tmp_path, env=env, capture_output=True, timeout=STALL_SECONDS)
-    # Assert
-    assert (result.returncode == 0, (tmp_path / "CANARY").exists(),
-            output.read_text() == "version=v0.44.6\n") == (
-        tag == "v0.44.6", False, tag == "v0.44.6")
-
-
-@pytest.mark.parametrize("job", ["frontend", "test", "build", "publish", "release", "sync-main"])
-def test_every_release_job_requires_admitted_organization_cpu_destination(job):
-    # Arrange
-    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
-    # Act
-    route = str(jobs[job]["runs-on"])
-    # Assert
-    assert ("runner-admission" in jobs[job]["needs"], "native_authorized" in route,
-            '"group":"Organization"' in route, "scitex-org-cpu" in route,
-            jobs.get("runner-admission", {}).get("permissions")) == (True, True, True, True, {})
-
-
-def test_publisher_is_bound_to_the_build_source_and_original_delivery_gates():
-    # Arrange
-    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
-    # Act
-    publish = jobs["publish"]
-    checkout = next(s for s in publish["steps"] if s.get("uses") == "actions/checkout@v4")
-    # Assert
-    assert (checkout["with"], jobs["build"]["needs"], publish["needs"],
-            publish["permissions"], publish["environment"]["name"]) == (
-        {"ref": "${{ needs.build.outputs.source_sha }}"}, ["test", "frontend", "runner-admission"],
-        ["build", "runner-admission"], {"id-token": "write"}, "pypi")
-
-
-@pytest.mark.parametrize("job", ["test", "build"])
-def test_source_must_belong_to_main_before_release_execution(job):
-    # Arrange
-    steps = yaml.safe_load(WORKFLOW.read_text())["jobs"][job]["steps"]
-    # Act
-    checkout_index = next(i for i, s in enumerate(steps) if s.get("uses") == "actions/checkout@v4")
-    verification = next((s for s in steps[checkout_index + 1:]
-                         if "git merge-base --is-ancestor HEAD origin/main" in s.get("run", "")), None)
-    # Assert
-    assert verification is not None
+WORKFLOW = (
+    Path(__file__).resolve().parents[2]
+    / ".github/workflows/pypi-publish-and-github-release-on-tag.yml"
+)
+ACCEPTED_TAG = "v0.49.0"
 
 
 def _git(repo, *args):
     return subprocess.run(
-        ["git", "-C", str(repo), "-c", "user.name=Release fixture",
-         "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
-         "-c", "core.hooksPath=/dev/null", *args],
-        check=True, capture_output=True, text=True, timeout=STALL_SECONDS,
+        [
+            "git", "-C", str(repo), "-c", "user.name=Release fixture",
+            "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
+            "-c", "core.hooksPath=/dev/null", *args,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=STALL_SECONDS,
     )
 
 
-def _promoted_repo(tmp_path, job):
-    repo = tmp_path / "figrecipe" if job == "frontend" else tmp_path
-    repo.mkdir(exist_ok=True)
-    _git(repo, "init", "-q")
-    (repo / "proof").write_text("accepted")
-    _git(repo, "add", "proof")
-    _git(repo, "commit", "-qm", "accepted fixture")
-    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-    return repo
+@pytest.fixture
+def release_repo(tmp_path):
+    """Create real tags for a promoted source and an independent newer commit."""
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "proof").write_text("accepted", encoding="utf-8")
+    _git(tmp_path, "add", "proof")
+    _git(tmp_path, "commit", "-qm", "accepted fixture")
+    _git(tmp_path, "tag", ACCEPTED_TAG)
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    promoted_commit = _git(tmp_path, "rev-parse", "HEAD").stdout.strip()
+    (tmp_path / "proof").write_text("not promoted", encoding="utf-8")
+    _git(tmp_path, "commit", "-qam", "unpromoted fixture")
+    _git(tmp_path, "tag", "v0.49.1")
+    newer_commit = _git(tmp_path, "rev-parse", "HEAD").stdout.strip()
+    return tmp_path, {"promoted": promoted_commit, "newer": newer_commit}
 
 
-def _check_ancestry(tmp_path, job):
-    steps = yaml.safe_load(WORKFLOW.read_text())["jobs"][job]["steps"]
-    script = next(s["run"] for s in steps if "--is-ancestor" in s.get("run", ""))
-    env = dict(os.environ, GITHUB_OUTPUT=str(tmp_path / "output"))
-    return subprocess.run(["bash", "-euo", "pipefail"], input=script, text=True,
-                          cwd=tmp_path, env=env, capture_output=True, timeout=STALL_SECONDS)
+@pytest.mark.parametrize(
+    "event, ref, tag, event_source, accepted",
+    [
+        ("workflow_dispatch", "refs/heads/main", ACCEPTED_TAG, "promoted", True),
+        ("workflow_dispatch", "refs/heads/develop", ACCEPTED_TAG, "promoted", False),
+        ("workflow_dispatch", "refs/heads/main", "v00.49.0", "promoted", False),
+        ("workflow_dispatch", "refs/heads/main", "0.49.0", "promoted", False),
+        ("workflow_dispatch", "refs/heads/main", "v0.49.2", "promoted", False),
+        ("workflow_dispatch", "refs/heads/main", "v0.49.1", "promoted", False),
+        ("push", "refs/tags/v0.49.0", ACCEPTED_TAG, "promoted", True),
+        ("push", "refs/tags/v0.49.0", ACCEPTED_TAG, "newer", False),
+        ("push", "refs/tags/v0.49.1", "v0.49.1", "newer", False),
+    ],
+)
+def test_resolve_checks_canonical_tag_event_and_main_ancestry(
+    release_repo, event, ref, tag, event_source, accepted
+):
+    # Arrange
+    repo, commits = release_repo
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    step = next(step for step in jobs["resolve"]["steps"] if step.get("id") == "release-source")
+    output = repo / "output"
+    output.write_text("", encoding="utf-8")
+    env = dict(
+        os.environ,
+        GITHUB_EVENT_NAME=event,
+        GITHUB_REF=ref,
+        GITHUB_SHA=commits[event_source],
+        GITHUB_OUTPUT=str(output),
+        RELEASE_TAG=tag,
+    )
+    expected = f"version={tag}\ncommit={commits['promoted']}\n" if accepted else ""
+
+    # Act
+    result = subprocess.run(
+        ["bash", "-euo", "pipefail"],
+        input=step["run"],
+        text=True,
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        timeout=STALL_SECONDS,
+    )
+
+    # Assert
+    assert (result.returncode == 0, output.read_text(encoding="utf-8")) == (
+        accepted, expected
+    )
+
+
+@pytest.mark.parametrize("job", ["frontend", "test", "build", "publish", "release"])
+def test_every_native_release_job_requires_admitted_organization_cpu_destination(job):
+    # Arrange
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+
+    # Act
+    route = str(jobs[job]["runs-on"])
+
+    # Assert
+    assert (
+        "runner-admission" in jobs[job]["needs"],
+        "native_authorized" in route,
+        '"group":"Organization"' in route,
+        "scitex-org-cpu" in route,
+        jobs["runner-admission"]["permissions"],
+    ) == (True, True, True, True, {})
 
 
 @pytest.mark.parametrize("job", ["frontend", "test", "build"])
-def test_actual_main_ancestry_check_accepts_promoted_source(tmp_path, job):
+def test_qualification_uses_the_commit_resolved_by_the_main_ancestry_gate(job):
     # Arrange
-    _promoted_repo(tmp_path, job)
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+
     # Act
-    result = _check_ancestry(tmp_path, job)
+    checkout = next(step for step in jobs[job]["steps"] if step.get("uses") == "actions/checkout@v4")
+
     # Assert
-    assert result.returncode == 0
+    assert ("resolve" in jobs[job]["needs"], checkout["with"]["ref"]) == (
+        True, "${{ needs.resolve.outputs.commit }}"
+    )
 
 
-@pytest.mark.parametrize("job", ["frontend", "test", "build"])
-def test_actual_main_ancestry_check_refuses_unpromoted_source(tmp_path, job):
+def test_publisher_is_bound_to_the_build_source_and_manual_main_dispatch():
     # Arrange
-    repo = _promoted_repo(tmp_path, job)
-    (repo / "proof").write_text("not promoted")
-    _git(repo, "commit", "-qam", "unpromoted fixture")
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    publish = jobs["publish"]
+    gate = jobs["authorize-publication"]
+
     # Act
-    result = _check_ancestry(tmp_path, job)
+    checkout = next(step for step in publish["steps"] if step.get("uses") == "actions/checkout@v4")
+
     # Assert
-    assert result.returncode != 0
+    assert (
+        checkout["with"]["ref"],
+        jobs["build"]["needs"],
+        publish["needs"],
+        publish["permissions"],
+        publish["environment"]["name"],
+        gate["if"],
+        "sync-main" in jobs,
+    ) == (
+        "${{ needs.build.outputs.source_sha }}",
+        ["resolve", "test", "frontend", "runner-admission"],
+        ["build", "runner-admission", "authorize-publication"],
+        {"id-token": "write", "contents": "read"},
+        "pypi",
+        "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
+        False,
+    )

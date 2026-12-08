@@ -112,7 +112,9 @@ def save_hitmap_png(hitmap: np.ndarray, path: str, color_map: Dict = None):
 
     # Save as RGB PNG (preserves exact ID values)
     img = Image.fromarray(rgb, mode="RGB")
-    img.save(path)
+    from .._utils._write_image import write_image
+
+    write_image(img, path)
 
 
 # EOF
