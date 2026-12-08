@@ -102,8 +102,8 @@ export function Canvas({ active = true }: { active?: boolean }) {
     });
   }, [zoomIn, zoomOut, fitCanvas, resetView]);
 
-  // Fit a new canvas once its figure and viewport are ready. Existing
-  // views retain the user's pan and zoom across pane and figure switches.
+  // Fit the publication page on first arrival. Panels keep their relative
+  // size on the page; the toolbar can zoom in to their occupied area.
   const figuresKey = canvasFigures.map((figure) => figure.id).join("|");
   useEffect(() => {
     const outer = outerRef.current;
@@ -116,17 +116,16 @@ export function Canvas({ active = true }: { active?: boolean }) {
         return true;
       }
       if (store.canvasFitKey === figuresKey) return true;
-      if (outer.clientWidth <= 0 || outer.clientHeight <= 0) return false;
-
-      const box = measurePlacedFigures(canvasRef.current);
-      if (box) {
-        if (!zoomToContent(box)) return false;
-      } else if (canvasFigures.length === 0) {
-        zoomToFit(CANVAS_W, CANVAS_H);
-      } else {
-        // The figure exists but the preview has not supplied its size yet.
-        return false;
-      }
+      const page = canvasRef.current;
+      const frame = page?.parentElement;
+      if (!page || !frame) return false;
+      const fitted = zoomToContent({
+        x: -page.offsetLeft,
+        y: -page.offsetTop,
+        w: frame.offsetWidth,
+        h: frame.offsetHeight,
+      });
+      if (!fitted) return false;
       store.setCanvasFitKey(figuresKey);
       return true;
     };
@@ -137,7 +136,7 @@ export function Canvas({ active = true }: { active?: boolean }) {
     });
     observer.observe(outer);
     return () => observer.disconnect();
-  }, [active, canvasFigures, figuresKey, selectedCanvasKey, zoomToContent, zoomToFit]);
+  }, [active, figuresKey, selectedCanvasKey, zoomToContent]);
 
   // Mousedown on empty canvas → the view pans (useZoomPan reads the same
   // mousedown). Shift+left-drag keeps the marquee for rubber-band selection, and

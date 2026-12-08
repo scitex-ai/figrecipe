@@ -441,9 +441,7 @@ export function useZoomPan(
     setState({ zoom: INITIAL_ZOOM, panX: 0, panY: 0 });
   }, []);
 
-  // Operator mandate (max-size default): fit the FIGURE content — union of
-  // placed footprints — at the top-left, not the whole page. Null/degenerate input keeps
-  // the current view; the caller falls back to page fit.
+  // Fit the requested extent inside the viewport, with a stable inset.
   const zoomToContent = useCallback(
     (box: ContentBox) => {
       const container = containerRef.current;

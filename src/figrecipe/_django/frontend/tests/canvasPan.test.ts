@@ -382,19 +382,16 @@ ok("fitContentView rejects degenerate input instead of NaN", () => {
   );
 });
 
-ok("the arrival fit targets FIGURE content, falling back to the page", () => {
-  // Operator mandate (max-size default): the auto-fit effect and the Fit
-  // control fit the union box when figures exist; the page fit is only the
-  // empty-canvas fallback. Scoped per canvas (1 Figure = 1 Canvas): the
-  // effect fits this canvas's figures, the control the selected one's.
+ok("arrival fits the publication page and the Fit control targets content", () => {
   const canvas = readFileSync(
     join(here, "..", "src", "components", "Canvas", "Canvas.tsx"),
     "utf8",
   );
   assert.match(canvas, /querySelectorAll<HTMLElement>\(":scope > \.placed-figure"\)/);
   assert.match(canvas, /height: figure\.offsetHeight/);
-  assert.equal(canvas.match(/measurePlacedFigures\(canvasRef\.current\)/g)?.length, 2);
+  assert.equal(canvas.match(/measurePlacedFigures\(canvasRef\.current\)/g)?.length, 1);
   assert.match(canvas, /if \(box\) zoomToContent\(box\);\s*\n?\s*else zoomToFit\(CANVAS_W, CANVAS_H\)/);
+  assert.match(canvas, /w: frame\.offsetWidth,\s*h: frame\.offsetHeight,/);
   const hook = readFileSync(
     join(here, "..", "src", "components", "Canvas", "useZoomPan.ts"),
     "utf8",
