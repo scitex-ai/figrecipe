@@ -17,6 +17,7 @@
              data-working-dir="{{ working_dir|default:'' }}"
              data-hosted="{{ hosted|yesno:'true,false' }}"
              data-app-name="figrecipe"
+             {% if has_scoped_zoom %}data-scoped-zoom-url="{% app_static 'scitex_sdk/ui/js/utils/scoped-zoom.js' %}"{% endif %}
              data-version="{{ app_version|default:'' }}"></div>
     </div>
 {% endblock %}

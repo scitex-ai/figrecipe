@@ -9,6 +9,7 @@
     <div id="app-mount"
          class="figrecipe-workspace"
          data-app-slug="figrecipe"
+         {% if has_scoped_zoom %}data-scoped-zoom-url="{% app_static 'scitex_sdk/ui/js/utils/scoped-zoom.js' %}"{% endif %}
          data-embedded="true"
          data-stx-mount="{{ stx_mount }}"
          data-app-version="{{ app_version }}"

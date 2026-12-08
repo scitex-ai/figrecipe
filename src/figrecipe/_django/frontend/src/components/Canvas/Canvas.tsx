@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useContextMenu } from "../../hooks/useContextMenu";
+import { useScopedZoom } from "../../hooks/useScopedZoom";
 import { CANVAS_H, CANVAS_W, DPI } from "../../hooks/useSnap";
 import { useEditorStore } from "../../store/useEditorStore";
 import { canvasOf } from "../../types/editor";
@@ -91,6 +92,13 @@ export function Canvas({ active = true }: { active?: boolean }) {
     handleRulerMouseDown,
     handleRulerDoubleClick,
   } = useZoomPan(outerRef, selectedCanvasKey);
+
+  const handleKeyboardZoom = useCallback((action: "in" | "out" | "reset") => {
+    if (action === "reset") resetView();
+    else if (action === "in") zoomIn();
+    else zoomOut();
+  }, [resetView, zoomIn, zoomOut]);
+  useScopedZoom(outerRef, handleKeyboardZoom, active);
 
   // Expose zoom controls to store for toolbar access
   const fitCanvas = useCallback(() => {
@@ -259,6 +267,8 @@ export function Canvas({ active = true }: { active?: boolean }) {
     <div
       className={`canvas-outer${isPanning ? " panning" : ""}`}
       ref={outerRef}
+      tabIndex={0}
+      aria-label={gettext("Figure canvas")}
     >
       {/* The entire rulers-area transforms together (vis_app architecture).
           Toggle Rulers collapses the ruler tracks: the toggle used to flip

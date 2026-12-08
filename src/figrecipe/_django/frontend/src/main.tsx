@@ -509,7 +509,7 @@ document.addEventListener("stx-shell:files-changed", () => {
 });
 
 // Register zoom on app-specific panes
-bootstrapContextZoom(
+if (!root.hasAttribute("data-scoped-zoom-url")) bootstrapContextZoom(
   [
     {
       selector: ".data-page",
