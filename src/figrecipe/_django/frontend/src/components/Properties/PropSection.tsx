@@ -13,16 +13,15 @@ export function PropSection({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className={`prop-section${open ? "" : " collapsed"}`}>
+    <div className="prop-section">
       <button
         className="prop-section__header"
-        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        onClick={() => setOpen((previous) => !previous)}
         type="button"
       >
-        <span className="prop-section__chevron">
-          {open ? "\u25BE" : "\u25B8"}
-        </span>
         <span>{title}</span>
+        <i className="fas fa-chevron-right prop-section__chevron" aria-hidden="true" />
       </button>
       {open && <div className="prop-section__body">{children}</div>}
     </div>
