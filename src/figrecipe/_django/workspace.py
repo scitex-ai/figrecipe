@@ -18,6 +18,14 @@ except ImportError as exc:
 from ._project_access import prepare_request
 
 
+
+def has_scoped_zoom() -> bool:
+    """Check whether the installed SDK serves the pane-zoom module."""
+    from scitex_sdk import ui
+
+    return (ui.get_static_dir() / "js/utils/scoped-zoom.js").is_file()
+
+
 def build_workspace_context(request, current_project=None):
     """Resolve the SDK project rather than trusting a host's presentation object.
 
@@ -38,6 +46,7 @@ def build_workspace_context(request, current_project=None):
 
     return {
         "app_slug": "figrecipe",
+        "has_scoped_zoom": has_scoped_zoom(),
         "app_label": "SciTeX FigRecipe",
         "app_version": __version__,
         "hosted": access is not None,

@@ -29,6 +29,7 @@ import { Toast } from "./components/common/Toast";
 // Element inspector now provided by scitex-ui (imported in main.tsx)
 import { useEmbeddedMessages } from "./hooks/useEmbeddedMessages";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { useEditorPaneZoom } from "./hooks/useScopedZoom";
 import { usePanelResize } from "@scitex/sdk/ui/react/app/usePanelResize.ts";
 import { EditorAppHeader } from "./components/EditorAppHeader";
 import { AlertBanner } from "@scitex/sdk/ui/react/app/alert-banner";
@@ -167,6 +168,7 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
     return "data";
   });
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  useEditorPaneZoom(bodyRef);
   useEffect(() => {
     const body = bodyRef.current;
     const host = body?.parentElement;
