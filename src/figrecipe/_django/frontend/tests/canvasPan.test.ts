@@ -345,6 +345,15 @@ ok("fitContentView maximizes content and anchors its bounds at top-left", () => 
   }
 });
 
+ok("width fit fills the pane and lets the publication page extend below it", () => {
+  const box = { x: 0, y: 0, w: 800, h: 1100 };
+  const view = fitContentView(1200, 600, box, 40, { x: 0, y: 0 }, "width")!;
+  assert.equal(view.zoom, 1160 / 800);
+  assert.equal(view.panX, 20);
+  assert.equal(view.panY, 20);
+  assert.ok(view.zoom * box.h > 600);
+});
+
 ok("Fit keeps figure bounds inside the viewport with visible or hidden rulers", () => {
   const box = { x: 12, y: 24, w: 718, h: 251 };
   for (const origin of [{ x: 60, y: 60 }, { x: 0, y: 0 }]) {

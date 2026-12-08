@@ -111,7 +111,7 @@ class TestEditorProperties:
 
 
 @requires_playwright
-def test_recipe_canvas_initially_fits_the_publication_page(editor_server):
+def test_recipe_canvas_initially_fits_publication_page_width(editor_server):
     # Arrange
     from playwright.sync_api import sync_playwright
 
@@ -134,16 +134,47 @@ def test_recipe_canvas_initially_fits_the_publication_page(editor_server):
                 const pxPerMm = Math.round(window.devicePixelRatio * 96) / 25.4;
                 return content.left >= pane.left - 1 && content.top >= pane.top - 1
                     && content.right <= pane.right + 1
-                    && content.bottom <= pane.bottom + 1
-                    && Math.abs(sheet.offsetWidth / pxPerMm - 180) < 1
-                    && Math.max(content.width / pane.width,
-                                content.height / pane.height) >= 0.85;
+                    && Math.abs(content.width - (pane.width - 40)) < 2
+                    && Math.abs(sheet.offsetWidth / pxPerMm - 180) < 1;
             }""",
             timeout=15_000,
         ).json_value()
 
         # Assert
         assert fitted is True
+
+
+@requires_playwright
+def test_arrange_disclosure_fills_panel_and_toggles_with_keyboard(editor_server):
+    # Arrange
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1536, "height": 864})
+        page.goto(editor_server.recipe_url)
+        page.locator('button[role="tab"]').filter(has_text="Figures").click()
+        page.locator(".canvas-outer .placed-figure img").first.wait_for()
+        # Act
+        page.locator(".properties-tab").filter(has_text="Arrange").click()
+
+        # Assert
+        header = page.get_by_role("button", name="Figure Align", exact=True)
+        body = header.locator("..").locator(".prop-section__body")
+        expect(header).to_have_attribute("aria-expanded", "true")
+        expect(body).to_be_visible()
+        assert header.evaluate(
+            "el => Math.abs(el.offsetWidth - el.parentElement.clientWidth) <= 1"
+        )
+        expect(header).to_have_css("border-top-width", "0px")
+
+        header.focus()
+        header.press("Space")
+        expect(header).to_have_attribute("aria-expanded", "false")
+        expect(body).to_have_count(0)
+        header.press("Enter")
+        expect(header).to_have_attribute("aria-expanded", "true")
+        expect(body).to_be_visible()
 
 
 @requires_playwright

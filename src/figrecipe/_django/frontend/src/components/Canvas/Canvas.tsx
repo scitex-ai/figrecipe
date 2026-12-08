@@ -106,7 +106,7 @@ export function Canvas({ active = true }: { active?: boolean }) {
     });
   }, [zoomIn, zoomOut, fitCanvas, resetView]);
 
-  // Fit the publication page on first arrival. Panels keep their relative
+  // Fit the publication page to the pane width on first arrival. Panels keep their relative
   // size on the page; the toolbar can zoom in to their occupied area.
   const figuresKey = canvasFigures.map((figure) => figure.id).join("|");
   useEffect(() => {
@@ -123,12 +123,15 @@ export function Canvas({ active = true }: { active?: boolean }) {
       const page = canvasRef.current;
       const frame = page?.parentElement;
       if (!page || !frame) return false;
-      const fitted = zoomToContent({
-        x: -page.offsetLeft,
-        y: -page.offsetTop,
-        w: frame.offsetWidth,
-        h: frame.offsetHeight,
-      });
+      const fitted = zoomToContent(
+        {
+          x: -page.offsetLeft,
+          y: -page.offsetTop,
+          w: frame.offsetWidth,
+          h: frame.offsetHeight,
+        },
+        "width",
+      );
       if (!fitted) return false;
       store.setCanvasFitKey(figuresKey);
       return true;
