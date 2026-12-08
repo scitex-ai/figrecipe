@@ -443,7 +443,7 @@ export function useZoomPan(
 
   // Fit the requested extent inside the viewport, with a stable inset.
   const zoomToContent = useCallback(
-    (box: ContentBox) => {
+    (box: ContentBox, fit: "bounds" | "width" = "bounds") => {
       const container = containerRef.current;
       if (!container) return false;
       const page = container.querySelector<HTMLElement>(".vis-canvas-container");
@@ -453,6 +453,7 @@ export function useZoomPan(
         box,
         40,
         { x: page?.offsetLeft ?? 0, y: page?.offsetTop ?? 0 },
+        fit,
       );
       if (!fitted) return false;
       setState(fitted);

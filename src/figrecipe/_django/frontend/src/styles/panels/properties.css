@@ -144,40 +144,40 @@
 .prop-section__header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 10px 16px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--vis-text-muted);
-  background: var(--vis-accent-bg);
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--vis-text-primary);
+  font: 600 12px/1.4 var(--font);
+  text-align: start;
   cursor: pointer;
-  user-select: none;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  transition: background 0.15s ease;
 }
 
 .prop-section__header:hover {
   background: var(--vis-bg-hover);
 }
 
-.prop-section__chevron {
-  font-size: 10px;
-  width: 10px;
-  text-align: center;
-  transition: transform 0.2s ease;
+.prop-section__header:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
 }
 
-.prop-section.collapsed .prop-section__chevron {
-  transform: rotate(-90deg);
+.prop-section__chevron {
+  flex: none;
+  font-size: 10px;
+  color: var(--vis-text-secondary);
+}
+
+.prop-section__header[aria-expanded="true"] .prop-section__chevron {
+  transform: rotate(90deg);
 }
 
 .prop-section__body {
   padding: 12px 16px;
-}
-
-.prop-section.collapsed .prop-section__body {
-  display: none;
 }
 
 /* ── Property rows ──────────────────────────────────────── */
