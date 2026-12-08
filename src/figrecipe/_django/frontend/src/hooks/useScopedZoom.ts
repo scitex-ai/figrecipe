@@ -1,7 +1,11 @@
 import { useEffect, type RefObject } from "react";
 
 type ZoomAction = "in" | "out" | "reset";
-type ZoomHandler = (action: ZoomAction) => boolean | void;
+type ZoomHandler = (
+  action: ZoomAction,
+  point: { x: number; y: number } | null | undefined,
+  detail: { source: "keyboard" | "escape" | "wheel" | "pinch" },
+) => boolean | void;
 
 interface ScopedZoomModule {
   bindScopedZoom(
@@ -57,7 +61,8 @@ export function useEditorPaneZoom(editorRef: RefObject<HTMLElement>): void {
           // Restricted storage still allows a temporary zoom.
         }
         pane.style.zoom = String(initial);
-        bindScopedZoom(pane, (action) => {
+        bindScopedZoom(pane, (action, _point, { source }) => {
+          if (source === "escape") return false;
           const current = Number(pane.style.zoom || 1);
           const step = action === "in" ? 0.05 : -0.05;
           const next = action === "reset" ? 1 : Math.min(1.6, Math.max(0.7,
