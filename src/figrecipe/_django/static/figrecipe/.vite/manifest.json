@@ -1,6 +1,6 @@
 {
-  "_mobile-DsfG-kDb.js": {
-    "file": "assets/mobile-DsfG-kDb.js",
+  "_mobile-DYZe5eaR.js": {
+    "file": "assets/mobile-DYZe5eaR.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-DsfG-kDb.js"
+      "_mobile-DYZe5eaR.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -22,7 +22,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-DsfG-kDb.js"
+      "_mobile-DYZe5eaR.js"
     ]
   },
   "style.css": {
