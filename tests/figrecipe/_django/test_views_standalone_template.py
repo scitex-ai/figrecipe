@@ -72,10 +72,13 @@ def test_app_stylesheet_survives_the_override_removal(_django_ready):
 
 
 def test_editor_page_defaults_to_the_system_theme(_django_ready):
+    # Arrange
     from figrecipe._django.views import editor_page
 
-    html = editor_page(RequestFactory().get("/")).content.decode()
-
+    request = RequestFactory().get("/")
+    # Act
+    html = editor_page(request).content.decode()
+    # Assert
     assert 'data-theme-default="system"' in html
 
 

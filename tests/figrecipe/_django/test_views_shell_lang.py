@@ -51,18 +51,22 @@ def test_editor_page_renders_lang_ja_under_ja_request(_django_ready):
 def test_editor_page_respects_standalone_ai_pane_opt_out(
     _django_ready, ai_setting, expected_class
 ):
+    # Arrange
     from figrecipe._django.views import editor_page
 
+    request = RequestFactory().get("/")
     previous = os.environ.pop("FIGRECIPE_AI", None)
+    # Act
     try:
         if ai_setting is not None:
             os.environ["FIGRECIPE_AI"] = ai_setting
-        html = editor_page(RequestFactory().get("/")).content.decode()
+        html = editor_page(request).content.decode()
     finally:
         os.environ.pop("FIGRECIPE_AI", None)
         if previous is not None:
             os.environ["FIGRECIPE_AI"] = previous
 
+    # Assert
     assert f'class="{expected_class}"' in html
 
 

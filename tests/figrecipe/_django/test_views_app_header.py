@@ -61,8 +61,11 @@ def test_standalone_renders_one_shared_header_port(_django_ready):
 
 @pytest.mark.parametrize("hosted", [False, True])
 def test_header_uses_scitex_brand_only_in_standalone(_django_ready, hosted):
-    html = _render(_django_ready, "figrecipe/_app_header.html", hosted=hosted)
-
+    # Arrange
+    template = "figrecipe/_app_header.html"
+    # Act
+    html = _render(_django_ready, template, hosted=hosted)
+    # Assert
     assert ('data-stx-app-brand="scitex"' in html) is (not hosted)
 
 
