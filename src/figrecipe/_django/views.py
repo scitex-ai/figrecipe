@@ -168,11 +168,8 @@ def editor_page(request, view_path=""):
                 "favicon_href": (
                     _favicon_data_uri(favicon_color) if favicon_color else ""
                 ),
-                # The SDK shell defaults an absent key to 'en'; populate ONLY
-                # the language from the public shell_context (active Django
-                # language, 'en' fallback) so every other value stays exactly
-                # as it was (card figrecipe-ja-shell-lang-context-20261003).
-                # Placed after the mount spread so it cannot be shadowed.
+                # Let the SDK follow OS appearance for standalone sessions.
+                **({"shell_theme_default": "system"} if not hub_mode() else {}),
                 "shell_lang": branding.shell_context("figrecipe")["shell_lang"],
             },
             request=request,
