@@ -93,11 +93,26 @@ export function Canvas({ active = true }: { active?: boolean }) {
     handleRulerDoubleClick,
   } = useZoomPan(outerRef, selectedCanvasKey);
 
+  const fitPublicationPage = useCallback(() => {
+    const page = canvasRef.current;
+    const frame = page?.parentElement;
+    if (!page || !frame) return false;
+    return zoomToContent(
+      {
+        x: -page.offsetLeft,
+        y: -page.offsetTop,
+        w: frame.offsetWidth,
+        h: frame.offsetHeight,
+      },
+      "width",
+    );
+  }, [zoomToContent]);
+
   const handleKeyboardZoom = useCallback((action: "in" | "out" | "reset") => {
-    if (action === "reset") resetView();
+    if (action === "reset") return fitPublicationPage();
     else if (action === "in") zoomIn();
     else zoomOut();
-  }, [resetView, zoomIn, zoomOut]);
+  }, [fitPublicationPage, zoomIn, zoomOut]);
   useScopedZoom(outerRef, handleKeyboardZoom, active);
 
   // Expose zoom controls to store for toolbar access
@@ -128,18 +143,7 @@ export function Canvas({ active = true }: { active?: boolean }) {
         return true;
       }
       if (store.canvasFitKey === figuresKey) return true;
-      const page = canvasRef.current;
-      const frame = page?.parentElement;
-      if (!page || !frame) return false;
-      const fitted = zoomToContent(
-        {
-          x: -page.offsetLeft,
-          y: -page.offsetTop,
-          w: frame.offsetWidth,
-          h: frame.offsetHeight,
-        },
-        "width",
-      );
+      const fitted = fitPublicationPage();
       if (!fitted) return false;
       store.setCanvasFitKey(figuresKey);
       return true;
@@ -151,7 +155,7 @@ export function Canvas({ active = true }: { active?: boolean }) {
     });
     observer.observe(outer);
     return () => observer.disconnect();
-  }, [active, figuresKey, selectedCanvasKey, zoomToContent]);
+  }, [active, figuresKey, selectedCanvasKey, fitPublicationPage]);
 
   // Mousedown on empty canvas → the view pans (useZoomPan reads the same
   // mousedown). Shift+left-drag keeps the marquee for rubber-band selection, and

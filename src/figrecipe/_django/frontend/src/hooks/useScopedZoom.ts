@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from "react";
 
 type ZoomAction = "in" | "out" | "reset";
-type ZoomHandler = (action: ZoomAction) => void;
+type ZoomHandler = (action: ZoomAction) => boolean | void;
 
 interface ScopedZoomModule {
   bindScopedZoom(
