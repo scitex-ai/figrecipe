@@ -146,6 +146,7 @@ def test_recipe_canvas_initially_fits_publication_page_width(editor_server):
 
 @requires_playwright
 def test_arrange_disclosure_fills_panel_and_toggles_with_keyboard(editor_server):
+    # Arrange
     from playwright.sync_api import expect, sync_playwright
 
     with sync_playwright() as playwright:
@@ -154,8 +155,10 @@ def test_arrange_disclosure_fills_panel_and_toggles_with_keyboard(editor_server)
         page.goto(editor_server.recipe_url)
         page.locator('button[role="tab"]').filter(has_text="Figures").click()
         page.locator(".canvas-outer .placed-figure img").first.wait_for()
+        # Act
         page.locator(".properties-tab").filter(has_text="Arrange").click()
 
+        # Assert
         header = page.get_by_role("button", name="Figure Align", exact=True)
         body = header.locator("..").locator(".prop-section__body")
         expect(header).to_have_attribute("aria-expanded", "true")
@@ -163,7 +166,7 @@ def test_arrange_disclosure_fills_panel_and_toggles_with_keyboard(editor_server)
         assert header.evaluate(
             "el => Math.abs(el.offsetWidth - el.parentElement.clientWidth) <= 1"
         )
-        assert header.evaluate("el => getComputedStyle(el).borderTopWidth") == "0px"
+        expect(header).to_have_css("border-top-width", "0px")
 
         header.focus()
         header.press("Space")
