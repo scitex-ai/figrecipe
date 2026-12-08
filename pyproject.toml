@@ -49,6 +49,7 @@ dependencies = [
     "rich>=13.0.0",
     "scitex-sdk>=0.5.14",
     "scitex-config>=0.4.1",
+    "scitex-os>=0.1.10",
     # >=0.60.1: src/figrecipe/_cli/_skills.py imports scitex-dev's shared
     # skills_click_group federation primitive (PS-217). The floor moves in
     # the SAME commit as the call — a lean install resolving an older
