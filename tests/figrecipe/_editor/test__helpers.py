@@ -111,7 +111,7 @@ class TestEditorProperties:
 
 
 @requires_playwright
-def test_recipe_canvas_fits_figure_inside_the_available_pane(editor_server):
+def test_recipe_canvas_initially_fits_the_publication_page(editor_server):
     # Arrange
     from playwright.sync_api import sync_playwright
 
@@ -126,13 +126,16 @@ def test_recipe_canvas_fits_figure_inside_the_available_pane(editor_server):
         fitted = page.wait_for_function(
             """() => {
                 const outer = document.querySelector(".canvas-outer");
-                const figure = outer?.querySelector(".placed-figure");
-                if (!figure?.querySelector("img")?.naturalWidth) return false;
+                const frame = outer?.querySelector(".vis-rulers-area");
+                const sheet = frame?.querySelector(".vis-canvas-container");
+                if (!sheet?.querySelector(".placed-figure img")?.naturalWidth) return false;
                 const pane = outer.getBoundingClientRect();
-                const content = figure.getBoundingClientRect();
+                const content = frame.getBoundingClientRect();
+                const pxPerMm = Math.round(window.devicePixelRatio * 96) / 25.4;
                 return content.left >= pane.left - 1 && content.top >= pane.top - 1
                     && content.right <= pane.right + 1
                     && content.bottom <= pane.bottom + 1
+                    && Math.abs(sheet.offsetWidth / pxPerMm - 180) < 1
                     && Math.max(content.width / pane.width,
                                 content.height / pane.height) >= 0.85;
             }""",

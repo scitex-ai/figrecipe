@@ -1,6 +1,6 @@
 {
-  "_mobile-C-k1NElI.js": {
-    "file": "assets/mobile-C-k1NElI.js",
+  "_mobile-DsfG-kDb.js": {
+    "file": "assets/mobile-DsfG-kDb.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-C-k1NElI.js"
+      "_mobile-DsfG-kDb.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -22,7 +22,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-C-k1NElI.js"
+      "_mobile-DsfG-kDb.js"
     ]
   },
   "style.css": {
