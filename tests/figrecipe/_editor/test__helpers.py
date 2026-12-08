@@ -108,3 +108,36 @@ class TestEditorProperties:
 
         critical = [e for e in js_errors if "SyntaxError" in e or "TypeError" in e]
         assert len(critical) == 0, "Color picker errors:\n" + "\n".join(critical)
+
+
+@requires_playwright
+def test_recipe_canvas_fits_figure_inside_the_available_pane(editor_server):
+    # Arrange
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1536, "height": 864})
+
+        # Act
+        page.goto(editor_server.recipe_url)
+        page.locator('button[role="tab"]').filter(has_text="Figures").click()
+        page.locator(".canvas-outer .placed-figure img").first.wait_for()
+        fitted = page.wait_for_function(
+            """() => {
+                const outer = document.querySelector(".canvas-outer");
+                const figure = outer?.querySelector(".placed-figure");
+                if (!figure?.querySelector("img")?.naturalWidth) return false;
+                const pane = outer.getBoundingClientRect();
+                const content = figure.getBoundingClientRect();
+                return content.left >= pane.left - 1 && content.top >= pane.top - 1
+                    && content.right <= pane.right + 1
+                    && content.bottom <= pane.bottom + 1
+                    && Math.max(content.width / pane.width,
+                                content.height / pane.height) >= 0.85;
+            }""",
+            timeout=15_000,
+        ).json_value()
+
+        # Assert
+        assert fitted is True
