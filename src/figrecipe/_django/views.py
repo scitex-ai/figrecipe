@@ -153,6 +153,11 @@ def editor_page(request, view_path=""):
         from .handlers.chat import _database_is_configured
         from .workspace import has_scoped_zoom
 
+        shell_options = {}
+        if not hub_mode() and os.environ.get("FIGRECIPE_AI") == "0":
+            shell_options["panes"] = {"ai": "unused"}
+        shell = branding.shell_context("figrecipe", **shell_options)
+
         html = render_to_string(
             "figrecipe/standalone.html",
             {
@@ -168,9 +173,10 @@ def editor_page(request, view_path=""):
                 "favicon_href": (
                     _favicon_data_uri(favicon_color) if favicon_color else ""
                 ),
-                # Let the SDK follow OS appearance for standalone sessions.
+                # Apply these shell settings after the mount context.
                 **({"shell_theme_default": "system"} if not hub_mode() else {}),
-                "shell_lang": branding.shell_context("figrecipe")["shell_lang"],
+                "shell_lang": shell["shell_lang"],
+                **({"panes": shell["panes"]} if "panes" in shell else {}),
             },
             request=request,
         )
