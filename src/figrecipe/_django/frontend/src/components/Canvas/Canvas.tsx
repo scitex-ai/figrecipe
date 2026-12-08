@@ -45,12 +45,16 @@ export function Canvas({ active = true }: { active?: boolean }) {
     darkMode,
     activeSnapGuides,
   } = useEditorStore();
-  // 1 Figure = 1 Canvas: render only the selected figure's panels. With no
-  // selection the fallback shows everything, so a stale selection can never
-  // strand existing figures on a blank canvas.
+  // A page retains its identity when its last selected panel is deselected.
+  // With several pages and no selection, keep the mixed-board fallback.
   const selectedCanvasKey = (() => {
-    const sel = placedFigures.find((f) => f.id === selectedFigureId);
-    return sel ? canvasOf(sel) : null;
+    const selected = placedFigures.find((figure) => figure.id === selectedFigureId);
+    if (selected) return canvasOf(selected);
+
+    const first = placedFigures[0];
+    if (!first) return null;
+    const key = canvasOf(first);
+    return placedFigures.every((figure) => canvasOf(figure) === key) ? key : null;
   })();
   const canvasFigures = useMemo(
     () => selectedCanvasKey

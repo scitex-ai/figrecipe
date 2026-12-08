@@ -144,3 +144,34 @@ def test_recipe_canvas_initially_fits_the_publication_page(editor_server):
 
         # Assert
         assert fitted is True
+
+
+@requires_playwright
+def test_selecting_a_panel_keeps_the_current_canvas_view(editor_server):
+    # Arrange
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1536, "height": 864})
+        page.goto(editor_server.recipe_url)
+        page.locator('button[role="tab"]').filter(has_text="Figures").click()
+        panel = page.locator(".object-tree__item").first
+        panel.click()
+        page.keyboard.press("Escape")
+        page.wait_for_function(
+            """() => document.querySelector('.object-tree__item').getAttribute('aria-current') === 'false'"""
+        )
+        position = page.locator(".vis-rulers-area")
+        page.locator("button", has=page.locator(".fa-compress-arrows-alt")).first.click()
+        fit = position.evaluate("node => getComputedStyle(node).transform")
+
+        # Act
+        panel.click()
+        page.wait_for_function(
+            """() => document.querySelector('.object-tree__item').getAttribute('aria-current') === 'true'"""
+        )
+        selected = position.evaluate("node => getComputedStyle(node).transform")
+
+        # Assert
+        assert selected == fit
