@@ -68,14 +68,11 @@ def _generate_script(main_group: click.Group, shell: str, prog_name: str) -> str
     return script
 
 
-def _scitex_dir() -> Path:
-    """Resolve ``$SCITEX_DIR`` (default ``~/.scitex``)."""
-    return Path(os.environ.get("SCITEX_DIR", os.path.expanduser("~/.scitex")))
-
-
 def _cache_path(prog_name: str) -> Path:
     """Drop-in file: ``$SCITEX_DIR/<prog>/runtime/completion/<prog>``."""
-    return _scitex_dir() / prog_name / "runtime" / "completion" / prog_name
+    from scitex_config import get_scitex_dir
+
+    return get_scitex_dir() / prog_name / "runtime" / "completion" / prog_name
 
 
 def _write_atomic(path: Path, content: str) -> None:
