@@ -96,6 +96,24 @@ def test_sdk_consumes_the_actual_operational_project_declaration():
     assert support == {"user": False, "project": True}
 
 
+def test_open_with_offers_figure_recipes_without_claiming_generic_yaml():
+    # Arrange
+    from scitex_sdk.app.embed import normalize_opens
+
+    manifest = json.loads(_MANIFEST.read_text(encoding="utf-8"))
+
+    # Act
+    opens = normalize_opens(manifest.get("opens"))
+
+    # Assert
+    assert opens is not None and (
+        opens.file_param,
+        opens.opens_file("plot.recipe.yaml"),
+        opens.opens_file("plot.recipe.yml"),
+        opens.opens_file("config.yaml"),
+    ) == ("recipe", True, True, False)
+
+
 @pytest.mark.parametrize("extra", ("core", "dev", "scitex", "editor", "app", "desktop"))
 def test_dependencies_reject_sdk_without_operational_scope_support(extra):
     # Arrange
