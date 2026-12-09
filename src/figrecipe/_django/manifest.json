@@ -18,6 +18,13 @@
     "Export to PNG, SVG, PDF formats",
     "Style/theme presets for journals"
   ],
+  "opens": {
+    "file_extensions": [
+      ".recipe.yaml",
+      ".recipe.yml"
+    ],
+    "file_param": "recipe"
+  },
   "allowed_extensions": [
     ".py",
     ".csv",
