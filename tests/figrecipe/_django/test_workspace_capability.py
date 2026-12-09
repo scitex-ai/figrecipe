@@ -255,33 +255,44 @@ def test_old_project_api_request_cannot_change_the_new_navigation_selection(host
 
 
 def test_hosted_editor_round_trips_relative_paths_in_a_nested_workspace(hosted):
+    # Arrange
     client, root = hosted
     folder = root / "alpha" / "survey"
     folder.mkdir()
     query = "project=alpha&working_dir=survey"
 
-    created = post(client, f"api/new?{query}").json()
+    # Act
+    created_response = post(client, f"api/new?{query}")
+    created = created_response.json()
     recipe = created["file"]
-    assert (folder / recipe).is_file()
-    assert created["working_dir"] == "survey"
-
     workspace = client.get(
         "/apps/figrecipe/workspace/",
         {"project": "alpha", "working_dir": "survey", "recipe": recipe},
     )
-    assert workspace.status_code == 200
-    assert b'data-working-dir="survey"' in workspace.content
-    assert f'data-recipe="{recipe}"'.encode() in workspace.content
-    assert str(root).encode() not in workspace.content
-
-    for endpoint in ("api/files", "datatable/data"):
-        response = client.get(f"/apps/figrecipe/{endpoint}?{query}&recipe={recipe}")
-        assert response.status_code == 200
-        assert response.json()["recipe_path"] == recipe
-        assert str(root).encode() not in response.content
-
     switched = post(client, f"api/switch?{query}", {"path": recipe})
-    assert switched.status_code == 200
-    assert switched.json()["recipe_path"] == recipe
-    assert switched.json()["working_dir"] == "survey"
-    assert str(root).encode() not in switched.content
+    responses = {
+        endpoint: client.get(f"/apps/figrecipe/{endpoint}?{query}&recipe={recipe}")
+        for endpoint in ("api/files", "datatable/data")
+    }
+
+    # Assert
+    contract = {
+        "created in nested folder": created_response.status_code == 200
+        and (folder / recipe).is_file()
+        and created["working_dir"] == "survey",
+        "workspace shows relative paths": workspace.status_code == 200
+        and b'data-working-dir="survey"' in workspace.content
+        and f'data-recipe="{recipe}"'.encode() in workspace.content
+        and str(root).encode() not in workspace.content,
+        "switch returns relative paths": switched.status_code == 200
+        and switched.json()["recipe_path"] == recipe
+        and switched.json()["working_dir"] == "survey"
+        and str(root).encode() not in switched.content,
+        **{
+            endpoint: response.status_code == 200
+            and response.json()["recipe_path"] == recipe
+            and str(root).encode() not in response.content
+            for endpoint, response in responses.items()
+        },
+    }
+    assert all(contract.values()), contract
