@@ -91,7 +91,9 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
       return "";
     }
   })();
+  const hasRecipe = Boolean(initialRecipe || new URLSearchParams(window.location.search).get("recipe"));
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
+    if (hasRecipe) return "canvas";
     try {
       const stored = localStorage.getItem("figrecipe-app-tab") as AppTab;
       if (stored === "plot") return "plot";
@@ -110,9 +112,6 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
   }, [activeTab]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const hasRecipe = !!(initialRecipe || params.get("recipe"));
-
     loadFiles();
     loadThemes();
 
@@ -128,7 +127,7 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
       // OBJECTS at "No figures yet".
       setActiveTab("canvas");
     }
-  }, [initialRecipe, loadPreview, loadHitmap, loadFiles, loadThemes, loadDatatable]);
+  }, [hasRecipe, initialRecipe, loadPreview, loadHitmap, loadFiles, loadThemes, loadDatatable]);
 
   // Global hooks (element inspector from scitex-ui, initialized in main.tsx)
   useKeyboardShortcuts();
@@ -191,10 +190,10 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
     // so switching desktop pages never invalidates the phone tab registry.
     const mounted = mountEditorPanes(host);
     if (mounted) {
-      // SDK show() emits no event for the already-active pane. Align the
-      // initial desktop tab before accepting named routes; phones keep the
-      // SDK's restored selection.
-      if (!mounted.single) mounted.show(activeTab === "canvas" ? "figure" : activeTab);
+      // A recipe link takes priority over the SDK's remembered pane.
+      if (hasRecipe || !mounted.single) {
+        mounted.show(activeTab === "canvas" ? "figure" : activeTab);
+      }
       syncActivePane(mounted.active);
     }
     return () => {
