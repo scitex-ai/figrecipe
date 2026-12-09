@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.2] - 2026-12-09
+
+- Declare `.recipe.yaml` and `.recipe.yml` files for the Hub Open with
+  menu so collaborators can open an existing project recipe in FigRecipe.
+
 ## [0.49.1] - 2026-12-09
 
 - The standalone editor follows the operating system theme unless the user
