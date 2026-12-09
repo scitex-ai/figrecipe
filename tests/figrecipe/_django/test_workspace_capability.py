@@ -1,5 +1,9 @@
 """Real workspace authority and stale-request controls using the owned provider."""
 
+import json
+import os
+import subprocess
+import sys
 import types
 
 import pytest
@@ -126,6 +130,70 @@ def test_theme_cannot_select_an_arbitrary_file(hosted):
     # Act
     # Assert
     assert post(client, "switch_theme", {"theme": "../../escape"}).status_code == 400
+
+
+def test_editor_applies_project_theme_without_reading_outside_project(hosted):
+    # Arrange
+    client, root = hosted
+    styles = root / "alpha/.scitex/figrecipe/styles"
+    styles.mkdir(parents=True)
+    (styles / "journal.yaml").write_text("axes:\n  width_mm: 63\n")
+    (styles / "external.yaml").symlink_to(root / "beta/data.txt")
+    (styles / "scitex.yaml").write_text("axes:\n  width_mm: 77\n")
+
+    # Act
+    themes = client.get("/apps/figrecipe/list_themes?project=alpha").json()
+    recipe = post(client, "api/new").json()["file"]
+    endpoint = f"switch_theme?recipe={recipe}"
+    external = post(client, endpoint, {"theme": "EXTERNAL"})
+    selected = post(client, endpoint, {"theme": "JOURNAL"})
+    style = client.get(f"/apps/figrecipe/style?project=alpha&recipe={recipe}").json()
+
+    # Assert
+    assert (
+        themes["themes"],
+        external.status_code,
+        selected.status_code,
+        style["effective_style"]["axes"]["width_mm"],
+    ) == (["MATPLOTLIB", "SCITEX", "JOURNAL"], 400, 200, 63)
+
+
+def test_standalone_theme_scope_follows_scitex_config(tmp_path):
+    # Arrange
+    user_dir = tmp_path / "user"
+    project_dir = tmp_path / "project"
+    (project_dir / ".git").mkdir(parents=True)
+    project_styles = project_dir / ".scitex/figrecipe/styles"
+    user_styles = user_dir / "figrecipe/styles"
+    for shared in (project_styles, user_styles):
+        shared.mkdir(parents=True)
+        (shared / "journal.yaml").touch()
+    (user_styles / "slides.yaml").touch()
+    nested = project_dir / "figures"
+    nested.mkdir()
+    script = """
+import json
+from types import SimpleNamespace
+from figrecipe._django._theme_files import theme_files
+
+themes = theme_files(SimpleNamespace(), None)
+print(json.dumps({name: str(path) for name, path in themes.items()}))
+"""
+
+    # Act
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        env=dict(os.environ, SCITEX_DIR=str(user_dir), FIGRECIPE_WORKING_DIR=str(nested)),
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    # Assert
+    assert json.loads(result.stdout) == {
+        "JOURNAL": str(project_styles / "journal.yaml"),
+        "SLIDES": str(user_styles / "slides.yaml"),
+    }
 
 
 def test_actual_overrides_target_symlink_denied(hosted):
