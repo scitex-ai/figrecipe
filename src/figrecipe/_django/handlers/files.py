@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from ..._utils._optional import missing_extra
+from .._project_access import client_path
 
 try:
     import scitex_logging as slogging
@@ -56,6 +57,7 @@ def handle_api_tree(request, editor):
         _build_tree = _local_build_tree
 
     working_dir, files_backend = _get_working_dir_and_backend(request, editor)
+    client_dir = client_path(request, working_dir, project_relative=True)
     max_depth = int(request.GET.get("depth", "2"))
     try:
         tree = _build_tree(files_backend, max_depth=max_depth)
@@ -64,11 +66,11 @@ def handle_api_tree(request, editor):
         return JsonResponse(
             {
                 "tree": [],
-                "working_dir": str(working_dir),
+                "working_dir": client_dir,
                 "error": f"Permission denied: {exc}",
             },
         )
-    return JsonResponse({"tree": tree, "working_dir": str(working_dir)})
+    return JsonResponse({"tree": tree, "working_dir": client_dir})
 
 
 def handle_api_files(request, editor):
@@ -79,11 +81,12 @@ def handle_api_files(request, editor):
         _build_tree = _local_build_tree
 
     working_dir, files_backend = _get_working_dir_and_backend(request, editor)
+    client_dir = client_path(request, working_dir, project_relative=True)
     try:
         tree = _build_tree(files_backend, extensions=[".yaml", ".yml"])
         tree = _enrich_tree(tree, working_dir, editor, files_backend)
     except PermissionError:
-        return JsonResponse({"tree": [], "files": [], "working_dir": str(working_dir)})
+        return JsonResponse({"tree": [], "files": [], "working_dir": client_dir})
 
     flat_files = []
 
@@ -99,8 +102,8 @@ def handle_api_files(request, editor):
         {
             "tree": tree,
             "files": flat_files,
-            "working_dir": str(working_dir),
-            "recipe_path": str(editor.recipe_path) if editor and getattr(editor, "recipe_path", None) else None,
+            "working_dir": client_dir,
+            "recipe_path": client_path(request, getattr(editor, "recipe_path", None)),
             "current_file": (
                 str(editor.recipe_path.name)
                 if editor and getattr(editor, "recipe_path", None)
@@ -120,13 +123,14 @@ def handle_api_project_data(request, editor):
     ``api/file_content/<path>`` handler; this endpoint only lists.
     """
     working_dir, files_backend = _get_working_dir_and_backend(request, editor)
+    client_dir = client_path(request, working_dir, project_relative=True)
     exts = (".csv", ".tsv", ".json")
     try:
         top = files_backend.list("", extensions=list(exts))
         list_entries = getattr(files_backend, "list_entries", None)
         entries = list_entries("") if callable(list_entries) else []
     except PermissionError:
-        return JsonResponse({"files": [], "working_dir": str(working_dir)})
+        return JsonResponse({"files": [], "working_dir": client_dir})
     # list() is top-level only and keeps directories regardless of
     # extensions: expand one level so data/sample.csv surfaces, keeping
     # only real files with tabular suffixes.
@@ -148,7 +152,7 @@ def handle_api_project_data(request, editor):
     preferred = [n for n in names if n.startswith(data_dirs)]
     others = sorted(set(names) - set(preferred))
     files = sorted(preferred) + others
-    return JsonResponse({"files": files, "working_dir": str(working_dir)})
+    return JsonResponse({"files": files, "working_dir": client_dir})
 
 
 def handle_api_switch(request, editor):
@@ -220,9 +224,13 @@ def handle_api_switch(request, editor):
                 "bboxes": bboxes,
                 "color_map": {},
                 "img_size": {"width": size[0], "height": size[1]},
-                "file": file_path,
-                "recipe_path": str(full_path),
-                "working_dir": str(getattr(editor, "working_dir", full_path.parent)),
+                "file": client_path(request, file_path),
+                "recipe_path": client_path(request, full_path),
+                "working_dir": client_path(
+                    request,
+                    getattr(editor, "working_dir", full_path.parent),
+                    project_relative=True,
+                ),
             }
         )
     except Exception as e:

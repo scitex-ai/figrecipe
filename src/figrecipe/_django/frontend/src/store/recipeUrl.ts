@@ -1,11 +1,6 @@
-/** The `?recipe=` value shown in the address bar.
- *
- * The server answers with absolute recipe paths (`/app/data/users/<u>/proj/
- * <p>/figures/a.yaml` on a Hub), which leaked the host's directory layout into
- * every shared or bookmarked URL. The address bar carries the path relative to
- * the working directory instead; the server resolves a relative `recipe`
- * against that same directory, so reloading the URL opens the same recipe.
- * A path outside the working directory is kept as given.
+/** The address bar carries a recipe path relative to its working directory.
+ * Hosted recipes already arrive in this form. Standalone recipes can still
+ * arrive as absolute paths and need to be made relative for reloads.
  */
 export function recipeUrlParam(path: string, workingDir: string | null | undefined): string {
   return relativeToWorkingDir(path, workingDir);
@@ -15,7 +10,8 @@ export function recipeUrlParam(path: string, workingDir: string | null | undefin
  * User-facing text names project files this way, never by server path. */
 export function relativeToWorkingDir(path: string, workingDir: string | null | undefined): string {
   const root = (workingDir || "").replace(/\/+$/, "");
-  if (!root || !path.startsWith(root + "/")) return path;
+  const absoluteRoot = root.startsWith("/") || /^[A-Za-z]:[\\/]/.test(root);
+  if (!absoluteRoot || !path.startsWith(root + "/")) return path;
   return path.slice(root.length + 1);
 }
 

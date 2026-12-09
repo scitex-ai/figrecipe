@@ -129,16 +129,23 @@ def _table_response(names, rows, source, revision, element_data_map=None, chunks
 
 
 def handle_datatable_data(request, editor):
+    from .._project_access import client_path
     from ._data_chunks import table_chunks
+
     names, rows, source, revision = _current_table(editor)
-    chunks = table_chunks(editor, names, rows, source, revision)
+    chunks = table_chunks(editor, names, rows, source, revision, request=request)
     for chunk in chunks:
         for column in chunk["columns"]:
             index = names.index(column["name"])
             column["dtype"] = _dtype([row[index] for row in rows if index < len(row)])
     return _table_response(
-        names, rows, source, revision, _element_data_map(editor, names, rows, source), chunks,
-        str(getattr(editor, "recipe_path", None) or "")
+        names,
+        rows,
+        source,
+        revision,
+        _element_data_map(editor, names, rows, source),
+        chunks,
+        client_path(request, getattr(editor, "recipe_path", None) or ""),
     )
 
 

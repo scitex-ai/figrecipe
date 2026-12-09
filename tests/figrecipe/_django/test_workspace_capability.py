@@ -60,8 +60,8 @@ def test_context_builder_uses_sdk_authority_and_requires_host_mount(hosted):
     context = build_workspace_context(
         request, current_project=types.SimpleNamespace(root=root / "beta")
     )
-    contract["1: context['working_dir'] == str(root / 'alpha')"] = bool(
-        context["working_dir"] == str(root / "alpha")
+    contract["1: context['working_dir'] == '.'"] = bool(
+        context["working_dir"] == "."
     )
     contract["2: context['project_id'] == 'alpha'"] = bool(
         context["project_id"] == "alpha"
@@ -252,3 +252,47 @@ def test_old_project_api_request_cannot_change_the_new_navigation_selection(host
         # Act
         # Assert
         assert all(contract.values()), contract
+
+
+def test_hosted_editor_round_trips_relative_paths_in_a_nested_workspace(hosted):
+    # Arrange
+    client, root = hosted
+    folder = root / "alpha" / "survey"
+    folder.mkdir()
+    query = "project=alpha&working_dir=survey"
+
+    # Act
+    created_response = post(client, f"api/new?{query}")
+    created = created_response.json()
+    recipe = created["file"]
+    workspace = client.get(
+        "/apps/figrecipe/workspace/",
+        {"project": "alpha", "working_dir": "survey", "recipe": recipe},
+    )
+    switched = post(client, f"api/switch?{query}", {"path": recipe})
+    responses = {
+        endpoint: client.get(f"/apps/figrecipe/{endpoint}?{query}&recipe={recipe}")
+        for endpoint in ("api/files", "datatable/data")
+    }
+
+    # Assert
+    contract = {
+        "created in nested folder": created_response.status_code == 200
+        and (folder / recipe).is_file()
+        and created["working_dir"] == "survey",
+        "workspace shows relative paths": workspace.status_code == 200
+        and b'data-working-dir="survey"' in workspace.content
+        and f'data-recipe="{recipe}"'.encode() in workspace.content
+        and str(root).encode() not in workspace.content,
+        "switch returns relative paths": switched.status_code == 200
+        and switched.json()["recipe_path"] == recipe
+        and switched.json()["working_dir"] == "survey"
+        and str(root).encode() not in switched.content,
+        **{
+            endpoint: response.status_code == 200
+            and response.json()["recipe_path"] == recipe
+            and str(root).encode() not in response.content
+            for endpoint, response in responses.items()
+        },
+    }
+    assert all(contract.values()), contract

@@ -6,6 +6,7 @@ never authority for a hosted request.
 """
 
 import json
+import os
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -37,6 +38,16 @@ def _path(access, value, base=None):
         return access.path((base or access.root) / value)
     except (AccessError, OSError, ValueError) as exc:
         raise AccessError("Path is outside the selected project", 403) from exc
+
+
+def client_path(request, path, *, project_relative=False):
+    """Serialize hosted paths in the coordinate system used by API selectors."""
+    access = getattr(request, "_figrecipe_project", None)
+    if not path or access is None or not Path(path).is_absolute():
+        return str(path) if path is not None else None
+    resolved = access.path(path)
+    base = access.root.resolve() if project_relative else request._figrecipe_working_dir
+    return Path(os.path.relpath(resolved, base)).as_posix()
 
 
 def _body(request):

@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 from ..._utils._optional import missing_extra
+from .._project_access import client_path
 
 try:
     import scitex_logging as slogging
@@ -179,7 +180,7 @@ def handle_compose_save(request, editor):
     return JsonResponse(
         {
             "success": True,
-            "path": str(out_path),
+            "path": client_path(request, out_path),
         }
     )
 

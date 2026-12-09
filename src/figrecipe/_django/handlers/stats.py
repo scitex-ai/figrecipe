@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from ..._utils._optional import missing_extra
+from .._project_access import client_path
 
 try:
     import scitex_logging as slogging
@@ -231,8 +232,8 @@ def handle_stats_import_plot_spec(request, editor):
         {
             "success": True,
             "file": rel,
-            "recipe_path": str(target),
-            "working_dir": str(working_dir),
+            "recipe_path": client_path(request, target),
+            "working_dir": client_path(request, working_dir, project_relative=True),
         }
     )
 

@@ -26,6 +26,7 @@ ok("a recipe inside the working directory is shown relative to it", () => {
 
 ok("a relative path, a path outside, or no working directory is kept", () => {
   assert.equal(recipeUrlParam("figures/a.yaml", wd), "figures/a.yaml");
+  assert.equal(recipeUrlParam("survey/a.yaml", "survey"), "survey/a.yaml");
   assert.equal(recipeUrlParam("/elsewhere/a.yaml", wd), "/elsewhere/a.yaml");
   assert.equal(recipeUrlParam(`${wd}-other/a.yaml`, wd), `${wd}-other/a.yaml`);
   assert.equal(recipeUrlParam(`${wd}/a.yaml`, null), `${wd}/a.yaml`);
