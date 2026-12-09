@@ -218,3 +218,20 @@ def test_runtime_dir_ensure_false_does_not_create(scitex_dir_env):
     out = runtime_dir("not_yet", ensure=False)
     # Assert
     assert not out.exists()
+
+
+def test_cli_warns_on_ignored_figrecipe_config(tmp_path):
+    # Arrange
+    environment = dict(os.environ, FIGRECIPE_CONFIG=str(tmp_path / "old-config.yaml"))
+
+    # Act
+    result = subprocess.run(
+        [sys.executable, "-m", "figrecipe", "--version"],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    # Assert
+    assert "FIGRECIPE_CONFIG is ignored" in result.stderr
