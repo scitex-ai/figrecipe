@@ -60,8 +60,8 @@ def test_context_builder_uses_sdk_authority_and_requires_host_mount(hosted):
     context = build_workspace_context(
         request, current_project=types.SimpleNamespace(root=root / "beta")
     )
-    contract["1: context['working_dir'] == str(root / 'alpha')"] = bool(
-        context["working_dir"] == str(root / "alpha")
+    contract["1: context['working_dir'] == '.'"] = bool(
+        context["working_dir"] == "."
     )
     contract["2: context['project_id'] == 'alpha'"] = bool(
         context["project_id"] == "alpha"
@@ -252,3 +252,36 @@ def test_old_project_api_request_cannot_change_the_new_navigation_selection(host
         # Act
         # Assert
         assert all(contract.values()), contract
+
+
+def test_hosted_editor_round_trips_relative_paths_in_a_nested_workspace(hosted):
+    client, root = hosted
+    folder = root / "alpha" / "survey"
+    folder.mkdir()
+    query = "project=alpha&working_dir=survey"
+
+    created = post(client, f"api/new?{query}").json()
+    recipe = created["file"]
+    assert (folder / recipe).is_file()
+    assert created["working_dir"] == "survey"
+
+    workspace = client.get(
+        "/apps/figrecipe/workspace/",
+        {"project": "alpha", "working_dir": "survey", "recipe": recipe},
+    )
+    assert workspace.status_code == 200
+    assert b'data-working-dir="survey"' in workspace.content
+    assert f'data-recipe="{recipe}"'.encode() in workspace.content
+    assert str(root).encode() not in workspace.content
+
+    for endpoint in ("api/files", "datatable/data"):
+        response = client.get(f"/apps/figrecipe/{endpoint}?{query}&recipe={recipe}")
+        assert response.status_code == 200
+        assert response.json()["recipe_path"] == recipe
+        assert str(root).encode() not in response.content
+
+    switched = post(client, f"api/switch?{query}", {"path": recipe})
+    assert switched.status_code == 200
+    assert switched.json()["recipe_path"] == recipe
+    assert switched.json()["working_dir"] == "survey"
+    assert str(root).encode() not in switched.content
