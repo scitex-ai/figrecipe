@@ -49,7 +49,9 @@ def handle_get_theme(request, editor):
 def handle_list_themes(request, editor):
     from figrecipe.styles._style_loader import list_presets
 
-    presets = list_presets()
+    from .._theme_files import theme_files
+
+    presets = list_presets() + sorted(theme_files(request, editor))
     current = "SCITEX"
     if editor:
         current = editor.get_effective_style().get("_name", "SCITEX")
@@ -62,16 +64,41 @@ def handle_switch_theme(request, editor):
         render_with_overrides,
     )
     from figrecipe._reproducer import reproduce_from_record
-    from figrecipe.styles._style_loader import load_preset
+    from figrecipe.styles._style_loader import (
+        _PRESET_ALIASES,
+        _deep_merge,
+        list_presets,
+        load_preset,
+    )
+    from ruamel.yaml import YAML
+    from ruamel.yaml.error import YAMLError
+
+    from .._theme_files import theme_files
 
     data = json.loads(request.body) if request.body else {}
     theme_name = data.get("theme")
-    if not theme_name:
+    if not isinstance(theme_name, str) or not theme_name:
         return JsonResponse({"error": "No theme specified"}, status=400)
 
-    new_style = load_preset(theme_name)
+    name = theme_name.upper()
+    if _PRESET_ALIASES.get(name, name) in list_presets():
+        new_style = load_preset(name)
+    else:
+        new_style = None
+        path = theme_files(request, editor).get(name)
+        if path is not None:
+            try:
+                overrides = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError, YAMLError):
+                return JsonResponse({"error": "Could not read theme YAML"}, status=400)
+            if not isinstance(overrides, dict):
+                return JsonResponse(
+                    {"error": "Theme YAML must be a mapping"}, status=400
+                )
+            new_style = _deep_merge(dict(load_preset("SCITEX")), overrides)
     if new_style is None:
-        return JsonResponse({"error": f"Theme '{theme_name}' not found"}, status=404)
+        hosted = getattr(request, "_figrecipe_project", None) is not None
+        return JsonResponse({"error": "Unknown theme"}, status=400 if hosted else 404)
 
     flat_style = dict(new_style)
     flat_style["_name"] = theme_name
@@ -103,7 +130,10 @@ def handle_switch_theme(request, editor):
             ("left", False),
         ]:
             ax.spines[side].set_visible(not behavior.get(f"hide_{side}_spine", default))
-        ax.grid(behavior.get("grid", False), alpha=0.3)
+        if behavior.get("grid", False):
+            ax.grid(True, alpha=0.3)
+        else:
+            ax.grid(False)
 
     img, bboxes, size = render_with_overrides(
         editor.fig, editor.get_effective_style(), editor.dark_mode

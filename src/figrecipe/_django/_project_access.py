@@ -123,14 +123,6 @@ def prepare_request(request, endpoint=None):
             "https",
         ):
             raise AccessError("Image URL must use HTTP or HTTPS", 403)
-    if endpoint == "switch_theme" and data.get("theme"):
-        from figrecipe.styles._style_loader import _PRESET_ALIASES, list_presets
-
-        # load_preset joins an uppercased name onto its package directory.
-        # Only advertised names are a theme selector in a hosted editor.
-        name = data["theme"].upper() if isinstance(data["theme"], str) else ""
-        if _PRESET_ALIASES.get(name, name) not in list_presets():
-            raise AccessError("Unknown theme", 400)
     from ._project_recipe import validate_recipe
 
     for value in (query.get("recipe"), data.get("recipe_path")):

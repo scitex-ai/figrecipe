@@ -3,6 +3,25 @@ Style Reference
 
 FigRecipe supports customizable styles for publication-ready figures. This page documents the style parameters and their defaults.
 
+Styles in the editor
+--------------------
+
+Save a YAML file such as ``journal.yaml`` under
+``<project>/.scitex/figrecipe/styles/``. Open a figure and choose
+**Journal** from the **Theme** menu. A style file can contain just the
+settings that differ from the SCITEX preset. For example:
+
+.. code-block:: yaml
+
+   axes:
+     width_mm: 55
+
+The standalone editor also lists styles from
+``~/.scitex/figrecipe/styles/`` (or ``$SCITEX_DIR/figrecipe/styles/``).
+A project file takes precedence when two files have the same name. In
+Hub, custom styles come from the selected project. Existing figures
+keep their saved style until you select another one.
+
 Style Anatomy
 -------------
 
