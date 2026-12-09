@@ -1,6 +1,6 @@
 {
-  "_mobile-BTNgRumL.js": {
-    "file": "assets/mobile-BTNgRumL.js",
+  "_mobile-CTGfOmNu.js": {
+    "file": "assets/mobile-CTGfOmNu.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-BTNgRumL.js"
+      "_mobile-CTGfOmNu.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -22,7 +22,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-BTNgRumL.js"
+      "_mobile-CTGfOmNu.js"
     ]
   },
   "style.css": {
