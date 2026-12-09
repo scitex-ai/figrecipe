@@ -15,7 +15,7 @@ try:
 except ImportError as exc:
     raise missing_extra(exc) from exc
 
-from ._project_access import prepare_request
+from ._project_access import client_path, prepare_request
 
 
 
@@ -36,7 +36,7 @@ def build_workspace_context(request, current_project=None):
     get_token(request)
     access = getattr(request, "_figrecipe_project", None)
     working_dir = (
-        str(request._figrecipe_working_dir)
+        client_path(request, request._figrecipe_working_dir, project_relative=True)
         if access
         else os.environ.get("FIGRECIPE_WORKING_DIR", "")
     )
@@ -54,7 +54,7 @@ def build_workspace_context(request, current_project=None):
         "project_name": access.name if access else "",
         "working_dir": working_dir,
         "working_dir_name": access.name if access else Path(working_dir).name,
-        "recipe": request.GET.get("recipe", ""),
+        "recipe": client_path(request, request.GET.get("recipe", "")),
         # The SDK shell defaults an absent key to 'en'; populate ONLY the
         # language from the public shell_context (active Django language,
         # 'en' fallback) so every other value stays exactly as it was (card

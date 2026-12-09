@@ -17,6 +17,7 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
 from .._figure_dir import figure_dir_rel
+from .._project_access import client_path
 from ._files_tree import _get_working_dir_and_backend
 from .core import _dpi_from_request
 
@@ -106,7 +107,7 @@ def handle_api_new(request, editor):
                 "img_size": {"width": size[0], "height": size[1]},
                 "file": str(file_path.relative_to(working_dir)),
                 "file_name": file_path.stem,
-                "working_dir": str(working_dir),
+                "working_dir": client_path(request, working_dir, project_relative=True),
             }
         )
     except Exception as e:

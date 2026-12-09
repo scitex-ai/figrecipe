@@ -26,7 +26,7 @@ def test_partial_renderer_uses_authorized_project_and_explicit_mount(hosted, mou
         "status": response.status_code,
         "mount": f'data-stx-mount="{mount}"' in html,
         "project": 'data-project-id="alpha"' in html,
-        "working directory": f'data-working-dir="{root / "alpha"}"' in html,
+        "working directory": 'data-working-dir="."' in html,
         "leaf entry": "figrecipe/assets/workspace.js" in html,
         "csrf cookie": "csrftoken" in response.cookies,
     } == {
@@ -89,11 +89,11 @@ def test_shell_view_uses_host_shadowed_sdk_app_adapter(hosted, tmp_path, route):
     assert {
         "status": response.status_code,
         "host adapter": 'data-host-adapter="true"' in html,
-        "leaf content": 'data-working-dir="' in html,
-        "authorized project": str(tmp_path / "alpha") in html,
+        "leaf content": 'data-working-dir="."' in html,
+        "project root stays private": str(tmp_path / "alpha") not in html,
     } == {
         "status": 200,
         "host adapter": True,
         "leaf content": True,
-        "authorized project": True,
+        "project root stays private": True,
     }
