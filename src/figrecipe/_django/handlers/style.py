@@ -5,6 +5,7 @@
 import json
 
 from ..._utils._optional import missing_extra
+from .._project_access import client_path
 
 try:
     from django.http import JsonResponse
@@ -132,7 +133,7 @@ def handle_save(request, editor):
         return JsonResponse(
             {
                 "success": True,
-                "path": str(path),
+                "path": client_path(request, path),
                 "has_overrides": editor.style_overrides.has_manual_overrides(),
                 "timestamp": editor.style_overrides.manual_timestamp,
             }

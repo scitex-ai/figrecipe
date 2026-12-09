@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.3] - 2026-12-09
+
+- Keep file and recipe references within the selected project in the hosted
+  editor so bookmarked links and API requests can use relative paths.
+
 ## [0.49.2] - 2026-12-09
 
 - Declare `.recipe.yaml` and `.recipe.yml` files for the Hub Open with

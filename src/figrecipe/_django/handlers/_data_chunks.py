@@ -1,9 +1,12 @@
 """Data chunks derive from recorded argument provenance, never tab position."""
+
 from pathlib import Path
 
 
-def table_chunks(editor, names, rows, source, revision):
-    recipe = str(getattr(editor, "recipe_path", None) or "")
+def table_chunks(editor, names, rows, source, revision, *, request=None):
+    from .._project_access import client_path
+
+    recipe = client_path(request, getattr(editor, "recipe_path", None) or "")
     recipe_name = Path(recipe).name or "figure.yaml"
     groups = {}
 
@@ -27,12 +30,16 @@ def table_chunks(editor, names, rows, source, revision):
                     reference = argument.get("_source_file") if isinstance(argument, dict) else None
                     # Reproduced CSV/NPY arguments retain _source_file; inline
                     # arrays deliberately name the YAML, never a guessed CSV.
-                    add(str(reference or recipe_name), "linked" if reference else "inline", f"{cid}_{role}")
+                    add(
+                        client_path(request, reference or recipe_name),
+                        "linked" if reference else "inline",
+                        f"{cid}_{role}",
+                    )
     elif source == "project":
         from .._project_table import project_table_path
         path = project_table_path(getattr(editor, "recipe_path", None), getattr(editor, "working_dir", None))
         for name in names:
-            add(str(path or "Imported data"), source, name)
+            add(client_path(request, path) if path else "Imported data", source, name)
     elif source == "import":
         # _current_table uses this source only for an in-memory import. A
         # project CSV would have source="project"; do not invent a disk path.

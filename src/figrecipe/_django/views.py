@@ -28,6 +28,7 @@ from . import api_policy
 from ._project_access import (
     AccessError,
     bind_editor,
+    client_path,
     editor_key,
     hub_mode,
     prepare_request,
@@ -139,7 +140,11 @@ def editor_page(request, view_path=""):
     # Try scitex-ui shell template first (standalone with workspace frame)
     try:
         access = getattr(request, "_figrecipe_project", None)
-        working_dir = str(request._figrecipe_working_dir) if access else os.environ.get("FIGRECIPE_WORKING_DIR", "")
+        working_dir = (
+            client_path(request, request._figrecipe_working_dir, project_relative=True)
+            if access
+            else os.environ.get("FIGRECIPE_WORKING_DIR", "")
+        )
         working_dir_name = Path(working_dir).name if working_dir else "Files"
         from figrecipe import __version__ as app_version
         # Consumer packages that alias this same CLI/Django app under their

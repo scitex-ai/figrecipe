@@ -40,6 +40,8 @@ import json
 import shutil
 from pathlib import Path
 
+from .._project_access import client_path
+
 try:
     import scitex_logging as slogging
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
@@ -270,8 +272,16 @@ def handle_gallery_available(request, editor):
 
         raise missing_extra(exc) from exc
 
+    hosted = getattr(request, "_figrecipe_project", None) is not None
     categories = {
-        category: [{**item, "label": gettext(item["label"])} for item in items]
+        category: [
+            {
+                **item,
+                "label": gettext(item["label"]),
+                "path": Path(item["path"]).name if hosted else item["path"],
+            }
+            for item in items
+        ]
         for category, items in available_categories().items()
     }
     return JsonResponse({"categories": categories})
@@ -357,7 +367,7 @@ def handle_gallery_add(request, editor):
     return JsonResponse(
         {
             "recipe_path": recipe_name,
-            "working_dir": str(working_dir),
+            "working_dir": client_path(request, working_dir, project_relative=True),
             "copied": True,
         }
     )
