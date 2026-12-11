@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.4] - 2026-12-12
+
+- Fix: graph drawings with many long labels took minutes each. The graph
+  renderer cut an over-wide label by dropping one leading character at a
+  time and measuring the text after each drop, so a claim graph with
+  hundreds of long input paths made Clew's evidence export take about half
+  an hour for one paper. The cut point is now bisected, keeping the same
+  longest tail that fits, and repeated measurements are cached.
+
 ## [0.49.3] - 2026-12-09
 
 - Keep file and recipe references within the selected project in the hosted

@@ -16,6 +16,7 @@ with your OS package manager); callers never need it.
 
 from __future__ import annotations
 
+import functools
 import subprocess
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
@@ -54,27 +55,55 @@ def _escape(text: Any) -> str:
 
 def _text_mm(text: str, size_pt: float, weight: str, family) -> float:
     """Rendered width (mm) of one line in the diagram font (measured, not guessed)."""
-    from matplotlib.font_manager import FontProperties
-    from matplotlib.textpath import TextToPath
+    chain = tuple(family) if isinstance(family, (list, tuple)) else family
+    return _measured_mm(text, size_pt, weight, chain)
 
-    prop = FontProperties(family=family, size=size_pt, weight=weight)
-    width_pt, _h, _d = TextToPath().get_text_width_height_descent(
-        text, prop, ismath=False
+
+@functools.lru_cache(maxsize=65536)
+def _measured_mm(text: str, size_pt: float, weight: str, family) -> float:
+    """Memoised measurement: graphs repeat the same titles, paths and hashes."""
+    width_pt, _h, _d = _text_to_path().get_text_width_height_descent(
+        text, _font(family, size_pt, weight), ismath=False
     )
     return width_pt * _MM_PER_PT
 
 
+@functools.lru_cache(maxsize=None)
+def _text_to_path():
+    from matplotlib.textpath import TextToPath
+
+    return TextToPath()
+
+
+@functools.lru_cache(maxsize=64)
+def _font(family, size_pt: float, weight: str):
+    from matplotlib.font_manager import FontProperties
+
+    chain = list(family) if isinstance(family, tuple) else family
+    return FontProperties(family=chain, size=size_pt, weight=weight)
+
+
 def _fit(text: Any, size_pt: float, weight: str, family, max_mm: float) -> str:
-    """``text`` if it fits ``max_mm``, else its tail behind "…" (paths end in the name)."""
+    """``text`` if it fits ``max_mm``, else its tail behind "…" (paths end in the name).
+
+    Keeps the longest tail that fits. Dropping leading characters never
+    widens a line, so the cut point is bisected: O(log n) measurements
+    instead of one per dropped character (a graph with hundreds of long
+    input paths took minutes per drawing).
+    """
     text = _escape(text)
     if _text_mm(text, size_pt, weight, family) <= max_mm:
         return text
-    tail = text
-    while len(tail) > 1:
-        tail = tail[1:]
-        if _text_mm("…" + tail, size_pt, weight, family) <= max_mm:
-            break
-    return "…" + tail
+    # cut = how many leading chars to drop; at least one char always stays.
+    hi = max(0, len(text) - 1)
+    lo = min(1, hi)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if _text_mm("…" + text[mid:], size_pt, weight, family) <= max_mm:
+            hi = mid
+        else:
+            lo = mid + 1
+    return "…" + text[lo:]
 
 
 def _fit_labels(nodes: Sequence[Mapping[str, Any]]):
