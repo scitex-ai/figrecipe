@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Fix: graph drawings with many long labels took minutes each.** The
+  graph renderer cut an over-wide label by dropping one leading character at
+  a time and measuring the text after each drop. A claim graph with hundreds
+  of long input paths needed tens of thousands of font measurements, which
+  made Clew's evidence export take about half an hour for one paper. The
+  cut point is now bisected, keeping the same longest tail that fits, and
+  repeated measurements are cached.
+
 - **Change: SCITEX data line width is 0.32 mm (supersedes 0.48.1's
   0.25 mm).** Ordinary data lines (`ax.plot`, KDE curves, single traces)
   draw at 0.32 mm (about 0.9 pt), inside the 0.5-1 pt journal range and
