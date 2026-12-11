@@ -138,6 +138,39 @@ def test_a_long_path_title_is_cut_to_fit_its_box():
     assert title.startswith("…") and used <= width - 2 * _PAD_MM
 
 
+def test_a_cut_label_keeps_the_longest_tail_that_fits():
+    # Arrange: a long input path, as in a pruned graph of many archived runs.
+    from figrecipe._diagram._diagram._graph_svg import _fit, _text_mm
+
+    path = (
+        "/scratch/user/runs/e5/overhead/synth_n100_k1_small/units/noaudit-3/result.json"
+    )
+    args = (7, "normal", ["sans-serif"])
+    max_mm = 40.0
+    # Act
+    fitted = _fit(path, *args, max_mm)
+    longer = "…" + path[len(path) - len(fitted) :]
+    # Assert: it fits, and one more leading character would not.
+    assert (
+        fitted.startswith("…"),
+        _text_mm(fitted, *args) <= max_mm,
+        _text_mm(longer, *args) > max_mm,
+    ) == (True, True, True)
+
+
+def test_cutting_a_label_measures_logarithmically_many_widths():
+    # Arrange: count the distinct font measurements one long label costs
+    # (the measurement cache records each one as a miss).
+    from figrecipe._diagram._diagram._graph_svg import _fit, _measured_mm
+
+    path = "/a/very/long/archived/run/directory/" * 6 + "result.json"
+    _measured_mm.cache_clear()
+    # Act
+    _fit(path, 7, "normal", ["sans-serif"], 30.0)
+    # Assert: a bisection, not one measurement per dropped character.
+    assert _measured_mm.cache_info().misses <= len(path).bit_length() + 2
+
+
 def test_fan_in_edges_meet_their_target_at_distinct_points():
     # Arrange
     from figrecipe._diagram._diagram._graph_svg import _spread_ports
