@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Graph drawings stack sibling nodes into one box.** `render_graph` draws
+  nodes that share a caller-given `stack` label, the same state and shape,
+  and exactly the same edges as ONE box titled with the label and a count
+  (`config/ (9 .yaml)`) that lists the first members. `stack_min` (default
+  2; below 2 disables) sets the smallest group; the result's `stacks` maps
+  each stacked box to its members. Nodes connected differently, or in a
+  different state (a failing file), are never merged. With Graphviz each
+  box gets its own height, so one tall stack does not make every box tall.
+
+- **Graph drawings write real SVG text.** `render_graph` now emits SVG
+  `<text>` (`text_as="text"`, its new default) instead of one outline path
+  per glyph: a claim graph's drawing shrinks about four-fold and its labels
+  become selectable and searchable. `Diagram.to_svg(text_as=...)` and
+  `diagram_to_svg` take the same option (default unchanged: `"path"`).
+
 - **Fix: graph drawings with many long labels took minutes each.** The
   graph renderer cut an over-wide label by dropping one leading character at
   a time and measuring the text after each drop. A claim graph with hundreds
