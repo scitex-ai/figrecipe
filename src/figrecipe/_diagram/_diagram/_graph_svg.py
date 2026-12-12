@@ -20,8 +20,10 @@ import functools
 import subprocess
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any, Dict, Optional, Tuple
 
+from ._graph_stack import stack_nodes
 from ._svg import DiagramSVG
 
 __all__ = ["GRAPH_STATES", "render_graph"]
@@ -106,12 +108,18 @@ def _fit(text: Any, size_pt: float, weight: str, family, max_mm: float) -> str:
     return "…" + text[lo:]
 
 
+def _box_height(n_lines: int) -> float:
+    """Box height (mm) for a title, a subtitle and ``n_lines`` detail lines."""
+    return 8.0 + 5.0 * (2 + n_lines)
+
+
 def _fit_labels(nodes: Sequence[Mapping[str, Any]]):
     """Each node's (title, subtitle, lines) fitted to the widest box, and the box size.
 
     One size for every box (uniform boxes read as a grid), wide enough for the
     longest fitted line as actually rendered: title in the node font, bold;
-    subtitle and lines in the detail font.
+    subtitle and lines in the detail font. The height fits the node with the
+    most lines (the ``dot`` layout gives each node its own height instead).
     """
     from .._shared._styles_native import resolve_font_config
 
@@ -141,8 +149,8 @@ def _fit_labels(nodes: Sequence[Mapping[str, Any]]):
         )
         fitted[str(node["id"])] = (title, subtitle, lines)
     width = min(max(widest + 2 * _PAD_MM, _MIN_WIDTH_MM), _MAX_WIDTH_MM)
-    rows = 2 + max((len(n.get("lines") or ()) for n in nodes), default=0)
-    return fitted, (width, 8.0 + 5.0 * rows)
+    lines = max((len(n.get("lines") or ()) for n in nodes), default=0)
+    return fitted, (width, _box_height(lines))
 
 
 def _layered_canvas(ids, edges, box) -> Tuple[float, float]:
@@ -191,9 +199,13 @@ def _dot_available() -> bool:
 
 
 def _dot_positions(
-    ids, edges, box
+    ids, edges, box, heights=None
 ) -> Tuple[Dict[str, Tuple[float, float]], float, float]:
-    """Node centres (mm, y up) and canvas size from ``dot -Tplain``."""
+    """Node centres (mm, y up) and canvas size from ``dot -Tplain``.
+
+    ``heights`` (mm per node id) overrides the box height node by node.
+    """
+    heights = heights or {}
     w_in, h_in = box[0] / _MM_PER_INCH, box[1] / _MM_PER_INCH
     lines = [
         "digraph G {",
@@ -201,7 +213,12 @@ def _dot_positions(
         f'node [shape=box, fixedsize=true, width={w_in:.3f}, height={h_in:.3f}, label=""];',
     ]
     index = {node_id: f"n{i}" for i, node_id in enumerate(ids)}
-    lines += [f"{index[i]};" for i in ids]
+    lines += [
+        f"{index[i]} [height={heights[i] / _MM_PER_INCH:.3f}];"
+        if i in heights
+        else f"{index[i]};"
+        for i in ids
+    ]
     lines += [
         f"{index[s]} -> {index[t]};" for s, t in edges if s in index and t in index
     ]
@@ -238,15 +255,22 @@ def render_graph(
     layout: str = "auto",
     validate: bool = False,
     margin_mm: float = 2.0,
+    stack_min: int = 2,
+    text_as: str = "text",
 ) -> DiagramSVG:
     """Draw a directed graph left to right; returns SVG + node boxes.
 
     Parameters
     ----------
     nodes
-        ``{"id", "title", "subtitle"?, "lines"?, "shape"?, "state"?}``;
-        ``state`` is a key of :data:`GRAPH_STATES` (colours), ``shape`` one of
-        rounded/box/stadium/cylinder/document/file.
+        ``{"id", "title", "subtitle"?, "lines"?, "shape"?, "state"?,
+        "stack"?, "kind"?}``; ``state`` is a key of :data:`GRAPH_STATES` (colours),
+        ``shape`` one of rounded/box/stadium/cylinder/document/file.
+        ``stack`` is a grouping label (a parent directory or a file-name
+        pattern) and ``kind`` the node's role: sibling nodes with the same
+        label, kind, state and shape and an identical edge signature are
+        drawn as one box listing them, e.g. ``data/raw/*.csv (12)`` (see
+        :mod:`._graph_stack`).
     edges
         ``{"source", "target", "label"?}``.
     layout
@@ -255,18 +279,29 @@ def render_graph(
     validate, margin_mm
         As :meth:`Diagram.to_svg` (validation off by default: the layout is
         computed, not hand-placed).
+    stack_min
+        Smallest group of stackable nodes drawn as one box; below 2 never
+        stacks. The result's ``stacks`` maps each stacked box id to the ids
+        of the nodes it stands for (``boxes`` has the stacked box only).
+    text_as
+        ``"text"`` (default): SVG ``<text>``, small and selectable;
+        ``"path"``: glyph outlines (see :meth:`Diagram.to_svg`).
     """
     from ._core import Diagram
 
     if layout not in {"auto", "dot", "layered"}:
         raise ValueError(f"layout must be 'auto', 'dot' or 'layered', got {layout!r}")
     use_dot = layout == "dot" or (layout == "auto" and _dot_available())
+    nodes, edges, stacks = stack_nodes(nodes, edges, min_size=stack_min)
     ids = [str(n["id"]) for n in nodes]
     pairs = [(str(e["source"]), str(e["target"])) for e in edges]
     fitted, box = _fit_labels(nodes)
+    heights = {
+        node_id: _box_height(len(lines)) for node_id, (_t, _s, lines) in fitted.items()
+    }
 
     if use_dot:
-        positions, width, height = _dot_positions(ids, pairs, box)
+        positions, width, height = _dot_positions(ids, pairs, box, heights)
     else:
         width, height = _layered_canvas(ids, pairs, box)
         positions = {}
@@ -279,7 +314,9 @@ def render_graph(
         place: Dict[str, Optional[float]] = {}
         if use_dot:
             x, y = positions[str(node["id"])]
-            place = dict(x_mm=x, y_mm=y, width_mm=box[0], height_mm=box[1])
+            place = dict(
+                x_mm=x, y_mm=y, width_mm=box[0], height_mm=heights[str(node["id"])]
+            )
         diagram.add_box(
             str(node["id"]),
             fitted[str(node["id"])][0],
@@ -303,7 +340,8 @@ def render_graph(
     if not use_dot:
         diagram.auto_layout(layout="lr", box_size_mm=box)
     _spread_ports(diagram)
-    return diagram.to_svg(validate=validate, margin_mm=margin_mm)
+    drawn = diagram.to_svg(validate=validate, margin_mm=margin_mm, text_as=text_as)
+    return replace(drawn, stacks=stacks)
 
 
 # EOF

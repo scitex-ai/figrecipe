@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import io
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Dict, Tuple
+from typing import TYPE_CHECKING, Dict, List, Tuple
 
 from ..._utils._optional import missing_extra
 
@@ -41,17 +41,28 @@ class DiagramSVG:
 
     ``width`` and ``height`` are the SVG viewport in user units (points).
     ``boxes`` maps each box id to ``(x, y, width, height)`` with the origin
-    at the top-left corner, matching SVG coordinates.
+    at the top-left corner, matching SVG coordinates. ``stacks`` maps each
+    stacked box (see :func:`figrecipe.diagram.render_graph`) to the ids of the
+    nodes it stands for; empty when nothing was stacked.
     """
 
     svg: str
     width: float
     height: float
     boxes: Dict[str, Tuple[float, float, float, float]] = field(default_factory=dict)
+    stacks: Dict[str, List[str]] = field(default_factory=dict)
+
+
+#: ``text_as`` -> matplotlib ``svg.fonttype``
+_FONTTYPE = {"path": "path", "text": "none"}
 
 
 def diagram_to_svg(
-    diagram: "Diagram", *, validate: bool = True, margin_mm: float = 2.0
+    diagram: "Diagram",
+    *,
+    validate: bool = True,
+    margin_mm: float = 2.0,
+    text_as: str = "path",
 ) -> DiagramSVG:
     """Render *diagram* to SVG text without touching the filesystem.
 
@@ -64,7 +75,15 @@ def diagram_to_svg(
         in :meth:`Diagram.render`.
     margin_mm
         Whitespace kept around the drawing's tight bounding box.
+    text_as
+        ``"path"`` (default) draws every glyph as an outline: identical in
+        every viewer, but large and not selectable. ``"text"`` writes SVG
+        ``<text>`` elements naming the diagram's font family: a fraction of
+        the size, selectable and searchable; a viewer without that font uses
+        its fallback, so line widths can differ slightly from the layout.
     """
+    if text_as not in _FONTTYPE:
+        raise ValueError(f"text_as must be 'path' or 'text', got {text_as!r}")
     import matplotlib
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
@@ -97,7 +116,9 @@ def diagram_to_svg(
     buffer = io.StringIO()
     # A fixed hash salt and no date make the SVG byte-stable for the same
     # diagram, so callers can hash or cache it.
-    with matplotlib.rc_context({"svg.hashsalt": "figrecipe-diagram"}):
+    with matplotlib.rc_context(
+        {"svg.hashsalt": "figrecipe-diagram", "svg.fonttype": _FONTTYPE[text_as]}
+    ):
         save = getattr(fig, "_figrecipe_original_savefig", fig.savefig)
         save(
             buffer,
