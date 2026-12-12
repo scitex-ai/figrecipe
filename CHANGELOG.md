@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-12
+
+- **Stacking also groups siblings by file name and suffix.** Nodes left
+  over after stacking by label, with the same role, state, shape and edge
+  signature, are grouped by one file name across directories
+  (`runs/**/result.json (708)`, one run directory each), then by one
+  file-name suffix (`src/**/*.py (5)`), titled by the directories' common
+  prefix. A provenance graph of 794 nodes (791 archived inputs, each in its
+  own run directory) now draws as 12 boxes instead of 754.
+
 ## [0.50.0] - 2026-12-12
 
 - **Graph drawings stack sibling nodes into one box.** The rule is general:
