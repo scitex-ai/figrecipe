@@ -116,6 +116,7 @@ export interface ThemeInfo {
 
 /** Labels for axes (title, xlabel, ylabel). */
 export interface AxesLabels {
+  title_size?: number;
   title: string;
   xlabel: string;
   ylabel: string;

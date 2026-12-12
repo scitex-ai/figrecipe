@@ -32,6 +32,24 @@ export function LabelsSection({ axIndex }: { axIndex: number }) {
     [axIndex, refreshAfterMutation, loadLabels, showToast],
   );
 
+  const updateTitleSize = useCallback(
+    async (value: string) => {
+      const size = Number(value);
+      if (!Number.isFinite(size) || size <= 0) {
+        showToast(gettext("Enter a positive title size."), "error");
+        return;
+      }
+      try {
+        await api.post("save", { overrides: { fonts_title_pt: size } });
+        refreshAfterMutation();
+        loadLabels(axIndex);
+      } catch (e) {
+        showToast(interpolate(gettext("Label update failed: %s"), [e]), "error");
+      }
+    },
+    [axIndex, refreshAfterMutation, loadLabels, showToast],
+  );
+
   if (!labels) return null;
 
   return (
@@ -41,6 +59,13 @@ export function LabelsSection({ axIndex }: { axIndex: number }) {
         value={labels.title}
         onCommit={(v) => updateLabel("title", v)}
       />
+      {labels.title_size !== undefined && (
+        <DebouncedInput
+          label={gettext("All title sizes (pt)")}
+          value={String(labels.title_size)}
+          onCommit={updateTitleSize}
+        />
+      )}
       <DebouncedInput
         label={gettext("X Label")}
         value={labels.xlabel}

@@ -25,7 +25,15 @@ def handle_get_labels(request, editor):
     axes = fig.get_axes()
     labels = {"title": "", "xlabel": "", "ylabel": "", "suptitle": ""}
     if axes:
-        labels["title"] = axes[0].get_title()
+        title = next(
+            (entry for entry in (axes[0].title, axes[0]._left_title, axes[0]._right_title)
+             if entry.get_text()),
+            axes[0].title,
+        )
+        labels["title"] = title.get_text()
+        labels["title_size"] = editor.style_overrides.manual_overrides.get(
+            "fonts_title_pt", title.get_fontsize()
+        )
         labels["xlabel"] = axes[0].get_xlabel()
         labels["ylabel"] = axes[0].get_ylabel()
     if fig._suptitle:
@@ -52,7 +60,8 @@ def handle_update_label(request, editor):
     ax = rec_axes[min(ax_index, len(rec_axes) - 1)]
 
     if label_type == "title":
-        ax.set_title(text)
+        location = next((loc for loc in ("center", "left", "right") if ax.get_title(loc=loc)), "center")
+        ax.set_title(text, loc=location)
     elif label_type == "xlabel":
         ax.set_xlabel(text)
     elif label_type == "ylabel":

@@ -1823,3 +1823,9 @@ msgstr "このプロジェクトの図:"
 #: frontend/src/components/ProjectRecipes/ProjectRecipeList.tsx
 msgid "Open %s"
 msgstr "%s を開く"
+
+msgid "All title sizes (pt)"
+msgstr "タイトルの文字サイズ（pt、図全体）"
+
+msgid "Enter a positive title size."
+msgstr "タイトルの文字サイズには正の数を入力してください。"
