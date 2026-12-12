@@ -18,7 +18,11 @@ directory names and uses only what the caller supplied:
   signature: the same sources (with the same labels) into them and the same
   targets out of them;
 * a group of at least ``min_size`` nodes becomes one node; smaller groups
-  are drawn as they are.
+  are drawn as they are;
+* nodes left over are grouped again, with the same role and edge signature,
+  by the same file name in different directories (one run directory each:
+  ``runs/**/result.json (708)``), then by the same file-name suffix
+  (``src/**/*.py (5)``), titled by their directories' common prefix.
 
 So stacking never merges nodes that the graph connects differently, and a
 stacked drawing has the same paths as the unstacked one.
@@ -83,7 +87,20 @@ def _stack_title(key: str, names: List[str]) -> str:
     return f"{pattern} ({len(names)})"
 
 
-def _stacked_node(key: str, members: List[Mapping[str, Any]]) -> Dict[str, Any]:
+def _common_dir(labels: List[str]) -> str:
+    """The longest directory prefix (ending in ``/``) every label starts with."""
+    parts = [str(label).rstrip("/").split("/") for label in labels]
+    shared: List[str] = []
+    for column in zip(*parts):
+        if len(set(column)) != 1:
+            break
+        shared.append(column[0])
+    return "/".join(shared) + "/" if shared else ""
+
+
+def _stacked_node(
+    key: str, members: List[Mapping[str, Any]], title: str = ""
+) -> Dict[str, Any]:
     names = [_member_name(m.get("title", ""), key) for m in members]
     listed = names[:_MAX_LISTED]
     if len(names) > _MAX_LISTED:
@@ -93,13 +110,33 @@ def _stacked_node(key: str, members: List[Mapping[str, Any]]) -> Dict[str, Any]:
     first = members[0]
     return {
         "id": f"{STACK_PREFIX}{first['id']}",
-        "title": _stack_title(key, names),
+        "title": title or _stack_title(key, names),
         "kind": first.get("kind"),
         "subtitle": subtitle or None,
         "lines": listed,
         "shape": first.get("shape"),
         "state": first.get("state"),
     }
+
+
+def _named(kind: str, value: str):
+    return (kind, value) if value else None
+
+
+def _pattern_node(pattern: tuple, members: List[Mapping[str, Any]]) -> Dict[str, Any]:
+    """The stacked node for one group (see the passes in :func:`stack_nodes`).
+
+    A shared label titles itself (``data/raw/*.csv (12)``); a shared file
+    name or suffix across directories is titled by the directories' common
+    prefix: ``runs/**/result.json (708)``, ``src/**/*.py (5)``.
+    """
+    kind, value = pattern
+    if kind == "label":
+        return _stacked_node(value, members)
+    prefix = _common_dir([str(m["stack"]) for m in members])
+    glob = value if kind == "name" else f"*{value}"
+    title = f"{prefix}**/{glob} ({len(members)})"
+    return _stacked_node(prefix, members, title=title)
 
 
 def stack_nodes(
@@ -117,26 +154,45 @@ def stack_nodes(
     edges = [dict(e) for e in edges]
     if min_size < 2:
         return nodes, edges, {}
-    groups: Dict[tuple, List[Dict[str, Any]]] = defaultdict(list)
-    for node in nodes:
-        key = node.get("stack")
-        if key:
-            node_id = str(node["id"])
-            ins, outs = _edge_pattern(node_id, edges)
-            role = (str(key), node.get("kind"), node.get("state"), node.get("shape"))
-            groups[(*role, ins, outs)].append(node)
+    signature = {
+        str(n["id"]): (
+            n.get("kind"),
+            n.get("state"),
+            n.get("shape"),
+            *_edge_pattern(str(n["id"]), edges),
+        )
+        for n in nodes
+        if n.get("stack")
+    }
 
     member_of: Dict[str, str] = {}
     stacked: Dict[str, Dict[str, Any]] = {}
     stacks: Dict[str, List[str]] = {}
-    for (key, *_rest), members in groups.items():
-        if len(members) < min_size:
-            continue
-        node = _stacked_node(key, members)
-        stacked[str(members[0]["id"])] = node
-        stacks[node["id"]] = [str(m["id"]) for m in members]
-        for m in members:
-            member_of[str(m["id"])] = node["id"]
+
+    def claim(pattern_of) -> None:
+        """Stack every group of not-yet-stacked nodes sharing ``pattern_of``."""
+        groups: Dict[tuple, List[Dict[str, Any]]] = defaultdict(list)
+        for node in nodes:
+            node_id = str(node["id"])
+            if node_id in signature and node_id not in member_of:
+                pattern = pattern_of(node)
+                if pattern:
+                    groups[(pattern, signature[node_id])].append(node)
+        for (pattern, _sig), members in groups.items():
+            if len(members) < min_size:
+                continue
+            node = _pattern_node(pattern, members)
+            stacked[str(members[0]["id"])] = node
+            stacks[node["id"]] = [str(m["id"]) for m in members]
+            for m in members:
+                member_of[str(m["id"])] = node["id"]
+
+    # 1. the same stack label (a parent directory or a pattern);
+    claim(lambda n: ("label", str(n["stack"])))
+    # 2. the same file name in different places (one run directory each);
+    claim(lambda n: _named("name", PurePosixPath(str(n.get("title", ""))).name))
+    # 3. the same file-name suffix.
+    claim(lambda n: _named("suffix", PurePosixPath(str(n.get("title", ""))).suffix))
 
     out_nodes: List[Dict[str, Any]] = []
     for node in nodes:
