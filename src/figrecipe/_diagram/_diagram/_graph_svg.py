@@ -18,9 +18,9 @@ from __future__ import annotations
 
 import functools
 import subprocess
-from dataclasses import replace
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any, Dict, Optional, Tuple
 
 from ._graph_stack import stack_nodes
@@ -264,11 +264,12 @@ def render_graph(
     ----------
     nodes
         ``{"id", "title", "subtitle"?, "lines"?, "shape"?, "state"?,
-        "stack"?}``; ``state`` is a key of :data:`GRAPH_STATES` (colours),
+        "stack"?, "kind"?}``; ``state`` is a key of :data:`GRAPH_STATES` (colours),
         ``shape`` one of rounded/box/stadium/cylinder/document/file.
-        ``stack`` is a grouping label (e.g. a file's parent directory):
-        nodes with the same label, state and shape and exactly the same
-        edges are drawn as one box listing them (see
+        ``stack`` is a grouping label (a parent directory or a file-name
+        pattern) and ``kind`` the node's role: sibling nodes with the same
+        label, kind, state and shape and an identical edge signature are
+        drawn as one box listing them, e.g. ``data/raw/*.csv (12)`` (see
         :mod:`._graph_stack`).
     edges
         ``{"source", "target", "label"?}``.
