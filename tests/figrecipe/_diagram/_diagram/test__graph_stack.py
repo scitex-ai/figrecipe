@@ -162,6 +162,71 @@ def test_siblings_with_different_producers_never_stack():
     assert stacks["stack:g0"] == ["g0", "g1"]
 
 
+def _per_run_inputs(n=5, name="result.json", consumer="summarise"):
+    """``n`` files of one name, each in its own run directory, feed one run."""
+    nodes = [_file(f"x{i}", f"runs/r{i}/{name}", "input") for i in range(n)]
+    nodes.append(_run(consumer))
+    edges = [{"source": f"x{i}", "target": consumer} for i in range(n)]
+    return nodes, edges
+
+
+def test_one_file_name_across_run_directories_stacks():
+    # Arrange
+    nodes, edges = _per_run_inputs(5)
+    # Act
+    out_nodes, _edges, _stacks = stack_nodes(nodes, edges)
+    # Assert
+    assert _stacked(out_nodes, "stack:x0")["title"] == "runs/**/result.json (5)"
+
+
+def test_one_suffix_across_directories_stacks():
+    # Arrange
+    nodes = [_file(f"s{i}", f"src/m{i}/mod{i}.py", "input") for i in range(3)]
+    nodes.append(_run("p"))
+    edges = [{"source": f"s{i}", "target": "p"} for i in range(3)]
+    # Act
+    out_nodes, _edges, _stacks = stack_nodes(nodes, edges)
+    # Assert
+    assert _stacked(out_nodes, "stack:s0")["title"] == "src/**/*.py (3)"
+
+
+def test_a_name_group_lists_paths_below_the_common_prefix():
+    # Arrange
+    nodes, edges = _per_run_inputs(3)
+    # Act
+    out_nodes, _edges, _stacks = stack_nodes(nodes, edges)
+    # Assert
+    assert _stacked(out_nodes, "stack:x0")["lines"] == [
+        "r0/result.json",
+        "r1/result.json",
+        "r2/result.json",
+    ]
+
+
+def test_one_name_with_different_consumers_never_stacks():
+    # Arrange: every result.json feeds its own run.
+    nodes = [_file(f"x{i}", f"runs/r{i}/result.json", "input") for i in range(3)]
+    nodes += [_run(f"p{i}") for i in range(3)]
+    edges = [{"source": f"x{i}", "target": f"p{i}"} for i in range(3)]
+    # Act
+    _nodes, _edges, stacks = stack_nodes(nodes, edges)
+    # Assert
+    assert stacks == {}
+
+
+def test_a_directory_stack_takes_precedence_over_a_name_stack():
+    # Arrange: two result.json share runs/r0/, three more sit one per run dir.
+    nodes, edges = _per_run_inputs(3)
+    nodes += [_file("y0", "runs/r0/a/result.json", "input")]
+    nodes[-1]["stack"] = "runs/r0/"
+    nodes[0]["title"] = "runs/r0/result.json"
+    edges.append({"source": "y0", "target": "summarise"})
+    # Act
+    _nodes, _edges, stacks = stack_nodes(nodes, edges)
+    # Assert
+    assert (stacks["stack:x0"], stacks["stack:x1"]) == (["x0", "y0"], ["x1", "x2"])
+
+
 def test_siblings_of_a_different_kind_never_stack():
     # Arrange
     nodes, edges = _pipeline()
