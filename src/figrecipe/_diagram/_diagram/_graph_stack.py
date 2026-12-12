@@ -2,18 +2,21 @@
 # -*- coding: utf-8 -*-
 """Stack sibling nodes of a graph into one box (see :func:`stack_nodes`).
 
-A provenance graph often feeds one process from many files of one kind in one
-place: ``config/A.yaml``, ``config/B.yaml``, ... each drawn as its own box,
-each with its own arrow. They say one thing ("this run read these files from
-``config/``"), so they are drawn as one box that lists them.
+A provenance graph often connects many sibling nodes to the same places: a
+run reading twelve ``data/raw/*.csv``, writing five ``figures/*.png``, or
+handing a directory of intermediate files to the next run. Each is drawn as
+its own box with its own arrow, yet together they say one thing, so they are
+drawn as one box: ``data/raw/*.csv (12)``, listing the first few members.
 
-The rule is deterministic and only uses what the caller supplied:
+The rule is general and deterministic. It knows nothing about file types or
+directory names and uses only what the caller supplied:
 
 * a node takes part only when it carries a ``stack`` key (the caller's
-  grouping label, e.g. the parent directory);
-* nodes stack together when they share that key, the same ``state`` and
-  ``shape``, and exactly the same edges: the same sources (with the same
-  labels) into them and the same targets out of them;
+  grouping label: a shared parent directory, or a file-name pattern);
+* nodes stack together when they share that key, the same ``kind`` (role,
+  e.g. input/output), ``state`` and ``shape``, and an identical edge
+  signature: the same sources (with the same labels) into them and the same
+  targets out of them;
 * a group of at least ``min_size`` nodes becomes one node; smaller groups
   are drawn as they are.
 
@@ -68,14 +71,20 @@ def _member_name(title: str, key: str) -> str:
     return title[len(key) :] if key and title.startswith(key) else title
 
 
+def _stack_title(key: str, names: List[str]) -> str:
+    """``<key>*<suffix> (<n>)``: ``data/raw/*.csv (12)``, or ``out/* (3)``.
+
+    The suffix appears only when every member shares it; a key that already
+    holds a ``*`` is used as the pattern it is.
+    """
+    suffixes = {PurePosixPath(n).suffix for n in names}
+    suffix = next(iter(suffixes)) if len(suffixes) == 1 else ""
+    pattern = key if "*" in key else f"{key}*{suffix}"
+    return f"{pattern} ({len(names)})"
+
+
 def _stacked_node(key: str, members: List[Mapping[str, Any]]) -> Dict[str, Any]:
     names = [_member_name(m.get("title", ""), key) for m in members]
-    suffixes = {PurePosixPath(n).suffix for n in names}
-    what = (
-        f"{len(members)} {next(iter(suffixes))}"
-        if len(suffixes) == 1 and next(iter(suffixes))
-        else f"{len(members)} files"
-    )
     listed = names[:_MAX_LISTED]
     if len(names) > _MAX_LISTED:
         listed.append(f"+{len(names) - _MAX_LISTED} more")
@@ -84,7 +93,8 @@ def _stacked_node(key: str, members: List[Mapping[str, Any]]) -> Dict[str, Any]:
     first = members[0]
     return {
         "id": f"{STACK_PREFIX}{first['id']}",
-        "title": f"{key} ({what})",
+        "title": _stack_title(key, names),
+        "kind": first.get("kind"),
         "subtitle": subtitle or None,
         "lines": listed,
         "shape": first.get("shape"),
@@ -113,9 +123,8 @@ def stack_nodes(
         if key:
             node_id = str(node["id"])
             ins, outs = _edge_pattern(node_id, edges)
-            groups[(str(key), node.get("state"), node.get("shape"), ins, outs)].append(
-                node
-            )
+            role = (str(key), node.get("kind"), node.get("state"), node.get("shape"))
+            groups[(*role, ins, outs)].append(node)
 
     member_of: Dict[str, str] = {}
     stacked: Dict[str, Dict[str, Any]] = {}

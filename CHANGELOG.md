@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **Graph drawings stack sibling nodes into one box.** `render_graph` draws
-  nodes that share a caller-given `stack` label, the same state and shape,
-  and exactly the same edges as ONE box titled with the label and a count
-  (`config/ (9 .yaml)`) that lists the first members. `stack_min` (default
+- **Graph drawings stack sibling nodes into one box.** The rule is general:
+  it knows nothing about file types or directory names. `render_graph`
+  draws nodes that share all of the following as ONE box: a caller-given
+  `stack` label (a parent directory or a file-name pattern), the same
+  `kind`, state and shape, and an identical edge signature (same producers,
+  same consumers). The box is titled with the pattern and a count
+  (`data/raw/*.csv (12)`, `figures/*.png (5)`) and lists the first members. `stack_min` (default
   2; below 2 disables) sets the smallest group; the result's `stacks` maps
   each stacked box to its members. Nodes connected differently, or in a
   different state (a failing file), are never merged. With Graphviz each
