@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-12
+
+- **Graph drawings stack sibling nodes into one box.** The rule is general:
+  it knows nothing about file types or directory names. `render_graph`
+  draws nodes that share all of the following as ONE box: a caller-given
+  `stack` label (a parent directory or a file-name pattern), the same
+  `kind`, state and shape, and an identical edge signature (same producers,
+  same consumers). The box is titled with the pattern and a count
+  (`data/raw/*.csv (12)`, `figures/*.png (5)`) and lists the first members.
+  `stack_min` (default 2; below 2 disables) sets the smallest group; the
+  result's `stacks` maps each stacked box to its members. Nodes connected
+  differently, or in a different state (a failing file), are never merged.
+  With Graphviz each box gets its own height, so one tall stack does not
+  make every box tall.
+
+- **Graph drawings write real SVG text.** `render_graph` now emits SVG
+  `<text>` (`text_as="text"`, its new default) instead of one outline path
+  per glyph: a claim graph's drawing shrinks about four-fold and its labels
+  become selectable and searchable. `Diagram.to_svg(text_as=...)` and
+  `diagram_to_svg` take the same option (default unchanged: `"path"`).
+
 ## [0.49.4] - 2026-12-12
 
 - Fix: graph drawings with many long labels took minutes each. The graph

@@ -462,14 +462,20 @@ class Diagram(DiagramIconsMixin):
             copy_icons=copy_icons,
         )
 
-    def to_svg(self, *, validate: bool = True, margin_mm: float = 2.0):
+    def to_svg(
+        self, *, validate: bool = True, margin_mm: float = 2.0, text_as: str = "path"
+    ):
         """SVG text + box rectangles in memory; crops without a raster pass.
 
         Much faster than save("x.svg") on large diagrams. Returns DiagramSVG.
+        ``text_as="text"`` writes real SVG text instead of glyph outlines
+        (see :func:`._svg.diagram_to_svg`).
         """
         from ._svg import diagram_to_svg
 
-        return diagram_to_svg(self, validate=validate, margin_mm=margin_mm)
+        return diagram_to_svg(
+            self, validate=validate, margin_mm=margin_mm, text_as=text_as
+        )
 
     # Backwards compatibility alias
     render_to_file = save
