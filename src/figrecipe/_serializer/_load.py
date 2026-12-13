@@ -2,6 +2,9 @@
 # -*- coding: utf-8 -*-
 """Load-side serialization for recipe files (YAML + data files)."""
 
+import copy
+import hashlib
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Dict, Union
 
@@ -79,6 +82,49 @@ def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+# Parsed-recipe cache, keyed by the SHA-256 of the recipe TEXT (never by path or
+# mtime, so an edited file can never be served stale). One compose call reads
+# each source recipe several times (aspect, content width, placement, replay),
+# and ruamel's round-trip parser dominates that cost; a deep copy of a parsed
+# document is several times cheaper than parsing it again. Callers always get
+# their own deep copy, because ``_resolve_data_references`` and
+# ``FigureRecord.from_dict`` mutate what they are given.
+_PARSE_CACHE: "OrderedDict[str, Any]" = OrderedDict()
+_PARSE_CACHE_MAX = 32
+_PARSE_STATS = {"hits": 0, "misses": 0}
+
+
+def parse_recipe_text(text: str) -> Any:
+    """Parse recipe YAML ``text``; identical text is parsed once per process.
+
+    Returns a fresh deep copy on every call, so mutating the result never
+    affects later calls.
+    """
+    key = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+    cached = _PARSE_CACHE.get(key)
+    if cached is None:
+        _PARSE_STATS["misses"] += 1
+        cached = YAML().load(text)
+        _PARSE_CACHE[key] = cached
+        if len(_PARSE_CACHE) > _PARSE_CACHE_MAX:
+            _PARSE_CACHE.popitem(last=False)
+    else:
+        _PARSE_STATS["hits"] += 1
+        _PARSE_CACHE.move_to_end(key)
+    return copy.deepcopy(cached)
+
+
+def recipe_parse_cache_info() -> Dict[str, int]:
+    """Return ``{"hits", "misses", "size", "maxsize"}`` of the parse cache."""
+    return {**_PARSE_STATS, "size": len(_PARSE_CACHE), "maxsize": _PARSE_CACHE_MAX}
+
+
+def clear_recipe_parse_cache() -> None:
+    """Drop every cached parse and reset the counters."""
+    _PARSE_CACHE.clear()
+    _PARSE_STATS.update(hits=0, misses=0)
+
+
 def load_recipe(path: Union[str, Path]) -> FigureRecord:
     """Load a figure record from YAML file.
 
@@ -105,9 +151,8 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
     # through composition.
     record_input(path)
 
-    yaml = YAML()
     with open(path) as f:
-        data = yaml.load(f)
+        data = parse_recipe_text(f.read())
 
     # Convert standalone diagram recipes to figure recipe format
     if data.get("type") == "diagram":
