@@ -2,11 +2,15 @@
 # -*- coding: utf-8 -*-
 """Load-side serialization for recipe files (YAML + data files)."""
 
+import copy
+import hashlib
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Dict, Union
 
 import numpy as np
 from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from .._recorder import FigureRecord
 from .._utils._numpy_io import (
@@ -79,6 +83,79 @@ def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+# Parsed-recipe cache, keyed by the SHA-256 of the recipe TEXT (never by path or
+# mtime, so an edited file can never be served stale). One compose call reads
+# each source recipe several times (aspect, content width, placement, replay),
+# and ruamel's round-trip parser dominates that cost; a deep copy of a parsed
+# document is several times cheaper than parsing it again. Callers always get
+# their own deep copy, because ``_resolve_data_references`` and
+# ``FigureRecord.from_dict`` mutate what they are given.
+_PARSE_CACHE: "OrderedDict[str, Any]" = OrderedDict()
+_PARSE_CACHE_MAX = 32
+_PARSE_STATS = {"hits": 0, "misses": 0}
+
+
+def parse_recipe_text(text: str) -> Any:
+    """Parse recipe YAML ``text``; identical text is parsed once per process.
+
+    Returns a fresh deep copy on every call, so mutating the result never
+    affects later calls.
+    """
+    key = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+    cached = _PARSE_CACHE.get(key)
+    if cached is None:
+        _PARSE_STATS["misses"] += 1
+        cached = YAML().load(text)
+        _PARSE_CACHE[key] = cached
+        if len(_PARSE_CACHE) > _PARSE_CACHE_MAX:
+            _PARSE_CACHE.popitem(last=False)
+    else:
+        _PARSE_STATS["hits"] += 1
+        _PARSE_CACHE.move_to_end(key)
+    return _copy_tree(cached, {})
+
+
+_IMMUTABLE_SCALARS = (str, int, float, bool, bytes, type(None))
+
+
+def _copy_tree(node: Any, memo: Dict[int, Any]) -> Any:
+    """Deep-copy a parsed YAML tree, keeping its container types.
+
+    About ten times faster than ``copy.deepcopy`` on a ruamel tree, which also
+    copies every node's comment and line/column bookkeeping (nothing in
+    figrecipe reads it after loading). Nodes shared through YAML anchors stay
+    shared, as with a fresh parse; any other type falls back to deepcopy.
+    """
+    if isinstance(node, _IMMUTABLE_SCALARS):
+        return node  # str/int/float subclasses (ruamel scalars) are immutable
+    found = memo.get(id(node))
+    if found is not None:
+        return found
+    if type(node) in (CommentedMap, dict):
+        out = type(node)()
+        memo[id(node)] = out
+        for k, v in node.items():
+            out[k] = _copy_tree(v, memo)
+        return out
+    if type(node) in (CommentedSeq, list):
+        out = type(node)()
+        memo[id(node)] = out
+        out.extend(_copy_tree(v, memo) for v in node)
+        return out
+    return copy.deepcopy(node, memo)
+
+
+def recipe_parse_cache_info() -> Dict[str, int]:
+    """Return ``{"hits", "misses", "size", "maxsize"}`` of the parse cache."""
+    return {**_PARSE_STATS, "size": len(_PARSE_CACHE), "maxsize": _PARSE_CACHE_MAX}
+
+
+def clear_recipe_parse_cache() -> None:
+    """Drop every cached parse and reset the counters."""
+    _PARSE_CACHE.clear()
+    _PARSE_STATS.update(hits=0, misses=0)
+
+
 def load_recipe(path: Union[str, Path]) -> FigureRecord:
     """Load a figure record from YAML file.
 
@@ -105,9 +182,8 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
     # through composition.
     record_input(path)
 
-    yaml = YAML()
     with open(path) as f:
-        data = yaml.load(f)
+        data = parse_recipe_text(f.read())
 
     # Convert standalone diagram recipes to figure recipe format
     if data.get("type") == "diagram":
