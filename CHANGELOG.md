@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A pushed version tag publishes.** Pushing a `v*` tag whose commit is on
+  `main` and whose version matches `pyproject.toml` now runs the tests, builds
+  and publishes to PyPI (trusted publishing) and creates the GitHub release,
+  with no manual dispatch. `workflow_dispatch` from `main` stays as an
+  optional re-run path for an existing tag.
+
 - **Faster save, compose and diagram export; same output.** Three general
   changes, each behaviour-preserving:
   - `load_recipe` parses identical recipe text once per process (cache keyed
