@@ -15,6 +15,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with no manual dispatch. `workflow_dispatch` from `main` stays as an
   optional re-run path for an existing tag.
 
+## [0.52.0] - 2026-12-13
+
+- **Faster save, compose and diagram export; same output.** General
+  changes, each behaviour-preserving:
+  - `load_recipe` parses identical recipe text once per process (cache keyed
+    by the SHA-256 of the text, never by path or mtime, so an edited file is
+    re-read at once; bounded to 32 documents; every caller gets its own
+    copy). `compose` reads each source recipe several times, so it gains the
+    most.
+  - The reproducibility check still re-renders the figure and its replay on
+    every save; those two comparison images are scratch files, so they are now
+    written with fast lossless PNG compression (identical pixels). The files
+    you keep are written exactly as before: a validated and an unvalidated
+    save of the same figure are byte-identical.
+  - The check's image comparison computes one integer difference of the two
+    images and derives MSE, maximum difference and the changed region from
+    it (the same values as before, without three float64 copies).
+  - The content-aware crop finds the content box with a uint8 band test
+    instead of int16 copies of the whole image (same mask, about 10x faster on
+    a full-page raster).
+
+  Measured on one machine against 0.51.0: `compose` of two panels -17%,
+  `reproduce` -48%, diagram export -14%, PDF save with the check -14%.
+
 ## [0.51.0] - 2026-12-12
 
 - **Stacking also groups siblings by file name and suffix.** Nodes left
