@@ -278,9 +278,10 @@ def make_fm_rules(Rule: Any) -> Dict[str, Any]:
             "caption leaves a hole in the composed figure caption"
         ),
         suggestion=(
-            "Pass `caption=...` to `fr.save(fig, path, caption='...')`, or call "
-            "`fr.add_figure_caption(fig, '...')` / `fr.add_panel_captions(fig, "
-            "[...])`. If this figure intentionally has no caption (a schematic, "
+            "Call `fr.add_figure_caption(fig, '...')` / `fr.add_panel_captions("
+            "fig, [...])` before saving (any figrecipe), or pass `caption='...'` "
+            "to `fr.save(fig, path, caption='...')` (figrecipe >= 0.53.0) or "
+            "`fr.compose(..., caption='...')`. If this figure intentionally has no caption (a schematic, "
             "a QC plot that never leaves the analysis directory), annotate the "
             "line with `# stx-allow: STX-FM019`."
         ),

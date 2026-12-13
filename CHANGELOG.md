@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **`ax.pie` no longer adds percentage labels nobody asked for.** The SCITEX
+  style used to inject `autopct="%1.0f%%"`, so text placed on the wedges
+  collided with labels the caller never requested. Pass `autopct=` to get
+  them, as in matplotlib; a style can still opt in with `pie.autopct`.
+- **A callable `autopct` round-trips.** A function cannot be written into a
+  recipe; it used to be stored as its `repr`, so replay drew different labels
+  and reproducibility validation failed. The recipe now stores the labels the
+  function actually drew (`autopct: {autopct_texts: [...]}`) and replay draws
+  exactly those.
+- **Captions are wrapped to the figure's measured width.** Wrapping by
+  character count overflowed narrow figures and CJK text (no spaces, wide
+  glyphs): justified words overlapped and the saved image grew wide. Lines
+  that do not fit under the axes are now re-flowed by measured width, breaking
+  between CJK characters and never before closing punctuation; captions that
+  already fit are unchanged.
+- **`fr.save(fig, path, caption=...)`** adds the caption before saving, as the
+  STX-FM019 lint suggests; the lint message now names the minimum version and
+  the `fr.add_figure_caption` route that works on any version.
+
 - **Faster save, compose and diagram export; same output.** Three general
   changes, each behaviour-preserving:
   - `load_recipe` parses identical recipe text once per process (cache keyed

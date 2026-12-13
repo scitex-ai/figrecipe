@@ -221,6 +221,11 @@ class Recorder:
 
             if self._is_serializable(value):
                 processed[key] = value
+            elif hasattr(value, "__figrecipe_recipe_value__"):
+                # An object that knows its own faithful, serializable form
+                # (e.g. a pie ``autopct`` callable, recorded as the labels it
+                # actually produced). Replay turns it back into the object.
+                processed[key] = value.__figrecipe_recipe_value__()
             elif isinstance(value, np.ndarray):
                 processed[key] = value.tolist()
             elif hasattr(value, "values"):

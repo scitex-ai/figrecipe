@@ -124,6 +124,12 @@ def apply_arg_fixups(
 
     kwargs = _resolve_transform_marker(ax, kwargs)
 
+    # A callable pie ``autopct`` is recorded as the labels it drew; replay them.
+    if method_name == "pie" and isinstance(kwargs.get("autopct"), dict):
+        from .._wrappers._pie_helpers import autopct_from_recipe
+
+        kwargs["autopct"] = autopct_from_recipe(kwargs["autopct"])
+
     # Fix fill_between: 'color' overrides 'edgecolor', use 'facecolor' instead
     if method_name in ("fill_between", "fill_betweenx"):
         if "color" in kwargs and "edgecolor" in kwargs:

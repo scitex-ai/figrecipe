@@ -106,7 +106,9 @@ pie:
   show_axes: false       # Hide axes for pie charts
   edge_color: "black"    # Wedge edge color (black for contrast)
   edge_mm: 0.2           # Wedge edge thickness
-  autopct: "%1.0f%%"     # Default percentage format
+  # No default ``autopct``: percentage labels appear only when the caller asks
+  # for them (``ax.pie(x, autopct="%1.0f%%")``), as in matplotlib. A style
+  # may still opt in by setting ``autopct`` here.
 
 fill_between:
   edgecolor: "none"      # No edge by default for cleaner look
