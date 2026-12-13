@@ -144,9 +144,10 @@ def validate_recipe(
     # the moved modules but missed THIS file's internal relative imports back
     # to its (former) siblings. Bump one level.
     from .._reproducer import reproduce
-    from .._serializer._clew import not_recording
     from .._reproducer._warnings import ReplayFailureWarning
+    from .._serializer._clew import not_recording
     from .._utils._image_diff import compare_images
+    from .._utils._write_image import scratch_png_encoding
 
     recipe_path = Path(recipe_path)
 
@@ -159,7 +160,10 @@ def validate_recipe(
 
         # Use RecordingFigure.savefig for original to ensure consistent
         # tick finalization and cropping behavior with reproduced figure
-        fig.savefig(original_path, save_recipe=False, dpi=dpi, verbose=False)
+        # Both comparison images are scratch files, so they are encoded with
+        # fast lossless PNG compression: identical pixels, less encode time.
+        with scratch_png_encoding():
+            fig.savefig(original_path, save_recipe=False, dpi=dpi, verbose=False)
 
         # Reproduce from recipe.
         #
@@ -197,9 +201,10 @@ def validate_recipe(
 
         # Save reproduced figure using same method as original
         reproduced_path = tmpdir / "reproduced.png"
-        reproduced_fig.savefig(
-            reproduced_path, save_recipe=False, dpi=dpi, verbose=False
-        )
+        with scratch_png_encoding():
+            reproduced_fig.savefig(
+                reproduced_path, save_recipe=False, dpi=dpi, verbose=False
+            )
 
         # Compare images
         diff = compare_images(original_path, reproduced_path)

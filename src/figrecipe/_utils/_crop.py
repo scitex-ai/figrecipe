@@ -21,6 +21,8 @@ from typing import Optional, Tuple, Union
 
 import numpy as np
 
+from ._content_mask import differs_from_background as _differs_from_background
+
 console = slogging.getConsole(f"{__name__}.console")
 
 
@@ -64,8 +66,7 @@ def find_content_area(image_path) -> Tuple[int, int, int, int]:
             h, w = rgb.shape[:2]
             corners = [rgb[0, 0], rgb[0, w - 1], rgb[h - 1, 0], rgb[h - 1, w - 1]]
             bg_color = np.median(corners, axis=0).astype(np.uint8)
-            diff = np.abs(rgb.astype(np.int16) - bg_color.astype(np.int16))
-            is_content = np.any(diff > 10, axis=2)
+            is_content = _differs_from_background(rgb, bg_color)
             rows = np.any(is_content, axis=1)
             cols = np.any(is_content, axis=0)
     else:
@@ -79,8 +80,7 @@ def find_content_area(image_path) -> Tuple[int, int, int, int]:
                 img_array[h - 1, w - 1],
             ]
             bg_color = np.median(corners, axis=0).astype(np.uint8)
-            diff = np.abs(img_array.astype(np.int16) - bg_color.astype(np.int16))
-            is_content = np.any(diff > 10, axis=2)
+            is_content = _differs_from_background(img_array, bg_color)
         else:
             # Grayscale
             h, w = img_array.shape
