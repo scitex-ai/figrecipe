@@ -131,25 +131,27 @@ def compare_images(
 
     # Check if same size
     same_size = img1.shape == img2.shape
+    h_diff = abs(img1.shape[0] - img2.shape[0])
+    w_diff = abs(img1.shape[1] - img2.shape[1])
+    comparable = h_diff <= size_tolerance and w_diff <= size_tolerance
 
-    if same_size:
-        mse, diff_img = compute_diff(img1, img2)
+    # One absolute difference of the overlapping pixels serves every statistic
+    # below (MSE, max, changed region). The images are uint8, so the int16
+    # difference is exact and every float sum over it is a sum of integers,
+    # i.e. the same value the earlier per-statistic float64 copies produced.
+    min_h = min(img1.shape[0], img2.shape[0])
+    min_w = min(img1.shape[1], img2.shape[1])
+    absdiff = np.abs(
+        img1[:min_h, :min_w].astype(np.int16) - img2[:min_h, :min_w].astype(np.int16)
+    )
+
+    if comparable:
+        mse = np.mean(np.square(absdiff, dtype=np.int32), dtype=np.float64)
+        max_diff = float(absdiff.max()) if absdiff.size else float("nan")
     else:
-        # Check if size difference is within tolerance
-        h_diff = abs(img1.shape[0] - img2.shape[0])
-        w_diff = abs(img1.shape[1] - img2.shape[1])
-
-        if h_diff <= size_tolerance and w_diff <= size_tolerance:
-            # Crop both images to overlapping region
-            min_h = min(img1.shape[0], img2.shape[0])
-            min_w = min(img1.shape[1], img2.shape[1])
-            img1_cropped = img1[:min_h, :min_w]
-            img2_cropped = img2[:min_h, :min_w]
-            mse, diff_img = compute_diff(img1_cropped, img2_cropped)
-        else:
-            # Size difference too large
-            mse = float("nan")
-            diff_img = None
+        # Size difference too large
+        mse = float("nan")
+        max_diff = float("nan")
 
     # Peak signal-to-noise ratio
     if mse == 0:
@@ -159,35 +161,20 @@ def compare_images(
     else:
         psnr = 10 * np.log10(255**2 / mse)
 
-    # Max difference
-    if same_size:
-        max_diff = np.max(np.abs(img1.astype(float) - img2.astype(float)))
-    elif not np.isnan(mse):
-        # Size within tolerance, compute max diff on overlapping region
-        min_h = min(img1.shape[0], img2.shape[0])
-        min_w = min(img1.shape[1], img2.shape[1])
-        max_diff = np.max(
-            np.abs(
-                img1[:min_h, :min_w].astype(float) - img2[:min_h, :min_w].astype(float)
-            )
-        )
-    else:
-        max_diff = float("nan")
-
     # Save diff image if requested
-    if diff_path is not None and diff_img is not None:
+    if diff_path is not None and comparable:
         try:
             from PIL import Image
         except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
             raise missing_extra(exc) from exc
 
-        Image.fromarray(diff_img).save(diff_path)
+        Image.fromarray(_normalized_diff_image(absdiff)).save(diff_path)
 
     # Localize WHERE the images differ (helps diagnose a failed reproduction:
     # which fraction of the canvas changed, and the bounding box of the change as
     # fractions of H x W). Computed on the comparable (same-size or tolerance-
     # cropped) pixels; ``None`` when sizes are too different to overlap.
-    diff_fraction, diff_bbox = _diff_region(img1, img2)
+    diff_fraction, diff_bbox = _region_from_absdiff(absdiff)
 
     return {
         "identical": mse == 0,
@@ -219,7 +206,21 @@ def _diff_region(img1: np.ndarray, img2: np.ndarray, thresh: float = 10.0):
         return None, None
     a = img1[:min_h, :min_w].astype(float)
     b = img2[:min_h, :min_w].astype(float)
-    dmap = np.abs(a - b).mean(axis=2) if a.ndim == 3 else np.abs(a - b)
+    return _region_from_absdiff(np.abs(a - b), thresh)
+
+
+def _normalized_diff_image(absdiff: np.ndarray) -> np.ndarray:
+    """Scale an absolute difference to 0-255 uint8 for viewing (as compute_diff)."""
+    diff = absdiff.astype(float)
+    peak = diff.max()
+    return (diff / peak * 255).astype(np.uint8) if peak > 0 else diff.astype(np.uint8)
+
+
+def _region_from_absdiff(absdiff: np.ndarray, thresh: float = 10.0):
+    """:func:`_diff_region` from a precomputed absolute difference."""
+    if absdiff.shape[0] == 0 or absdiff.shape[1] == 0:
+        return None, None
+    dmap = absdiff.mean(axis=2) if absdiff.ndim == 3 else absdiff
     mask = dmap > thresh
     fraction = float(mask.mean())
     if not mask.any():

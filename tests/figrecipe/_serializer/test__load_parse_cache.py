@@ -107,6 +107,39 @@ def test_parse_cache_is_bounded():
     assert _load.recipe_parse_cache_info()["size"] == _load._PARSE_CACHE_MAX
 
 
+def test_cached_copy_keeps_ruamel_container_types():
+    # Arrange
+    from ruamel.yaml import YAML
+
+    from figrecipe._serializer import _load
+
+    _load.clear_recipe_parse_cache()
+    text = "a: {b: [1, 2.5, x]}\n"
+    fresh = YAML().load(text)
+    _load.parse_recipe_text(text)
+    # Act
+    cached = _load.parse_recipe_text(text)
+    # Assert
+    assert [type(cached), type(cached["a"]), type(cached["a"]["b"])] == [
+        type(fresh),
+        type(fresh["a"]),
+        type(fresh["a"]["b"]),
+    ]
+
+
+def test_cached_copy_keeps_anchored_nodes_shared():
+    # Arrange
+    from figrecipe._serializer import _load
+
+    _load.clear_recipe_parse_cache()
+    text = "a: &shared [1, 2]\nb: *shared\n"
+    _load.parse_recipe_text(text)
+    # Act
+    cached = _load.parse_recipe_text(text)
+    # Assert: as in a fresh parse, both keys refer to one list
+    assert cached["a"] is cached["b"]
+
+
 def test_parse_recipe_text_returns_independent_copies():
     # Arrange
     from figrecipe._serializer import _load

@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     written with fast lossless PNG compression (identical pixels). The files
     you keep are written exactly as before: a validated and an unvalidated
     save of the same figure are byte-identical.
+  - The check's image comparison computes one integer difference of the two
+    images and derives MSE, maximum difference and the changed region from
+    it (the same values as before, without three float64 copies).
   - The content-aware crop finds the content box with a uint8 band test
     instead of int16 copies of the whole image (same mask, about 10x faster on
     a full-page raster).
