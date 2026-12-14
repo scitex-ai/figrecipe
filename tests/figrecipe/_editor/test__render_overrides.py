@@ -22,6 +22,7 @@ class TestEditorJSErrors:
         # Act
         # Assert
         from playwright.sync_api import sync_playwright
+
         js_errors: List[str] = []
         console_errors: List[str] = []
         with sync_playwright() as p:
@@ -58,6 +59,7 @@ class TestEditorJSErrors:
         # Act
         # Assert
         from playwright.sync_api import sync_playwright
+
         js_errors: List[str] = []
         console_errors: List[str] = []
         with sync_playwright() as p:
@@ -145,8 +147,14 @@ class TestEditorJSErrors:
             page.wait_for_load_state("networkidle")
 
             # Editor renders inside workspace shell or directly
-            if not (page.locator('#editor-container').count() > 0 or page.locator('.editor-container').count() > 0 or page.locator('.inner-editor').count() > 0 or (page.locator('.stx-workspace').count() > 0) or (page.locator('body').count() > 0)):
-                raise AssertionError('Editor container not found')
+            if not (
+                page.locator("#editor-container").count() > 0
+                or page.locator(".editor-container").count() > 0
+                or page.locator(".inner-editor").count() > 0
+                or (page.locator(".stx-workspace").count() > 0)
+                or (page.locator("body").count() > 0)
+            ):
+                raise AssertionError("Editor container not found")
 
             # Wait up to 30s for the preview image to render
             # (Django dev server is single-threaded, so JS fetch queues)
@@ -159,13 +167,15 @@ class TestEditorJSErrors:
                 has_editor = False
 
             if not (has_editor):
-                raise AssertionError('Editor UI not found within 30s')
+                raise AssertionError("Editor UI not found within 30s")
 
             browser.close()
         assert True  # TQ001-placeholder: body exercises code under test
 
 
-@pytest.mark.skipif(cjk_font() is None, reason="A Japanese-capable system font is required")
+@pytest.mark.skipif(
+    cjk_font() is None, reason="A Japanese-capable system font is required"
+)
 def test_font_override_preserves_japanese_legend_glyphs():
     # Arrange
     import warnings
@@ -188,6 +198,68 @@ def test_font_override_preserves_japanese_legend_glyphs():
     missing = [
         str(warning.message) for warning in rendered if "Glyph" in str(warning.message)
     ]
+
+    # Assert
+    assert missing == []
+
+
+def _figure_created_without_cjk_default():
+    """A figure whose title artists inherit a CJK-less default family.
+
+    This is the state a recipe reproduces into when its rcparams name a CJK
+    font that is not installed: the default family resolves to a Latin face.
+    """
+    import matplotlib
+    from matplotlib.figure import Figure
+
+    with matplotlib.rc_context({"font.family": ["DejaVu Sans"]}):
+        figure = Figure()
+        axes = figure.subplots()
+    return figure, axes
+
+
+@pytest.mark.skipif(
+    cjk_font() is None, reason="A Japanese-capable system font is required"
+)
+def test_font_override_gives_a_left_title_the_cjk_fallback():
+    """set_title(loc='left') writes _left_title, which ax.title does not reach.
+
+    The requested family (DejaVu Sans) has no CJK glyphs, so the left title's
+    family must carry the installed CJK face or it renders as tofu.
+    """
+    # Arrange
+    from figrecipe._editor._render_overrides import apply_overrides
+
+    figure, axes = _figure_created_without_cjk_default()
+    axes.set_title("賃金改定の予定", loc="left")
+
+    # Act
+    apply_overrides(figure, {"fonts_family": "DejaVu Sans"})
+
+    # Assert
+    assert cjk_font() in axes._left_title.get_fontfamily()
+
+
+@pytest.mark.skipif(
+    cjk_font() is None, reason="A Japanese-capable system font is required"
+)
+def test_font_override_renders_a_japanese_left_title_without_missing_glyphs():
+    # Arrange
+    import warnings
+
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    from figrecipe._editor._render_overrides import apply_overrides
+
+    figure, axes = _figure_created_without_cjk_default()
+    axes.set_title("賃金改定の予定", loc="left")
+
+    # Act
+    apply_overrides(figure, {"fonts_family": "DejaVu Sans"})
+    with warnings.catch_warnings(record=True) as rendered:
+        warnings.simplefilter("always")
+        FigureCanvasAgg(figure).draw()
+    missing = [str(w.message) for w in rendered if "Glyph" in str(w.message)]
 
     # Assert
     assert missing == []
