@@ -4,6 +4,7 @@
 
 Provides font availability checking and listing for publication-quality figures.
 """
+
 from .._utils._optional import missing_extra
 
 try:
@@ -386,16 +387,14 @@ def ensure_font_family(preferred: str = "Arial") -> bool:
     # font.family をリストにすると matplotlib がグリフ単位でフォールバックする。
     # generic を先頭に置き、CJK を後ろに足す。凡例など apply_style が触らない
     # テキストも含めて日本語が出るようになる。
-    _cjk = cjk_font()
-    _fam = ["sans-serif"]
-    if _cjk:
-        _fam.append(_cjk)
-    mpl.rcParams["font.family"] = _fam
     # CJK グリフは Latin フォントに無い。チェーン末尾に CJK フォントを足して
     # matplotlib のグリフ単位フォールバックに拾わせる（豆腐を防ぐ）。
-    if _cjk and _cjk not in chain:
-        chain = list(chain) + [_cjk]
-    mpl.rcParams["font.sans-serif"] = chain
+    # The recipe records the request (a token), not this host's face.
+    from ._font_request import note_managed
+
+    _cjk = cjk_font()
+    mpl.rcParams["font.family"] = note_managed("font.family", ["sans-serif"], _cjk)
+    mpl.rcParams["font.sans-serif"] = note_managed("font.sans-serif", chain, _cjk)
 
     available = font_is_available(preferred)
     if not available:

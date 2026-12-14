@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.1] - 2026-12-15
+
+### Fixed
+
+- **Recipes no longer depend on the host's installed fonts.** The CJK face
+  that figrecipe appends to the font chain (so Japanese, Chinese and Korean
+  text never renders as empty boxes) used to be saved by name. Two hosts with
+  different fonts therefore wrote different recipes, and different
+  content-derived ids, for the same figure. The recipe now saves the request
+  (`figrecipe:cjk-fallback`), even on a host with no CJK face. Replay
+  resolves it to the replaying host's face, so rendering is unchanged.
+  Recipes saved earlier still load and replay as before. The face that was
+  actually resolved goes into the active scitex-clew run's metadata
+  (`figrecipe_fonts`), never into the recipe. A font list you set yourself is
+  still recorded verbatim.
+
 ## [0.53.0] - 2026-12-15
 
 ### Added
