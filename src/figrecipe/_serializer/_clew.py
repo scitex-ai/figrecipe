@@ -93,6 +93,46 @@ def record_output(path: Union[str, Path]) -> None:
         _logger.debug("figrecipe: clew record_output(%s) failed: %s", path, exc)
 
 
+def record_environment(extra: dict) -> None:
+    """Merge ``extra`` into the active clew run's metadata (best-effort).
+
+    For host state a file must not carry (e.g. which font this host resolved
+    for a recipe's requested one): it belongs to the run, beside the run's
+    other environment facts, not to the committed output. List values extend
+    what the run already holds. No-op without an active session.
+    """
+    tracker = _active_tracker()
+    if tracker is None:
+        return
+    try:
+        from scitex_dev import try_import_optional
+
+        clew = try_import_optional("scitex_clew")
+        clew.get_db().merge_run_metadata(tracker.session_id, extra)
+    except Exception as exc:  # never break the real save
+        _logger.debug("figrecipe: clew record_environment failed: %s", exc)
+
+
+def record_font_environment(recipe: Union[str, Path]) -> None:
+    """Record which fonts this host resolved for ``recipe`` in the clew run.
+
+    The recipe itself records only the requested fonts (so it is the same on
+    every host); the resolved faces, which can change the rendered image when
+    their glyph ranges are used, are provenance of THIS run. Appended to the
+    run metadata list ``figrecipe_fonts``. No-op without an active session.
+    """
+    if _active_tracker() is None:
+        return
+    try:
+        from ..styles._font_request import font_environment
+
+        entry = {"recipe": os.path.realpath(str(recipe)), **font_environment()}
+    except Exception as exc:  # never break the real save
+        _logger.debug("figrecipe: font environment unavailable: %s", exc)
+        return
+    record_environment({"figrecipe_fonts": [entry]})
+
+
 def _accepts_derived_from(tracker) -> bool:
     try:
         params = inspect.signature(tracker.record_output).parameters
@@ -170,6 +210,8 @@ __all__ = [
     "collecting_inputs",
     "declaring",
     "not_recording",
+    "record_environment",
+    "record_font_environment",
     "record_input",
     "record_output",
 ]

@@ -93,12 +93,12 @@ def apply_brand_style(brand: str) -> bool:
 
             slogging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)
 
+        # Recipes record the CJK request as a token, not this host's face.
+        from .styles._font_request import note_managed
+
         cjk = cjk_font()
-        if cjk:
-            family.append(cjk)
-            sans.append(cjk)
-        mpl.rcParams["font.family"] = family
-        mpl.rcParams["font.sans-serif"] = sans
+        mpl.rcParams["font.family"] = note_managed("font.family", family, cjk)
+        mpl.rcParams["font.sans-serif"] = note_managed("font.sans-serif", sans, cjk)
 
         # 3. Push the bulk of the rcParams + colour cycle via figrecipe's own
         #    global configurer (autolayout=True matches the scitex original).
