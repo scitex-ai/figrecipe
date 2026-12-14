@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-15
+
+### Added
+
+- **Reproducible recipes with `SOURCE_DATE_EPOCH`.** When the standard
+  reproducible-builds variable is set, a saved recipe's `created` and every
+  call's `timestamp` are that time (UTC), and an auto-generated figure `id`
+  is derived from the recipe content, its file name and its data files. The
+  same script now writes a byte-identical recipe on every run, so a
+  committed recipe no longer shows drift after an unchanged redraw; different
+  figures still get different ids. An id you set, or one loaded from a
+  recipe, is never replaced. Unset, nothing changes. Diagram recipes and
+  bundle specs use the same time stamp.
+
 ## [0.52.0] - 2026-12-13
 
 - **Faster save, compose and diagram export; same output.** General

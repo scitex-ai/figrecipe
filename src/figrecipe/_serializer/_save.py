@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any, Dict, Union
 
 import numpy as np
-from ruamel.yaml import YAML
 
 from .._recorder import FigureRecord
 from .._recorder._panel_id import panel_label_for_position
@@ -19,6 +18,7 @@ from .._utils._numpy_io import (
     save_arrays_single_csv,
 )
 from ._clew import is_tracking, record_output
+from ._reproducible_id import assign_content_id, recipe_yaml
 from ._tick_faithfulness import (
     assert_tick_call_faithful,
     assert_ticklabel_calls_faithful,
@@ -158,6 +158,8 @@ def save_recipe(
 
     # Convert numpy types to native Python types
     data = _convert_numpy_types(data)
+    # SOURCE_DATE_EPOCH: content-derived id instead of the random one.
+    assign_content_id(record, data, path)
 
     # Save YAML.
     #
@@ -170,9 +172,7 @@ def save_recipe(
     import os
     import tempfile
 
-    yaml = YAML()
-    yaml.preserve_quotes = True
-    yaml.indent(mapping=2, sequence=4, offset=2)
+    yaml = recipe_yaml()
 
     fd, tmp_name = tempfile.mkstemp(
         dir=str(path.parent), prefix=f".{path.stem}.", suffix=".yaml.tmp"
