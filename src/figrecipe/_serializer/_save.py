@@ -17,7 +17,7 @@ from .._utils._numpy_io import (
     save_array,
     save_arrays_single_csv,
 )
-from ._clew import is_tracking, record_output
+from ._clew import is_tracking, record_font_environment, record_output
 from ._reproducible_id import assign_content_id, recipe_yaml
 from ._tick_faithfulness import (
     assert_tick_call_faithful,
@@ -198,6 +198,7 @@ def save_recipe(
     # clew). This is the handle that connects a composed figure to its source
     # panels: compose later record_inputs these recipes -> clew links sessions.
     record_output(path)
+    record_font_environment(path)  # host-resolved fonts: run, not recipe
     return path
 
 
