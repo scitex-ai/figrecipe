@@ -106,6 +106,11 @@ def capture_rcparams_delta() -> Dict[str, Any]:
             same = repr(cur) == repr(dft)
         if not same:
             delta[key] = _to_primitive(cur)
+    # Font lists figrecipe set are recorded as requested (CJK fallback as a
+    # token), never as this host's resolved face -- see styles/_font_request.
+    from ._font_request import FONT_KEYS, requested_fonts
+
+    delta.update(requested_fonts({k: mpl.rcParams[k] for k in FONT_KEYS}))
     return delta
 
 
@@ -132,9 +137,11 @@ def apply_recorded_rcparams(rcparams: Dict[str, Any]) -> None:
     """
     if not rcparams:
         return
+    from ._font_request import resolve_requested
+
     for key, value in rcparams.items():
         try:
-            mpl.rcParams[key] = _from_primitive(value)
+            mpl.rcParams[key] = resolve_requested(_from_primitive(value))
         except (KeyError, ValueError) as exc:
             warnings.warn(
                 f"figrecipe: could not restore rcParam {key!r}={value!r} on "

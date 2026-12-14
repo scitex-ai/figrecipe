@@ -35,6 +35,14 @@ SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python plot.py
   ids. An id you set yourself, or one loaded from a recipe, is kept.
 - Unset or empty: behaviour unchanged. A malformed value (not a
   non-negative integer) raises `ValueError`.
+- Fonts are recorded as requested, so the recipe is also the same on hosts
+  with different installed fonts. The CJK fallback that figrecipe appends to
+  the font chain is written as `figrecipe:cjk-fallback`, and each replay
+  resolves it to the CJK face installed there (`FIGRECIPE_CJK_FONT`, then
+  the built-in candidate list). The face this host resolved is host state,
+  so it never goes into the recipe. Inside a scitex-clew session it is
+  stored in the run's metadata under `figrecipe_fonts`
+  (`{recipe, cjk_fallback, sans_serif}`).
 
 ## Feature flags
 
