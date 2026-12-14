@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
+from ..._utils._reproducible import now_isoformat
 from ._arrows import compute_connection_points, create_edge_arrow
 from ._layout import compute_layout
 from ._shapes import create_node_patch, estimate_node_bounds
@@ -411,14 +412,12 @@ def render_diagram_native(
 
 def _save_graph_recipe(renderer: DiagramRenderer, path: Path, dpi: int = 300):
     """Save a standalone YAML recipe for a graph diagram."""
-    import datetime
-
     import yaml
 
     recipe = {
         "figrecipe": "1.0",
         "type": "graph_diagram",
-        "created": datetime.datetime.now().isoformat(),
+        "created": now_isoformat(),
         "dpi": dpi,
         "diagram": renderer.to_dict(),
     }

@@ -55,6 +55,12 @@ fig, ax = fr.reproduce("figure.yaml")
 fr.gui(fig)  # editor at http://127.0.0.1:31296
 ```
 
+Committing recipes to git? Set the standard
+[`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/)
+(e.g. `SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)`) and an unchanged redraw
+writes a byte-identical recipe: fixed time stamps and a content-derived
+figure id.
+
 <p align="center">
   <img src="examples/10b_figrecipe_concept_diagram_fixed_out/figrecipe_concept.png" alt="FigRecipe: recipe, data and style as figure attributes" width="100%"/>
 </p>

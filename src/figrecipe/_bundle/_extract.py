@@ -2,11 +2,12 @@
 # -*- coding: utf-8 -*-
 """Extract spec, style, and data from FigureRecord."""
 
-from datetime import datetime
 from typing import Any, Dict
 
 import numpy as np
 import pandas as pd
+
+from .._utils._reproducible import now_isoformat
 
 
 def extract_spec_from_record(record) -> Dict[str, Any]:
@@ -25,7 +26,7 @@ def extract_spec_from_record(record) -> Dict[str, Any]:
     spec = {
         "version": "1.0",
         "id": record.id,
-        "created": datetime.now().isoformat(),
+        "created": now_isoformat(),
         "figure": {
             "width_inches": record.figsize[0] if record.figsize else None,
             "height_inches": record.figsize[1] if record.figsize else None,

@@ -8,13 +8,21 @@
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import matplotlib
 
 from .._utils._grid import grid_id, parse_grid_id
+from .._utils._reproducible import now_isoformat
+
+
+class _AutoFigureId(str):
+    """Marks an id figrecipe generated (vs one the user or a recipe gave)."""
+
+
+def _new_figure_id() -> str:
+    return _AutoFigureId(f"fig_{uuid.uuid4().hex[:8]}")
 
 
 @dataclass
@@ -25,7 +33,7 @@ class CallRecord:
     function: str
     args: List[Dict[str, Any]]
     kwargs: Dict[str, Any]
-    timestamp: str = field(default_factory=lambda: datetime.now().isoformat())
+    timestamp: str = field(default_factory=now_isoformat)
     ax_position: Tuple[int, int] = (0, 0)
     # Statistics associated with this plot call (e.g., n, mean, sem)
     stats: Optional[Dict[str, Any]] = None
@@ -234,8 +242,10 @@ def _axes_record_from_dict(
 class FigureRecord:
     """Record of an entire figure."""
 
-    id: str = field(default_factory=lambda: f"fig_{uuid.uuid4().hex[:8]}")
-    created: str = field(default_factory=lambda: datetime.now().isoformat())
+    # Auto-generated ids are random; under SOURCE_DATE_EPOCH, save_recipe
+    # replaces an auto id (never a given one) with a content hash.
+    id: str = field(default_factory=_new_figure_id)
+    created: str = field(default_factory=now_isoformat)
     matplotlib_version: str = field(default_factory=lambda: matplotlib.__version__)
     figsize: Tuple[float, float] = (6.4, 4.8)
     dpi: int = 300
@@ -316,6 +326,18 @@ class FigureRecord:
     # Append fields to retain the positional constructor order of older callers.
     sharex: Union[bool, str] = False
     sharey: Union[bool, str] = False
+    # The id figrecipe generated for this record, if it did (else None).
+    auto_id: Optional[str] = field(default=None, init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if isinstance(self.id, _AutoFigureId):
+            self.id = str(self.id)
+            self.auto_id = self.id
+
+    @property
+    def id_is_auto(self) -> bool:
+        """True while ``id`` is still the one figrecipe generated."""
+        return self.auto_id is not None and self.id == self.auto_id
 
     def get_axes_key(self, row: int, col: int) -> str:
         """Get dictionary key for axes at position."""
@@ -419,7 +441,7 @@ class FigureRecord:
         fig_data = data.get("figure", {})
         metadata = data.get("metadata", {})
         record = cls(
-            id=data.get("id", f"fig_{uuid.uuid4().hex[:8]}"),
+            id=data["id"] if "id" in data else _new_figure_id(),
             created=data.get("created", ""),
             matplotlib_version=data.get("matplotlib_version", ""),
             figsize=tuple(fig_data.get("figsize", [6.4, 4.8])),

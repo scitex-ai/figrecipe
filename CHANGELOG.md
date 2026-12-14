@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Reproducible recipes with `SOURCE_DATE_EPOCH`.** When the standard
+  reproducible-builds variable is set, a saved recipe's `created` and every
+  call's `timestamp` are that time (UTC), and an auto-generated figure `id`
+  is derived from the recipe content, its file name and its data files. The
+  same script now writes a byte-identical recipe on every run, so a
+  committed recipe no longer shows drift after an unchanged redraw; different
+  figures still get different ids. An id you set, or one loaded from a
+  recipe, is never replaced. Unset, nothing changes. Diagram recipes and
+  bundle specs use the same time stamp.
+
 ### Fixed
 
 - R10 reported an icon placed in a box title's intentional blank line (a title like `"\nTitle"` with an icon above it via `add_icon`) as overlapping the text. The icon-overlap test now uses the extent of the title's non-blank lines; text lines are never trimmed, so a real overlap is still reported.

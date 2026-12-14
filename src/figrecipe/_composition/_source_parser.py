@@ -14,6 +14,7 @@ from .._recorder import FigureRecord
 from .._serializer import load_recipe
 from .._utils._grid import grid_id
 from .._utils._optional import missing_extra
+from .._utils._reproducible import now_isoformat
 
 _DEFAULT_AX_KEY = grid_id(0, 0)
 
@@ -43,8 +44,6 @@ def find_companion_recipe(image_path: Path) -> Optional[Path]:
 
 def create_image_record(image_path: Path) -> FigureRecord:
     """Create a FigureRecord from a raw image file."""
-    from datetime import datetime
-
     import matplotlib
     import numpy as np
     try:
@@ -79,7 +78,7 @@ def create_image_record(image_path: Path) -> FigureRecord:
         function="imshow",
         args=[{"name": "X", "dtype": "ndarray", "data": img_array.tolist()}],
         kwargs={"aspect": "equal"},
-        timestamp=datetime.now().isoformat(),
+        timestamp=now_isoformat(),
         ax_position=(0, 0),
     )
 
@@ -88,7 +87,7 @@ def create_image_record(image_path: Path) -> FigureRecord:
         function="axis",
         args=[{"name": "arg0", "data": "off"}],
         kwargs={},
-        timestamp=datetime.now().isoformat(),
+        timestamp=now_isoformat(),
         ax_position=(0, 0),
     )
 

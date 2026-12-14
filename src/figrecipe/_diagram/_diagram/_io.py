@@ -5,6 +5,7 @@
 from typing import TYPE_CHECKING, Any, Dict
 
 from ..._utils._optional import missing_extra
+from ..._utils._reproducible import now_isoformat
 
 try:
     import scitex_logging as slogging
@@ -257,7 +258,6 @@ def save_diagram_recipe(
     Path
         Path to saved YAML file.
     """
-    import datetime
     from pathlib import Path
 
     import yaml
@@ -268,7 +268,7 @@ def save_diagram_recipe(
     recipe = {
         "figrecipe": "1.0",
         "type": "diagram",
-        "created": datetime.datetime.now().isoformat(),
+        "created": now_isoformat(),
         "dpi": dpi,
         "diagram": data,
     }

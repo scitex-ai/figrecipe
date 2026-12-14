@@ -13,6 +13,28 @@ tags: [figrecipe-env-vars, figrecipe]
 | `SCITEX_DARK` | Enable dark-mode palette for figures. | `false` | bool |
 | `SCITEX_RGB` | Force RGB (vs RGBA) output channel count. | `false` | bool |
 | `SCITEX_STATS_AVAILABLE` | Presence flag: set when `scitex_stats` importable; gates stats overlays. | unset | bool (presence) |
+| `SOURCE_DATE_EPOCH` | Reproducible recipes: fixed `created`/`timestamp` stamps and a content-derived figure `id`. | unset | int (seconds since 1970-01-01 UTC) |
+
+## Reproducible recipes (`SOURCE_DATE_EPOCH`)
+
+By default a saved recipe records the wall-clock time (`created`, each
+call's `timestamp`) and a random figure `id`, so redrawing an unchanged
+figure rewrites its recipe. Set the standard reproducible-builds variable
+([spec](https://reproducible-builds.org/specs/source-date-epoch/)) to make
+the same script write a byte-identical recipe on every run:
+
+```bash
+SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python plot.py
+```
+
+- `created` and every call `timestamp` become that time in UTC
+  (`2023-11-14T22:13:20+00:00`).
+- An auto-generated `id` becomes `fig_<8 hex>` of the SHA-256 of the
+  recipe (id blanked), its file name and the data files it references:
+  the same figure always gets the same id, different figures get different
+  ids. An id you set yourself, or one loaded from a recipe, is kept.
+- Unset or empty: behaviour unchanged. A malformed value (not a
+  non-negative integer) raises `ValueError`.
 
 ## Feature flags
 
