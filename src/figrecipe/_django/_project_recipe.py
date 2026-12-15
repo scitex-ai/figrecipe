@@ -51,4 +51,7 @@ def validate_recipe(access, path):
         data = YAML(typ="safe").load(resolved.read_text())
     except (YAMLError, UnicodeDecodeError) as exc:
         raise AccessError("Invalid recipe YAML", 400) from exc
-    validate_data(access, data, resolved.parent)
+    # The loader looks for data beside the real recipe, then beside a link
+    # to it (see ``_serializer._load._data_base_dirs``): confine both.
+    for base in dict.fromkeys((resolved.parent, path.parent)):
+        validate_data(access, data, base)

@@ -23,7 +23,9 @@ logger = slogging.getLogger(__name__)
 
 # Directory-listing helpers extracted to _files_tree.py (tree enrichment,
 # recipe detection, working-dir/backend resolution).
+from ._files_new import handle_api_new  # noqa: E402
 from ._files_tree import (  # noqa: E402
+    _drop_link_aliases,
     _enrich_tree,
     _find_default_working_dir,
     _get_working_dir_and_backend,
@@ -34,7 +36,6 @@ from ._files_tree import (  # noqa: E402
     workspace_has_a_recipe,
 )
 from .core import _dpi_from_request  # noqa: E402
-from ._files_new import handle_api_new  # noqa: E402
 
 __all__ = [
     "handle_api_new",
@@ -85,6 +86,7 @@ def handle_api_files(request, editor):
     try:
         tree = _build_tree(files_backend, extensions=[".yaml", ".yml"])
         tree = _enrich_tree(tree, working_dir, editor, files_backend)
+        tree = _drop_link_aliases(tree, working_dir)
     except PermissionError:
         return JsonResponse({"tree": [], "files": [], "working_dir": client_dir})
 

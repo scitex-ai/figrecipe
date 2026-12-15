@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A recipe opened through a symlink finds its data.** A pipeline may save a
+  figure in a run's output folder and link a stable name to it
+  (`figures/x.yaml` -> `../run_out/figures/x.yaml`). The loader looked for
+  the data folder only beside the link, so opening the stable name failed with
+  a missing-data error. It now looks beside the real file first, then beside
+  the link. The editor's figure list shows such a recipe once, under its
+  shortest path, instead of twice.
+- **Editor errors never show a server path.** Every error the editor API
+  returns now has absolute paths rewritten at the response boundary: a path
+  inside the project becomes project-relative
+  (`Data file missing: figures/x_data/a.csv ...`), any other becomes
+  `[server path]`. The full text stays in the server log.
 - **Recipes no longer depend on the host's installed fonts.** The CJK face
   that figrecipe appends to the font chain (so Japanese, Chinese and Korean
   text never renders as empty boxes) used to be saved by name. Two hosts with
