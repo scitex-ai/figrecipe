@@ -190,14 +190,40 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
         data = _convert_diagram_to_figure_recipe(data)
 
     # Resolve data file references
-    data = _resolve_data_references(data, path.parent)
+    data = _resolve_data_references(data, _data_base_dirs(path))
 
     return FigureRecord.from_dict(data)
 
 
+def _data_base_dirs(path: Path):
+    """Folders a recipe's relative data references are looked up in.
+
+    When a recipe is opened through a symlink (a stable ``figures/x.yaml``
+    linking into a run's output folder), ``save`` wrote its data folder beside
+    the real file, so the real file's folder comes first and the link's folder
+    second. For a plain file both are the same folder.
+    """
+    try:
+        real = path.resolve().parent
+    except OSError:
+        return [path.parent]
+    if real == path.parent.resolve():
+        return [path.parent]
+    return [real, path.parent]
+
+
+def _find_data_file(base_dirs, data_ref: str) -> Path:
+    """First existing ``base / data_ref``; else the first candidate (for errors)."""
+    candidates = [Path(base) / data_ref for base in base_dirs]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[0]
+
+
 def _resolve_data_references(
     data: Dict[str, Any],
-    base_dir: Path,
+    base_dir,
 ) -> Dict[str, Any]:
     """Resolve file references to actual array data.
 
@@ -205,18 +231,23 @@ def _resolve_data_references(
     ----------
     data : dict
         Data dictionary with file references.
-    base_dir : Path
-        Base directory for resolving relative paths.
+    base_dir : Path or list of Path
+        Base directory (or directories, tried in order) for resolving
+        relative paths.
 
     Returns
     -------
     dict
         Data with arrays loaded.
     """
+    base_dirs = (
+        [Path(base_dir)] if isinstance(base_dir, (str, Path)) else list(base_dir)
+    )
     # Check if this recipe uses single CSV format
     data_info = data.get("data", {})
     if isinstance(data_info, dict) and data_info.get("csv_format") == "single":
-        return _resolve_single_csv_references(data, base_dir, data_info)
+        csv_path = _find_data_file(base_dirs, data_info.get("csv_path", ""))
+        return _resolve_single_csv_references(data, csv_path.parent, data_info)
 
     # Original behavior: resolve individual file references. Recurses into
     # ``subpanels`` (``ax.embed()`` / ``ax.inset_axes()`` managed sub-panels):
@@ -236,7 +267,7 @@ def _resolve_data_references(
                     or data_ref.endswith(".npz")
                     or data_ref.endswith(".csv")
                 ):
-                    file_path = base_dir / data_ref
+                    file_path = _find_data_file(base_dirs, data_ref)
                     if file_path.exists():
                         # Get dtype from YAML to ensure proper type conversion
                         dtype = arg.get("dtype")
@@ -296,9 +327,9 @@ def _resolve_data_references(
                         # as the arg -- that surfaces later as a cryptic
                         # "not a valid format string" deep in matplotlib.
                         raise FileNotFoundError(
-                            f"recipe data file not found: {file_path} "
-                            f"(referenced as '{data_ref}'). Fix the source "
-                            f"data; do not reproduce from a broken recipe."
+                            f"Data file missing: {file_path} (the recipe "
+                            f"references '{data_ref}'). Restore it, or re-run "
+                            f"the script that made this figure."
                         )
 
     def _resolve_ax_data(ax_data) -> None:
