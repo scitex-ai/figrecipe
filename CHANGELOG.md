@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.53.1] - 2026-12-15
+## [0.53.2] - 2026-12-15
 
 ### Fixed
 
@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inside the project becomes project-relative
   (`Data file missing: figures/x_data/a.csv ...`), any other becomes
   `[server path]`. The full text stays in the server log.
+
+## [0.53.1] - 2026-12-15
+
+### Fixed
+
 - **Recipes no longer depend on the host's installed fonts.** The CJK face
   that figrecipe appends to the font chain (so Japanese, Chinese and Korean
   text never renders as empty boxes) used to be saved by name. Two hosts with
