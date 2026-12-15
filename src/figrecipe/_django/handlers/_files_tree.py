@@ -50,6 +50,54 @@ def _enrich_tree(tree, working_dir, editor, files_backend):
     return enriched
 
 
+def _drop_link_aliases(tree, working_dir):
+    """List each recipe once, even when a symlink also names it.
+
+    A pipeline may save a figure in a run's output folder and link a stable
+    name to it (``figures/x.yaml`` -> ``../run_out/figures/x.yaml``). Both
+    paths are the same recipe, so the listing keeps only the shortest path
+    (fewest folders, then alphabetical) -- the stable name a manuscript cites.
+    """
+    files = []
+
+    def collect(items):
+        for item in items:
+            if item["type"] == "directory":
+                collect(item.get("children", []))
+            else:
+                files.append(item["path"])
+
+    collect(tree)
+
+    def real(rel_path):
+        try:
+            return (Path(working_dir) / rel_path).resolve()
+        except OSError:
+            return rel_path
+
+    keep = {}
+    for rel_path in files:
+        key = real(rel_path)
+        best = keep.get(key)
+        rank = (len(Path(rel_path).parts), rel_path)
+        if best is None or rank < (len(Path(best).parts), best):
+            keep[key] = rel_path
+    kept = set(keep.values())
+
+    def prune(items):
+        out = []
+        for item in items:
+            if item["type"] == "directory":
+                children = prune(item.get("children", []))
+                if children:
+                    out.append({**item, "children": children})
+            elif item["path"] in kept:
+                out.append(item)
+        return out
+
+    return prune(tree)
+
+
 def _find_default_working_dir():
     """Find the working directory — respects FIGRECIPE_WORKING_DIR env var."""
     import os

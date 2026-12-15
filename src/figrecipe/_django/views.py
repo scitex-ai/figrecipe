@@ -25,6 +25,7 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
 from scitex_sdk.host import CapabilityUnavailable
 
 from . import api_policy
+from ._error_hygiene import sanitize_error_response
 from ._project_access import (
     AccessError,
     bind_editor,
@@ -147,6 +148,7 @@ def editor_page(request, view_path=""):
         )
         working_dir_name = Path(working_dir).name if working_dir else "Files"
         from figrecipe import __version__ as app_version
+
         # Consumer packages that alias this same CLI/Django app under their
         # own console-script (e.g. scitex-plt) can rebrand the page title
         # and favicon by setting these two env vars before launching the
@@ -215,10 +217,16 @@ def workspace_page(request):
 
 
 def api_dispatch(request, endpoint):
-    """Keep CSRF protection at the leaf boundary when mounted in a host."""
+    """Keep CSRF protection at the leaf boundary when mounted in a host.
+
+    Every response leaves through the error-hygiene boundary, so no error
+    text reaching the browser carries an absolute server path.
+    """
     if hub_mode():
-        return _hosted_api_dispatch(request, endpoint)
-    return _dispatch(request, endpoint)
+        response = _hosted_api_dispatch(request, endpoint)
+    else:
+        response = _dispatch(request, endpoint)
+    return sanitize_error_response(request, response)
 
 
 @csrf_protect
