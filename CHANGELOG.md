@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Plot tools return `warnings`.** `plt_plot`, every per-type plot tool and
+  `create_figure_from_spec` list what is wrong with the finished figure as
+  `{"code", "message"}`, empty when all is well. The codes are stable. First
+  code: `bar_axis_not_zero`, for a bar chart whose axis leaves out zero.
 - **Reproducible recipes with `SOURCE_DATE_EPOCH`.** When the standard
   reproducible-builds variable is set, a saved recipe's `created` and every
   call's `timestamp` are that time (UTC), and an auto-generated figure `id`
@@ -21,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A limit that cuts the data now clips it.** The SCITEX style draws without
+  clipping so that marks lying on a limit stay whole; with
+  `ylim=[1.0, 1.15]`, bars ran from the axes down over the tick labels and
+  made the image very tall. Each call is now clipped when a limit cuts its
+  data, and the recipe records it. A `clip_on` you set yourself is kept.
 - **Plot tools accept dates and labels as x.** `plt_line` rejected
   `x=["2025-10", "2025-11", ...]`, so a monthly series ended up drawn over
   1, 2, 3. `plt_line`, `plt_scatter`, `plt_errorbar`, `plt_step`, `plt_stem`,
@@ -65,6 +74,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The bars of one series share one color** in declarative specs and
+  `plt_bar`. Each bar used to get the next palette color, which reads as
+  different groups. Give `colors: [...]` for one color per bar.
 - **A pushed version tag publishes.** Pushing a `v*` tag whose commit is on
   `main` and whose version matches `pyproject.toml` now runs the tests, builds
   and publishes to PyPI (trusted publishing) and creates the GitHub release,

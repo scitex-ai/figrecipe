@@ -26,6 +26,7 @@ def prepare_figure_for_save(
     path.parent.mkdir(parents=True, exist_ok=True)
 
     # Finalize tick configuration and special plot types for all axes
+    from ..styles._clipping import finalize_clipping
     from ..styles._kwargs_converter import to_subplots_kwargs
     from ..styles._style_applier import finalize_special_plots, finalize_ticks
 
@@ -34,6 +35,7 @@ def prepare_figure_for_save(
     for ax in fig.fig.get_axes():
         finalize_ticks(ax)
         finalize_special_plots(ax, style_dict)
+        finalize_clipping(ax)
 
     # Lift auto panel labels above their axes titles (titles set via set_xyt
     # exist by now; panel_labels=True added the labels before them).
