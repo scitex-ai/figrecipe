@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-22
+
+### Changed
+
+- **A repeated label on x is an error in line and bar charts.** Two points
+  that are both called `10月` cannot be told apart. Give each its own name, for
+  example `2025年10月` and `2026年10月`.
+- **ISO dates in `plt_plot` use a true date axis**, so a numeric `xlim` is
+  refused there; give dates instead.
+
+### Fixed
+
+- **Plot tools accept dates and labels as x.** `plt_line` rejected
+  `x=["2025-10", "2025-11", ...]`, so a monthly series ended up drawn over
+  1, 2, 3. `plt_line`, `plt_scatter`, `plt_errorbar`, `plt_step`, `plt_stem`,
+  `plt_fill_between`, `plt_stackplot`, `plt_semilogy`, `plt_bar` and the
+  `fr_` line family now take numbers, dates or labels, inline or as a CSV
+  column, and `create_figure_from_spec` follows the same rules. Dates sit at
+  their true time and labels in the given order; ticks show the text as
+  written, as many as fit, and the recipe reproduces them. Mixed types,
+  repeated labels and different lengths raise a clear error.
+- **`fr_line` no longer ignores its x values.** `xx` was dropped without a
+  word and the line drawn over 0, 1, 2, ...
+- **Shaded bounds can be CSV columns**, as `fr_shaded_line` always said, and
+  `plt_line` draws the `yerr` it accepts instead of failing.
+- **Recipes keep what a spec adds.** Custom ticks, significance brackets and
+  text notes given in a declarative spec were drawn but not recorded, so a
+  reproduced figure lacked them.
+- **MCP `skills_get` returns the page.** It always failed with
+  `structured_content must be a dict or None`. It now returns the page as
+  text, and an unknown page name lists the pages there are.
+- **Diagram tools create the output folder.** `diagram_render` and the
+  Mermaid, Graphviz and YAML exports failed when the folder in the output
+  path did not exist yet.
+
 ## [0.53.2] - 2026-12-15
 
 ### Fixed

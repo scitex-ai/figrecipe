@@ -2,10 +2,17 @@
 # -*- coding: utf-8 -*-
 """Shared helpers for explicit MCP plot tools."""
 
+__all__ = ["AxisLimits", "XValues", "_build_result", "_create", "_parse_stats_results"]
 
-__all__ = ["_build_result", "_create", "_parse_stats_results"]
+from typing import Any, Dict, List, Optional, Union
 
-from typing import Any, Dict, List, Optional
+#: x values of a tool that draws against x: numbers, dates or labels, or the
+#: name of a column in ``data_file``. The meaning is decided in one place, for
+#: the MCP tools and the Python API alike: ``figrecipe._api._text_axis``.
+XValues = Union[List[Union[float, str]], str]
+
+#: ``xlim`` of such a tool: numbers, or two x values written the same way.
+AxisLimits = List[Union[float, str]]
 
 
 def _build_result(result: Dict[str, Any]) -> Dict[str, Any]:
@@ -53,8 +60,10 @@ def _parse_stats_results(
             continue  # Skip entries with no significance info
 
         # Group positions — explicit or inferred by order
-        ann["x1"] = float(res.get("x1", i))
-        ann["x2"] = float(res.get("x2", i + 1))
+        # (text names an x value, e.g. a date; the text axis places it).
+        for key, default in (("x1", i), ("x2", i + 1)):
+            at = res.get(key, default)
+            ann[key] = at if isinstance(at, str) else float(at)
 
         if "y" in res:
             ann["y"] = float(res["y"])
@@ -79,7 +88,7 @@ def _create(
     title: Optional[str],
     caption: Optional[str],
     legend: bool,
-    xlim: Optional[List[float]],
+    xlim: Optional[AxisLimits],
     ylim: Optional[List[float]],
     stat_annotations: Optional[List[Dict[str, Any]]],
     stats_results: Optional[List[Dict[str, Any]]] = None,

@@ -24,6 +24,13 @@ from ._schema import (
 from ._split import SplitConfig, SplitStrategy, split_diagram
 
 
+def _write_text(path: Union[str, Path], text: str) -> None:
+    """Write *text* to *path*, creating its folder like ``fr.save`` does."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
 class Diagram:
     """
     Paper-optimized diagram with semantic specification.
@@ -264,9 +271,7 @@ class Diagram:
         result = compile_to_mermaid(self.spec)
 
         if path:
-            path = Path(path)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(result)
+            _write_text(path, result)
 
         return result
 
@@ -287,9 +292,7 @@ class Diagram:
         result = compile_to_graphviz(self.spec)
 
         if path:
-            path = Path(path)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(result)
+            _write_text(path, result)
 
         return result
 
@@ -384,9 +387,7 @@ class Diagram:
         result = yaml.dump(data, default_flow_style=False, allow_unicode=True)
 
         if path:
-            path = Path(path)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(result)
+            _write_text(path, result)
 
         return result
 

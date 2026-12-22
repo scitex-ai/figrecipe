@@ -15,19 +15,28 @@ from ._decorations import (  # noqa: F401
     apply_stat_annotations,
     apply_text_annotations,
 )
+from ._text_axis import TextAxis, register_x_types
 
-_FR_SINGLE_ARG = {
-    f"stx_{s}" for s in ("line", "ecdf", "raster", "heatmap", "image", "violin")
-} | {f"{_BA}_{s}" for s in ("line", "ecdf", "raster", "heatmap", "image", "violin")}
-_FR_TWO_ARG = {"stx_scatter_hist", f"{_BA}_scatter_hist"}
-_FR_LINE_XX = {f"stx_{s}" for s in ("mean_std", "mean_ci", "median_iqr")} | {
-    f"{_BA}_{s}" for s in ("mean_std", "mean_ci", "median_iqr")
-}
-_FR_SHADED = {"stx_shaded_line", f"{_BA}_shaded_line"}
-_FR_FILLV = {"stx_fillv", f"{_BA}_fillv"}
-_FR_CONF_MAT = {"stx_conf_mat", f"{_BA}_conf_mat"}
-_FR_RECTANGLE = {"stx_rectangle", f"{_BA}_rectangle"}
-del _BA
+
+def _fr(*names: str) -> set:
+    """Every spelling of these plot types: ``stx_*``, ``fr_*`` and the alias.
+
+    The MCP tools always send ``fr_*``, whatever alias the umbrella package set.
+    """
+    return {f"{prefix}_{n}" for prefix in ("stx", "fr", _BA) for n in names}
+
+
+_FR_LINE = _fr("line")
+_FR_SINGLE_ARG = _fr("ecdf", "raster", "heatmap", "image", "violin")
+_FR_TWO_ARG = _fr("scatter_hist")
+_FR_LINE_XX = _fr("mean_std", "mean_ci", "median_iqr")
+_FR_SHADED = _fr("shaded_line")
+_FR_FILLV = _fr("fillv")
+_FR_CONF_MAT = _fr("conf_mat")
+_FR_RECTANGLE = _fr("rectangle")
+
+register_x_types(_FR_LINE | _FR_SHADED, "x")
+register_x_types(_FR_LINE_XX, "y")
 
 # Plot types that produce a ScalarMappable and need an auto-colorbar
 _COLORBAR_TYPES = {"imshow", "matshow", "heatmap", "pcolor", "pcolormesh", "contourf"}
@@ -35,11 +44,12 @@ _COLORBAR_TYPES = {"imshow", "matshow", "heatmap", "pcolor", "pcolormesh", "cont
 
 def apply_plots(
     ax, plots: List[Dict[str, Any]], plot_types: Dict, reserved_keys: set
-) -> None:
-    """Apply plot elements to an axes."""
+) -> TextAxis:
+    """Apply plot elements to an axes; return what its x values mean."""
     from ..styles._internal import resolve_colors_in_kwargs
 
     boxplot_reserved_keys = {"color", "colors"}
+    x_axis = TextAxis(as_labels=any(p.get("type") == "bar" for p in plots))
 
     for plot_spec in plots:
         plot_type = plot_spec.get("type", "line")
@@ -74,13 +84,32 @@ def apply_plots(
             z = resolve_data(plot_spec.get("z"), data_file=data_file)
             data = resolve_data(data_spec, data_file=data_file)
 
+        # y2 and the shaded bounds travel under their own spec key and may
+        # name a column too.
+        bounds = {
+            k: plot_spec[k]
+            for k in ("y2", "y_lower", "y_middle", "y_upper")
+            if k in plot_spec
+        }
+        for k, v in bounds.items():
+            if isinstance(v, str) and data_file is not None:
+                bounds[k] = resolve_data(v, data_file=data_file).tolist()
+        raw_data = data_spec if isinstance(data_spec, dict) else {}
+        raw = {k: plot_spec.get(k) or raw_data.get(k) for k in ("x", "y")}
+        resolved = {"x": x, "y": y, "xerr": plot_spec.get("xerr"), **bounds}
+        x_axis.read(plot_type, raw, resolved)
+        x, y = resolved["x"], resolved["y"]
+
         excluded_keys = reserved_keys.copy()
         if plot_type in ("boxplot", "box"):
             excluded_keys = excluded_keys | boxplot_reserved_keys
+        plot_spec = {**plot_spec, **bounds}
         kwargs = {k: v for k, v in plot_spec.items() if k not in excluded_keys}
         kwargs = resolve_colors_in_kwargs(kwargs)
 
         _call_plot_method(method, plot_type, x, y, z, data, kwargs, plot_spec, ax)
+
+    return x_axis
 
 
 def _call_plot_method(method, plot_type, x, y, z, data, kwargs, plot_spec, ax=None):
@@ -185,6 +214,9 @@ def _call_plot_method(method, plot_type, x, y, z, data, kwargs, plot_spec, ax=No
             method(x, y, u, v, **ukw)
     elif plot_type in ("bar", "barh"):
         _apply_bar(method, plot_type, x, y, kwargs, plot_spec)
+    elif plot_type in ("line", "plot") and {"yerr", "xerr"} & kwargs.keys():
+        # ax.plot takes no error bars; errorbar draws the same line with them.
+        ax.errorbar(x, y, **kwargs)
     elif plot_type in _FR_SINGLE_ARG:
         if x is not None:
             method(x, **kwargs)

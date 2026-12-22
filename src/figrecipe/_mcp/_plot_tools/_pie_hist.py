@@ -4,7 +4,7 @@
 
 from typing import Any, Dict, List, Optional, Union
 
-from ._base import _create
+from ._base import AxisLimits, XValues, _create
 
 
 def register(mcp) -> None:  # noqa: ANN001
@@ -175,7 +175,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
     @mcp.tool
     def plt_fill_between(
-        x: Union[List[float], str],
+        x: XValues,
         y1: Union[List[float], str],
         output_path: str,
         data_file: Optional[str] = None,
@@ -192,7 +192,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -201,7 +201,10 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Parameters
         ----------
-        x : list of float
+        x : list of float or str, or str
+            X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"]. Or a column name in
+            data_file.
         y1 : list of float
             Upper boundary.
         output_path : str

@@ -4,7 +4,7 @@
 
 from typing import Any, Dict, List, Optional, Union
 
-from ._base import _create
+from ._base import AxisLimits, XValues, _create
 
 # Hardcode "fr" prefix — these are FR-family tools and must not collide
 # with base plt_* tools when scitex overrides FIGRECIPE_ALIAS to "plt".
@@ -19,7 +19,7 @@ def register(mcp) -> None:  # noqa: ANN001
         values: Union[List[float], str],
         output_path: str,
         data_file: Optional[str] = None,
-        xx: Optional[Union[List[float], str]] = None,
+        xx: Optional[XValues] = None,
         color: Optional[str] = None,
         label: Optional[str] = None,
         linewidth: float = 1.5,
@@ -34,7 +34,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -43,8 +43,11 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Parameters
         ----------
-        values : list of float or str — 1D data or column name in data_file.
-        xx : list of float, optional — x-axis values.
+        values : list of float or str — 1D y data or column name in data_file.
+        xx : list of float or str, optional
+            X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"]. Or a column name in
+            data_file. Default 0, 1, 2, …
         output_path : str
         data_file : str, optional — CSV file for column lookup.
         color, label, linewidth, alpha, linestyle : ...
@@ -57,14 +60,14 @@ def register(mcp) -> None:  # noqa: ANN001
         """
         ps: Dict[str, Any] = {
             "type": f"{_BA}_line",
-            "x": values,
+            "y": values,
             "linewidth": linewidth,
             "linestyle": linestyle,
         }
         if data_file is not None:
             ps["data_file"] = data_file
         if xx is not None:
-            ps["y"] = xx
+            ps["x"] = xx
         if color is not None:
             ps["color"] = color
         if label is not None:
@@ -91,7 +94,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
     @mcp.tool(f"{_BA}_shaded_line")
     def _impl_shaded_line(
-        xs: Union[List[float], str],
+        xs: XValues,
         y_lower: Union[List[float], str],
         y_middle: Union[List[float], str],
         y_upper: Union[List[float], str],
@@ -110,7 +113,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -119,7 +122,10 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Parameters
         ----------
-        xs : list of float or str — x-axis values.
+        xs : list of float or str, or str
+            X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"]. Or a column name in
+            data_file.
         y_lower : list of float or str — Lower bound.
         y_middle : list of float or str — Center line.
         y_upper : list of float or str — Upper bound.
@@ -169,7 +175,7 @@ def register(mcp) -> None:  # noqa: ANN001
         values_2d: Union[List[List[float]], str],
         output_path: str,
         data_file: Optional[str] = None,
-        xx: Optional[Union[List[float], str]] = None,
+        xx: Optional[XValues] = None,
         sd: float = 1.0,
         color: Optional[str] = None,
         label: Optional[str] = None,
@@ -184,7 +190,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -194,7 +200,10 @@ def register(mcp) -> None:  # noqa: ANN001
         Parameters
         ----------
         values_2d : 2D list — Rows=observations, cols=timepoints.
-        xx : list of float, optional — x-axis values.
+        xx : list of float or str, optional
+            X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"]. Or a column name in
+            data_file. Default 0, 1, 2, …
         sd : float — Number of standard deviations (default 1).
         output_path : str
         data_file : str, optional — CSV column lookup.
@@ -242,7 +251,7 @@ def register(mcp) -> None:  # noqa: ANN001
         values_2d: Union[List[List[float]], str],
         output_path: str,
         data_file: Optional[str] = None,
-        xx: Optional[Union[List[float], str]] = None,
+        xx: Optional[XValues] = None,
         perc: float = 95.0,
         color: Optional[str] = None,
         label: Optional[str] = None,
@@ -257,7 +266,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -267,7 +276,10 @@ def register(mcp) -> None:  # noqa: ANN001
         Parameters
         ----------
         values_2d : 2D list — Rows=observations, cols=timepoints.
-        xx : list of float, optional — x-axis values.
+        xx : list of float or str, optional
+            X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"]. Or a column name in
+            data_file. Default 0, 1, 2, …
         perc : float — CI percentile (default 95).
         output_path : str
         data_file : str, optional — CSV column lookup.
@@ -315,7 +327,7 @@ def register(mcp) -> None:  # noqa: ANN001
         values_2d: Union[List[List[float]], str],
         output_path: str,
         data_file: Optional[str] = None,
-        xx: Optional[Union[List[float], str]] = None,
+        xx: Optional[XValues] = None,
         color: Optional[str] = None,
         label: Optional[str] = None,
         alpha: float = 0.3,
@@ -329,7 +341,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -339,7 +351,10 @@ def register(mcp) -> None:  # noqa: ANN001
         Parameters
         ----------
         values_2d : 2D list — Rows=observations, cols=timepoints.
-        xx : list of float, optional — x-axis values.
+        xx : list of float or str, optional
+            X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"]. Or a column name in
+            data_file. Default 0, 1, 2, …
         output_path : str
         data_file : str, optional — CSV column lookup.
         color, label, alpha, linewidth : ...
