@@ -33,6 +33,7 @@ from ._save_config import (  # noqa: F401
     resolve_save_paths,
 )
 from ._save_crop import dispatch_crop, wants_content_crop
+from ._save_extent import save_canvas
 from ._save_helpers import (
     _capture_axes_bboxes,
     _capture_content_layout,
@@ -241,18 +242,20 @@ def save_figure(
         restore_patches = _make_patches_opaque(fig)
 
     pad_inches = 0.0  # updated below if use_tight
+    crop_margins = (
+        crop_margin_left_mm,
+        crop_margin_right_mm,
+        crop_margin_top_mm,
+        crop_margin_bottom_mm,
+    )
+    rendered_crop_offset = None
+    render_bbox = None
 
     try:
         if use_constrained:
-            # Settle constrained_layout to its CONVERGED fixed point before saving.
-            # constrained_layout solves the axes rectangle iteratively, so a single
-            # draw leaves it part-way and any save-time ink re-measure then depends
-            # on how many times the figure was drawn -- making a recipe
-            # unreproducible (the original fig is drawn far more than a fresh
-            # reproduce()-d one). Settling makes the geometry a pure function of the
-            # content, so original and reproduced share the SAME content_bbox. The
-            # first draw still surfaces the "collapsed to zero" warning used by the
-            # quiver fallback (degenerate paths make a tight save loop endlessly).
+            # Settle constrained_layout to its converged fixed point so geometry is
+            # a pure function of content (original and reproduce share one
+            # content_bbox); the first draw surfaces the quiver "collapsed" warning.
             from ._save_layout import (
                 freeze_layout_positions,
                 settle_constrained_layout,
@@ -260,20 +263,10 @@ def save_figure(
 
             _collapse_detected = settle_constrained_layout(fig.fig)
 
-            # Freeze the converged geometry before saving. ``savefig`` runs its OWN
-            # draw, which advances constrained_layout ONE more iteration past the
-            # settled point -- so the SAVED pixels use a slightly different axes
-            # rectangle than the geometry ``_capture_*`` records afterwards (the
-            # post-capture draw nudges it back). On NeuroVista fig05a that ~0.001-
-            # fraction (~1 px) gap is exactly what the reproducer's recorded-bbox
-            # pin then mis-targets: it pins to the RECORDED position, which the
-            # un-frozen original never actually rendered at. ``set_in_layout(False)``
-            # (after a couple of settling draws) takes every axes out of the solver
-            # so ``savefig`` can no longer move them -- making the saved pixels, the
-            # recorded ``bbox_uncropped`` and the reproducer's pinned position all
-            # the SAME settled rectangle. (Originally colorbar-only; generalised
-            # because the no-colorbar path is NOT draw-count-stable either.) Skipped
-            # on a collapsed layout (the quiver fallback needs the live re-solve).
+            # Freeze the settled geometry: savefig's own draw would advance the
+            # solver one more step, so saved pixels, the recorded bbox_uncropped and
+            # the reproducer's pin would disagree by ~1 px (see _save_layout).
+            # Skipped on a collapsed layout (the quiver fallback re-solves live).
             if not _collapse_detected:
                 freeze_layout_positions(fig.fig)
 
@@ -290,21 +283,21 @@ def save_figure(
                     work_path, dpi=dpi, transparent=transparent, facecolor=facecolor
                 )
             elif use_content_crop:
-                # Save FULL-CANVAS; cropped to the recorded content_bbox below so the
-                # saved SIZE is a deterministic function of content (no tight re-
-                # measure). Replaces bbox_inches="tight" for constrained_layout.
-                fig.fig.savefig(
-                    work_path, dpi=dpi, transparent=transparent, facecolor=facecolor
+                # Overflow must be rendered before cropping (see _save_extent).
+                rendered_crop_offset, render_bbox = save_canvas(
+                    fig,
+                    work_path,
+                    use_content_crop=use_content_crop,
+                    dpi=dpi,
+                    crop_margin_mm=crop_margin_mm,
+                    crop_margins_mm=crop_margins,
+                    transparent=transparent,
+                    facecolor=facecolor,
                 )
             else:
                 # LEGACY constrained path (content_bbox unavailable): crop at save
                 # time via bbox_inches="tight" (size-jittering, kept for back-compat).
-                avg_margin_mm = (
-                    crop_margin_left_mm
-                    + crop_margin_right_mm
-                    + crop_margin_top_mm
-                    + crop_margin_bottom_mm
-                ) / 4
+                avg_margin_mm = sum(crop_margins) / 4
                 pad_inches = avg_margin_mm / 25.4  # mm to inches
                 try:
                     fig.fig.savefig(
@@ -333,9 +326,15 @@ def save_figure(
                     use_constrained = False
                     use_tight = False
         else:
-            # Standard save without bbox_inches to preserve mm layout
-            fig.fig.savefig(
-                work_path, dpi=dpi, transparent=transparent, facecolor=facecolor
+            rendered_crop_offset, render_bbox = save_canvas(
+                fig,
+                work_path,
+                use_content_crop=use_content_crop,
+                dpi=dpi,
+                crop_margin_mm=crop_margin_mm,
+                crop_margins_mm=crop_margins,
+                transparent=transparent,
+                facecolor=facecolor,
             )
     finally:
         # Restore original patch alphas
@@ -349,23 +348,21 @@ def save_figure(
     #     UserWarning, to the legacy crop when content_bbox is underivable.
     #   * legacy content-aware crop() for raster, or crop_svg() for SVG.
     #   * skipped when bbox_inches="tight" already cropped at save time (use_tight).
-    crop_offset = dispatch_crop(
-        fig,
-        work_path,
-        is_croppable=is_croppable,
-        is_svg=is_svg,
-        use_tight=use_tight,
-        use_content_crop=use_content_crop,
-        crop_margin_mm=crop_margin_mm,
-        crop_margins_mm=(
-            crop_margin_left_mm,
-            crop_margin_right_mm,
-            crop_margin_top_mm,
-            crop_margin_bottom_mm,
-        ),
-        mm_layout=mm_layout,
-        dpi=dpi,
-    )
+    if rendered_crop_offset is not None:
+        crop_offset = rendered_crop_offset
+    else:
+        crop_offset = dispatch_crop(
+            fig,
+            work_path,
+            is_croppable=is_croppable,
+            is_svg=is_svg,
+            use_tight=use_tight,
+            use_content_crop=use_content_crop,
+            crop_margin_mm=crop_margin_mm,
+            crop_margins_mm=crop_margins,
+            mm_layout=mm_layout,
+            dpi=dpi,
+        )
 
     shutil.copyfile(work_path, image_path)  # the one write of the output
 
@@ -391,13 +388,16 @@ def save_figure(
     #   * otherwise (content-aware/no crop) -> full-canvas (matches the image).
     # Standalone diagrams render their hitmap separately regardless.
     if save_hitmap:
-        _hitmap_bbox = "tight" if use_tight else None
+        _hitmap_bbox = (
+            render_bbox if render_bbox is not None else ("tight" if use_tight else None)
+        )
         _hitmap_pad = pad_inches if use_tight else 0.0
         _hitmap_path = _save_hitmap(
             fig, image_path, dpi, verbose, _hitmap_bbox, _hitmap_pad
         )
         if (
             use_content_crop
+            and rendered_crop_offset is None
             and _hitmap_path is not None
             and getattr(fig.record, "content_bbox", None) is not None
         ):

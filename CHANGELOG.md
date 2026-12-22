@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A caption is in the saved image again.** `caption` is drawn below the
+  figure's canvas. The save grew the canvas for such content on `main`, but the
+  change had never reached `develop`, where the caption was cut off and only
+  its blank space stayed. Outside legends were cut in the same way.
 - **A limit that cuts the data now clips it.** The SCITEX style draws without
   clipping so that marks lying on a limit stay whole; with
   `ylim=[1.0, 1.15]`, bars ran from the axes down over the tick labels and
