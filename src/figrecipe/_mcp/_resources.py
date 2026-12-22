@@ -288,6 +288,21 @@ plots:
     color: blue
 ```
 
+## Dates and Labels on the x Axis
+Pass them as they are; never replace them by 1, 2, 3.
+```yaml
+plots:
+  - type: line
+    x: ["2025-10", "2025-11", "2025-12"]   # or a CSV column of dates or names
+    y: [1.07, 1.07, 1.09]
+```
+- Dates (`2025-10`, `2025-10-01`) sit at their true time; labels (`A`, `10月`)
+  at 0, 1, 2, ... in the given order. Bars are always evenly spaced.
+- Ticks show the text as written, as many as fit without overlapping.
+- Works for line, scatter, errorbar, step, stem, bar, fill_between, stackplot,
+  semilogy and the fr_ line family. On a date axis, xlim and annotation
+  positions are dates too: `xlim: ["2025-10", "2026-03"]`.
+
 ## Supported Plot Types
 - **line**: Line plot (x, y required)
 - **scatter**: Scatter plot (x, y required)

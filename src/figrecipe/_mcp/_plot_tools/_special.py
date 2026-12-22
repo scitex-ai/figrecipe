@@ -4,7 +4,7 @@
 
 from typing import Any, Dict, List, Optional, Union
 
-from ._base import _create
+from ._base import AxisLimits, XValues, _create
 
 
 def register(mcp) -> None:  # noqa: ANN001
@@ -12,7 +12,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
     @mcp.tool
     def plt_step(
-        x: Union[List[float], str],
+        x: XValues,
         y: Union[List[float], str],
         output_path: str,
         data_file: Optional[str] = None,
@@ -31,7 +31,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -40,7 +40,11 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Parameters
         ----------
-        x, y : list of float
+        x : list of float or str, or str
+            X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"]. Or a column name in
+            data_file.
+        y : list of float or str — Y data or column name in data_file.
         output_path : str
         where : str
             Step position: "pre", "mid", "post".
@@ -90,7 +94,7 @@ def register(mcp) -> None:  # noqa: ANN001
     def plt_stem(
         y: Union[List[float], str],
         output_path: str,
-        x: Optional[Union[List[float], str]] = None,
+        x: Optional[XValues] = None,
         data_file: Optional[str] = None,
         linefmt: str = "C0-",
         markerfmt: str = "C0o",
@@ -105,7 +109,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -117,8 +121,9 @@ def register(mcp) -> None:  # noqa: ANN001
         y : list of float
             Heights of stems.
         output_path : str
-        x : list of float, optional
-            X positions (defaults to 0, 1, 2, …).
+        x : list of float or str, optional
+            X positions (defaults to 0, 1, 2, …): numbers, dates or
+            labels, e.g. ["2025-10", "2025-11", "2025-12"].
         linefmt : str
             Stem line format, e.g. "C0-", "b--".
         markerfmt : str
@@ -320,7 +325,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
     @mcp.tool
     def plt_stackplot(
-        x: List[float],
+        x: XValues,
         y_stacks: List[List[float]],
         output_path: str,
         labels: Optional[List[str]] = None,
@@ -336,7 +341,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = True,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -345,8 +350,9 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Parameters
         ----------
-        x : list of float
-            Shared X values.
+        x : list of float or str
+            Shared X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"].
         y_stacks : list of list of float
             One sublist per stack layer (same length as x).
         output_path : str

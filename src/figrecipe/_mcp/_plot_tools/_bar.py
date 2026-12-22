@@ -4,7 +4,7 @@
 
 from typing import Any, Dict, List, Optional, Union
 
-from ._base import _create
+from ._base import AxisLimits, XValues, _create
 
 
 def register(mcp) -> None:  # noqa: ANN001
@@ -13,7 +13,7 @@ def register(mcp) -> None:  # noqa: ANN001
     @mcp.tool
     def plt_bar(
         output_path: str,
-        x: Union[List[Union[str, float]], str],
+        x: XValues,
         height: Union[List[float], str],
         data_file: Optional[str] = None,
         yerr: Optional[List[float]] = None,
@@ -32,7 +32,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -44,7 +44,8 @@ def register(mcp) -> None:  # noqa: ANN001
         output_path : str
             Save path.
         x : list of str/float or str
-            Bar positions/labels or column name in data_file.
+            Numbers, dates or labels, e.g. ["2025-10", "2025-11", "2025-12"];
+            dates and labels are evenly spaced. Or a column name in data_file.
         height : list of float or str
             Bar heights or column name in data_file.
         data_file : str, optional — CSV file path for column lookup.

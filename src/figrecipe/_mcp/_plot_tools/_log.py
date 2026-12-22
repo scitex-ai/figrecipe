@@ -4,7 +4,7 @@
 
 from typing import Any, Dict, List, Optional, Union
 
-from ._base import _create
+from ._base import AxisLimits, XValues, _create
 
 
 def register(mcp) -> None:  # noqa: ANN001
@@ -164,7 +164,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
     @mcp.tool
     def plt_semilogy(
-        x: Union[List[float], str],
+        x: XValues,
         y: Union[List[float], str],
         output_path: str,
         data_file: Optional[str] = None,
@@ -183,7 +183,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -192,7 +192,11 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Parameters
         ----------
-        x, y : list of float or str — y must be positive; or column names.
+        x : list of float or str, or str
+            X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"]. Or a column name in
+            data_file.
+        y : list of float or str — Positive data or column name.
         output_path : str
         data_file : str, optional — CSV file for column lookup.
         color, label, linestyle, linewidth, marker, alpha : ...

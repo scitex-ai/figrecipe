@@ -21,6 +21,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Plot tools accept dates and labels as x.** `plt_line` rejected
+  `x=["2025-10", "2025-11", ...]`, so a monthly series ended up drawn over
+  1, 2, 3. `plt_line`, `plt_scatter`, `plt_errorbar`, `plt_step`, `plt_stem`,
+  `plt_fill_between`, `plt_stackplot`, `plt_semilogy`, `plt_bar` and the
+  `fr_` line family now take numbers, dates or labels, inline or as a CSV
+  column, and `create_figure_from_spec` follows the same rules. Dates sit at
+  their true time and labels in the given order; ticks show the text as
+  written, as many as fit, and the recipe reproduces them. Mixed types,
+  repeated labels and different lengths raise a clear error.
+- **`fr_line` no longer ignores its x values.** `xx` was dropped without a
+  word and the line drawn over 0, 1, 2, ...
+- **Shaded bounds can be CSV columns**, as `fr_shaded_line` always said, and
+  `plt_line` draws the `yerr` it accepts instead of failing.
+- **Recipes keep what a spec adds.** Custom ticks, significance brackets and
+  text notes given in a declarative spec were drawn but not recorded, so a
+  reproduced figure lacked them.
 - **A recipe opened through a symlink finds its data.** A pipeline may save a
   figure in a run's output folder and link a stable name to it
   (`figures/x.yaml` -> `../run_out/figures/x.yaml`). The loader looked for
