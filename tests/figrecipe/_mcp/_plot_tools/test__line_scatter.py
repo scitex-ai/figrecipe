@@ -70,8 +70,9 @@ def test_monthly_x_shows_a_subset_of_the_real_months(tool, tmp_path):
     key, data = TOOLS[tool]
     # Act
     result = call(tool, tmp_path, **{key: MONTHS}, **data)
-    # Assert
-    assert shown(reproduced_axes(result)) == MONTHS[::4]
+    # Assert: every n-th month; how many fit depends on the host's font.
+    every_nth = [MONTHS[::n] for n in range(2, 7)]
+    assert shown(reproduced_axes(result)) in every_nth
 
 
 @pytest.mark.parametrize("tool", TOOLS)
