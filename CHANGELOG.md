@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.55.2] - 2026-12-23
+
+The first published release of the 0.55.1 changes below; 0.55.1 was tagged but
+not published, because an ignore rule left one icon of the editor out of the
+package.
+
 ## [0.55.1] - 2026-12-23
 
 ### Changed

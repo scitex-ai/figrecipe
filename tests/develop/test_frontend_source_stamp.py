@@ -45,6 +45,18 @@ def test_served_bundle_offers_project_recipes():
     )
 
 
+def test_every_file_the_bundle_names_is_there():
+    # Arrange
+    manifest = json.loads((stamp.BUNDLE / ".vite/manifest.json").read_text())
+    named = {entry["file"] for entry in manifest.values()}
+    for entry in manifest.values():
+        named.update(entry.get("css", []), entry.get("assets", []))
+    # Act
+    missing = sorted(name for name in named if not (stamp.BUNDLE / name).is_file())
+    # Assert
+    assert missing == []
+
+
 def test_build_script_writes_the_stamp():
     # Arrange
     package = json.loads((stamp.FRONTEND / "package.json").read_text())
