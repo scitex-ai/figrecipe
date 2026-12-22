@@ -208,7 +208,8 @@ def create_figure_from_spec(
     Returns
     -------
     dict
-        Result containing 'figure', 'axes', 'image_path', 'recipe_path'.
+        Result containing 'figure', 'axes', 'image_path', 'recipe_path' and
+        'warnings' (see ``figrecipe._quality._figure_warnings``).
     """
     import matplotlib.pyplot as plt
 
@@ -272,6 +273,10 @@ def create_figure_from_spec(
     if output_path:
         output_path = Path(output_path)
         result = _save_figure(fig, output_path, dpi, save_recipe, facecolor, result)
+
+    from .._quality._figure_warnings import figure_warnings
+
+    result["warnings"] = figure_warnings(fig)
 
     if show:
         plt.show()

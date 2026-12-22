@@ -55,7 +55,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": "imshow",
@@ -132,7 +132,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": "contourf",

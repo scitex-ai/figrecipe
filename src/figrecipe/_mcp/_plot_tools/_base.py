@@ -22,6 +22,7 @@ def _build_result(result: Dict[str, Any]) -> Dict[str, Any]:
         if result.get("recipe_path")
         else None,
         "success": True,
+        "warnings": result.get("warnings", []),
     }
 
 

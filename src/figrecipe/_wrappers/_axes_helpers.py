@@ -52,7 +52,10 @@ CLIP_ON_SUPPORTED_METHODS = {
 
 
 def inject_clip_on_from_style(kwargs: dict, method_name: str = None) -> dict:
-    """Inject clip_on=False if style dictates (figrecipe handles cropping).
+    """Inject clip_on=False if style dictates (marks ON a limit stay whole).
+
+    Callers pass the result to ``styles._clipping.note_styled_clip``: a call
+    that a limit cuts is clipped again once the limits are final.
 
     Parameters
     ----------
