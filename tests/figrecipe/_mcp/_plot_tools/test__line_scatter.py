@@ -89,7 +89,7 @@ def test_recipe_reproduces_the_monthly_figure_exactly(tool, tmp_path):
     fr.save(fig, tmp_path / "again.png", validate=False, verbose=False)
     # Assert
     again, first = tmp_path / "again.png", result["image_path"]
-    np.testing.assert_array_equal(plt.imread(again), plt.imread(first))
+    assert np.array_equal(plt.imread(again), plt.imread(first))
 
 
 @pytest.mark.parametrize("tool", TOOLS)
