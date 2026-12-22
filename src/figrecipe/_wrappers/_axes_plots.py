@@ -86,7 +86,9 @@ def imshow_plot(
     from ..styles._internal import get_style
     from ._axes_helpers import inject_clip_on_from_style
 
+    own_clip = "clip_on" in kwargs
     kwargs = inject_clip_on_from_style(kwargs, "imshow")
+    styled_clip = not own_clip and "clip_on" in kwargs
 
     # Call matplotlib's imshow
     result = ax.imshow(X, **kwargs)
@@ -117,6 +119,11 @@ def imshow_plot(
         from .._recorder._artists import note_call_artists
 
         note_call_artists(artist_refs, "imshow", record, result)
+
+    if styled_clip:
+        from ..styles._clipping import note_styled_clip
+
+        note_styled_clip(ax, result, record if track else None)
 
     return result
 
@@ -440,7 +447,9 @@ def bar_plot(
 
     # Resolve named colors to style colors
     kwargs = resolve_colors_in_kwargs(kwargs)
+    own_clip = "clip_on" in kwargs
     kwargs = inject_clip_on_from_style(kwargs, "bar")
+    styled_clip = not own_clip and "clip_on" in kwargs
 
     # Extract stats before passing to matplotlib (it's metadata only)
     stats = kwargs.pop("stats", None)
@@ -509,6 +518,11 @@ def bar_plot(
         from .._recorder._artists import note_call_artists
 
         note_call_artists(artist_refs, "bar", record, result)
+
+    if styled_clip:
+        from ..styles._clipping import note_styled_clip
+
+        note_styled_clip(ax, result, record if track else None)
 
     return result
 

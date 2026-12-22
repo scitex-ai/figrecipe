@@ -316,6 +316,11 @@ plots:
 - **fill_between**: Filled region (x, y1, y2 required)
 - **heatmap**: Annotated heatmap (data required)
 
+## Bars
+All bars of a series share one color; give `colors: [...]` for one color per
+bar. Bars should start at 0: a `ylim` that cuts them is drawn as asked, and the
+result's `warnings` says so (`bar_axis_not_zero`).
+
 ## Statistical Annotations
 ```yaml
 stat_annotations:

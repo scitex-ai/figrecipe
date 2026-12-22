@@ -56,7 +56,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": f"{_BA}_line",
@@ -135,7 +135,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": f"{_BA}_shaded_line",
@@ -211,7 +211,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": f"{_BA}_mean_std",
@@ -287,7 +287,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": f"{_BA}_mean_ci",
@@ -361,7 +361,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": f"{_BA}_median_iqr",

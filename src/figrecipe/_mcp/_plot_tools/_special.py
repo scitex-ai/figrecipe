@@ -54,7 +54,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": "step",
@@ -136,7 +136,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": "stem",
@@ -212,7 +212,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": "hexbin",
@@ -291,7 +291,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": "eventplot",
@@ -367,7 +367,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {"type": "stackplot", "x": x, "y": y_stacks}
         if labels is not None:

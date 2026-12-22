@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Plot tools return `warnings`.** `plt_plot`, every per-type plot tool and
+  `create_figure_from_spec` list what is wrong with the finished figure as
+  `{"code", "message"}`, empty when all is well. The codes are stable:
+  `marks_outside_axes`, `tick_labels_overlap`, `bar_axis_not_zero` (a bar
+  chart whose axis leaves out zero) and `missing_glyphs`.
+
+### Changed
+
+- **The bars of one series share one color** in declarative specs and
+  `plt_bar`. Each bar used to get the next palette color, which reads as
+  different groups. Give `colors: [...]` for one color per bar.
+
+### Fixed
+
+- **A limit that cuts the data now clips it.** The SCITEX style draws without
+  clipping so that marks lying on a limit stay whole; with
+  `ylim=[1.0, 1.15]`, bars ran from the axes down over the tick labels and
+  made the image very tall. Each call is now clipped when a limit cuts its
+  data, and the recipe records it. A `clip_on` you set yourself is kept.
+
 ## [0.54.1] - 2026-12-22
 
 The first published release of the 0.54 changes below; 0.54.0 was tagged but

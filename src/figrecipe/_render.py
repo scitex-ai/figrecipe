@@ -48,6 +48,7 @@ def render_spec_to_bytes(
 
     from ._api._plot import create_figure_from_spec
     from ._api._style_manager import load_style
+    from .styles._clipping import finalize_clipping
     from .styles._finalize import finalize_ticks
 
     load_style()
@@ -57,6 +58,7 @@ def render_spec_to_bytes(
 
     for ax in fig.get_axes():
         finalize_ticks(ax)
+        finalize_clipping(ax)
 
     buf = io.BytesIO()
     fig.savefig(buf, format=fmt, dpi=dpi, facecolor=facecolor, bbox_inches="tight")
