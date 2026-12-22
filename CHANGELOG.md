@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-12-22
+
 ### Added
 
 - **Plot tools return `warnings`.** `plt_plot`, every per-type plot tool and
