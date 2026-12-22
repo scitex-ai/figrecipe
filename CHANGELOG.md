@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.55.1] - 2026-12-23
+
+### Changed
+
+- **The editor is built with scitex-sdk 0.5.30** (was 0.3.18). Tables show every cell
+  exactly as the file says, file names, diagrams and Markdown are always shown as text,
+  and the chat panel shows only the status that applies.
+
 ## [0.55.0] - 2026-12-22
 
 ### Added

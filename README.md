@@ -88,10 +88,8 @@ FigRecipe treats recipe, data, and style as first-class attributes of every figu
 
 Requires Python >= 3.10.
 
-The core package requires `scitex-sdk>=0.3.18`. GUI extras require
-`scitex-sdk>=0.3.20` for the canonical header's API action; the developer extra
-requires `scitex-sdk>=0.3.21` for nested Vite output auditing. The frontend build
-retains its immutable SDK 0.3.18 source and lock. Production main-bundle source
+The core package and its extras require `scitex-sdk>=0.5.30`. The frontend build
+uses the immutable SDK 0.5.30 source and lock. Production main-bundle source
 maps retain paths and mappings without embedded sources; debugging requires the
 matching source checkout or sdist and the pinned SDK source.
 

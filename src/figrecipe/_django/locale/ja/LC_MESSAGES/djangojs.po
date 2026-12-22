@@ -1827,3 +1827,6 @@ msgstr "このプロジェクトの図:"
 #: frontend/src/components/ProjectRecipes/ProjectRecipeList.tsx
 msgid "Open %s"
 msgstr "%s を開く"
+
+msgid "Figure canvas"
+msgstr "図のキャンバス"

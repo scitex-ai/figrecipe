@@ -1,4 +1,4 @@
-/** App-header placement gate (public SDK 0.3.18 canonical ownership).
+/** App-header placement gate (public SDK, canonical ownership).
  *
  * Hub ruling (9/16, both-owner confirmation): the 'dotfiles' dropdown on the
  * /apps/figrecipe mount is FIGRECIPE's own ProjectScopeSelector (A), NOT a hub
