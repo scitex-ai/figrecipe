@@ -45,6 +45,8 @@ def render_diagram(
     )
 
     output_path = Path(path)
+    # Like fr.save: a render into a new folder creates it (no backend does).
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     format = format.lower()
 
     # Auto-detect backend

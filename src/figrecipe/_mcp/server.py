@@ -24,6 +24,7 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
 from .._branding import get_mcp_instructions, get_mcp_server_name
 from ._diagram_tools import register_diagram_tools
 from ._resources import register_resources
+from ._skills_tools import register_skills_tools
 
 mcp = FastMCP(
     name=get_mcp_server_name(),
@@ -477,23 +478,8 @@ def get_spec_schema() -> str:
     return schema
 
 
-# §5 audit-mcp-tools — every package's MCP server MUST expose
-# skills_list + skills_get so agents can discover skill pages.
-@mcp.tool
-async def skills_list() -> Dict[str, Any]:
-    """List available skill pages for figrecipe."""
-    from scitex_dev.ecosystem import list_skills
-
-    return list_skills(package="figrecipe")
-
-
-@mcp.tool
-async def skills_get(name: Optional[str] = None) -> Dict[str, Any]:
-    """Get a figrecipe skill page by name (or list when name is None)."""
-    from scitex_dev.ecosystem import get_skill
-
-    return get_skill(package="figrecipe", name=name)
-
+# §5 audit-mcp-tools: skills_list + skills_get (skill pages, as text).
+register_skills_tools(mcp)
 
 # Register additional documentation resources
 register_resources(mcp)
