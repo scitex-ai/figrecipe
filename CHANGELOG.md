@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A composed figure keeps shared scales.** Axes made with `sharex` or
+  `sharey` were each scaled to their own data once `compose` placed them by
+  millimetres. With the inner tick labels hidden, two different scales then
+  stood under one set of numbers, without a warning. `compose` now links such
+  axes again, and the saved recipe records the link (`compose_share`).
 - **A caption is in the saved image again.** `caption` is drawn below the
   figure's canvas. The save grew the canvas for such content on `main`, but the
   change had never reached `develop`, where the caption was cut off and only

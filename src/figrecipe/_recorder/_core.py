@@ -125,6 +125,9 @@ class AxesRecord:
     # replay -- so divider plotters (stx_scatter_hist) re-split identically and
     # every panel lands pixel-for-pixel where the live compose put it.
     compose_bbox: Optional[List[float]] = None
+    # Axes of the same source panel this one shares a scale with in a composed
+    # figure, e.g. {"y": "ax_mm_0"} (None: no shared scale).
+    compose_share: Optional[Dict[str, str]] = None
     # Managed inset sub-panels (ax.inset_axes). On a recipe LOADED from disk this
     # holds the deserialized list of {bounds, transform, axes_record}; during LIVE
     # recording it stays None and `subpanel_recorders` (below) is used instead.
@@ -161,6 +164,8 @@ class AxesRecord:
             result["bbox_uncropped"] = self.bbox_uncropped
         if self.compose_bbox is not None:
             result["compose_bbox"] = self.compose_bbox
+        if self.compose_share:
+            result["compose_share"] = self.compose_share
         if self.caption is not None:
             result["caption"] = self.caption
         if self.stats is not None:
@@ -217,6 +222,7 @@ def _axes_record_from_dict(
         final_spines=ax_data.get("final_spines"),
         bbox_uncropped=ax_data.get("bbox_uncropped"),
         compose_bbox=ax_data.get("compose_bbox"),
+        compose_share=ax_data.get("compose_share"),
     )
     for call_data in ax_data.get("calls", []):
         ax_record.calls.append(CallRecord.from_dict(call_data, position))
