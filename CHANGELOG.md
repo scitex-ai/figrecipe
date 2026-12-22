@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.1] - 2026-12-22
+
+The first published release of the 0.54 changes below; 0.54.0 was tagged but
+not published. One test expected a fixed number of month labels, which depends
+on the fonts of the machine; the package itself is unchanged.
+
 ## [0.54.0] - 2026-12-22
 
 ### Changed
