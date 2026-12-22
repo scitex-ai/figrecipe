@@ -84,6 +84,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The editor is built with scitex-sdk 0.5.30** (was 0.3.18). Tables show every cell
+  exactly as the file says, file names, diagrams and Markdown are always shown as text,
+  and the chat panel shows only the status that applies.
 - **The bars of one series share one color** in declarative specs and
   `plt_bar`. Each bar used to get the next palette color, which reads as
   different groups. Give `colors: [...]` for one color per bar.
