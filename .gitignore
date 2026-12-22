@@ -883,6 +883,10 @@ src/*/_docs/
 !src/figrecipe/_django/gallery_templates/
 !src/figrecipe/_django/gallery_templates/**
 
+# The built editor is package data too: **/*.svg above left out an icon its
+# manifest names (0.55.1 could not be published).
+!src/figrecipe/_django/static/figrecipe/**
+
 ### Sphinx build cache (intermediate doctrees, never served)
 .doctrees/
 
