@@ -58,7 +58,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {"type": "boxplot", "x": data}
         if labels is not None:
@@ -138,7 +138,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {"type": "violinplot", "x": dataset}
         if labels is not None:

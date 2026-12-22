@@ -90,6 +90,7 @@ class RecordingFigure(FigureTextMixin):
             return  # already finalized — avoid the inline re-render cascade
         self._figrecipe_finalize_in_progress = True
         try:
+            from ..styles._clipping import finalize_clipping
             from ..styles._finalize import (
                 finalize_special_plots,
                 finalize_ticks,
@@ -99,6 +100,7 @@ class RecordingFigure(FigureTextMixin):
                 try:
                     finalize_ticks(ax)
                     finalize_special_plots(ax)
+                    finalize_clipping(ax)
                 except Exception:
                     pass  # never break a render on a finalize bug
         finally:
@@ -450,6 +452,10 @@ class RecordingFigure(FigureTextMixin):
                 save_kwargs["dpi"] = dpi
             if facecolor is not None:
                 save_kwargs["facecolor"] = facecolor
+            from ..styles._clipping import finalize_clipping
+
+            for ax in self._fig.get_axes():
+                finalize_clipping(ax)
             self._fig.savefig(fname, **save_kwargs)
             return fname, None, None
 

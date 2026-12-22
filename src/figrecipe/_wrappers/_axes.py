@@ -211,10 +211,13 @@ class RecordingAxes(
             from ..styles._internal import resolve_colors_in_kwargs
 
             kwargs = resolve_colors_in_kwargs(kwargs)
+            own_clip = "clip_on" in kwargs
             kwargs = inject_clip_on_from_style(kwargs, method_name)
+            styled_clip = not own_clip and "clip_on" in kwargs
             kwargs = inject_method_defaults(kwargs, method_name)
 
             result = method(*args, **kwargs)
+            record = None
             if self._track and track:
                 record_kwargs = kwargs.copy()
                 if stats is not None:
@@ -234,7 +237,7 @@ class RecordingAxes(
                     axis_letter = "x" if method_name == "set_xticks" else "y"
                     live_ticks = list(getattr(self._ax, f"get_{axis_letter}ticks")())
                     record_args = (live_ticks,) + tuple(args[1:])
-                record_call_with_color_capture(
+                record = record_call_with_color_capture(
                     self._recorder,
                     self._position,
                     method_name,
@@ -247,6 +250,10 @@ class RecordingAxes(
                     self._RESULT_REFERENCEABLE_METHODS,
                     self._artist_refs,
                 )
+            if styled_clip:
+                from ..styles._clipping import note_styled_clip
+
+                note_styled_clip(self._ax, result, record)
             return result
 
         return wrapper

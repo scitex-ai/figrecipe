@@ -54,6 +54,7 @@ def register(mcp) -> None:  # noqa: ANN001
         capsize : float
             Error cap size in points.
         color : str, optional
+            One color for all bars (the default is one palette color).
         label : str, optional
         alpha : float
         width : float
@@ -67,6 +68,8 @@ def register(mcp) -> None:  # noqa: ANN001
         xlabel, ylabel, title, caption : str, optional
         legend : bool
         xlim, ylim : [min, max], optional
+            Leave ylim out unless asked: bars should start at 0. A ylim that
+            cuts them is drawn as asked and reported in ``warnings``.
         stat_annotations : list of dict, optional
             [{x1, x2, p_value|text, y?, style?}, ...]
         stats_results : list of dict, optional
@@ -74,7 +77,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {"type": "bar", "x": x, "y": height}
         if data_file is not None:
@@ -154,7 +157,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {"type": "barh", "y": y, "x": width}
         if data_file is not None:
