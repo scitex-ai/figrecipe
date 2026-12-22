@@ -32,6 +32,7 @@ from ._panel_labels import (
     _get_axes_at,
 )
 from ._replay_record import _replay_axes_record, _replay_axes_record_mm
+from ._shared_axes import share_with_source_siblings
 from ._source_parser import parse_source_spec_with_key as _parse_source_spec_with_key
 from ._source_parser import parse_source_spec_with_path as _parse_source_spec_with_path
 
@@ -303,6 +304,7 @@ def _compose_mm_once(
                 data_dir = candidate
 
         replayed = []
+        first_of_group: Dict[Tuple, Tuple[str, Any]] = {}
         for src_key, ax_record in selected.items():
             # Place this source-axes inside the panel rectangle relative to the
             # source's tight content box (crop-aware), so the composed panel
@@ -322,6 +324,14 @@ def _compose_mm_once(
             # main axes is already shrunken there), so only this PRE-replay input
             # reproduces divider panels -- and every panel -- pixel-for-pixel.
             ax_record.compose_bbox = [sub_left, sub_bottom, sub_width, sub_height]
+            share_with_source_siblings(
+                mpl_ax,
+                ax_record,
+                source_record,
+                src_key,
+                f"ax_mm_{sub_idx}",
+                first_of_group,
+            )
             # Match the panel's publication font/style so replayed text metrics
             # equal the standalone render (else long tick labels clip).
             _apply_source_style(mpl_ax, source_record)
