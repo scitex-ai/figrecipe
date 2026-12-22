@@ -72,11 +72,31 @@ def _texts(raw: Any, values: Any) -> Optional[List[str]]:
     at = is_text.index(False)
     odd = items[at]
     if odd is None or odd != odd:
-        raise ValueError(f"x has no value at position {at}; give every point an x.")
+        raise ValueError(f"x has no value at position {at + 1}; give every point an x.")
     text = items[is_text.index(True)]
     raise ValueError(
-        f"x mixes text ({text!r}) and other values ({odd!r} at position {at}). "
+        f"x mixes text ({text!r}) and other values ({odd!r} at position {at + 1}). "
         "Give all numbers, or write them all as text."
+    )
+
+
+def _repeats(texts: List[str]) -> str:
+    """Which labels occur more than once, where (from 1), and what to do."""
+    places: Dict[str, List[int]] = {}
+    for i, text in enumerate(texts, 1):
+        places.setdefault(text, []).append(i)
+    repeated = [
+        f"{text!r} appears {len(at)} times (positions "
+        f"{', '.join(map(str, at[:-1]))} and {at[-1]})"
+        for text, at in places.items()
+        if len(at) > 1
+    ]
+    more = f", and {len(repeated) - 3} more labels repeat" if len(repeated) > 3 else ""
+    return (
+        f"x repeats a label: {'; '.join(repeated[:3])}{more}. Points with the same "
+        "label would share one place. Make each label unique. If these are months "
+        "of different years, add the year from your data, in the form 2025年10月 "
+        "and 2026年10月 (example years only)."
     )
 
 
@@ -193,12 +213,7 @@ class TextAxis:
 
         if kind == "label":
             if plot_type != "scatter" and len(set(texts)) < len(texts):
-                again = next(t for i, t in enumerate(texts) if t in texts[:i])
-                raise ValueError(
-                    f"{plot_type}: x repeats the label {again!r}, so two values "
-                    "would share one place. Make the labels different, e.g. "
-                    "'2025-10' and '2026-10' for the same month of two years."
-                )
+                raise ValueError(f"{plot_type}: {_repeats(texts)}")
             # Same rule as matplotlib's category axis: order of first use.
             for text in texts:
                 self._ticks.setdefault(text, float(len(self._ticks)))
@@ -226,9 +241,12 @@ class TextAxis:
                 return float(value)
             raise ValueError(f"{where}={value!r} is not on the x axis of {self.kind}s.")
         if self.kind == "date":
+            # The example uses the caller's own dates, so it can be copied.
+            in_time = sorted(self._ticks, key=self._ticks.get)
+            example = [in_time[0], in_time[-1]] if where == "xlim" else in_time[0]
             raise ValueError(
-                f"{where}={value!r} is a number, but x holds dates. Give {where} "
-                "as a date too, e.g. '2025-10'."
+                f"{where} was given the number {value:g}, but x holds dates. "
+                f"Pass dates instead, written like x, e.g. {where}={example!r}."
             )
         return value
 

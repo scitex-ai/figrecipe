@@ -214,3 +214,49 @@ def test_fr_line_invents_no_axis_label(tmp_path):
     result = call("fr_line", tmp_path, **arguments)
     # Assert
     assert reproduced_axes(result).get_xlabel() == ""
+
+
+def refusal(tool, folder, **arguments):
+    """The text an MCP client gets back when the tool refuses the call."""
+    from fastmcp import Client
+
+    from figrecipe._mcp.server import mcp
+
+    arguments["output_path"] = str(folder / "f.png")
+
+    async def run():
+        async with Client(mcp) as client:
+            result = await client.call_tool(tool, arguments, raise_on_error=False)
+            return result.is_error, result.content[0].text
+
+    return asyncio.run(run())
+
+
+def test_thirteen_months_without_years_are_told_what_to_do(tmp_path):
+    # Arrange
+    months = [f"{m}月" for m in (10, 11, 12, *range(1, 11))]
+    # Act
+    answer = refusal("plt_line", tmp_path, x=months, y=VALUES)
+    # Assert
+    assert answer == (
+        True,
+        "Error calling tool 'plt_line': line: x repeats a label: '10月' appears 2 "
+        "times (positions 1 and 13). Points with the same label would share one "
+        "place. Make each label unique. If these are months of different years, "
+        "add the year from your data, in the form 2025年10月 and 2026年10月 "
+        "(example years only).",
+    )
+
+
+def test_numeric_xlim_on_dates_is_told_to_pass_dates(tmp_path):
+    # Arrange
+    limits = [0, 5]
+    # Act
+    answer = refusal("plt_line", tmp_path, x=MONTHS, y=VALUES, xlim=limits)
+    # Assert
+    assert answer == (
+        True,
+        "Error calling tool 'plt_line': xlim was given the number 0, but x holds "
+        "dates. Pass dates instead, written like x, e.g. "
+        "xlim=['2025-10', '2026-10'].",
+    )

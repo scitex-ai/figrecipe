@@ -126,8 +126,8 @@ OCT_NOV = line(["2025-10", "2025-11"])["plots"]
 @pytest.mark.parametrize(
     "spec, message",
     [
-        (line(["10月", "11月", "10月"]), "repeats the label '10月'"),
-        (line(["2025-10", None]), "no value at position 1"),
+        (line(["10月", "11月", "10月"]), "repeats a label"),
+        (line(["2025-10", None]), "no value at position 2"),
         (line(["2025-10", "2025-11"], xlim=[0, 1]), "x holds dates"),
         (line(["A", "B"], xlim=["A", "Z"]), "'Z' is not on the x axis"),
         ({"plots": AB + OCT_NOV}, "labels in one plot and dates in another"),
