@@ -36,8 +36,8 @@ def codes(warnings):
 
 
 def test_a_sound_figure_reports_nothing(tmp_path):
-    # Arrange
-    spec = {"plots": [LINE], "title": "有効 title", "xlabel": "$t$ (s)"}
+    # Arrange: DejaVu Sans, which matplotlib ships, has every character
+    spec = {"plots": [LINE], "title": "Müller title", "xlabel": "$t$ (s)"}
     # Act
     warnings = reported(tmp_path, **spec)
     # Assert
