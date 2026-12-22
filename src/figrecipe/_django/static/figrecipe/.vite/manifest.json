@@ -1,6 +1,6 @@
 {
-  "_mobile-BTNgRumL.js": {
-    "file": "assets/mobile-BTNgRumL.js",
+  "_mobile-Dyl3bEX8.js": {
+    "file": "assets/mobile-Dyl3bEX8.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,11 +9,18 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-BTNgRumL.js"
+      "_mobile-Dyl3bEX8.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
+    ],
+    "assets": [
+      "assets/scitex-icon-navy-inverted.svg"
     ]
+  },
+  "node_modules/@scitex/sdk/ui/static/scitex_sdk/ui/img/scitex-icon-navy-inverted.svg": {
+    "file": "assets/scitex-icon-navy-inverted.svg",
+    "src": "node_modules/@scitex/sdk/ui/static/scitex_sdk/ui/img/scitex-icon-navy-inverted.svg"
   },
   "src/workspace.ts": {
     "file": "assets/workspace.js",
@@ -22,7 +29,10 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-BTNgRumL.js"
+      "_mobile-Dyl3bEX8.js"
+    ],
+    "assets": [
+      "assets/scitex-icon-navy-inverted.svg"
     ]
   },
   "style.css": {
