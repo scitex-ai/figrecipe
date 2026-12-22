@@ -9,33 +9,62 @@ plot tools return it as ``warnings`` next to ``image_path``.
 THE CODES ARE A STABLE INTERFACE: other programs branch on them. Never rename
 or reuse one; the message is prose for people and may be reworded.
 
+``marks_outside_axes``
+    Marks are drawn beyond the axes, over tick labels or neighbouring panels.
+``tick_labels_overlap``
+    Neighbouring tick labels of one axis are drawn over each other.
 ``bar_axis_not_zero``
     The value axis of a bar chart leaves out the bars' base, usually zero, so
     the drawn lengths no longer show the values' ratio.
+``missing_glyphs``
+    No installed font has a character, so an empty box is drawn for it.
 """
 
 from typing import Any, Dict, List
 
+MARKS_OUTSIDE_AXES = "marks_outside_axes"
+TICK_LABELS_OVERLAP = "tick_labels_overlap"
 BAR_AXIS_NOT_ZERO = "bar_axis_not_zero"
+MISSING_GLYPHS = "missing_glyphs"
+
+#: Every code a caller can meet, in the order they are reported.
+CODES = (
+    MARKS_OUTSIDE_AXES,
+    TICK_LABELS_OVERLAP,
+    BAR_AXIS_NOT_ZERO,
+    MISSING_GLYPHS,
+)
 
 
 def figure_warnings(fig: Any) -> List[Dict[str, str]]:
     """Every warning for ``fig`` (a figrecipe or matplotlib figure), in order."""
+    from ._rendered_checks import (
+        marks_outside_axes,
+        missing_glyphs,
+        tick_labels_overlap,
+    )
+
     mpl_fig = getattr(fig, "_fig", fig)
-    messages = []
+    found: Dict[str, List[str]] = {code: [] for code in CODES}
+    mpl_fig.canvas.draw()  # settles limits, ticks and label places
+    found[MISSING_GLYPHS] = missing_glyphs(mpl_fig)
     for ax in mpl_fig.get_axes():
-        message = _bar_axis_not_zero(ax)
-        if message and message not in messages:
-            messages.append(message)
-    return [{"code": BAR_AXIS_NOT_ZERO, "message": m} for m in messages]
+        found[MARKS_OUTSIDE_AXES] += marks_outside_axes(ax)
+        found[TICK_LABELS_OVERLAP] += tick_labels_overlap(ax)
+        found[BAR_AXIS_NOT_ZERO] += _bar_axis_not_zero(ax)
+    return [
+        {"code": code, "message": message}
+        for code in CODES
+        for message in dict.fromkeys(found[code])  # one per sentence, in order
+    ]
 
 
 def _number(value: float) -> str:
     return repr(float(f"{value:.6g}"))
 
 
-def _bar_axis_not_zero(ax: Any) -> str:
-    """The warning for one axes, or ``""``."""
+def _bar_axis_not_zero(ax: Any) -> List[str]:
+    """The sentence for one axes, if any."""
     from matplotlib.container import BarContainer
 
     for bars in ax.containers:
@@ -59,13 +88,20 @@ def _bar_axis_not_zero(ax: Any) -> str:
             else:
                 continue
             base_text = "0" if base == 0 else f"the bars' base {_number(base)}"
-            return (
+            return [
                 f"The {name} axis {where}, not {base_text}: bar lengths overstate "
                 "the differences. Say so next to the chart, or use a line chart."
-            )
-    return ""
+            ]
+    return []
 
 
-__all__ = ["BAR_AXIS_NOT_ZERO", "figure_warnings"]
+__all__ = [
+    "BAR_AXIS_NOT_ZERO",
+    "CODES",
+    "MARKS_OUTSIDE_AXES",
+    "MISSING_GLYPHS",
+    "TICK_LABELS_OVERLAP",
+    "figure_warnings",
+]
 
 # EOF
