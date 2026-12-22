@@ -21,7 +21,7 @@ def _django():
             INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.auth"],
             ROOT_URLCONF="tests.figrecipe._rest._host",
         )
-        django.setup()
+    django.setup()  # also when an earlier test only configured the settings
 
 
 @pytest.fixture

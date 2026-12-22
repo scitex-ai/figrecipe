@@ -21,6 +21,12 @@ plots:                   # List of plot elements (for single axes)
     yerr: [0.1, 0.2, 0.1]  # Error bars (optional)
     capsize: 3           # Error bar cap size (optional)
 
+  # x may also be dates or labels. Dates sit at their true time, labels at
+  # 0, 1, 2, ...; the ticks show the text as written, as many as fit.
+  - type: line
+    x: ["2025-10", "2025-11", "2025-12"]
+    y: [1.07, 1.07, 1.09]
+
   # CSV column support - use column names from data_file
   - type: scatter
     data_file: experiment.csv  # Path to CSV file
@@ -208,8 +214,6 @@ def create_figure_from_spec(
 
     import figrecipe as fr
 
-    from ._plot_helpers import apply_decorations, apply_plots
-
     # Extract figure config
     fig_config = spec.get("figure", {})
     style = fig_config.get("style")
@@ -242,8 +246,7 @@ def create_figure_from_spec(
     if "plots" in spec:
         # Single axes mode - apply to first axes
         ax = axes_array[0, 0]
-        apply_plots(ax, spec["plots"], PLOT_TYPES, RESERVED_KEYS)
-        apply_decorations(ax, spec)
+        _draw_axes(ax, spec)
 
     elif "axes" in spec or "subplots" in spec:
         # Multi-axes mode (support both "axes" and "subplots" keys)
@@ -251,9 +254,7 @@ def create_figure_from_spec(
         for ax_spec in axes_specs:
             row, col = _parse_axes_position(ax_spec)
             ax = axes_array[row, col]
-            if "plots" in ax_spec:
-                apply_plots(ax, ax_spec["plots"], PLOT_TYPES, RESERVED_KEYS)
-            apply_decorations(ax, ax_spec)
+            _draw_axes(ax, ax_spec)
 
     # Add figure caption if specified
     caption = spec.get("caption")
@@ -278,6 +279,19 @@ def create_figure_from_spec(
         _close_figure(fig)
 
     return result
+
+
+def _draw_axes(ax, spec: Dict[str, Any]) -> None:
+    """Draw one axes: its plots, its decorations, then readable x ticks."""
+    from ._plot_helpers import apply_decorations, apply_plots
+
+    if "plots" not in spec:
+        apply_decorations(ax, spec)
+        return
+    x_axis = apply_plots(ax, spec["plots"], PLOT_TYPES, RESERVED_KEYS)
+    apply_decorations(ax, x_axis.place(spec))
+    if "xticks" not in spec:
+        x_axis.fit_ticks(ax)
 
 
 def _apply_facecolor(fig, axes, facecolor: str) -> None:

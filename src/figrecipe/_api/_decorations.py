@@ -39,40 +39,28 @@ def apply_decorations(ax, spec: Dict[str, Any]) -> None:
 
 
 def _apply_tick_customization(ax, spec: Dict[str, Any]) -> None:
-    """Apply custom tick positions and labels."""
-    underlying_ax = ax._ax if hasattr(ax, "_ax") else ax
+    """Apply custom tick positions and labels.
 
-    if "xticks" in spec:
-        xticks_spec = spec["xticks"]
-        if isinstance(xticks_spec, dict):
-            positions = xticks_spec.get("positions")
-            labels = xticks_spec.get("labels")
-            if positions is not None:
-                underlying_ax.set_xticks(positions)
-            if labels is not None:
-                underlying_ax.set_xticklabels(labels)
-        elif isinstance(xticks_spec, list):
-            underlying_ax.set_xticks(xticks_spec)
-
-    if "yticks" in spec:
-        yticks_spec = spec["yticks"]
-        if isinstance(yticks_spec, dict):
-            positions = yticks_spec.get("positions")
-            labels = yticks_spec.get("labels")
-            if positions is not None:
-                underlying_ax.set_yticks(positions)
-            if labels is not None:
-                underlying_ax.set_yticklabels(labels)
-        elif isinstance(yticks_spec, list):
-            underlying_ax.set_yticks(yticks_spec)
+    Goes through ``ax`` itself, not the matplotlib axes beneath it, so the
+    ticks are recorded and a saved recipe reproduces them.
+    """
+    for axis in ("x", "y"):
+        ticks = spec.get(f"{axis}ticks")
+        if isinstance(ticks, dict):
+            positions = ticks.get("positions")
+            labels = ticks.get("labels")
+        else:
+            positions, labels = ticks, None
+        if positions is not None and labels is not None:
+            getattr(ax, f"set_{axis}ticks")(positions, labels=labels)
+        elif positions is not None:
+            getattr(ax, f"set_{axis}ticks")(positions)
+        elif labels is not None:
+            getattr(ax, f"set_{axis}ticklabels")(labels)
 
 
 def apply_stat_annotations(ax, annotations: List[Dict[str, Any]]) -> None:
-    """Apply statistical significance annotations."""
-    from .._wrappers._stat_annotation import draw_stat_annotation
-
-    underlying_ax = ax._ax if hasattr(ax, "_ax") else ax
-
+    """Apply statistical significance annotations (recorded in the recipe)."""
     for ann in annotations:
         x1 = ann.get("x1", 0)
         x2 = ann.get("x2", 1)
@@ -81,8 +69,7 @@ def apply_stat_annotations(ax, annotations: List[Dict[str, Any]]) -> None:
         p_value = ann.get("p_value")
         style = ann.get("style", "stars")
 
-        draw_stat_annotation(
-            underlying_ax,
+        ax.add_stat_annotation(
             x1=x1,
             x2=x2,
             y=y,
@@ -93,9 +80,7 @@ def apply_stat_annotations(ax, annotations: List[Dict[str, Any]]) -> None:
 
 
 def apply_text_annotations(ax, annotations: List[Dict[str, Any]]) -> None:
-    """Apply text annotations to axes."""
-    underlying_ax = ax._ax if hasattr(ax, "_ax") else ax
-
+    """Apply text annotations to axes (recorded in the recipe)."""
     for ann in annotations:
         text = ann.get("text", "")
         xy = ann.get("xy", (0.5, 0.5))
@@ -105,7 +90,7 @@ def apply_text_annotations(ax, annotations: List[Dict[str, Any]]) -> None:
         color = ann.get("color", "black")
         fontweight = ann.get("fontweight", "normal")
 
-        underlying_ax.text(
+        ax.text(
             xy[0],
             xy[1],
             text,

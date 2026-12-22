@@ -39,6 +39,11 @@ result = plt_plot(
 
 Full spec format: see `figrecipe://spec-schema` MCP resource.
 
+`x` may be numbers, dates or labels, in `plt_plot` and in every tool that draws
+against x (`plt_line`, `plt_scatter`, `plt_bar`, ...). Pass a monthly series as
+`x=["2025-10", "2025-11", "2025-12"]`, never as 1, 2, 3: the axis shows the text
+as written, thinned to what fits.
+
 ### plt_reproduce
 
 Reproduce a figure from a saved YAML recipe.
