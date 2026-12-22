@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Plot tools return `warnings`.** `plt_plot`, every per-type plot tool and
   `create_figure_from_spec` list what is wrong with the finished figure as
-  `{"code", "message"}`, empty when all is well. The codes are stable. First
-  code: `bar_axis_not_zero`, for a bar chart whose axis leaves out zero.
+  `{"code", "message"}`, empty when all is well. The codes are stable:
+  `marks_outside_axes`, `tick_labels_overlap`, `bar_axis_not_zero` (a bar
+  chart whose axis leaves out zero) and `missing_glyphs`.
 - **Reproducible recipes with `SOURCE_DATE_EPOCH`.** When the standard
   reproducible-builds variable is set, a saved recipe's `created` and every
   call's `timestamp` are that time (UTC), and an auto-generated figure `id`

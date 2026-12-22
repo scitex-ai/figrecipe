@@ -46,7 +46,10 @@ branch on them; the messages are prose and may be reworded.
 
 | Code | Meaning | What to do |
 |---|---|---|
+| `marks_outside_axes` | Marks are drawn beyond the axes, over tick labels or other panels | Widen `xlim` or `ylim`, or leave `clip_on` out |
+| `tick_labels_overlap` | Neighbouring tick labels are drawn over each other | Make the figure larger, or show fewer or shorter labels |
 | `bar_axis_not_zero` | The axis of a bar chart leaves out the bars' base, so bar lengths overstate differences | Say so next to the chart, drop the limit, or draw a line |
+| `missing_glyphs` | No installed font has a character, so an empty box is drawn | Install a font that has it, or reword the text |
 
 Full spec format: see `figrecipe://spec-schema` MCP resource.
 

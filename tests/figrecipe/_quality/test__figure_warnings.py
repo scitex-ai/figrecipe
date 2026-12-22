@@ -64,3 +64,17 @@ def test_a_logarithmic_axis_gives_no_warning():
     ax.set_yscale("log")
     # Assert
     assert codes(ax) == []
+
+
+def test_the_codes_are_the_documented_ones():
+    # Arrange
+    from figrecipe._quality._figure_warnings import CODES
+
+    # Act
+    # Assert -- other programs branch on these; never rename one.
+    assert CODES == (
+        "marks_outside_axes",
+        "tick_labels_overlap",
+        "bar_axis_not_zero",
+        "missing_glyphs",
+    )
