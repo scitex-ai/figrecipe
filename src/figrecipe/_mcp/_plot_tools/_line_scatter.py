@@ -4,7 +4,7 @@
 
 from typing import Any, Dict, List, Optional, Union
 
-from ._base import _create
+from ._base import AxisLimits, XValues, _create
 
 
 def register(mcp) -> None:  # noqa: ANN001
@@ -13,7 +13,7 @@ def register(mcp) -> None:  # noqa: ANN001
     @mcp.tool
     def plt_line(
         output_path: str,
-        x: Union[List[float], str],
+        x: XValues,
         y: Union[List[float], str],
         data_file: Optional[str] = None,
         color: Optional[str] = None,
@@ -32,7 +32,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -43,8 +43,11 @@ def register(mcp) -> None:  # noqa: ANN001
         ----------
         output_path : str
             Path to save the figure (e.g. "plot.png", "plot.svg").
-        x : list of float or str
-            X data (inline list) or column name in data_file.
+        x : list of float or str, or str
+            X data (inline list) or column name in data_file. Numbers,
+            dates or labels: a monthly series is x=["2025-10", "2025-11", "2025-12"].
+            Dates are placed at their true time; the axis shows the text as
+            written, thinned to what fits. Never replace dates by 1, 2, 3.
         y : list of float or str
             Y data (inline list) or column name in data_file.
         data_file : str, optional
@@ -105,7 +108,7 @@ def register(mcp) -> None:  # noqa: ANN001
     @mcp.tool
     def plt_scatter(
         output_path: str,
-        x: Union[List[float], str],
+        x: XValues,
         y: Union[List[float], str],
         data_file: Optional[str] = None,
         color: Optional[str] = None,
@@ -123,7 +126,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -133,7 +136,10 @@ def register(mcp) -> None:  # noqa: ANN001
         Parameters
         ----------
         output_path : str
-        x : list of float or str — X data or column name in data_file.
+        x : list of float or str, or str
+            X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"]. Or a column name in
+            data_file.
         y : list of float or str — Y data or column name in data_file.
         data_file : str, optional — CSV file path for column lookup.
         color : str, optional  — Marker color.
@@ -184,7 +190,7 @@ def register(mcp) -> None:  # noqa: ANN001
     @mcp.tool
     def plt_errorbar(
         output_path: str,
-        x: Union[List[float], str],
+        x: XValues,
         y: Union[List[float], str],
         data_file: Optional[str] = None,
         yerr: Optional[List[float]] = None,
@@ -204,7 +210,7 @@ def register(mcp) -> None:  # noqa: ANN001
         title: Optional[str] = None,
         caption: Optional[str] = None,
         legend: bool = False,
-        xlim: Optional[List[float]] = None,
+        xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -214,7 +220,10 @@ def register(mcp) -> None:  # noqa: ANN001
         Parameters
         ----------
         output_path : str
-        x : list of float or str — X data or column name in data_file.
+        x : list of float or str, or str
+            X values: numbers, dates or labels, e.g.
+            ["2025-10", "2025-11", "2025-12"]. Or a column name in
+            data_file.
         y : list of float or str — Y data or column name in data_file.
         data_file : str, optional — CSV file path for column lookup.
         yerr : list of float, optional  — Symmetric y error bars.
