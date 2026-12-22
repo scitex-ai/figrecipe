@@ -48,7 +48,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": f"{_BA}_conf_mat",
@@ -115,7 +115,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": f"{_BA}_ecdf",
@@ -180,7 +180,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": f"{_BA}_raster",
@@ -244,7 +244,7 @@ def register(mcp) -> None:  # noqa: ANN001
 
         Returns
         -------
-        dict — {"image_path", "recipe_path", "success"}
+        dict — {"image_path", "recipe_path", "success", "warnings"}
         """
         ps: Dict[str, Any] = {
             "type": f"{_BA}_scatter_hist",

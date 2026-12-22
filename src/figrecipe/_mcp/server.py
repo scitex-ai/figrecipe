@@ -58,7 +58,9 @@ def plt_plot(
     Returns
     -------
     dict
-        Result with 'image_path' and 'recipe_path'.
+        Result with 'image_path', 'recipe_path' and 'warnings': a list of
+        {"code", "message"}, empty when all is well. Pass each message on
+        to the user or act on it.
 
     Raises
     ------
@@ -90,6 +92,7 @@ def plt_plot(
         if result.get("recipe_path")
         else None,
         "success": True,
+        "warnings": result["warnings"],
     }
 
 

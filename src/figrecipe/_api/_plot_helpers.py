@@ -269,52 +269,18 @@ def _maybe_add_colorbar(mappable, ax, plot_spec):
 
 
 def _apply_bar(method, plot_type, x, y, kwargs, plot_spec):
-    """Apply bar/barh with per-bar color cycling when no color is given."""
-    from ..styles._color_resolver import get_color_map
+    """Draw one bar series in one colour, or with the colours the spec lists.
 
-    colors_spec = plot_spec.get("colors")
-    color_spec = plot_spec.get("color") or kwargs.get("color")
-
-    if colors_spec is not None:
-        # Explicit list of colors — pass as color kwarg (matplotlib accepts list)
-        kw = {k: v for k, v in kwargs.items() if k != "color"}
-        if x is not None and y is not None:
-            method(x, y, color=colors_spec, **kw)
-        elif x is not None:
-            method(x, color=colors_spec, **kw)
-    elif color_spec is None:
-        # No color given — auto-cycle SCITEX palette
-        color_map = get_color_map()
-        if color_map:
-            _cycle_names = [
-                "blue",
-                "orange",
-                "green",
-                "red",
-                "purple",
-                "brown",
-                "pink",
-                "gray",
-                "yellow",
-                "navy",
-            ]
-            cycle = [color_map[n] for n in _cycle_names if n in color_map]
-            if cycle and x is not None and y is not None:
-                n_bars = len(y) if hasattr(y, "__len__") else 1
-                bar_colors = [cycle[i % len(cycle)] for i in range(n_bars)]
-                kw = {k: v for k, v in kwargs.items() if k != "color"}
-                method(x, y, color=bar_colors, **kw)
-                return
-        # Fallback: plain call
-        if x is not None and y is not None:
-            method(x, y, **kwargs)
-        elif x is not None:
-            method(x, **kwargs)
-    else:
-        if x is not None and y is not None:
-            method(x, y, **kwargs)
-        elif x is not None:
-            method(x, **kwargs)
+    Different colours would read as different groups, so bars differ only when
+    the caller says how: ``colors: [...]`` gives one colour per bar.
+    """
+    if plot_spec.get("colors") is not None:
+        kwargs = {k: v for k, v in kwargs.items() if k not in ("color", "colors")}
+        kwargs["color"] = plot_spec["colors"]
+    if x is not None and y is not None:
+        method(x, y, **kwargs)
+    elif x is not None:
+        method(x, **kwargs)
 
 
 def _apply_boxplot(method, plot_type, x, data, kwargs, plot_spec, ax=None):

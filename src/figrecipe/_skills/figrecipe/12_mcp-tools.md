@@ -34,8 +34,19 @@ result = plt_plot(
     dpi=300,
     save_recipe=True,
 )
-# result: {"image_path": "figure.png", "recipe_path": "figure.yaml", "success": True}
+# result: {"image_path": "figure.png", "recipe_path": "figure.yaml",
+#          "success": True, "warnings": []}
 ```
+
+`warnings` is in the result of `plt_plot` and of every per-type plot tool. It
+lists what is wrong with the finished figure, as
+`{"code": ..., "message": ...}`, and is empty when all is well. Pass each
+message on to the user or act on it. The codes are stable, so programs may
+branch on them; the messages are prose and may be reworded.
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `bar_axis_not_zero` | The axis of a bar chart leaves out the bars' base, so bar lengths overstate differences | Say so next to the chart, drop the limit, or draw a line |
 
 Full spec format: see `figrecipe://spec-schema` MCP resource.
 

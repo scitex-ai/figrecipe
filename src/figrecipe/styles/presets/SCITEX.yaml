@@ -187,7 +187,7 @@ behavior:
   grid: false
   constrained_layout: true  # Auto-fits content; spacing controls disabled
   panel_labels: true        # Auto-add A, B, C labels to multi-panel figures
-  clip_on: false            # Disable matplotlib clipping; figrecipe cropper handles boundaries
+  clip_on: false            # Marks ON a limit stay whole; data cut by a limit are clipped at it
 
 theme:
   mode: "light"
