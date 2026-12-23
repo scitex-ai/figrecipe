@@ -143,7 +143,11 @@ def pin_constrained_layout_axes(axes_2d: np.ndarray, record: FigureRecord) -> No
     it is left on the re-solve path with a one-time ``UserWarning`` (no silent
     fallback) -- such a recipe must be re-saved to capture the geometry.
     """
-    if not getattr(record, "constrained_layout", False):
+    constrained = getattr(record, "constrained_layout", False)
+    # A figure caption takes the layout engine away and leaves each panel where
+    # the engine had put it; one set of margins and gaps cannot say that.
+    captioned = bool(getattr(record, "caption", None) and record.layout)
+    if not constrained and not captioned:
         return
 
     # A collapsed layout is saved via the content-aware re-measure fallback on
@@ -176,7 +180,7 @@ def pin_constrained_layout_axes(axes_2d: np.ndarray, record: FigureRecord) -> No
         except Exception:
             pass  # very old matplotlib: position is still pinned above
 
-    if missing_geometry:
+    if missing_geometry and constrained:
         import warnings
 
         warnings.warn(

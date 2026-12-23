@@ -202,6 +202,8 @@ def resolve_colors_in_kwargs(
     if keys is None:
         keys = COLOR_KWARGS
 
+    from matplotlib.colors import to_hex
+
     result = kwargs.copy()
 
     for key in keys:
@@ -209,6 +211,10 @@ def resolve_colors_in_kwargs(
             value = result[key]
             if isinstance(value, str):
                 result[key] = resolve_color(value)
+                if key == "c" and isinstance(result[key], tuple):
+                    # ``c=(r, g, b)`` means three values when there are three
+                    # points; a hex text is a colour for any number of them.
+                    result[key] = to_hex(result[key])
             elif isinstance(value, (list, tuple)):
                 # Handle list of colors
                 result[key] = [
