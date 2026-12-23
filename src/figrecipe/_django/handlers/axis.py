@@ -17,7 +17,7 @@ try:
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
-from ._panels import panel_axes, panel_index, panel_wrapper
+from ._panels import panel_axes, panel_index, panel_key, panel_wrapper
 
 logger = slogging.getLogger(__name__)
 
@@ -33,6 +33,21 @@ def handle_get_labels(request, editor):
     if fig._suptitle:
         labels["suptitle"] = fig._suptitle.get_text()
     return JsonResponse(labels)
+
+
+def _set_label(fig, ax, ax_index, method, text):
+    """Set a label as the recipe draws it: its settings, and those of the call
+    that set the label before."""
+    import matplotlib as mpl
+
+    from figrecipe.styles._rcparams import apply_recorded_rcparams
+
+    ax_record = fig.record.axes.get(panel_key(fig, ax_index))
+    before = [c for c in getattr(ax_record, "decorations", ()) if c.function == method]
+    kwargs = {k: v for k, v in before[-1].kwargs.items() if k != "label"} if before else {}
+    with mpl.rc_context():
+        apply_recorded_rcparams(fig.record.rcparams or {})
+        getattr(ax, method)(text, **kwargs)
 
 
 def handle_update_label(request, editor):
@@ -53,12 +68,8 @@ def handle_update_label(request, editor):
     if ax is None:
         return JsonResponse({"error": f"Unknown panel: {ax_index}"}, status=400)
 
-    if label_type == "title":
-        ax.set_title(text)
-    elif label_type == "xlabel":
-        ax.set_xlabel(text)
-    elif label_type == "ylabel":
-        ax.set_ylabel(text)
+    if label_type in ("title", "xlabel", "ylabel"):
+        _set_label(fig, ax, ax_index, f"set_{label_type}", text)
     elif label_type == "suptitle":
         if text or fig._suptitle:
             fig.suptitle(text)

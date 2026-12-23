@@ -118,6 +118,46 @@ def test_a_changed_label_is_in_the_recipe(recipe, label_type, read):
     )
 
 
+@pytest.fixture
+def retitled(tmp_path):
+    """Two titles, one of its own size, changed in a host without a style."""
+    import matplotlib as mpl
+
+    from figrecipe._django.services import _editor_cache
+
+    fig, axes = fr.subplots(1, 2)
+    axes[0].set_title("Title one")
+    axes[1].set_title("Title two", fontsize=5)
+    before = [ax.title.get_fontsize() for ax in axes]
+    fr.save(fig, tmp_path / "p.png", validate=False, verbose=False)  # stx-allow: STX-FM019
+    recipe = tmp_path / "p.yaml"
+    get(recipe, "get_labels")
+    with mpl.rc_context(mpl.rcParamsDefault):
+        for panel in (0, 1):
+            post(recipe, "update_label", ax_index=panel, label_type="title", text="New")
+    canvas = max(_editor_cache.values(), key=lambda kept: kept[1])[0].fig
+    yield before, canvas, fr.reproduce(recipe)[0]
+    plt.close("all")
+
+
+def test_a_changed_title_keeps_its_size_in_the_recipe(retitled):
+    # Arrange
+    before, _, reopened = retitled
+    # Act
+    sizes = [ax.title.get_fontsize() for ax in reopened.get_axes()]
+    # Assert
+    assert sizes == before
+
+
+def test_a_changed_title_keeps_its_size_on_the_canvas(retitled):
+    # Arrange
+    before, canvas, _ = retitled
+    # Act
+    size = canvas.get_axes()[0].title.get_fontsize()
+    # Assert
+    assert size == before[0]
+
+
 def test_a_moved_legend_is_in_the_recipe(recipe):
     # Arrange
     # Act
