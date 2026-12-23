@@ -12,6 +12,7 @@ from typing import Any, Dict, Optional, Tuple, Union
 import pandas as pd
 
 from ._paths import DATA_FILENAME, SPEC_FILENAME, STYLE_FILENAME
+from .._tex import check_offered
 from .._reproducer._warnings import ReplayFailureWarning
 
 
@@ -36,10 +37,9 @@ def load_bundle(
         raise FileNotFoundError(f"Bundle not found: {path}")
 
     # Handle both ZIP and directory formats
-    if path.is_dir():
-        return _load_from_directory(path)
-    else:
-        return _load_from_zip(path)
+    loaded = _load_from_directory(path) if path.is_dir() else _load_from_zip(path)
+    check_offered(loaded[0], loaded[1])
+    return loaded
 
 
 def _load_from_zip(path: Path) -> Tuple[Dict, Dict, Optional[pd.DataFrame]]:

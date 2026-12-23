@@ -6,6 +6,7 @@ import base64
 import io
 import urllib.request
 
+from ..._hosting import HostRefusal
 from ..._utils._optional import missing_extra
 
 try:
@@ -165,6 +166,8 @@ def handle_load_recipe(request, editor):
         editor._hitmap_generated = False
         editor._color_map = {}
         return JsonResponse({"success": True, "message": f"Loaded {filename}"})
+    except HostRefusal:
+        raise
     except Exception as e:
         logger.exception("[FigRecipe] load_recipe failed")
         return JsonResponse({"error": f"Failed to load recipe: {e}"}, status=500)

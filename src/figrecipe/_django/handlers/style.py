@@ -4,6 +4,7 @@
 
 import json
 
+from ..._tex import check_offered
 from ..._utils._optional import missing_extra
 from .._project_access import client_path
 
@@ -96,6 +97,7 @@ def handle_switch_theme(request, editor):
                 return JsonResponse(
                     {"error": "Theme YAML must be a mapping"}, status=400
                 )
+            check_offered(overrides)
             new_style = _deep_merge(dict(load_preset("SCITEX")), overrides)
     if new_style is None:
         hosted = getattr(request, "_figrecipe_project", None) is not None

@@ -5,6 +5,7 @@
 import json
 from pathlib import Path
 
+from .._hosting import HostRefusal
 from .._utils._optional import missing_extra
 
 try:
@@ -118,7 +119,7 @@ def _favicon_data_uri(hex_color: str) -> str:
 def _access_response(exc):
     if isinstance(exc, CapabilityUnavailable):
         return JsonResponse({"error": "Project capability is unavailable"}, status=503)
-    return JsonResponse({"error": str(exc)}, status=exc.status)
+    return JsonResponse({"error": str(exc)}, status=getattr(exc, "status", 400))
 
 
 @ensure_csrf_cookie
@@ -234,7 +235,7 @@ def _hosted_api_dispatch(request, endpoint):
     try:
         prepare_request(request, endpoint)
         return _dispatch(request, endpoint)
-    except (AccessError, CapabilityUnavailable) as exc:
+    except (AccessError, CapabilityUnavailable, HostRefusal) as exc:
         return _access_response(exc)
 
 
@@ -256,7 +257,7 @@ def _dispatch(request, endpoint):
     if handler:
         try:
             return handler(request, editor)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] API error on /%s", endpoint)
@@ -269,7 +270,7 @@ def _dispatch(request, endpoint):
         name = endpoint[len("api/gallery/thumbnail/") :]
         try:
             return handle_gallery_thumbnail(request, editor, name)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] gallery thumbnail/%s", name)
@@ -281,7 +282,7 @@ def _dispatch(request, endpoint):
         call_id = endpoint[5:]
         try:
             return handle_single_call(request, editor, call_id)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] API error on /call/%s", call_id)
@@ -293,7 +294,7 @@ def _dispatch(request, endpoint):
         fmt = endpoint[9:]
         try:
             return handle_download_fig(request, editor, fmt)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] API error on /download/%s", fmt)
@@ -305,7 +306,7 @@ def _dispatch(request, endpoint):
         fmt = endpoint[len("api/compose/export/") :]
         try:
             return handle_compose_export(request, editor, fmt)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] compose export/%s", fmt)
@@ -317,7 +318,7 @@ def _dispatch(request, endpoint):
         file_path = endpoint[len("api/file-content/") :]
         try:
             return handle_api_file_content(request, editor, file_path)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] file-content/%s", file_path)
@@ -341,7 +342,7 @@ def _dispatch(request, endpoint):
             if len(parts) >= 2 and parts[1] == "messages":
                 return handle_api_session_messages(request, editor, session_id)
             return handle_api_session_detail(request, editor, session_id)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] session/%s", rest)
