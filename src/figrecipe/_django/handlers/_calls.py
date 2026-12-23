@@ -17,7 +17,9 @@ try:
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
+from ..._host._limits import check_call
 from ..._recorder._call_artists import find_call, named_calls
+from ..._reproducer._core import _reconstruct_call_args
 from ._panels import panel_index, panel_key
 
 logger = slogging.getLogger(__name__)
@@ -153,6 +155,7 @@ def handle_update_call(request, editor):
             call.kwargs[param] = value
 
     try:
+        check_call(call.function, *_reconstruct_call_args(call, {}, False))
         img, bboxes, size = render_with_overrides(
             editor.fig, editor.get_effective_style(), editor.dark_mode
         )

@@ -8,13 +8,14 @@ from typing import Any, Dict, List, Optional, Union
 import numpy as np
 from matplotlib.axes import Axes
 
-from .._host._hosting import HostRefusal
+from .._host._hosting import HostRefusal, is_hosted
 from .._host._project_files import open_named, recipe_files, scratch_folder
 from .._recorder import CallRecord, FigureRecord
 from .._recorder._call_artists import note_call
 from .._serializer import load_recipe
 from .._serializer._clew import collecting_inputs, record_input
 from .._serializer._derived_sources import snapshot_sources
+from .._host._limits import check_call, check_calls, check_panels
 from .._host._size import fitting_dpi
 from .._host._tex import check_offered
 from .._host._turn import drawing
@@ -138,6 +139,9 @@ def reproduce_from_record(
         Reproduced axes (wrapped, numpy array for multi-axes).
     """
     check_offered(record)
+    check_calls(
+        sum(len(a.calls) + len(a.decorations) for a in record.axes.values())
+    )
 
     # mm-based composed figures (plt.compose) key their panels "ax_mm_*" and
     # position each via add_axes(bbox); the grid model below can't represent that
@@ -179,6 +183,7 @@ def _reproduce_grid(
 
     nrows = max_row + 1
     ncols = max_col + 1
+    check_panels(nrows, ncols)
 
     # Create figure
     import matplotlib.pyplot as plt
@@ -382,6 +387,8 @@ def _replay_call(
     # Methods that do not replay as a plain axes call (figrecipe helpers,
     # reconstructed objects, seaborn). Match order matters — see _replay_dispatch.
     handler = find_special_handler(method_name)
+    if is_hosted():
+        check_call(method_name, *_reconstruct_call_args(call, result_cache, False))
     if handler is not None:
         result = handler(ax, call, result_cache)
         note_call(call, result)

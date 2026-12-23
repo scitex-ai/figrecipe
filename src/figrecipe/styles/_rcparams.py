@@ -149,7 +149,7 @@ def apply_recorded_rcparams(rcparams: Dict[str, Any]) -> None:
     for key, value in (rcparams or {}).items():
         refuse_setting(str(key), value)
     if is_hosted():
-        check_offered(rcparams)
+        check_offered({"rcparams": rcparams or {}})
         # Whatever this machine's own matplotlibrc says.
         mpl.rcParams["text.usetex"] = False
     if not rcparams:
