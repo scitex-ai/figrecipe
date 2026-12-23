@@ -339,7 +339,7 @@ def test_many_stops_never_close_a_file_twice(project, in_a_host):
     # Act
     reader.start()
     while time.monotonic() < end - 0.5:
-        _send(reader.ident, _Stop)
+        _send(reader.ident)
         time.sleep(0.0003)
     reader.join()
     # Assert

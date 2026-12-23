@@ -16,9 +16,11 @@ renderer, a font) is stopped only when that call returns. The limits in
 """
 
 import ctypes
+import logging
 import os
 import sys
 import threading
+import time
 from collections import deque
 from contextlib import contextmanager
 from typing import Iterator, Optional
@@ -128,9 +130,37 @@ def max_draw_seconds() -> float:
         return MAX_DRAW_SECONDS
 
 
-def _send(thread: int, stop) -> None:
+def _send(thread: int, stop=_Stop) -> None:
     ctypes.pythonapi.PyThreadState_SetAsyncExc(
         ctypes.c_ulong(thread), ctypes.py_object(stop) if stop else None
+    )
+
+
+def _receive_stop(seconds: float = 5.0) -> None:
+    """Leave no stop on its way to this thread.
+
+    A thread has room for one, so the next one that arrives is the last. It is
+    withdrawn only when none arrives: after that, Python 3.11 goes on looking for
+    it, and never ends when a debugger or coverage is watching.
+
+    It is sent again in every round, because one can get lost. Since Python 3.12
+    a garbage collection that is due runs just before the stop is raised. When it
+    calls Python code (``threading`` keeps its threads in a ``WeakSet``), the stop
+    is raised in there, and Python ignores errors of such a call.
+    """
+    thread = threading.get_ident()
+    end = time.monotonic() + seconds
+    try:
+        while time.monotonic() < end:
+            _send(thread)
+    except _Stop:
+        return
+    if sys.version_info >= (3, 12) or sys.gettrace() is None:
+        _send(thread, None)
+    logging.getLogger(__name__).critical(
+        "A stop did not arrive within %g seconds. The turn is free again. Please "
+        "report this with your version of Python.",
+        seconds,
     )
 
 
@@ -174,14 +204,14 @@ class _Watch:
                     wait = _RETRY_SECONDS
                     continue
                 self.stopped = True
-                _send(self._thread, _Stop)
+                _send(self._thread)
             wait = _GRACE_SECONDS
 
     def end(self) -> None:
         with self._lock:
             self._over.set()
-            if self.stopped:
-                _send(self._thread, None)
+        if self.stopped:
+            _receive_stop()
 
 
 def _finish(watch: _Watch) -> None:

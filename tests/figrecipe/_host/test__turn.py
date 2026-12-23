@@ -2,6 +2,8 @@
 
 import ast
 import os
+import subprocess
+import sys
 import threading
 import time
 from contextlib import nullcontext, suppress
@@ -324,6 +326,73 @@ def test_no_turn_of_the_package_has_a_loop_in_its_block():
     }
     # Assert
     assert found == {}
+
+
+def test_a_figure_is_stopped_while_a_debugger_watches():
+    """In a process of its own: Python 3.11 never came back from this."""
+    # Arrange
+    code = """
+import sys
+from figrecipe._host._turn import HostTookTooLong, drawing
+
+def work():
+    while True:
+        sum(range(1000))
+
+def watch(frame, event, arg):
+    return watch
+
+sys.settrace(watch)
+try:
+    with drawing():
+        work()
+except HostTookTooLong:
+    print("told")
+"""
+    names = {"FIGRECIPE_HOSTED": "1", "FIGRECIPE_MAX_DRAW_SECONDS": "0.25"}
+    # Act
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        env={**os.environ, **names},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    # Assert
+    assert done.stdout.strip() == "told", done.stderr
+
+
+def test_a_stop_that_a_garbage_collection_swallows_is_sent_again():
+    """In a process of its own: Python 3.12 waited for the lost one for ever."""
+    # Arrange
+    code = """
+import gc, threading
+from figrecipe._host._turn import _receive_stop
+
+gc.set_threshold(20)
+for number in range(20000):
+    thread = threading.Thread()
+    thread.itself = thread  # only a collection removes it from threading's WeakSet
+    kept = [[] for _ in range(number % 20)]
+    _receive_stop(60)
+print("all came back")
+"""
+    # Act
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=50
+    )
+    # Assert
+    assert done.stdout.strip() == "all came back", done.stderr
+
+
+def test_waiting_for_a_stop_has_an_end_and_says_so(caplog):
+    # Arrange
+    no_time = 0
+    # Act
+    with caplog.at_level("CRITICAL", logger=_turn.__name__):
+        _turn._receive_stop(no_time)
+    # Assert
+    assert "did not arrive within 0 seconds" in caplog.text
 
 
 def test_a_stop_that_became_another_error_is_told_as_a_stop(short_turns):
