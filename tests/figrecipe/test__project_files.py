@@ -204,4 +204,23 @@ def test_a_link_beside_a_figure_is_named_in_the_refusal(project):
         refuse_links(project / "data.csv", project / "x.png")
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"figure": {"style": "/elsewhere/style.yaml"}},
+        {"plots": [{"type": "line", "x": "a", "y": "b", "data_file": "/x/t.csv"}]},
+        {"plots": [{"type": "line", "x": "/x/t.csv", "y": [1]}]},
+    ],
+)
+def test_a_spec_in_a_host_names_no_files(in_a_host, change):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = {"plots": [{"type": "line", "x": [0], "y": [0]}], **change}
+    # Act
+    # Assert
+    with pytest.raises(HostRefusal):
+        create_figure_from_spec(spec)
+
+
 # EOF
