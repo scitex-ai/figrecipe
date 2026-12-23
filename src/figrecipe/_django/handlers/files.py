@@ -185,6 +185,9 @@ def handle_api_switch(request, editor):
     if not full_path.exists():
         return JsonResponse({"error": f"File not found: {file_path}"}, status=404)
 
+    # A linked recipe is edited where it really is, with its data and image.
+    full_path = full_path.resolve()
+
     # Each recipe owns its cache entry. Mutating the previous recipe's editor
     # would leave the old cache key pointing at this different figure.
     from .._project_access import bind_editor, editor_key

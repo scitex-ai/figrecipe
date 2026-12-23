@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from .._hosting import HostRefusal
+from .._project_files import project_files
 from .._utils._optional import missing_extra
 
 try:
@@ -234,7 +235,9 @@ def api_dispatch(request, endpoint):
 def _hosted_api_dispatch(request, endpoint):
     try:
         prepare_request(request, endpoint)
-        return _dispatch(request, endpoint)
+        project = request._figrecipe_project.root
+        with project_files(project, request._figrecipe_working_dir):
+            return _dispatch(request, endpoint)
     except (AccessError, CapabilityUnavailable, HostRefusal) as exc:
         return _access_response(exc)
 

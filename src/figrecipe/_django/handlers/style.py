@@ -4,6 +4,7 @@
 
 import json
 
+from ..._project_files import open_named
 from ..._tex import check_offered
 from ..._utils._optional import missing_extra
 from .._project_access import client_path
@@ -90,7 +91,8 @@ def handle_switch_theme(request, editor):
         path = theme_files(request, editor).get(name)
         if path is not None:
             try:
-                overrides = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+                with open_named(path, "r", encoding="utf-8") as stream:
+                    overrides = YAML(typ="safe").load(stream.read())
             except (OSError, ValueError, YAMLError):
                 return JsonResponse({"error": "Could not read theme YAML"}, status=400)
             if not isinstance(overrides, dict):

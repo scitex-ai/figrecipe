@@ -2,12 +2,15 @@
 # -*- coding: utf-8 -*-
 """Save-side serialization for recipe files (YAML + data files)."""
 
+import io
+import locale
 import warnings
 from pathlib import Path
 from typing import Any, Dict, Union
 
 import numpy as np
 
+from .._project_files import make_folder, replace_file, write_beside
 from .._recorder import FigureRecord
 from .._recorder._panel_id import panel_label_for_position
 from .._utils._grid import parse_grid_id
@@ -95,7 +98,7 @@ def save_recipe(
         Path to saved YAML file.
     """
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    make_folder(path.parent)
 
     # Fail loud (with file + which caption/panel) on caption content that breaks
     # downstream LaTeX (FR-CAP-001) -- the authoritative output-side check.
@@ -163,31 +166,16 @@ def save_recipe(
 
     # Save YAML.
     #
-    # Write atomically via a sibling temp file + os.replace so a dump that
+    # Dump in memory first, then replace the file in one step, so a dump that
     # raises mid-serialization (e.g. a non-YAML-able object that slipped
     # into the record) NEVER leaves a truncated 0-byte recipe on disk that
     # would silently break downstream compose()/load_recipe(). Either the
     # full valid recipe lands, or the write fails loud and the previous
     # file (if any) is untouched.
-    import os
-    import tempfile
-
-    yaml = recipe_yaml()
-
-    fd, tmp_name = tempfile.mkstemp(
-        dir=str(path.parent), prefix=f".{path.stem}.", suffix=".yaml.tmp"
-    )
-    try:
-        with os.fdopen(fd, "w") as f:
-            yaml.dump(data, f)
-    except Exception:
-        # Fail loud: clean up the partial temp file, do not clobber path.
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
-    os.replace(tmp_name, path)
+    text = io.StringIO()
+    recipe_yaml().dump(data, text)
+    # The encoding ``load_recipe`` opens the file with.
+    replace_file(path, text.getvalue().encode(locale.getpreferredencoding(False)))
 
     # Emit a writer-compatible caption-only .tex sidecar next to the recipe
     # (loose-coupling seam: scitex-writer reads the file, never imports
@@ -254,8 +242,8 @@ def _emit_caption_sidecar(record: FigureRecord, path: Path) -> None:
     # So omit the label in manuscript mode; keep it for standalone use.
     label_slug = None if is_manuscript_mode() else path.stem
     tex_path = path.with_suffix(".tex")
-    tex_path.write_text(
-        format_caption_only_tex(text, label_slug=label_slug), encoding="utf-8"
+    write_beside(
+        tex_path, format_caption_only_tex(text, label_slug=label_slug).encode("utf-8")
     )
 
 
@@ -304,7 +292,7 @@ def _process_arrays_for_save(
 
                 if arr is not None:
                     if not data_dir_created:
-                        data_dir.mkdir(parents=True, exist_ok=True)
+                        make_folder(data_dir)
                         data_dir_created = True
 
                     filename = (
@@ -322,7 +310,7 @@ def _process_arrays_for_save(
                     source_file = Path(source_file_path)
                     if source_file.exists():
                         if not data_dir_created:
-                            data_dir.mkdir(parents=True, exist_ok=True)
+                            make_folder(data_dir)
                             data_dir_created = True
 
                         target_path = data_dir / claim_link_name(
@@ -421,7 +409,7 @@ def _process_arrays_with_symlinks(
 
                 if source_file_path:
                     if not data_dir_created:
-                        data_dir.mkdir(parents=True, exist_ok=True)
+                        make_folder(data_dir)
                         data_dir_created = True
 
                     source_file = Path(source_file_path)
@@ -444,7 +432,7 @@ def _process_arrays_with_symlinks(
 
                 elif arr is not None:
                     if not data_dir_created:
-                        data_dir.mkdir(parents=True, exist_ok=True)
+                        make_folder(data_dir)
                         data_dir_created = True
 
                     var_name = arg.get("name", f"arg{i}")

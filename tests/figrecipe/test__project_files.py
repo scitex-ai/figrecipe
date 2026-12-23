@@ -1,0 +1,207 @@
+"""Files a figure names stay in its project, and writing never follows a link."""
+
+import os
+import stat
+from contextlib import suppress
+
+import pytest
+
+from figrecipe._hosting import HostRefusal
+from figrecipe._project_files import (
+    link_beside,
+    locate,
+    make_folder,
+    open_named,
+    project_files,
+    recipe_files,
+    refuse_links,
+    replace_file,
+    write_beside,
+)
+
+
+@pytest.fixture
+def project(tmp_path):
+    """``mine`` is the project; ``other`` is a neighbour."""
+    for name in ("mine", "other"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "data.csv").write_text(name)
+    return tmp_path / "mine"
+
+
+@pytest.fixture
+def in_a_host():
+    before = os.environ.get("FIGRECIPE_HOSTED")
+    os.environ["FIGRECIPE_HOSTED"] = "1"
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop("FIGRECIPE_HOSTED")
+        else:
+            os.environ["FIGRECIPE_HOSTED"] = before
+
+
+def _read(path):
+    with open_named(path, "r") as stream:
+        return stream.read()
+
+
+def test_a_local_name_means_what_it_says(project):
+    # Arrange
+    path = project.parent / "other" / "data.csv"
+    # Act
+    text = _read(path)
+    # Assert
+    assert text == "other"
+
+
+def test_a_project_file_opens_by_its_relative_name(project):
+    # Arrange
+    name = "data.csv"
+    # Act
+    with project_files(project):
+        text = _read(name)
+    # Assert
+    assert text == "mine"
+
+
+@pytest.mark.parametrize("name", ["../other/data.csv", "/etc/hostname", "a\0b"])
+def test_a_name_outside_the_project_is_refused(project, name):
+    # Arrange
+    outside = name
+    # Act
+    # Assert
+    with project_files(project), pytest.raises(HostRefusal):
+        locate(outside)
+
+
+def test_a_link_that_leads_out_is_refused(project):
+    # Arrange
+    (project / "x.csv").symlink_to(project.parent / "other" / "data.csv")
+    # Act
+    # Assert
+    with project_files(project), pytest.raises(HostRefusal):
+        _read("x.csv")
+
+
+def test_a_link_inside_the_project_is_read(project):
+    # Arrange
+    (project / "x.csv").symlink_to("data.csv")
+    # Act
+    with project_files(project):
+        text = _read("x.csv")
+    # Assert
+    assert text == "mine"
+
+
+def test_only_a_regular_file_is_read(project):
+    # Arrange
+    os.mkfifo(project / "pipe")
+    # Act
+    # Assert
+    with project_files(project), pytest.raises(HostRefusal):
+        _read("pipe")
+
+
+def test_a_missing_file_is_simply_missing(project):
+    # Arrange
+    name = "absent.csv"
+    # Act
+    # Assert
+    with project_files(project), pytest.raises(FileNotFoundError):
+        _read(name)
+
+
+def test_a_host_without_a_declared_project_reads_nothing(project, in_a_host):
+    # Arrange
+    path = project / "data.csv"
+    # Act
+    # Assert
+    with pytest.raises(HostRefusal):
+        _read(path)
+
+
+def test_there_a_recipe_still_reaches_its_own_folder(project, in_a_host):
+    # Arrange
+    recipe = project / "figure.yaml"
+    # Act
+    with recipe_files(recipe):
+        text = _read(project / "data.csv")
+    # Assert
+    assert text == "mine"
+
+
+@pytest.mark.parametrize("bounded", [False, True])
+def test_a_replaced_link_leaves_its_target_alone(project, bounded):
+    # Arrange
+    target = project.parent / "other" / "data.csv"
+    (project / "x.csv").symlink_to(target)
+    # Act
+    if bounded:
+        with project_files(project):
+            replace_file(project / "x.csv", b"new")
+    else:
+        write_beside(project / "x.csv", b"new")
+    texts = (target.read_text(), (project / "x.csv").read_text())
+    # Assert
+    assert texts == ("other", "new")
+
+
+def test_nothing_is_written_through_a_linked_folder(project):
+    # Arrange
+    (project / "sub").symlink_to(project.parent / "other", target_is_directory=True)
+    # Act
+    with project_files(project), suppress(HostRefusal):
+        replace_file(project / "sub" / "data.csv", b"new")
+    # Assert
+    assert (project.parent / "other" / "data.csv").read_text() == "other"
+
+
+def test_no_folder_is_made_through_a_linked_folder(project):
+    # Arrange
+    (project / "sub").symlink_to(project.parent / "other", target_is_directory=True)
+    # Act
+    # Assert
+    with project_files(project), pytest.raises(HostRefusal):
+        make_folder(project / "sub" / "deeper")
+
+
+def test_no_link_is_made_through_a_linked_folder(project):
+    # Arrange
+    (project / "sub").symlink_to(project.parent / "other", target_is_directory=True)
+    # Act
+    # Assert
+    with project_files(project), pytest.raises(HostRefusal):
+        link_beside(project / "sub" / "data.csv", "elsewhere")
+
+
+def test_a_replaced_file_keeps_its_permissions(project):
+    # Arrange
+    path = project / "data.csv"
+    path.chmod(0o640)
+    # Act
+    replace_file(path, b"new")
+    # Assert
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
+
+
+def test_replacing_leaves_no_partial_file(project):
+    # Arrange
+    path = project / "data.csv"
+    # Act
+    replace_file(path, b"new")
+    # Assert
+    assert [p.name for p in project.iterdir()] == ["data.csv"]
+
+
+def test_a_link_beside_a_figure_is_named_in_the_refusal(project):
+    # Arrange
+    (project / "x.png").symlink_to("nowhere")
+    # Act
+    # Assert
+    with pytest.raises(HostRefusal, match="x.png"):
+        refuse_links(project / "data.csv", project / "x.png")
+
+
+# EOF

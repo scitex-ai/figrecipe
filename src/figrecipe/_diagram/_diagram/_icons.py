@@ -210,8 +210,9 @@ def render_icon(
     """
     import warnings
     from hashlib import sha256
-    from pathlib import Path
 
+    from ..._hosting import HostRefusal, is_hosted
+    from ..._project_files import locate, open_named
     from ..._serializer._clew import record_input
     from ._icon_packs import resolve_named_icon
 
@@ -229,7 +230,9 @@ def render_icon(
 
     # A localized icon is drawn (and recorded) from its in-project copy.
     named_asset = local_icon_path(diagram, iid) or resolve_named_icon(str(icon.source))
-    fpath = named_asset if named_asset is not None else Path(icon.source)
+    # A pack's icon ships with the installation; any other source is a file the
+    # figure names.
+    fpath = named_asset if named_asset is not None else locate(icon.source)
     suffix = fpath.suffix.lower()
     if not fpath.is_file() or suffix not in _IMAGE_SUFFIXES | {".svg"}:
         warnings.warn(
@@ -239,7 +242,11 @@ def render_icon(
             stacklevel=2,
         )
         return
-    asset_bytes = fpath.read_bytes()
+    if named_asset is not None:
+        asset_bytes = fpath.read_bytes()
+    else:
+        with open_named(icon.source) as stream:
+            asset_bytes = stream.read()
     if named_asset is not None:
         digest = sha256(asset_bytes).hexdigest()
         if icon.sha256 is not None and icon.sha256 != digest:
@@ -248,7 +255,7 @@ def render_icon(
     record_input(fpath)
 
     if suffix in _IMAGE_SUFFIXES:
-        _render_image_icon(ax, fpath, cx, cy, w, alpha)
+        _render_image_icon(ax, asset_bytes, suffix[1:], cx, cy, w, alpha)
         return
 
     from ._svg_vector import UnsupportedSVGError, draw_svg_vector
@@ -260,6 +267,12 @@ def render_icon(
     try:
         draw_svg_vector(ax, asset_bytes, cx, cy, w, h, current, alpha)
     except UnsupportedSVGError as exc:
+        if is_hosted():
+            # The rasteriser follows references out of the SVG file.
+            raise HostRefusal(
+                f"The icon '{fpath.name}' uses SVG features that cannot be drawn "
+                f"here ({exc}). Save it as PNG and use that file."
+            ) from exc
         warnings.warn(
             f"Icon {icon.id!r} ({icon.source}) cannot be drawn as vectors "
             f"({exc}); rasterising it at 300 dpi instead",
@@ -269,11 +282,14 @@ def render_icon(
         _render_svg_icon(ax, fpath, cx, cy, w, alpha, strict=named_asset is not None)
 
 
-def _render_image_icon(ax, fpath, cx, cy, w, alpha):
-    """Render a raster image icon (PNG/JPG)."""
+def _render_image_icon(ax, content, kind, cx, cy, w, alpha):
+    """Render a raster image icon (PNG/JPG) from its bytes."""
+    from io import BytesIO
+
     import matplotlib.image as mpimg
 
-    _place_raster(ax, mpimg.imread(str(fpath)), cx, cy, w, alpha)
+    image = mpimg.imread(BytesIO(content), format=kind)
+    _place_raster(ax, image, cx, cy, w, alpha)
 
 
 def _place_raster(ax, img, cx, cy, w, alpha):

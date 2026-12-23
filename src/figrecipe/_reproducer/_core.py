@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Union
 import numpy as np
 from matplotlib.axes import Axes
 
+from .._project_files import open_named, recipe_files
 from .._recorder import CallRecord, FigureRecord
 from .._serializer import load_recipe
 from .._serializer._clew import collecting_inputs, record_input
@@ -68,7 +69,7 @@ def reproduce(
     try:
         # Collect every file read while rebuilding (recipe, its data files,
         # overrides): the reproduced figure is derived from exactly these.
-        with collecting_inputs() as sources:
+        with collecting_inputs() as sources, recipe_files(path):
             fig_axes = _reproduce_from_path(
                 path, calls, skip_decorations, apply_overrides
             )
@@ -92,7 +93,7 @@ def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
             import json
 
             record_input(overrides_path)  # read below -> a figure input
-            with open(overrides_path) as f:
+            with open_named(overrides_path, "r") as f:
                 data = json.load(f)
             check_offered(data)
 

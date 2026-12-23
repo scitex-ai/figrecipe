@@ -156,7 +156,7 @@ def handle_update_call(request, editor):
     except Exception as e:
         logger.exception("[FigRecipe] update_call re-render failed")
         return JsonResponse({"error": f"Re-render failed: {str(e)}"}, status=500)
-    _persist_recipe_snapshot(editor, img)
+    saved = _persist_recipe_snapshot(editor, img)
 
     updated_call = None
     if hasattr(editor.fig, "record"):
@@ -179,6 +179,7 @@ def handle_update_call(request, editor):
             "value": value,
             "has_call_overrides": editor.style_overrides.has_call_overrides(),
             "updated_call": updated_call,
+            "saved": saved,
         }
     )
 

@@ -12,6 +12,7 @@ import numpy as np
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
+from .._project_files import locate, open_named, recipe_files
 from .._recorder import FigureRecord
 from .._tex import check_offered
 from .._utils._numpy_io import (
@@ -183,7 +184,12 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
     # through composition.
     record_input(path)
 
-    with open(path) as f:
+    with recipe_files(path):
+        return _load_recipe(path)
+
+
+def _load_recipe(path: Path) -> FigureRecord:
+    with open_named(path, "r") as f:
         data = parse_recipe_text(f.read())
 
     check_offered(data)
@@ -217,11 +223,19 @@ def _data_base_dirs(path: Path):
 
 def _find_data_file(base_dirs, data_ref: str) -> Path:
     """First existing ``base / data_ref``; else the first candidate (for errors)."""
-    candidates = [Path(base) / data_ref for base in base_dirs]
-    for candidate in candidates:
+    first = None
+    for base in base_dirs:
+        candidate = locate(Path(base) / data_ref)
         if candidate.exists():
             return candidate
-    return candidates[0]
+        first = first or candidate
+    return first
+
+
+def _drop_memory_keys(arg: Dict[str, Any]) -> None:
+    """Remove the keys that only a live record carries; no saved recipe has them."""
+    for key in ("_source_file", "_array", "_loaded_array"):
+        arg.pop(key, None)
 
 
 def _resolve_data_references(
@@ -250,7 +264,8 @@ def _resolve_data_references(
     data_info = data.get("data", {})
     if isinstance(data_info, dict) and data_info.get("csv_format") == "single":
         csv_path = _find_data_file(base_dirs, data_info.get("csv_path", ""))
-        return _resolve_single_csv_references(data, csv_path.parent, data_info)
+        found = {**data_info, "csv_path": csv_path.name}
+        return _resolve_single_csv_references(data, csv_path.parent, found)
 
     # Original behavior: resolve individual file references. Recurses into
     # ``subpanels`` (``ax.embed()`` / ``ax.inset_axes()`` managed sub-panels):
@@ -262,6 +277,7 @@ def _resolve_data_references(
     def _resolve_call_list(call_list) -> None:
         for call in call_list:
             for arg in call.get("args", []):
+                _drop_memory_keys(arg)
                 data_ref = arg.get("data")
 
                 # Check if it's a file reference
@@ -388,6 +404,7 @@ def _resolve_single_csv_references(
                 trace_arrays = trace_data.get(sanitized_id, {})
 
                 for arg in call.get("args", []):
+                    _drop_memory_keys(arg)
                     var_name = arg.get("name", "").lower()
 
                     if var_name in trace_arrays:

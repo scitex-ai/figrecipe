@@ -18,6 +18,7 @@ except ImportError as exc:
     raise missing_extra(exc) from exc
 from scitex_sdk.host import AccessError, project_access
 
+from .._project_files import project_files
 from . import api_policy
 from ._local_files import LocalFilesAdapter
 
@@ -197,9 +198,14 @@ class ProjectFiles(LocalFilesAdapter):
         if self.access.can_write is not True:
             raise AccessError("Write access required", 403)
 
+    def read(self, path, *, binary=False):
+        with project_files(self.access.root):
+            return super().read(path, binary=binary)
+
     def write(self, path, content):
         self._writable()
-        return super().write(path, content)
+        with project_files(self.access.root):
+            return super().write(path, content)
 
     def delete(self, path):
         self._writable()
@@ -211,7 +217,8 @@ class ProjectFiles(LocalFilesAdapter):
 
     def copy(self, src_path, dest_path):
         self._writable()
-        return super().copy(src_path, dest_path)
+        with project_files(self.access.root):
+            return super().copy(src_path, dest_path)
 
 
 def editor_key(request, path):
