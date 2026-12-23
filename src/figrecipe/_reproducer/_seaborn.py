@@ -2,10 +2,12 @@
 # -*- coding: utf-8 -*-
 """Seaborn plot replay for figure reproduction."""
 
+import inspect
 from typing import Any
 
 from matplotlib.axes import Axes
 
+from .._host._hosting import HostRefusal
 from .._recorder import CallRecord
 from ._warnings import ReplayFailureWarning
 
@@ -38,7 +40,8 @@ def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
     func_name = call.function[4:]  # Remove "sns."
     func = getattr(sns, func_name, None)
 
-    if func is None:
+    # Only functions that draw on an axes are recorded; every one takes ``ax``.
+    if not callable(func) or "ax" not in inspect.signature(func).parameters:
         import warnings
 
         warnings.warn(f"Seaborn function {func_name} not found")
@@ -84,13 +87,16 @@ def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
     kwargs["ax"] = ax
 
     # Convert certain list parameters back to tuples (YAML serializes tuples as lists)
-    # 'sizes' in seaborn expects a tuple (min, max) for range, not a list
-    if "sizes" in kwargs and isinstance(kwargs["sizes"], list):
-        kwargs["sizes"] = tuple(kwargs["sizes"])
+    # seaborn expects a tuple (min, max) for a range, not a list
+    for name in ("sizes", "size_norm", "hue_norm"):
+        if isinstance(kwargs.get(name), list):
+            kwargs[name] = tuple(kwargs[name])
 
     # Call the seaborn function
     try:
         return func(**kwargs)
+    except HostRefusal:
+        raise
     except Exception as e:
         import warnings
 

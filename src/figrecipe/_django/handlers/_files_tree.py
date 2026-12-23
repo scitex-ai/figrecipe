@@ -10,6 +10,8 @@ keep that handler module focused and under the line limit.
 
 from pathlib import Path
 
+from ..._host._project_files import open_named
+
 
 def _enrich_tree(tree, working_dir, editor, files_backend):
     """Add figrecipe-specific metadata to a generic file tree.
@@ -140,7 +142,8 @@ def _is_figrecipe_yaml(path: Path, files_backend=None) -> bool:
         if files_backend is not None:
             text = files_backend.read(str(path))
         else:
-            text = path.read_text(errors="ignore")
+            with open_named(path, "r", errors="ignore") as stream:
+                text = stream.read()
         return _looks_like_recipe(text)
     except _UNREADABLE:
         return False

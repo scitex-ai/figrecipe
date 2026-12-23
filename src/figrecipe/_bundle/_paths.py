@@ -6,6 +6,8 @@ import zipfile
 from pathlib import Path
 from typing import Dict, Union
 
+from .._host._zip import read_zip
+
 # Bundle file names
 SPEC_FILENAME = "spec.json"
 STYLE_FILENAME = "style.json"
@@ -33,7 +35,7 @@ def is_bundle_path(path: Union[str, Path]) -> bool:
     if path.suffix.lower() == ".zip":
         if path.exists():
             try:
-                with zipfile.ZipFile(path, "r") as zf:
+                with read_zip(path) as zf:
                     namelist = zf.namelist()
                     # Check for spec.json at root or in subdirectory
                     return any(n.endswith(SPEC_FILENAME) for n in namelist)
@@ -69,7 +71,7 @@ def bundle_exists(path: Union[str, Path]) -> bool:
     # ZIP file
     if path.suffix.lower() == ".zip":
         try:
-            with zipfile.ZipFile(path, "r") as zf:
+            with read_zip(path) as zf:
                 namelist = zf.namelist()
                 # Check for spec.json at root or in subdirectory
                 return any(n.endswith(SPEC_FILENAME) for n in namelist)

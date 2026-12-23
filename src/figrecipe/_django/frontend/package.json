@@ -48,8 +48,8 @@
     "jsdom": "^27.3.0"
   },
   "scitexSdk": {
-    "version": "0.5.30",
-    "commit": "4324bc01f7e7ad255bd7374d072802da47c58006",
-    "reason": "Published SDK used by the development host; canonical headers and complete shared spreadsheet selection."
+    "version": "0.5.34",
+    "commit": "0de678691d983fe5614e9b8f99b3bfd07fda8c9a",
+    "reason": "File names in the chat and names in the element inspector are always shown as text."
   }
 }

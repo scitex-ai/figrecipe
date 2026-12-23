@@ -225,13 +225,15 @@ def save_diagram_hitmap(
     Path
         Path to saved hitmap PNG.
     """
+    from ..._host._project_files import write_beside
+    from ..._utils._write_image import write_image
+
     path = Path(path)
     hitmap, color_map = generate_diagram_hitmap(diagram, dpi=dpi)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    hitmap.save(str(path))
-    json_path = path.with_suffix(".json")
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(color_map, f, indent=2)
+    write_image(hitmap, path)
+    write_beside(
+        path.with_suffix(".json"), json.dumps(color_map, indent=2).encode("utf-8")
+    )
     return path
 
 

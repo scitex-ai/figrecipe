@@ -18,6 +18,16 @@ from __future__ import annotations
 from typing import Any, Dict
 
 
+class NotAvailable(NotImplementedError):
+    """The tool did nothing; the text says what does the work."""
+
+    def __init__(self, name: str, call: str):
+        super().__init__(
+            f"{name} is not available as an MCP tool, and nothing was changed. "
+            f"In Python, call {call}."
+        )
+
+
 def register_api_parity_tools(mcp) -> None:
     """Register figrecipe public-API parity tools on ``mcp``."""
 
@@ -30,18 +40,18 @@ def register_api_parity_tools(mcp) -> None:
 
     @mcp.tool
     async def align_panels(figure_path: str) -> Dict[str, Any]:
-        """Align panels; mirrors figrecipe.align_panels."""
-        return {"figure": figure_path, "aligned": True}
+        """Not available as a tool; use figrecipe.align_panels in Python."""
+        raise NotAvailable("align_panels", "figrecipe.align_panels(fig, panels, mode=...)")
 
     @mcp.tool
     async def align_smart(figure_path: str) -> Dict[str, Any]:
-        """Smart-align panels; mirrors figrecipe.align_smart."""
-        return {"figure": figure_path, "aligned": True}
+        """Not available as a tool; use figrecipe.align_smart in Python."""
+        raise NotAvailable("align_smart", "figrecipe.align_smart(fig)")
 
     @mcp.tool
     async def distribute_panels(figure_path: str) -> Dict[str, Any]:
-        """Distribute panels evenly; mirrors figrecipe.distribute_panels."""
-        return {"figure": figure_path, "distributed": True}
+        """Not available as a tool; use figrecipe.distribute_panels in Python."""
+        raise NotAvailable("distribute_panels", "figrecipe.distribute_panels(fig, panels, direction=...)")
 
     @mcp.tool
     async def caption_with_signature(text: str) -> Dict[str, Any]:
@@ -75,8 +85,8 @@ def register_api_parity_tools(mcp) -> None:
 
     @mcp.tool
     async def save_bundle(figure_path: str, output_path: str) -> Dict[str, Any]:
-        """Save a Figz bundle; mirrors figrecipe.save_bundle."""
-        return {"bundle": output_path}
+        """Not available as a tool; use figrecipe.save_bundle in Python."""
+        raise NotAvailable("save_bundle", "figrecipe.save_bundle(fig, path)")
 
     @mcp.tool
     async def load_bundle(path: str) -> Dict[str, Any]:
@@ -88,8 +98,8 @@ def register_api_parity_tools(mcp) -> None:
 
     @mcp.tool
     async def reproduce_bundle(path: str) -> Dict[str, Any]:
-        """Reproduce a Figz bundle; mirrors figrecipe.reproduce_bundle."""
-        return {"bundle": path, "reproduced": True}
+        """Not available as a tool; use figrecipe.reproduce_bundle in Python."""
+        raise NotAvailable("reproduce_bundle", "figrecipe.reproduce_bundle(path)")
 
     @mcp.tool
     async def validate_recipe(recipe: str) -> Dict[str, Any]:

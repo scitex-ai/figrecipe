@@ -36,6 +36,8 @@ def restore_axes_properties(
                 line.set_color(props["color"])
                 line.set_markerfacecolor(props["markerfacecolor"])
                 line.set_markeredgecolor(props["markeredgecolor"])
+                line.set_linewidth(props.get("linewidth", line.get_linewidth()))
+                line.set_antialiased(props.get("antialiased", True))
 
         # Restore collections
         for i, coll in enumerate(ax.collections):

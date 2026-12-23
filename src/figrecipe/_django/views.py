@@ -5,6 +5,9 @@
 import json
 from pathlib import Path
 
+from .._host._hosting import HostRefusal
+from .._host._project_files import project_files
+from .._host._turn import HostBusy, HostTookTooLong, drawing
 from .._utils._optional import missing_extra
 
 try:
@@ -26,6 +29,7 @@ from scitex_sdk.host import CapabilityUnavailable
 
 from . import api_policy
 from ._error_hygiene import sanitize_error_response
+from ._own_page import is_own_request
 from ._project_access import (
     AccessError,
     bind_editor,
@@ -39,7 +43,7 @@ from .handlers import (
     handle_download_fig,
     handle_single_call,
 )
-from .services import get_or_create_editor
+from .services import get_or_create_editor, remove_editor
 
 logger = slogging.getLogger(__name__)
 
@@ -95,6 +99,13 @@ def _get_editor(request):
         return None
 
 
+def _forget_editor(request):
+    """Let the next request open the recipe again."""
+    recipe_path = _get_recipe_path(request)
+    if recipe_path:
+        remove_editor(editor_key(request, recipe_path))
+
+
 # ── Endpoints that work without an editor ──────────────────────────
 _NO_EDITOR_ENDPOINTS = api_policy.NO_EDITOR_ENDPOINTS
 
@@ -118,7 +129,7 @@ def _favicon_data_uri(hex_color: str) -> str:
 def _access_response(exc):
     if isinstance(exc, CapabilityUnavailable):
         return JsonResponse({"error": "Project capability is unavailable"}, status=503)
-    return JsonResponse({"error": str(exc)}, status=exc.status)
+    return JsonResponse({"error": str(exc)}, status=getattr(exc, "status", 400))
 
 
 @ensure_csrf_cookie
@@ -157,7 +168,7 @@ def editor_page(request, view_path=""):
         favicon_color = os.environ.get("FIGRECIPE_FAVICON_COLOR", "")
         from scitex_sdk.ui import branding
 
-        from .handlers.chat import _database_is_configured
+        from .handlers.chat import chat_history_available
         from .workspace import has_scoped_zoom
 
         shell_options = {}
@@ -169,7 +180,7 @@ def editor_page(request, view_path=""):
             "figrecipe/standalone.html",
             {
                 "app_name": "figrecipe",
-                "chat_history_available": _database_is_configured(),
+                "chat_history_available": chat_history_available(),
                 "has_scoped_zoom": has_scoped_zoom(),
                 "app_label": os.environ.get("FIGRECIPE_APP_LABEL", "SciTeX FigRecipe"),
                 "app_version": app_version,
@@ -229,8 +240,12 @@ def api_dispatch(request, endpoint):
     """
     if hub_mode():
         response = _hosted_api_dispatch(request, endpoint)
-    else:
+    elif is_own_request(request, endpoint):
         response = _dispatch(request, endpoint)
+    else:
+        text = "The local editor takes changes from its own page only."
+        response = JsonResponse({"error": text}, status=403)
+    response.setdefault("X-Content-Type-Options", "nosniff")
     return sanitize_error_response(request, response)
 
 
@@ -238,12 +253,29 @@ def api_dispatch(request, endpoint):
 def _hosted_api_dispatch(request, endpoint):
     try:
         prepare_request(request, endpoint)
-        return _dispatch(request, endpoint)
-    except (AccessError, CapabilityUnavailable) as exc:
+        project = request._figrecipe_project.root
+        with project_files(project, request._figrecipe_working_dir):
+            return _dispatch(request, endpoint)
+    except (AccessError, CapabilityUnavailable, HostRefusal) as exc:
         return _access_response(exc)
 
 
 def _dispatch(request, endpoint):
+    """Answer an API call; one that draws takes its turn first."""
+    if not api_policy.draws(endpoint):
+        return _answer(request, endpoint)
+    try:
+        with drawing():
+            return _answer(request, endpoint)
+    except HostBusy as exc:
+        return _access_response(exc)
+    except HostTookTooLong as exc:
+        # The figure was left in the middle of a change: open it afresh.
+        _forget_editor(request)
+        return _access_response(exc)
+
+
+def _answer(request, endpoint):
     """Dispatch API calls to handler functions."""
     editor = _get_editor(request)
 
@@ -261,7 +293,7 @@ def _dispatch(request, endpoint):
     if handler:
         try:
             return handler(request, editor)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] API error on /%s", endpoint)
@@ -274,7 +306,7 @@ def _dispatch(request, endpoint):
         name = endpoint[len("api/gallery/thumbnail/") :]
         try:
             return handle_gallery_thumbnail(request, editor, name)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] gallery thumbnail/%s", name)
@@ -286,7 +318,7 @@ def _dispatch(request, endpoint):
         call_id = endpoint[5:]
         try:
             return handle_single_call(request, editor, call_id)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] API error on /call/%s", call_id)
@@ -298,7 +330,7 @@ def _dispatch(request, endpoint):
         fmt = endpoint[9:]
         try:
             return handle_download_fig(request, editor, fmt)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] API error on /download/%s", fmt)
@@ -310,7 +342,7 @@ def _dispatch(request, endpoint):
         fmt = endpoint[len("api/compose/export/") :]
         try:
             return handle_compose_export(request, editor, fmt)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] compose export/%s", fmt)
@@ -322,7 +354,7 @@ def _dispatch(request, endpoint):
         file_path = endpoint[len("api/file-content/") :]
         try:
             return handle_api_file_content(request, editor, file_path)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] file-content/%s", file_path)
@@ -346,7 +378,7 @@ def _dispatch(request, endpoint):
             if len(parts) >= 2 and parts[1] == "messages":
                 return handle_api_session_messages(request, editor, session_id)
             return handle_api_session_detail(request, editor, session_id)
-        except AccessError as exc:
+        except (AccessError, HostRefusal) as exc:
             return _access_response(exc)
         except Exception as e:
             logger.exception("[FigRecipe] session/%s", rest)

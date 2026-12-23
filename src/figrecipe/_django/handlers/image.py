@@ -3,9 +3,9 @@
 """Image drop handlers: add_image_panel, add_image_from_url, load_recipe."""
 
 import base64
-import io
-import urllib.request
 
+from ..._host._hosting import HostRefusal
+from ..._host._turn import HostBusy, HostTookTooLong, drawing
 from ..._utils._optional import missing_extra
 
 try:
@@ -18,6 +18,13 @@ try:
     from django.http import JsonResponse
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
+
+from .._remote_image import (  # noqa: E402
+    FILE_FORMATS,
+    UNAVAILABLE,
+    fetch_public,
+    read_image,
+)
 
 logger = slogging.getLogger(__name__)
 
@@ -72,12 +79,6 @@ def handle_add_image_panel(request, editor):
     """POST /add_image_panel -- add a new panel from a base64-encoded image."""
     import json
 
-    import numpy as np
-    try:
-        from PIL import Image
-    except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
-        raise missing_extra(exc) from exc
-
     data = json.loads(request.body) if request.body else {}
     image_data = data.get("image_data")
     filename = data.get("filename", "dropped_image")
@@ -88,9 +89,7 @@ def handle_add_image_panel(request, editor):
         return JsonResponse({"error": "Missing image_data"}, status=400)
 
     try:
-        image_bytes = base64.b64decode(image_data)
-        img = Image.open(io.BytesIO(image_bytes))
-        img_array = np.array(img)
+        img_array = read_image(base64.b64decode(image_data), FILE_FORMATS)
         _add_image_panel(editor, img_array, filename, drop_x, drop_y)
         return _render_after_image(editor)
     except Exception as e:
@@ -102,32 +101,27 @@ def handle_add_image_from_url(request, editor):
     """POST /add_image_from_url -- add a new panel from an image URL."""
     import json
 
-    import numpy as np
-    try:
-        from PIL import Image
-    except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
-        raise missing_extra(exc) from exc
-
     data = json.loads(request.body) if request.body else {}
     url = data.get("url")
     drop_x = data.get("drop_x", 0.5)
     drop_y = data.get("drop_y", 0.5)
 
-    if not url:
+    if not isinstance(url, str) or not url:
         return JsonResponse({"error": "Missing url"}, status=400)
 
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=10) as response:
-            image_bytes = response.read()
-        img = Image.open(io.BytesIO(image_bytes))
-        img_array = np.array(img)
+        img_array = read_image(fetch_public(url))
         filename = url.split("/")[-1].split("?")[0][:20]
-        _add_image_panel(editor, img_array, filename, drop_x, drop_y)
-        return _render_after_image(editor)
+        with drawing():  # only now: fetching may take a while
+            _add_image_panel(editor, img_array, filename, drop_x, drop_y)
+            return _render_after_image(editor)
+    except (HostBusy, HostTookTooLong):
+        raise
     except Exception as e:
-        logger.exception("[FigRecipe] add_image_from_url failed")
-        return JsonResponse({"error": f"Failed to add image from URL: {e}"}, status=500)
+        # One text for every reason: what the server found at an address is not
+        # an answer to give. The reason is in the log.
+        logger.warning("[FigRecipe] add_image_from_url: %r", e.__cause__ or e)
+        return JsonResponse({"error": UNAVAILABLE}, status=400)
 
 
 def handle_load_recipe(request, editor):
@@ -165,6 +159,8 @@ def handle_load_recipe(request, editor):
         editor._hitmap_generated = False
         editor._color_map = {}
         return JsonResponse({"success": True, "message": f"Loaded {filename}"})
+    except HostRefusal:
+        raise
     except Exception as e:
         logger.exception("[FigRecipe] load_recipe failed")
         return JsonResponse({"error": f"Failed to load recipe: {e}"}, status=500)

@@ -689,6 +689,8 @@ def save_hitmap(
     Path or None
     """
     try:
+        from .._utils._write_image import write_image
+
         hitmap_path = image_path.with_stem(image_path.stem + "_hitmap")
         mpl_fig = fig.fig if hasattr(fig, "fig") else fig
         diagram = getattr(mpl_fig, "_figrecipe_diagram", None)
@@ -706,7 +708,7 @@ def save_hitmap(
                 bbox_inches=bbox_inches,
                 pad_inches=pad_inches,
             )
-            hitmap_img.save(hitmap_path)
+            write_image(hitmap_img, hitmap_path)
 
         if verbose:
             console.info(f"  Hitmap: {hitmap_path}")

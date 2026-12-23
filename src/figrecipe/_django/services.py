@@ -7,12 +7,13 @@ the matplotlib figure directly (labels, legend, axes positions).
 Uses a lightweight EditorState dataclass.
 """
 
-import tempfile
+import io
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from .._host._turn import drawing
 from .._utils._optional import missing_extra
 
 try:
@@ -104,7 +105,8 @@ def get_or_create_editor(
             return editor
         _editor_cache.pop(session_key, None)
 
-    editor = _create_editor(recipe_path, style)
+    with drawing():
+        editor = _create_editor(recipe_path, style)
     _editor_cache[session_key] = (editor, time.time())
     return editor
 
@@ -130,8 +132,8 @@ def _create_editor(
     for ax in mpl_fig.get_axes():
         saved_facecolors.append((ax, ax.get_facecolor()))
         ax.set_facecolor("none")
-    static_png_path = Path(tempfile.mktemp(suffix="_figrecipe_static.png"))
-    mpl_fig.savefig(static_png_path, format="png", dpi=150, transparent=True)
+    # Settles the layout; the image itself is not used.
+    mpl_fig.savefig(io.BytesIO(), format="png", dpi=150, transparent=True)
     for ax, fc in saved_facecolors:
         ax.set_facecolor(fc)
 
@@ -140,7 +142,8 @@ def _create_editor(
 
     editor = EditorState(
         fig=fig,
-        recipe_path=resolved_path,
+        # A linked recipe is edited where it really is.
+        recipe_path=resolved_path.resolve() if resolved_path else None,
         style=style_dict,
         working_dir=Path(recipe_path).parent if recipe_path else Path.cwd(),
         _color_map=color_map,

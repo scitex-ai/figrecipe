@@ -1,6 +1,6 @@
 {
-  "_mobile-BdlJnSQ3.js": {
-    "file": "assets/mobile-BdlJnSQ3.js",
+  "_mobile-iiW0dAZu.js": {
+    "file": "assets/mobile-iiW0dAZu.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-BdlJnSQ3.js"
+      "_mobile-iiW0dAZu.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -29,7 +29,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-BdlJnSQ3.js"
+      "_mobile-iiW0dAZu.js"
     ],
     "assets": [
       "assets/scitex-icon-navy-inverted.svg"

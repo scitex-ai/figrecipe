@@ -6,6 +6,7 @@ Helper functions for the figure editor.
 
 from typing import Any, Dict, Optional
 
+from .._host._size import fitting_dpi
 from .._utils._optional import missing_extra
 
 try:
@@ -181,6 +182,7 @@ def render_with_overrides(
         mpl_fig._editor_preview_dpi = dpi
 
     fig_width, fig_height = fig.get_size_inches()
+    dpi = max(1, int(fitting_dpi((fig_width, fig_height), dpi)))
     pixel_width = fig_width * dpi
     pixel_height = fig_height * dpi
 

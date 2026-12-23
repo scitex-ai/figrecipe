@@ -16,6 +16,9 @@ import zipfile
 from pathlib import Path
 from typing import Optional, Tuple, Union
 
+from .._host._project_files import named_path, open_named
+from .._host._zip import read_zip
+
 # Standard recipe filename in bundles
 RECIPE_FILENAME = "recipe.yaml"
 RECIPE_FILENAME_ALT = "recipe.yml"
@@ -59,7 +62,7 @@ def resolve_recipe_path(
     >>> recipe_path, temp = resolve_recipe_path("figure/")
     >>> recipe_path, temp = resolve_recipe_path("figure.zip")
     """
-    path = Path(path)
+    path = named_path(path)
 
     if not path.exists():
         raise FileNotFoundError(f"Path not found: {path}")
@@ -142,14 +145,15 @@ def _resolve_from_zip(
     extract_dir: Optional[Path] = None,
 ) -> Tuple[Path, Path]:
     """Extract ZIP and find recipe.yaml inside."""
-    if not zipfile.is_zipfile(path):
-        raise ValueError(f"Not a valid ZIP file: {path}")
+    with open_named(path) as stream:
+        if not zipfile.is_zipfile(stream):
+            raise ValueError(f"Not a valid ZIP file: {path}")
 
     # Create extraction directory
     if extract_dir is None:
         extract_dir = Path(tempfile.mkdtemp(prefix="figrecipe_bundle_"))
 
-    with zipfile.ZipFile(path, "r") as zf:
+    with read_zip(path) as zf:
         # Find recipe.yaml in the ZIP
         recipe_name = None
         for name in zf.namelist():

@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { api } from "../../api/client";
 import { useEditorStore } from "../../store/useEditorStore";
+import { notSavedMessage, type SaveAnswer } from "../../utils/notSaved";
 import { DebouncedInput } from "./DebouncedInput";
 import { PropSection } from "./PropSection";
 import { gettext, interpolate } from "@scitex/sdk/ui/ts/_base/gettext.ts";
@@ -18,13 +19,15 @@ export function LabelsSection({ axIndex }: { axIndex: number }) {
   const updateLabel = useCallback(
     async (labelType: string, text: string) => {
       try {
-        await api.post("update_label", {
+        const answer = await api.post<SaveAnswer>("update_label", {
           label_type: labelType,
           text,
           ax_index: axIndex,
         });
         refreshAfterMutation();
         loadLabels(axIndex);
+        const message = notSavedMessage(answer);
+        if (message) showToast(gettext(message), "error");
       } catch (e) {
         showToast(interpolate(gettext("Label update failed: %s"), [e]), "error");
       }

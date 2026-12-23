@@ -17,6 +17,9 @@ from typing import Any, Dict, List
 
 import numpy as np
 
+from .._host._size import fitting_dpi
+from .._host._turn import drawing
+
 
 def is_mm_composed(record) -> bool:
     """True if the recipe is an mm-based composition (``ax_mm_*`` axes keys)."""
@@ -29,15 +32,13 @@ def reproduce_mm_composed(record):
 
     Returns ``(wrapped_fig, axes_list)`` mirroring ``reproduce_from_record``.
     """
-    import matplotlib as mpl
-
     # Restore the recipe's captured rcParams (a loaded theme like SCITEX_STYLE,
     # or ANY globally-set rcParam) for the whole composed build, so every panel
     # renders under the identical environment. rc_context scopes it -- reproduce
     # never leaks rcParams to the caller.
     from ..styles._rcparams import apply_recorded_rcparams
 
-    with mpl.rc_context():
+    with drawing():
         apply_recorded_rcparams(getattr(record, "rcparams", None) or {})
         return _build_mm_composed(record)
 
@@ -49,14 +50,19 @@ def _build_mm_composed(record):
 
     from .._recorder import Recorder
     from .._wrappers import RecordingAxes, RecordingFigure
+    from .._recorder._call_artists import note_panel
+    from .._host._limits import check_panels
     from ._core import _replay_call
+
+    check_panels(1, len(record.axes))
 
     # Build the figure WITHOUT pyplot: plt.figure() asks matplotlib for a GUI
     # figure manager, which under the GUI editor's Django worker thread tries to
     # load the tkinter backend and crashes ("partially initialized module
     # 'tkinter'" / "GUI outside main thread"). A bare Figure + Agg canvas is
     # headless and thread-safe (matching the render path in _editor/_helpers).
-    fig = Figure(figsize=record.figsize, dpi=record.dpi)
+    dpi = fitting_dpi(record.figsize, record.dpi)
+    fig = Figure(figsize=record.figsize, dpi=dpi)
     FigureCanvasAgg(fig)
 
     result_cache: Dict[str, Any] = {}
@@ -105,6 +111,7 @@ def _build_mm_composed(record):
         # marginals in composed panels away from the live render -- the residual
         # live-vs-reproduce divergence. Matching the live replay path converges
         # them (panels round-trip pixel-for-pixel).
+        note_panel(ax, ax_record)
         for call in ax_record.calls:
             result = _replay_call(ax, call, result_cache)
             if result is not None:

@@ -5,14 +5,27 @@
 Extracted from ``_save.py`` to keep it under the module line limit.
 """
 
-import shutil
+from functools import wraps
 from pathlib import Path
 from typing import Optional
 
+from .._host._project_files import remove_file, remove_tree, scratch_folder
+from .._host._turn import turn
 from .._logging import get_logger
 from ._save_config import format_saved_target
 
 _log = get_logger("figrecipe")
+
+
+def one_save(save):
+    """Hold the turn to draw, and lend the save a folder for its scratch files."""
+
+    @wraps(save)
+    def saving(*args, **kwargs):
+        with turn(), scratch_folder("figrecipe-save-") as folder:
+            return save(*args, **kwargs, _work_dir=folder)
+
+    return saving
 
 
 def _roll_back_image_side_on_recipe_failure(
@@ -53,9 +66,9 @@ def _roll_back_image_side_on_recipe_failure(
             return
         try:
             if p.is_dir():
-                shutil.rmtree(p)
+                remove_tree(p)
             else:
-                p.unlink()
+                remove_file(p)
             removed.append(name)
         except OSError as e:
             kept.append(f"{name} (remove failed: {e})")

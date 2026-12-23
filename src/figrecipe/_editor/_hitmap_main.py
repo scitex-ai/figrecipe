@@ -82,6 +82,7 @@ def generate_hitmap(
         BACKGROUND_COLOR,
         normalize_color,
     )
+    from ._hitmap._calls import name_calls
     from ._hitmap._detect import detect_plot_types
     from ._hitmap._restore import (
         restore_axes_properties,
@@ -136,6 +137,8 @@ def generate_hitmap(
     # Process figure-level text elements
     if include_text:
         element_id = process_figure_text(fig, element_id, original_props, color_map)
+
+    name_calls(axes_list, color_map, getattr(fig, "record", None))
 
     # Set non-selectable elements to axes color
     for ax in axes_list:
