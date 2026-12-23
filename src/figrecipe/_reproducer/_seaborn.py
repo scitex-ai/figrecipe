@@ -87,9 +87,10 @@ def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
     kwargs["ax"] = ax
 
     # Convert certain list parameters back to tuples (YAML serializes tuples as lists)
-    # 'sizes' in seaborn expects a tuple (min, max) for range, not a list
-    if "sizes" in kwargs and isinstance(kwargs["sizes"], list):
-        kwargs["sizes"] = tuple(kwargs["sizes"])
+    # seaborn expects a tuple (min, max) for a range, not a list
+    for name in ("sizes", "size_norm", "hue_norm"):
+        if isinstance(kwargs.get(name), list):
+            kwargs[name] = tuple(kwargs[name])
 
     # Call the seaborn function
     try:

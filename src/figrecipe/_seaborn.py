@@ -270,8 +270,10 @@ class SeabornRecorder:
         # to prevent recording the underlying matplotlib calls (e.g., scatter)
         # that seaborn makes internally. We only want to record the seaborn call.
         if isinstance(ax, RecordingAxes):
+            # seaborn asks the axes what it is and its methods for their names, so
+            # it gets the matplotlib axes itself, as when the recipe is replayed.
             with ax._no_record():
-                result = func(*args, **kwargs)
+                result = func(*args, **{**kwargs, "ax": ax.ax})
 
             # Serialize arguments
             proc_args, proc_kwargs, data_arrays = _serialize_seaborn_args(
