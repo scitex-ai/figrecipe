@@ -3,6 +3,7 @@
 import os
 import stat
 import threading
+import time
 from contextlib import nullcontext, suppress
 
 import pytest
@@ -308,6 +309,41 @@ def test_a_figure_is_saved_and_checked_in_a_project(project, in_a_host):
         )
     # Assert
     assert checked.valid is True
+
+
+def test_many_stops_never_close_a_file_twice(project, in_a_host):
+    """A second close would hit the file somebody else opened in between."""
+    # Arrange
+    from figrecipe._host._turn import _send, _Stop
+
+    deep = project.joinpath(*"abcdefghijklmnop")
+    deep.mkdir(parents=True)
+    (deep / "data.csv").write_text("mine")
+    errors, end = [], time.monotonic() + 4
+
+    def reads():
+        while time.monotonic() < end:
+            with suppress(_Stop):
+                try:
+                    with project_files(project):
+                        _read(deep / "data.csv")
+                except OSError as exc:
+                    errors.append(repr(exc))
+
+    def reads_to_the_end():
+        while time.monotonic() < end:
+            with suppress(_Stop):
+                reads()
+
+    reader = threading.Thread(target=reads_to_the_end)
+    # Act
+    reader.start()
+    while time.monotonic() < end - 0.5:
+        _send(reader.ident, _Stop)
+        time.sleep(0.0003)
+    reader.join()
+    # Assert
+    assert errors == []
 
 
 # EOF
