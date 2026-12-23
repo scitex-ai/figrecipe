@@ -135,11 +135,21 @@ def apply_recorded_rcparams(rcparams: Dict[str, Any]) -> None:
     rather than masked. Call inside ``matplotlib.rc_context()`` so it never leaks
     to the global state.
     """
+    from .._hosting import is_hosted
+    from .._tex import check_offered
+
+    if is_hosted():
+        check_offered(rcparams)
+        # Whatever this machine's own matplotlibrc says.
+        mpl.rcParams["text.usetex"] = False
     if not rcparams:
         return
     from ._font_request import resolve_requested
 
     for key, value in rcparams.items():
+        if _excluded(key):
+            # Describes the machine, not the figure; never recorded.
+            continue
         try:
             mpl.rcParams[key] = resolve_requested(_from_primitive(value))
         except (KeyError, ValueError) as exc:

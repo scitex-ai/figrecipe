@@ -5,6 +5,7 @@
 import json
 from pathlib import Path
 
+from ..._hosting import HostRefusal
 from ..._utils._optional import missing_extra
 from .._project_access import client_path
 
@@ -235,6 +236,8 @@ def handle_api_switch(request, editor):
                 ),
             }
         )
+    except HostRefusal:
+        raise
     except Exception as e:
         logger.exception("[FigRecipe] api_switch failed")
         return JsonResponse({"error": str(e)}, status=500)

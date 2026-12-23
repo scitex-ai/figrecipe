@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """Seaborn plot replay for figure reproduction."""
 
+import inspect
 from typing import Any
 
 from matplotlib.axes import Axes
@@ -38,7 +39,8 @@ def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
     func_name = call.function[4:]  # Remove "sns."
     func = getattr(sns, func_name, None)
 
-    if func is None:
+    # Only functions that draw on an axes are recorded; every one takes ``ax``.
+    if not callable(func) or "ax" not in inspect.signature(func).parameters:
         import warnings
 
         warnings.warn(f"Seaborn function {func_name} not found")

@@ -20,6 +20,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from .._tex import check_offered
+
 
 @dataclass
 class StyleOverrides:
@@ -110,6 +112,7 @@ class StyleOverrides:
         value : Any
             Property value.
         """
+        check_offered({key: value})
         self.manual_overrides[key] = value
         self.manual_timestamp = datetime.now().isoformat()
 
@@ -122,6 +125,7 @@ class StyleOverrides:
         overrides : dict
             Dictionary of overrides to apply.
         """
+        check_offered(overrides)
         self.manual_overrides.update(overrides)
         self.manual_timestamp = datetime.now().isoformat()
 
@@ -177,6 +181,7 @@ class StyleOverrides:
         value : Any
             Parameter value.
         """
+        check_offered({param: value})
         if call_id not in self.call_overrides:
             self.call_overrides[call_id] = {}
         self.call_overrides[call_id][param] = value
@@ -204,6 +209,7 @@ class StyleOverrides:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "StyleOverrides":
         """Create from dictionary."""
+        check_offered(data)
         return cls(
             base_style=data.get("base_style", {}),
             programmatic_style=data.get("programmatic_style", {}),

@@ -13,6 +13,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from .._recorder import FigureRecord
+from .._tex import check_offered
 from .._utils._numpy_io import (
     _sanitize_trace_id,
     load_array,
@@ -184,6 +185,8 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
 
     with open(path) as f:
         data = parse_recipe_text(f.read())
+
+    check_offered(data)
 
     # Convert standalone diagram recipes to figure recipe format
     if data.get("type") == "diagram":

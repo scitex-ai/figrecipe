@@ -30,8 +30,11 @@ def apply_overrides(
     record : FigureRecord, optional
         Recording record to access call IDs for grouping elements.
     """
+    from .._tex import check_offered
     from ..styles._style_applier import apply_style_mm
     from ._figure_layout import apply_figure_layout_overrides
+
+    check_offered(overrides)
 
     # Apply figure-level layout overrides (spacing, margins)
     apply_figure_layout_overrides(fig, overrides, record)

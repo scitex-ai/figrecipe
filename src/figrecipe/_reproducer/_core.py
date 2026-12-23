@@ -13,6 +13,7 @@ from .._recorder import CallRecord, FigureRecord
 from .._serializer import load_recipe
 from .._serializer._clew import collecting_inputs, record_input
 from .._serializer._derived_sources import snapshot_sources
+from .._tex import check_offered
 from .._utils._bundle import resolve_recipe_path
 from .._utils._grid import grid_id, parse_grid_id
 from ._colorbars import _replay_colorbars
@@ -93,6 +94,7 @@ def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
             record_input(overrides_path)  # read below -> a figure input
             with open(overrides_path) as f:
                 data = json.load(f)
+            check_offered(data)
 
             # Apply style overrides
             manual_overrides = data.get("manual_overrides", {})
@@ -136,6 +138,8 @@ def reproduce_from_record(
         Reproduced axes (wrapped, numpy array for multi-axes).
     """
     import matplotlib as mpl
+
+    check_offered(record)
 
     # mm-based composed figures (plt.compose) key their panels "ax_mm_*" and
     # position each via add_axes(bbox); the grid model below can't represent that
@@ -383,7 +387,8 @@ def _replay_call(
     if handler is not None:
         return handler(ax, call, result_cache)
 
-    method = getattr(ax, method_name, None)
+    # Only public drawing methods are ever recorded.
+    method = None if method_name.startswith("_") else getattr(ax, method_name, None)
 
     if method is None:
         # The recipe asks for a call this figrecipe cannot make. Replaying the

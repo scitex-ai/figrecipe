@@ -98,8 +98,12 @@ def _load_yaml(path: Union[str, Path]) -> Dict:
     """Load YAML file and return as dictionary."""
     yaml = YAML()
     yaml.preserve_quotes = True
+    from .._tex import check_offered
+
     with open(path, "r") as f:
-        return dict(yaml.load(f))
+        style = dict(yaml.load(f))
+    check_offered(style)
+    return style
 
 
 def reload_style(style: Optional[Union[str, Path]] = None) -> DotDict:
