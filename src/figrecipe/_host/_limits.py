@@ -18,6 +18,7 @@ from typing import Any, Iterable, Tuple
 
 from ._hosting import is_hosted
 from ._ranges import refuse, short
+from ._text import MAX_TEXT
 
 #: Values in a recipe or another description, counted after shared parts are
 #: written out, together with the numbers in its data files.
@@ -28,7 +29,6 @@ MAX_CALLS = 20_000
 #: The text of a recipe, and one data file when it is unpacked.
 MAX_RECIPE_BYTES = 1_000_000
 MAX_DATA_BYTES = 100_000_000
-MAX_TEXT = 20_000
 
 _LEAVES = (str, bytes, int, float, bool, type(None))
 

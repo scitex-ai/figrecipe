@@ -11,8 +11,11 @@ long call into compiled code: numpy, the Agg renderer, a font, a PDF writer. The
 limits in `figrecipe._host._limits` keep such calls short by looking at sizes
 beforehand. That has two weak sides:
 
-- a limit has to be known for every setting that decides how long a call works,
-  and a new matplotlib or seaborn can add one;
+- **a list of limits is never complete.** Each setting that decides how long a
+  call works has to be known, in every form it can be written: as a number, as a
+  text, in a list, inside a format. A new matplotlib or seaborn can add one. The
+  reviews of 0.56 found several one after the other, and a stricter list refused
+  ordinary figures. A limit of time and memory for a process needs no list;
 - memory is shared. A figure that needs too much of it hurts the whole site.
 
 An operating system can end a process at any point and can limit its memory. So
@@ -76,6 +79,23 @@ at once where the process limit would only say "too long".
 3. Hosted editors and the REST API use it; the setting becomes the default.
 4. Load test with 20 people, a figure that never ends, a figure that eats memory,
    and a kill in the middle of a save.
+
+## Acceptance
+
+The drawing process is ready when these hold with the ranges of `_host/_ranges.py`,
+`_host/_work.py` and `_host/_text.py` switched off:
+
+- Every figure that 0.56 refuses in `tests/figrecipe/_host/test__limits.py` and
+  `test__text.py` (image filters, transforms, repeats, bins, levels, dashes, tick
+  marks, formats, numbers written as text, text types) ends within the time and
+  memory limit. The person reads a message, and the web process has not grown.
+- A figure of another person, opened at the same moment, is answered as fast as
+  without it.
+- The same editor opens its recipe again afterwards, with the last saved state.
+- Every figure in `tests/figrecipe/_host/test__ordinary_figures.py`, the gallery and
+  the recipes we know are drawn, edited and saved.
+- After a thousand figures ended this way, no process, file descriptor or scratch
+  folder is left over.
 
 ## Open questions
 

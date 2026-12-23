@@ -39,8 +39,9 @@ people. The local editor you start yourself is not one.
   calls, 20 million values, 1 MB for a recipe and 100 MB for one data file. The
   settings that decide how long a drawing takes, such as bins, contour levels,
   image filters, fonts, markers and line widths, have a range each. Data,
-  positions, axis limits and dates have none. The message names the setting, its
-  value and the range.
+  positions, axis limits and dates have none. A number written as a text counts as
+  that number. A format writes a number at most 100 signs wide, and one text has
+  up to 20,000 letters. The message names the setting, its value and the range.
 - **Linear algebra uses one core while a host draws**, when `threadpoolctl` is
   installed. Otherwise set `OPENBLAS_NUM_THREADS=1` for the process.
 - **Chat history is a local feature.** The session endpoints answer 501.

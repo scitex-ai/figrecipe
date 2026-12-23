@@ -11,6 +11,7 @@ import functools
 import math
 
 from ._hosting import HostRefusal, is_hosted
+from ._text import guard_text
 
 #: One matplotlib drawing (4 bytes a pixel).
 MAX_DRAWN_PIXELS = 75_000_000
@@ -46,11 +47,12 @@ def guard_canvas() -> None:
     """Apply :func:`check_pixels` where matplotlib takes memory for a drawing.
 
     Every raster drawing goes through this one class: a preview, a download, a
-    measurement of text, a crop that grows to hold a distant label. Safe to
-    call again.
+    measurement of text, a crop that grows to hold a distant label. Texts are
+    held to their length on the way (:func:`guard_text`). Safe to call again.
     """
     from matplotlib.backends.backend_agg import RendererAgg
 
+    guard_text()
     original = RendererAgg.__init__
     if getattr(original, "_figrecipe_guard", False):
         return

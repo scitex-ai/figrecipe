@@ -14,6 +14,7 @@ import re
 from typing import Any, Iterator, Tuple
 
 from ._hosting import HostRefusal, is_hosted
+from ._text import as_number, check_format, is_format
 
 
 def _named(names: str, *found: Any) -> dict:
@@ -89,17 +90,26 @@ def is_number(value: Any) -> bool:
 
 
 def _numbers(value: Any, lists: bool) -> Iterator[float]:
-    """The numbers of a value that matter for its range."""
+    """The numbers of a value that matter for its range.
+
+    A text that is a number counts as one. So does the only entry of a list:
+    matplotlib takes it out.
+    """
+    value = as_number(value)
     if is_number(value):
         yield value
     elif getattr(value, "dtype", None) is not None:
-        if value.dtype.kind in "iuf" and value.size and (lists or value.ndim == 0):
+        if not lists and value.size != 1:
+            return
+        if value.dtype.kind in "USO":
+            yield from _numbers(value.tolist(), True)
+        elif value.dtype.kind in "iuf" and value.size:
             sizes = abs(value.astype(float)).ravel()
             yield float(sizes.max())
             some = sizes[sizes > 0]
             if some.size:
                 yield float(some.min())
-    elif lists and isinstance(value, (list, tuple)):
+    elif isinstance(value, (list, tuple)) and (lists or len(value) == 1):
         for part in value:
             yield from _numbers(part, True)
 
@@ -128,15 +138,19 @@ def check_setting(path: str, value: Any) -> None:
     if name in _OF_A_STYLE:
         for number in _numbers(value, False):
             _check_range(path, number, *_RANGES[name])
-    elif is_number(value) and name.endswith(("_mm", "_pt")):
+    elif is_number(as_number(value)) and name.endswith(("_mm", "_pt")):
         if re.search("line|trace|marker|thickness|font|scatter", name):
-            _check_range(path, value, 0, _POINTS)
+            _check_range(path, as_number(value), 0, _POINTS)
     _check_form(path, name, value)
 
 
 def check_rcparam(name: str, value: Any) -> None:
     """Check a matplotlib setting."""
     if not is_hosted():
+        return
+    if isinstance(value, dict):  # the cycle of styles: a list for each setting
+        for key, part in value.items():
+            check_rcparam(f"{name}.{key}", part)
         return
     last = name.rsplit(".", 1)[-1].casefold()
     if last in _RANGES or (last == "width" and "tick" in name):
@@ -154,6 +168,7 @@ def check_argument(path: str, value: Any) -> None:
             check_argument(f"{path}.{key}", part)
         return
     name = path.rsplit(".", 1)[-1].casefold()
+    value = as_number(value) if name in _RANGES else value
     if name in ("bins", "levels", "order") and not is_number(value):
         if hasattr(value, "__len__") and not isinstance(value, str):
             if len(value) > _RANGES[name][1] and name != "order":
@@ -168,6 +183,12 @@ def check_argument(path: str, value: Any) -> None:
 def _check_form(path: str, name: str, value: Any) -> None:
     """Settings whose work does not follow from one number."""
     if isinstance(value, str):
+        if (
+            is_format(name)
+            or "autoformatter" in path
+            or (name == "labels" and "{" in value)
+        ):
+            check_format(path, value)
         if name == "hatch" and len(value) > 50:
             refuse(f"'{path}' set to {len(value):,} signs", "50 signs")
         if name in ("boxstyle", "arrowstyle", "connectionstyle"):
@@ -185,18 +206,18 @@ def _check_form(path: str, name: str, value: Any) -> None:
     ):
         _check_dashes(path, value)
     elif name in ("sketch", "sketch_params"):
-        for number, low in zip(value, (0, 1, 0)):
+        for number, low in zip(map(as_number, value), (0, 1, 0)):
             if is_number(number):
                 _check_range(path, number, low, 1000)
-    elif name == "marker" and is_number(value[0]):
-        _check_range(path, value[0], 0, 1000)
+    elif name == "marker" and is_number(as_number(value[0])):
+        _check_range(path, as_number(value[0]), 0, 1000)
 
 
 def _check_dashes(path: str, value: Any) -> None:
     for part in value:
         if isinstance(part, (list, tuple)):
             _check_dashes(path, part)
-    lengths = [abs(part) for part in value if is_number(part)]
+    lengths = [abs(part) for part in map(as_number, value) if is_number(part)]
     if len(lengths) == len(value) and not 0.1 <= math.fsum(lengths) <= 1_000_000:
         raise HostRefusal(
             f"This figure has '{path}' set to {list(value)!r:.60}. Here a pattern may "
@@ -207,7 +228,14 @@ def _check_dashes(path: str, value: Any) -> None:
 
 def is_listed(name: str) -> bool:
     """True for a setting that is known to decide how long a drawing takes."""
-    return name.casefold() in _RANGES
+    return name.casefold() in _RANGES or is_format(name.casefold())
+
+
+def check_ticks(settings: dict) -> None:
+    """The size of tick marks, whose names mean the data in other calls."""
+    for name, most in (("length", 100_000), ("width", _POINTS)):
+        for number in _numbers(settings.get(name), True):
+            _check_range(name, number, 0, most)
 
 
 def range_of(name: str) -> Tuple[float, float]:
@@ -219,6 +247,7 @@ __all__ = [
     "check_argument",
     "check_rcparam",
     "check_setting",
+    "check_ticks",
     "is_listed",
     "is_number",
     "range_of",
