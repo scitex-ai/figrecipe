@@ -100,10 +100,11 @@ def test_nothing_is_written_through_a_link_beside_it(tmp_path, in_a_host):
     folder = tmp_path / "figures"
     folder.mkdir()
     (folder / "plot_data").symlink_to(outside)
+    fig, answer = _figure(np.arange(500), np.arange(500)), "saved"
     # Act
-    with pytest.raises(HostRefusal):
-        fr.save(  # stx-allow: STX-FM019
-            _figure(np.arange(500), np.arange(500)), folder / "plot.png", verbose=False
-        )
+    try:
+        fr.save(fig, folder / "plot.png", verbose=False)  # stx-allow: STX-FM019
+    except HostRefusal:
+        answer = "refused"
     # Assert
-    assert list(outside.iterdir()) == []
+    assert (answer, list(outside.iterdir())) == ("refused", [])
