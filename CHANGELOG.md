@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The program writes where the numbers come from.** The MCP plot tools look up
+  the origin recorded beside a project file (`scitex_sdk.origins`) and write it
+  under the figure: for `data_file` without being asked, for inline numbers when
+  the new `source_files` names the files. The result's `sources` says what was
+  written, or that a file has no recorded origin; nothing is made up. The recipe
+  keeps the files and the line, and `plt_compose` writes the sources of all its
+  panels once.
+
+### Changed
+
+- Needs `scitex-sdk>=0.5.35`.
+- A panel with a caption keeps its size in a composed figure: the space below it
+  is no longer reserved for a caption that compose does not draw there. The
+  recipe records it as `figure.panel_bbox`.
+
+### Fixed
+
+- The `caption` of a declarative spec is kept in the recipe. It was missing from
+  the figure drawn again.
+- `plt_compose` draws its `caption`, which it had ignored.
+
 ## [0.56.1] - 2026-12-24
 
 The first published version of 0.56.
