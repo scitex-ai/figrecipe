@@ -134,6 +134,9 @@ def note_call_artists(
     recipe). The record itself is held in the entry, so its address cannot be
     reused while the entry lives.
     """
+    from ._call_artists import note_call
+
+    note_call(record, result)
     if registry is None or method_name not in ARTIST_METHODS:
         return
     refs: List[Any] = []

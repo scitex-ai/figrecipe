@@ -7,6 +7,9 @@ from typing import Any, Dict
 from .._colors import id_to_rgb, mpl_color_to_hex, normalize_color
 from .._detect import is_boxplot_element
 
+#: Width of a line in the map of clickable elements (points).
+MIN_CLICK_WIDTH = 3.0
+
 
 def process_lines(
     ax,
@@ -84,8 +87,14 @@ def process_lines(
             "color": line.get_color(),
             "markerfacecolor": line.get_markerfacecolor(),
             "markeredgecolor": line.get_markeredgecolor(),
+            "linewidth": line.get_linewidth(),
+            "antialiased": line.get_antialiased(),
         }
 
+        # A click is answered by the exact colour under it: a line needs pixels
+        # of its own colour, not a blend with the background.
+        line.set_antialiased(False)
+        line.set_linewidth(max(line.get_linewidth(), MIN_CLICK_WIDTH))
         line.set_color(normalize_color(rgb))
         line.set_markerfacecolor(normalize_color(rgb))
         line.set_markeredgecolor(normalize_color(rgb))

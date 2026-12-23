@@ -14,11 +14,9 @@ from .axis import (
     handle_get_axes_positions,
     handle_get_axis_info,
     handle_get_labels,
-    handle_get_legend_info,
     handle_update_axes_position,
     handle_update_axis_type,
     handle_update_label,
-    handle_update_legend_position,
 )
 from .chat import (  # noqa: F401
     _chat_unavailable,
@@ -28,6 +26,8 @@ from .chat import (  # noqa: F401
     handle_api_session_list,
     handle_api_session_messages,
 )
+from ._calls import handle_calls, handle_single_call, handle_update_call
+from ._legend import handle_get_legend_info, handle_update_legend_position
 from .compose import handle_compose_save
 from .core import handle_hitmap, handle_ping, handle_preview, handle_update
 from .datatable import (
@@ -36,13 +36,7 @@ from .datatable import (
     handle_datatable_plot,
 )
 from .downloads import handle_download_csv, handle_download_fig
-from .elements import (
-    handle_calls,
-    handle_element_details,
-    handle_single_call,
-    handle_update_call,
-    handle_update_element_color,
-)
+from .elements import handle_element_details, handle_update_element_color
 from .files import (
     handle_api_delete,
     handle_api_download_recipe,

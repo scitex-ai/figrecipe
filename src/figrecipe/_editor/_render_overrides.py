@@ -2,10 +2,20 @@
 # -*- coding: utf-8 -*-
 """Style override application for preview rendering."""
 
+import re
 from typing import Any, Dict, List, Optional
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+
+from ._call_overrides import names_setting
+
+#: What an edit of one element leaves among the overrides. Without a style
+#: beside them the figure keeps the look its recipe gives it.
+_OF_ONE_ELEMENT = re.compile(
+    r"(call_overrides|theme|label_(title|[xy]label|suptitle)|axis_[xy]_(type|labels)"
+    r"|legend_(visible|loc|x|y)|axes_position_\d+|annotation_.*|caption_.*)$"
+)
 
 
 def apply_overrides(
@@ -31,10 +41,25 @@ def apply_overrides(
         Recording record to access call IDs for grouping elements.
     """
     from .._host._tex import check_offered
-    from ..styles._style_applier import apply_style_mm
-    from ._figure_layout import apply_figure_layout_overrides
 
     check_offered(overrides)
+
+    if any(not _OF_ONE_ELEMENT.match(key) for key in overrides):
+        _apply_style(fig, overrides, record)
+
+    # Apply call-specific overrides (from Element tab edits)
+    # Single source of truth - same function for initial and re-render
+    call_overrides = overrides.get("call_overrides", {})
+    if call_overrides and record:
+        from ._call_overrides import apply_call_overrides
+
+        apply_call_overrides(fig, call_overrides, record)
+
+
+def _apply_style(fig: Figure, overrides: Dict[str, Any], record: Any) -> None:
+    """Apply the settings that are about the whole figure."""
+    from ..styles._style_applier import apply_style_mm
+    from ._figure_layout import apply_figure_layout_overrides
 
     # Apply figure-level layout overrides (spacing, margins)
     apply_figure_layout_overrides(fig, overrides, record)
@@ -58,14 +83,6 @@ def apply_overrides(
         if color_palette is not None:
             ax_record = _find_ax_record(ax, axes_list, record)
             apply_color_palette(ax, color_palette, ax_record)
-
-    # Apply call-specific overrides (from Element tab edits)
-    # Single source of truth - same function for initial and re-render
-    call_overrides = overrides.get("call_overrides", {})
-    if call_overrides and record:
-        from ._call_overrides import apply_call_overrides
-
-        apply_call_overrides(fig, call_overrides, record)
 
 
 def _apply_font_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
@@ -156,7 +173,8 @@ def _apply_line_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
 
         lw = mm_to_pt(trace_mm)
         for line in ax.get_lines():
-            line.set_linewidth(lw)
+            if not names_setting(line, "linewidth"):
+                line.set_linewidth(lw)
 
 
 def _apply_marker_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
@@ -175,7 +193,7 @@ def _apply_marker_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
         size = mm_to_scatter_size(scatter_mm)
         for coll in ax.collections:
             # Only apply to scatter plots (PathCollection), not violin/fill (PolyCollection)
-            if isinstance(coll, PathCollection):
+            if isinstance(coll, PathCollection) and not names_setting(coll, "s"):
                 try:
                     coll.set_sizes([size])
                 except Exception:

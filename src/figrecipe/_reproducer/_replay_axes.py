@@ -34,9 +34,11 @@ def replay_axes_calls(
     result_cache : dict
         Shared cache mapping call_id -> result (for cross-call references).
     """
+    from .._recorder._call_artists import note_panel
     from ._core import _replay_call
     from ._replay_insets import replay_subpanels
 
+    note_panel(ax, ax_record)
     for call in ax_record.calls:
         if calls is not None and call.id not in calls:
             continue

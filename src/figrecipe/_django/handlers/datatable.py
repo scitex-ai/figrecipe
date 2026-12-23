@@ -17,6 +17,8 @@ try:
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
+from ..._recorder._call_artists import named_calls  # noqa: E402
+
 logger = slogging.getLogger(__name__)
 
 
@@ -58,13 +60,7 @@ def _element_data_map(editor, names, rows, source):
     if not color_map or not names:
         return {}
     record = getattr(getattr(editor, "fig", None), "record", None)
-    calls_by_id = {}
-    if record is not None:
-        for ax_record in getattr(record, "axes", {}).values():
-            for call in getattr(ax_record, "calls", []):
-                cid = getattr(call, "id", None) or getattr(call, "call_id", None)
-                if cid and cid not in calls_by_id:
-                    calls_by_id[cid] = call
+    calls_by_id = {name: call for name, (_, call) in named_calls(record).items()}
     if not calls_by_id:
         return {}
     func_count = {}
@@ -82,14 +78,14 @@ def _element_data_map(editor, names, rows, source):
         if call is None:
             continue
         if source in ("import", "project"):
-            prov = sidecar.get(entry.get("call_id")) or {}
+            prov = sidecar.get(call.id) or {}
             wanted = []
             if prov.get("x"):
                 wanted.append(prov["x"])
             wanted.extend(prov.get("y") or [])
             columns = [c for c in wanted if c in name_set]
         else:
-            columns = [c for c in _call_table_columns(entry["call_id"]) if c in name_set]
+            columns = [c for c in _call_table_columns(call.id) if c in name_set]
         if not columns:
             continue
         row_indices = list(range(n_rows))
