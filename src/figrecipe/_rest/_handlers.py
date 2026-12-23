@@ -23,7 +23,7 @@ import struct
 
 from scitex_sdk.app.api_exec import ApiProblem
 
-from .._host._turn import drawing
+from .._host._turn import HostBusy, HostTookTooLong, drawing
 from ._spec_validate import SpecRefused, render_form, validate_spec
 
 FORMATS = {"png": "image/png", "svg": "image/svg+xml", "pdf": "application/pdf"}
@@ -131,6 +131,17 @@ def _check_pixels(checked, dpi: int, cap: int) -> None:
 
 
 def _render(spec: dict, dpi: int, fmt: str) -> bytes:
+    try:
+        return _render_in_turn(spec, dpi, fmt)
+    except HostBusy as exc:
+        raise ApiProblem(
+            exc.status, "api.unavailable", str(exc), retryable=True
+        ) from None
+    except HostTookTooLong as exc:
+        raise ApiProblem(422, "figrecipe.took_too_long", str(exc)) from None
+
+
+def _render_in_turn(spec: dict, dpi: int, fmt: str) -> bytes:
     import matplotlib
 
     from .._render import render_spec_to_bytes
