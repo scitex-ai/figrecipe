@@ -136,6 +136,21 @@ def test_the_message_names_the_feature_not_the_mechanism(client):
     assert "chat history is not available" in body
 
 
+def test_a_host_keeps_no_shared_chat_history(client):
+    # Arrange
+    from django.test import RequestFactory, override_settings
+
+    from figrecipe._django.handlers.chat import handle_api_session_list
+
+    databases = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
+    request = RequestFactory().get("/api/chat/sessions/")
+    # Act
+    with override_settings(SCITEX_APP_MODE="hub", DATABASES=databases):
+        response = handle_api_session_list(request, None)
+    # Assert
+    assert response.status_code == 501
+
+
 # ── the control: the gate must NOT fire where a database exists ──────────────
 
 

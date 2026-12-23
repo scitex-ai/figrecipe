@@ -20,6 +20,7 @@ import termios
 import threading
 
 from .._utils._optional import missing_extra
+from ._own_page import is_local_origin
 
 try:
     import scitex_logging as slogging
@@ -139,7 +140,12 @@ def _process_request(connection, request):
 
     Signature is ``(connection, request)``; ``request`` exposes a mutable
     ``headers`` mapping. Returning ``None`` lets the handshake proceed.
+
+    A browser names the page that asks; only a page on this machine is served.
     """
+    origins = request.headers.get_all("Origin")
+    if not all(is_local_origin(origin) for origin in origins):
+        return connection.respond(403, "This terminal belongs to the local editor.\n")
     _repair_connection_header(request)
     return None
 
