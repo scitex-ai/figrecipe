@@ -4,7 +4,7 @@
 
 import base64
 
-from ..._hosting import HostRefusal
+from ..._host._hosting import HostRefusal
 from ..._utils._optional import missing_extra
 
 try:

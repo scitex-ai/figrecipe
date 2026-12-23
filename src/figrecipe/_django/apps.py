@@ -39,7 +39,7 @@ class FigRecipeEditorConfig(ScitexAppConfig):
             matplotlib.use("Agg", force=True)
         except Exception:
             pass
-        from .._tex import guard_tex
+        from .._host._tex import guard_tex
 
         guard_tex()
         self._warn_if_chat_app_missing()

@@ -5,8 +5,8 @@
 import json
 from pathlib import Path
 
-from .._hosting import HostRefusal
-from .._project_files import project_files
+from .._host._hosting import HostRefusal
+from .._host._project_files import project_files
 from .._utils._optional import missing_extra
 
 try:

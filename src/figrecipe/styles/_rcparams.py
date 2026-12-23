@@ -135,8 +135,8 @@ def apply_recorded_rcparams(rcparams: Dict[str, Any]) -> None:
     rather than masked. Call inside ``matplotlib.rc_context()`` so it never leaks
     to the global state.
     """
-    from .._hosting import is_hosted
-    from .._tex import check_offered
+    from .._host._hosting import is_hosted
+    from .._host._tex import check_offered
 
     if is_hosted():
         check_offered(rcparams)

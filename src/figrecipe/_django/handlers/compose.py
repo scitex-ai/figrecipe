@@ -173,7 +173,7 @@ def handle_compose_save(request, editor):
     out_path = out_dir / f"{filename}.png"
 
     # Save as PNG
-    from ..._project_files import refuse_links, replace_file
+    from ..._host._project_files import refuse_links, replace_file
 
     buffer = io.BytesIO()
     canvas.convert("RGB").save(buffer, "PNG", dpi=(300, 300))

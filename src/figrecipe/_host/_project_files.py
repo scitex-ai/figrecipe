@@ -72,7 +72,7 @@ def _bounds() -> Optional[_Bounds]:
     if bounds is None and is_hosted():
         raise HostRefusal(
             "This figure uses a file, and the host has not said which project "
-            "folder it belongs to (figrecipe._project_files.project_files)."
+            "folder it belongs to (figrecipe._host._project_files.project_files)."
         )
     return bounds
 

@@ -10,7 +10,7 @@ from typing import Literal, Union
 
 import numpy as np
 
-from .._project_files import make_folder, open_named, write_beside
+from .._host._project_files import make_folder, open_named, write_beside
 from ._grid import grid_id, parse_grid_id
 
 # Threshold for inline vs file storage (in elements)

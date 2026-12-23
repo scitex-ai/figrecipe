@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Literal, Optional, Tuple, Uni
 
 from matplotlib.figure import Figure
 
-from .._tex import guard_tex
+from .._host._tex import guard_tex
 from ._axes import RecordingAxes
 from ._figure_registry import register_recording_figure
 from ._figure_text import FigureTextMixin

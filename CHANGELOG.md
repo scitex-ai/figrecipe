@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A project's figures use that project's files.** In a host, the data files,
   icon images and overrides a recipe names are opened inside the project only.
   A host tells figrecipe the folder with
-  `figrecipe._project_files.project_files(folder)`; the editor does so itself.
+  `figrecipe._host._project_files.project_files(folder)`; the editor does so itself.
 - **The editor writes beside a recipe in one step and not through links.** A
   recipe opened by a link is edited where it really is. When the image, caption
   or data folder beside it is a link, the change is not saved, and `update_call`

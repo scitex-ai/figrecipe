@@ -33,7 +33,7 @@ import io
 from pathlib import Path
 from typing import Any, List, Optional, Sequence, Tuple
 
-from .._project_files import make_folder, open_named, replace_file
+from .._host._project_files import make_folder, open_named, replace_file
 from .._utils._optional import missing_extra
 
 try:

@@ -12,9 +12,9 @@ import numpy as np
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
-from .._project_files import locate, open_named, recipe_files
+from .._host._project_files import locate, open_named, recipe_files
 from .._recorder import FigureRecord
-from .._tex import check_offered
+from .._host._tex import check_offered
 from .._utils._numpy_io import (
     _sanitize_trace_id,
     load_array,

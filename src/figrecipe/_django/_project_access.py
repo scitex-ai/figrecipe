@@ -18,7 +18,7 @@ except ImportError as exc:
     raise missing_extra(exc) from exc
 from scitex_sdk.host import AccessError, project_access
 
-from .._project_files import project_files
+from .._host._project_files import project_files
 from . import api_policy
 from ._local_files import LocalFilesAdapter
 

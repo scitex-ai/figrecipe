@@ -4,8 +4,8 @@
 
 import json
 
-from ..._project_files import open_named
-from ..._tex import check_offered
+from ..._host._project_files import open_named
+from ..._host._tex import check_offered
 from ..._utils._optional import missing_extra
 from .._project_access import client_path
 

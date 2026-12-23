@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
-from .._project_files import locate
+from .._host._project_files import locate
 
 # Cache for loaded CSV files
 _csv_cache: Dict[str, Any] = {}

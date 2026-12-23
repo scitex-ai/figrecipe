@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-CHECK = "from figrecipe._hosting import is_hosted; print(is_hosted())"
+CHECK = "from figrecipe._host._hosting import is_hosted; print(is_hosted())"
 
 
 def _answer(code=CHECK, **extra):

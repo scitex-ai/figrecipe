@@ -9,7 +9,7 @@ Zero external dependencies — pure pathlib.
 from pathlib import Path
 from typing import List, Optional, Union
 
-from .._project_files import make_folder, open_named, refuse_links, replace_file
+from .._host._project_files import make_folder, open_named, refuse_links, replace_file
 
 
 class LocalFilesAdapter:
