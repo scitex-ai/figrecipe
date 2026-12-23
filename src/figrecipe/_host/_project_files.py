@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Iterator, NamedTuple, Optional, Tuple, Union
 
 from ._hosting import HostRefusal, is_hosted
+from ._limits import check_bytes
 
 PathLike = Union[str, Path]
 
@@ -190,9 +191,14 @@ def open_named(path: PathLike, mode: str = "rb", **kwargs):
             raise FileNotFoundError(f"File not found: {real}") from None
         except OSError as exc:
             raise _outside(path) from exc
-    if not stat.S_ISREG(os.fstat(handle).st_mode):
+    try:
+        found = os.fstat(handle)
+        if not stat.S_ISREG(found.st_mode):
+            raise _outside(path)
+        check_bytes(found.st_size, path)
+    except HostRefusal:
         os.close(handle)
-        raise _outside(path)
+        raise
     return os.fdopen(handle, mode, **kwargs)
 
 

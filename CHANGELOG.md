@@ -38,7 +38,7 @@ people. The local editor you start yourself is not one.
   stopped with a message, and the next person draws. One long call into compiled
   code ends first; the limits below keep such calls short.
 - **A figure has a size limit in other ways too**: 400 panels, 20,000 plotting
-  calls, 20 million values, 100 MB for one data file, and bounds for bins, grid
+  calls, 20 million values, 5 MB for a recipe, 100 MB for one data file, and bounds for bins, grid
   sizes, contour levels, minor ticks, fonts, markers and line widths. They are far
   above the figures of the gallery and the recipes we know. The message names the
   number and the limit.

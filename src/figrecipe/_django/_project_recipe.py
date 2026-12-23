@@ -3,6 +3,7 @@
 from scitex_sdk.host import AccessError
 
 from figrecipe._host._hosting import HostRefusal
+from figrecipe._host._limits import MAX_RECIPE_BYTES, check_bytes
 
 
 def validate_data(access, data, base, _seen=None):
@@ -62,7 +63,9 @@ def validate_recipe(access, path):
 
     try:
         with project_files(access.root), open_named(resolved, "r") as stream:
-            data = YAML(typ="safe").load(stream.read())
+            text = stream.read()
+        check_bytes(len(text), path, MAX_RECIPE_BYTES)
+        data = YAML(typ="safe").load(text)
     except (YAMLError, UnicodeDecodeError) as exc:
         raise AccessError("Invalid recipe YAML", 400) from exc
     # The loader looks for data beside the real recipe, then beside a link
