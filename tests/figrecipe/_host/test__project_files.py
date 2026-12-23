@@ -2,20 +2,25 @@
 
 import os
 import stat
+import threading
 from contextlib import nullcontext, suppress
 
 import pytest
 
 from figrecipe._host._hosting import HostRefusal
 from figrecipe._host._project_files import (
+    copy_result,
     link_beside,
     locate,
     make_folder,
+    move_file,
     open_named,
     project_files,
     recipe_files,
     refuse_links,
+    remove_file,
     replace_file,
+    scratch_folder,
     write_beside,
 )
 
@@ -220,6 +225,89 @@ def test_a_spec_in_a_host_names_no_files(in_a_host, change):
     # Assert
     with pytest.raises(HostRefusal):
         create_figure_from_spec(spec)
+
+
+@pytest.mark.parametrize(
+    "write",
+    [
+        lambda path: replace_file(path, b"new"),
+        lambda path: write_beside(path, b"new"),
+        lambda path: make_folder(path),
+        lambda path: link_beside(path, "elsewhere"),
+        lambda path: copy_result(__file__, path),
+        lambda path: remove_file(path),
+        lambda path: move_file(path, path.with_name("moved")),
+    ],
+)
+def test_a_host_without_a_declared_project_writes_nothing(project, in_a_host, write):
+    # Arrange
+    path = project / "data.csv"
+    # Act
+    # Assert
+    with pytest.raises(HostRefusal):
+        write(path)
+
+
+def test_a_thread_does_not_write_outside_the_project(project, in_a_host):
+    # Arrange
+    outside = project.parent / "other" / "data.csv"
+
+    def write():
+        with suppress(HostRefusal):
+            replace_file(outside, b"new")
+
+    # Act
+    with project_files(project):
+        thread = threading.Thread(target=write)
+        thread.start()
+        thread.join()
+    # Assert
+    assert outside.read_text() == "other"
+
+
+@pytest.mark.parametrize("change", [remove_file, lambda path: move_file(path, "got")])
+def test_a_linked_folder_loses_nothing(project, change):
+    # Arrange
+    (project / "sub").symlink_to(project.parent / "other", target_is_directory=True)
+    # Act
+    with project_files(project), suppress(HostRefusal):
+        change(project / "sub" / "data.csv")
+    # Assert
+    assert (project.parent / "other" / "data.csv").read_text() == "other"
+
+
+def test_a_moved_file_keeps_an_existing_name(project):
+    # Arrange
+    (project / "a.csv").write_text("a")
+    # Act
+    # Assert
+    with project_files(project), pytest.raises(FileExistsError):
+        move_file("a.csv", "data.csv")
+
+
+def test_figrecipes_own_temporary_folder_is_open_in_a_project(project):
+    # Arrange
+    with project_files(project), scratch_folder() as folder:
+        replace_file(folder / "x.txt", b"scratch")
+        # Act
+        text = _read(folder / "x.txt")
+    # Assert
+    assert text == "scratch"
+
+
+def test_a_figure_is_saved_and_checked_in_a_project(project, in_a_host):
+    # Arrange
+    import figrecipe as fr
+
+    fig, ax = fr.subplots()
+    ax.plot(list(range(300)), list(range(300)), id="line")
+    # Act
+    with project_files(project):
+        *_, checked = fr.save(  # stx-allow: STX-FM019
+            fig, project / "plot.png", verbose=False
+        )
+    # Assert
+    assert checked.valid is True
 
 
 # EOF

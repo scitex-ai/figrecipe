@@ -6,6 +6,7 @@ import os
 import pytest
 from ruamel.yaml import YAML
 
+from figrecipe._host._project_files import project_files
 from tests.integration.test_project_capability import (  # noqa: F401 - fixture registration
     hosted,
     post,
@@ -19,9 +20,10 @@ def _figure(folder, name="plot"):
 
     fig, ax = fr.subplots()
     ax.plot([0, 1, 2], [0, 1, 4], id="line")
-    fr.save(  # stx-allow: STX-FM019
-        fig, folder / f"{name}.png", validate=False, verbose=False
-    )
+    with project_files(folder):
+        fr.save(  # stx-allow: STX-FM019
+            fig, folder / f"{name}.png", validate=False, verbose=False
+        )
     return folder / f"{name}.yaml"
 
 
@@ -94,7 +96,8 @@ def test_an_edited_link_in_the_data_folder_leaves_its_target(hosted):
     import numpy as np
 
     # Act
-    save_array_csv(np.array([2.0]), root / "alpha" / "linked.csv")
+    with project_files(root / "alpha"):
+        save_array_csv(np.array([2.0]), root / "alpha" / "linked.csv")
     # Assert
     assert source.read_text() == "1\n"
 

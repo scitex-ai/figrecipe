@@ -215,7 +215,6 @@ def create_figure_from_spec(
 
     import figrecipe as fr
 
-    from .._host._project_files import locate
     from .._host._tex import check_offered
 
     check_offered(spec)
@@ -226,8 +225,6 @@ def create_figure_from_spec(
 
     # Apply style if specified
     if style:
-        if isinstance(style, str) and ("/" in style or style.endswith(".yaml")):
-            style = locate(style)
         fr.load_style(style)
 
     # Create figure

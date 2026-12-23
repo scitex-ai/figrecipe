@@ -230,13 +230,14 @@ def reproduce(
     axes : Axes or list of Axes
         Reproduced axes.
     """
-    import zipfile
+    from .._host._project_files import recipe_files
+    from .._host._zip import is_zip, read_zip
 
     path = Path(path)
 
     # Check if this is a new-format bundle (ZIP with spec.json)
-    if path.suffix.lower() == ".zip" and zipfile.is_zipfile(path):
-        with zipfile.ZipFile(path, "r") as zf:
+    if path.suffix.lower() == ".zip" and is_zip(path):
+        with recipe_files(path), read_zip(path) as zf:
             namelist = zf.namelist()
             # Check for spec.json (new bundle format)
             has_spec = any(n.endswith("spec.json") for n in namelist)

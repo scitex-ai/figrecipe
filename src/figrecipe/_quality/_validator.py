@@ -2,7 +2,6 @@
 # -*- coding: utf-8 -*-
 """Reproducibility validation for figrecipe recipes."""
 
-import tempfile
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
@@ -143,6 +142,7 @@ def validate_recipe(
     # _quality/, the original rename pass updated other files' references to
     # the moved modules but missed THIS file's internal relative imports back
     # to its (former) siblings. Bump one level.
+    from .._host._project_files import recipe_files, remove_file, scratch_folder
     from .._reproducer import reproduce
     from .._reproducer._warnings import ReplayFailureWarning
     from .._serializer._clew import not_recording
@@ -151,8 +151,7 @@ def validate_recipe(
 
     recipe_path = Path(recipe_path)
 
-    with not_recording(), tempfile.TemporaryDirectory() as tmpdir:
-        tmpdir = Path(tmpdir)
+    with not_recording(), recipe_files(recipe_path), scratch_folder() as tmpdir:
 
         # Save original figure to temp image
         # Use the same saving approach for both to ensure consistent comparison
@@ -262,7 +261,7 @@ def validate_recipe(
                     not_reproduced_path = None
             elif artifact.exists():
                 try:
-                    artifact.unlink()
+                    remove_file(artifact)
                 except OSError:
                     pass
 

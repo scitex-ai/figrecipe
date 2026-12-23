@@ -217,11 +217,13 @@ class ProjectFiles(LocalFilesAdapter):
 
     def delete(self, path):
         self._writable()
-        return super().delete(path)
+        with project_files(self.access.root):
+            return super().delete(path)
 
     def rename(self, old_path, new_path):
         self._writable()
-        return super().rename(old_path, new_path)
+        with project_files(self.access.root):
+            return super().rename(old_path, new_path)
 
     def copy(self, src_path, dest_path):
         self._writable()

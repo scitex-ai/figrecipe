@@ -7,6 +7,7 @@ from typing import Any
 
 from matplotlib.axes import Axes
 
+from .._host._hosting import HostRefusal
 from .._recorder import CallRecord
 from ._warnings import ReplayFailureWarning
 
@@ -93,6 +94,8 @@ def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
     # Call the seaborn function
     try:
         return func(**kwargs)
+    except HostRefusal:
+        raise
     except Exception as e:
         import warnings
 

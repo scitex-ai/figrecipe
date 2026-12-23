@@ -37,7 +37,9 @@ UNAVAILABLE = (
     "here instead."
 )
 
-# IPv6 ranges that carry an IPv4 address of any kind inside.
+# The only IPv6 range that is routed on the internet ...
+_GLOBAL_UNICAST = ipaddress.ip_network("2000::/3")
+# ... and the ranges that carry an IPv4 address of any kind inside.
 _CARRIERS = tuple(map(ipaddress.ip_network, ("64:ff9b::/96", "2002::/16", "2001::/32")))
 
 
@@ -58,7 +60,9 @@ def is_public(address: str) -> bool:
     mapped = getattr(ip, "ipv4_mapped", None)
     if mapped is not None:
         ip = mapped
-    if ip.version == 6 and any(ip in network for network in _CARRIERS):
+    if ip.version == 6 and (
+        ip not in _GLOBAL_UNICAST or any(ip in network for network in _CARRIERS)
+    ):
         return False
     return ip.is_global and not (
         ip.is_private

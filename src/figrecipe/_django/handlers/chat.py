@@ -71,6 +71,11 @@ def _sessions_are_separate() -> bool:
     return not is_hosted()
 
 
+def chat_history_available() -> bool:
+    """Whether this editor keeps chat sessions; the page asks before it lists any."""
+    return _sessions_are_separate() and _database_is_configured()
+
+
 def _chat_unavailable(request):
     """Say the feature is not available here, in the feature's own terms.
 
@@ -112,20 +117,20 @@ def handle_api_chat_stream(request, editor):
 
 def handle_api_session_list(request, editor):
     """Wrapper: session list/create — ignores editor."""
-    if not (_sessions_are_separate() and _database_is_configured()):
+    if not chat_history_available():
         return _chat_unavailable(request)
     return _raw_session_list(request)
 
 
 def handle_api_session_detail(request, editor, session_id):
     """Wrapper: session get/patch/delete — ignores editor."""
-    if not (_sessions_are_separate() and _database_is_configured()):
+    if not chat_history_available():
         return _chat_unavailable(request)
     return _raw_session_detail(request, session_id)
 
 
 def handle_api_session_messages(request, editor, session_id):
     """Wrapper: session messages get/add — ignores editor."""
-    if not (_sessions_are_separate() and _database_is_configured()):
+    if not chat_history_available():
         return _chat_unavailable(request)
     return _raw_session_messages(request, session_id)

@@ -2,19 +2,21 @@
 # -*- coding: utf-8 -*-
 """Core reproduction logic for figure reproduction."""
 
-import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 import numpy as np
 from matplotlib.axes import Axes
 
-from .._host._project_files import open_named, recipe_files
+from .._host._hosting import HostRefusal
+from .._host._project_files import open_named, recipe_files, scratch_folder
 from .._recorder import CallRecord, FigureRecord
 from .._serializer import load_recipe
 from .._serializer._clew import collecting_inputs, record_input
 from .._serializer._derived_sources import snapshot_sources
+from .._host._size import fitting_dpi
 from .._host._tex import check_offered
+from .._host._turn import drawing
 from .._utils._bundle import resolve_recipe_path
 from .._utils._grid import grid_id, parse_grid_id
 from ._colorbars import _replay_colorbars
@@ -63,23 +65,19 @@ def reproduce(
     >>> fig, ax = fr.reproduce("figure.zip")          # ZIP bundle
     >>> plt.show()
     """
-    # Resolve path to actual recipe YAML (handles directories, ZIPs, images)
-    path, temp_dir = resolve_recipe_path(path)
-
-    try:
-        # Collect every file read while rebuilding (recipe, its data files,
-        # overrides): the reproduced figure is derived from exactly these.
-        with collecting_inputs() as sources, recipe_files(path):
+    # Collect every file read while rebuilding (recipe, its data files,
+    # overrides): the reproduced figure is derived from exactly these.
+    with recipe_files(path), scratch_folder("figrecipe_bundle_") as unpacked:
+        # Resolve path to actual recipe YAML (handles directories, ZIPs, images)
+        path, from_zip = resolve_recipe_path(path, unpacked)
+        with collecting_inputs() as sources:
             fig_axes = _reproduce_from_path(
                 path, calls, skip_decorations, apply_overrides
             )
-        fig = fig_axes[0]
-        if temp_dir is None and getattr(fig, "record", None) is not None:
-            snapshot_sources(fig.record, sources)
-        return fig_axes
-    finally:
-        if temp_dir is not None and temp_dir.exists():
-            shutil.rmtree(temp_dir, ignore_errors=True)
+    fig = fig_axes[0]
+    if from_zip is None and getattr(fig, "record", None) is not None:
+        snapshot_sources(fig.record, sources)
+    return fig_axes
 
 
 def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
@@ -138,8 +136,6 @@ def reproduce_from_record(
     axes : RecordingAxes or ndarray of RecordingAxes
         Reproduced axes (wrapped, numpy array for multi-axes).
     """
-    import matplotlib as mpl
-
     check_offered(record)
 
     # mm-based composed figures (plt.compose) key their panels "ax_mm_*" and
@@ -157,7 +153,7 @@ def reproduce_from_record(
     # it -- reproduce never leaks rcParams to the caller.
     from ..styles._rcparams import apply_recorded_rcparams
 
-    with mpl.rc_context():
+    with drawing():
         apply_recorded_rcparams(record.rcparams or {})
         return _reproduce_grid(record, calls, skip_decorations)
 
@@ -190,7 +186,7 @@ def _reproduce_grid(
         nrows,
         ncols,
         figsize=record.figsize,
-        dpi=record.dpi,
+        dpi=fitting_dpi(record.figsize, record.dpi),
         constrained_layout=record.constrained_layout,
         sharex=record.sharex,
         sharey=record.sharey,
@@ -430,6 +426,8 @@ def _replay_call(
     # Call the method
     try:
         return method(*fixed.args, **fixed.kwargs)
+    except HostRefusal:
+        raise
     except Exception as e:
         # Log warning but continue
         import warnings

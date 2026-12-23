@@ -94,13 +94,17 @@ def _deep_merge(base: Dict, override: Dict) -> Dict:
     return result
 
 
-def _load_yaml(path: Union[str, Path]) -> Dict:
-    """Load YAML file and return as dictionary."""
+def _load_yaml(path: Union[str, Path], named: bool = False) -> Dict:
+    """Load YAML file and return as dictionary.
+
+    ``named``: someone chose the file; the presets of this package are not.
+    """
     yaml = YAML()
     yaml.preserve_quotes = True
+    from .._host._project_files import open_named
     from .._host._tex import check_offered
 
-    with open(path, "r") as f:
+    with open_named(path, "r") if named else open(path, "r") as f:
         style = dict(yaml.load(f))
     check_offered(style)
     return style
@@ -290,6 +294,7 @@ def load_style(
     7
     """
     global _STYLE_CACHE, _CURRENT_STYLE_NAME
+    from .._host._project_files import named_path
 
     # Handle None or False as unload
     if style is None or style is False:
@@ -324,6 +329,7 @@ def load_style(
         resolved_style = base_style
 
     # Determine the style path
+    named = False
     if isinstance(resolved_style, Path) or (
         isinstance(resolved_style, str)
         and (
@@ -333,7 +339,8 @@ def load_style(
         )
     ):
         # Explicit file path
-        style_path = Path(resolved_style)
+        named = True
+        style_path = named_path(resolved_style)
         style_name = str(resolved_style)
     else:
         # Preset name (e.g., "FIGRECIPE", "MATPLOTLIB")
@@ -349,7 +356,7 @@ def load_style(
             f"Or provide a path to a custom YAML file."
         )
 
-    style_dict = _load_yaml(style_path)
+    style_dict = _load_yaml(style_path, named=named)
 
     # Apply dark theme if requested
     if apply_dark:

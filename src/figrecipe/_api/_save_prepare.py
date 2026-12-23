@@ -95,15 +95,12 @@ def save_bundle_if_requested(fig, path: Path, verbose: bool) -> Optional[Tuple]:
         # Create a Figz bundle with the current figure as a single panel
         figz = Figz.create(path, name=path.stem.split(".")[0])
         # Save figure as a temporary .plt.zip, then add as panel
-        import tempfile
+        from .._host._project_files import scratch_folder
 
-        tmp_pltz = Path(tempfile.mktemp(suffix=".plt.zip"))
-        try:
+        with scratch_folder() as folder:
+            tmp_pltz = folder / "A.plt.zip"
             Pltz.create(tmp_pltz, fig)
             figz.add_panel("A", tmp_pltz)
-        finally:
-            if tmp_pltz.exists():
-                tmp_pltz.unlink()
         if verbose:
             _log.success(f"Saved: {path} (Figz bundle)")
         return path, None, None

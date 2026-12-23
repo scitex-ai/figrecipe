@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .._host._hosting import HostRefusal
 from .._host._project_files import project_files
+from .._host._turn import HostBusy, drawing
 from .._utils._optional import missing_extra
 
 try:
@@ -160,7 +161,7 @@ def editor_page(request, view_path=""):
         favicon_color = os.environ.get("FIGRECIPE_FAVICON_COLOR", "")
         from scitex_sdk.ui import branding
 
-        from .handlers.chat import _database_is_configured
+        from .handlers.chat import chat_history_available
         from .workspace import has_scoped_zoom
 
         shell_options = {}
@@ -172,7 +173,7 @@ def editor_page(request, view_path=""):
             "figrecipe/standalone.html",
             {
                 "app_name": "figrecipe",
-                "chat_history_available": _database_is_configured(),
+                "chat_history_available": chat_history_available(),
                 "has_scoped_zoom": has_scoped_zoom(),
                 "app_label": os.environ.get("FIGRECIPE_APP_LABEL", "SciTeX FigRecipe"),
                 "app_version": app_version,
@@ -253,6 +254,17 @@ def _hosted_api_dispatch(request, endpoint):
 
 
 def _dispatch(request, endpoint):
+    """Answer an API call; one that draws takes its turn first."""
+    if not api_policy.draws(endpoint):
+        return _answer(request, endpoint)
+    try:
+        with drawing():
+            return _answer(request, endpoint)
+    except HostBusy as exc:
+        return _access_response(exc)
+
+
+def _answer(request, endpoint):
     """Dispatch API calls to handler functions."""
     editor = _get_editor(request)
 
