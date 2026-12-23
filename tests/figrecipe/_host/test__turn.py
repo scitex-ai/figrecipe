@@ -288,4 +288,20 @@ def test_the_turn_is_free_after_many_stops_inside_nested_turns(short_turns):
     assert answers == ["This f", True] * 150
 
 
+def test_a_stop_that_became_another_error_is_told_as_a_stop(short_turns):
+    # Arrange
+    def work():
+        with drawing():
+            try:
+                while True:
+                    sum(range(1000))
+            finally:
+                raise OSError("closed twice")
+
+    # Act
+    told = _told(work)
+    # Assert
+    assert "longer than 0.25 seconds" in told
+
+
 # EOF

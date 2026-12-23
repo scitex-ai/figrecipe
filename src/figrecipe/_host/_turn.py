@@ -207,8 +207,11 @@ def _watched() -> Iterator[None]:
             yield
         finally:
             _finish(watch)
-    except _Stop:
+    except BaseException:
         _finish(watch)
+        if not watch.stopped:
+            raise
+        # Stopped, whatever error the interrupted work turned that into.
         import matplotlib.pyplot as plt
 
         for number in set(_pylab_helpers.Gcf.figs) - before:
@@ -232,12 +235,36 @@ def turn() -> Iterator[None]:
         raise HostBusy()
     try:
         if hosted:
-            with _settings_restored(), _watched():
+            with _settings_restored(), _one_core(), _watched():
                 yield
         else:
             yield
     finally:
         queue.release()
+
+
+_CORES = []
+
+
+@contextmanager
+def _one_core() -> Iterator[None]:
+    """Let the linear algebra of numpy use one core, when that can be set.
+
+    On a busy machine its threads wait for each other: a correlation of 20,000
+    values took 0.05 seconds on one core and more than a minute on 32. Without
+    ``threadpoolctl`` a host sets ``OPENBLAS_NUM_THREADS=1`` itself.
+    """
+    try:
+        from threadpoolctl import ThreadpoolController
+    except ImportError:
+        yield
+        return
+    if not _CORES:
+        import numpy.linalg  # noqa: F401 - loads the library to be set
+
+        _CORES.append(ThreadpoolController())
+    with _CORES[0].limit(limits=1, user_api="blas"):
+        yield
 
 
 @contextmanager

@@ -170,8 +170,10 @@ def _open_folder(
                 raise
             except OSError as exc:  # a link where a folder should be
                 raise _outside(named or folder) from exc
-            os.close(here)
-            here = deeper
+            # In this order a stop in between leaves a descriptor open; the
+            # other order would close one that may be somebody else's by then.
+            here, passed = deeper, here
+            os.close(passed)
         yield here
     finally:
         os.close(here)
