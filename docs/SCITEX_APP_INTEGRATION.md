@@ -33,9 +33,9 @@ FigRecipe allowlist. Manual Django hosts still install both entries above.
 The second leaf-owned registration discovers shared chat models from
 `scitex_sdk.app._chat` under the existing `scitex_app` label. A host that already
 owns that label must retain its single existing registration; duplicate labels
-are invalid. Chat/session history also needs a usable database. The standalone
-settings keep the dummy database and answer 501 for database-backed session
-endpoints. Leaf startup warns when the chat registration is omitted.
+are invalid. Chat history keeps no owner, so inside a host the session endpoints
+answer 501. They also need a usable database; the standalone settings keep the
+dummy database and answer 501 too. Leaf startup warns when the chat registration is omitted.
 
 The SDK mount helper preserves both `figrecipe:*` and established
 `figrecipe_app:*` reverse callers at the same paths. Plain Django `include()`
@@ -97,6 +97,28 @@ authority even if the browser changes projects afterward. Resource API
 resolution uses the SDK's `remember=False` option so late requests cannot
 overwrite the newer navigation selection. Explicit navigation still remembers
 its authorized project.
+
+## What a figure may use in a host
+
+`figrecipe._hosting.is_hosted()` decides it from the process, never from a
+request: Django settings in use mean a host unless they say
+`SCITEX_APP_MODE = "standalone"`. A worker process without Django settings
+declares itself with `FIGRECIPE_HOSTED=1`.
+
+In a host, figrecipe draws text with mathtext and never starts TeX. A figure
+reads and writes files in its own project only. The editor declares the project
+of each request. Host code that reproduces a recipe itself does the same:
+
+```python
+from figrecipe._project_files import project_files
+
+with project_files(project_root):
+    fig, ax = figrecipe.reproduce(project_root / "figures/plot.yaml")
+```
+
+Without a declared project, a recipe reaches the files in its own folder. A
+setting or file that is not offered raises `figrecipe._hosting.HostRefusal`,
+whose text is written for the person who made the figure.
 
 ## Frontend and static assets
 
