@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import threading
 import urllib.request
 from wsgiref.simple_server import WSGIRequestHandler, make_server
@@ -273,6 +274,8 @@ def test_a_busy_host_answers_503_and_says_try_again():
     other.start()
     held.wait(30)
     wait, _turn.MAX_WAIT_SECONDS = _turn.MAX_WAIT_SECONDS, 0.05
+    hosted = os.environ.get("FIGRECIPE_HOSTED")
+    os.environ["FIGRECIPE_HOSTED"] = "1"  # whatever settings were loaded before
     # Act
     try:
         render_figure(SimpleNamespace(params={"spec": SPEC}, limits=None))
@@ -281,6 +284,8 @@ def test_a_busy_host_answers_503_and_says_try_again():
         answer = (problem.status, problem.retryable)
     finally:
         _turn.MAX_WAIT_SECONDS = wait
+        os.environ.pop("FIGRECIPE_HOSTED")
+        os.environ.update({} if hosted is None else {"FIGRECIPE_HOSTED": hosted})
         release.set()
         other.join()
     # Assert
