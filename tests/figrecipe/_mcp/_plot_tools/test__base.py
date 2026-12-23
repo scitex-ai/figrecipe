@@ -110,6 +110,24 @@ def test_a_composed_figure_keeps_the_caption_and_each_source_once(project):
     assert recipe["metadata"]["sources"] == [{"file": "data/jobs/v.csv", "text": "Labour $1$ Bureau"}]
 
 
+def _panel_sizes(path):
+    import yaml
+
+    axes = yaml.safe_load(Path(path).read_text())["axes"]
+    return [tuple(round(v, 2) for v in axis["bbox_uncropped"][2:]) for axis in axes.values()]
+
+
+@pytest.mark.parametrize("kind", ["yaml", "png"])
+def test_notes_below_a_panel_do_not_make_it_smaller_in_a_composed_figure(project, kind):
+    """Compose writes one caption and one source line, so no panel keeps room for its own."""
+    named = {"source_files": ["data/jobs/v.csv"]}
+    for name, more in {"plain": {}, "noted": {**named, "caption": "Three months"}}.items():
+        call("plt_line", **XY, **more, xlabel="x", ylabel="y", output_path=f"{name}.png")
+    plain = call("plt_compose", sources=[f"plain.{kind}"] * 1 + [f"noted.{kind}"], output_path="two.png")
+    first, second = _panel_sizes(plain["recipe_path"])
+    assert first == pytest.approx(second, abs=0.02)
+
+
 def test_the_shared_builder_is_documented():
     from figrecipe._mcp._plot_tools import _base
 

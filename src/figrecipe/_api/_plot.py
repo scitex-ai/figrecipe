@@ -357,7 +357,18 @@ def _parse_axes_position(ax_spec: Dict) -> tuple:
 
 def _add_caption(fig, caption: str, fontsize: int) -> None:
     """Add caption text below figure, recorded so that the recipe draws it again."""
-    fig.text(0.5, -0.02, caption, ha="center", va="top", fontsize=fontsize, wrap=True)
+    from ._save_helpers import CAPTION_GID
+
+    fig.text(
+        0.5,
+        -0.02,
+        caption,
+        ha="center",
+        va="top",
+        fontsize=fontsize,
+        wrap=True,
+        gid=CAPTION_GID,
+    )
 
 
 def add_source_line_below(fig, sources) -> None:
@@ -381,6 +392,7 @@ def _add_source_line(fig, sources, caption: Optional[str], fontsize: int) -> Non
 
 
 def _write_source_line(fig, sources, below: float) -> None:
+    from ._save_helpers import SOURCE_GID
     from ._sources import wrap_to_width
 
     underlying_fig = fig._fig if hasattr(fig, "_fig") else fig
@@ -393,6 +405,7 @@ def _write_source_line(fig, sources, below: float) -> None:
         ha="left",
         va="top",
         fontsize=SOURCE_FONTSIZE,
+        gid=SOURCE_GID,
     )
     if hasattr(fig, "record"):
         fig.record.sources = list(sources.found)
