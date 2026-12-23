@@ -14,6 +14,7 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from .._host._project_files import locate, open_named, recipe_files
 from .._recorder import FigureRecord
+from .._host._limits import MAX_RECIPE_BYTES, check_bytes, check_values
 from .._host._tex import check_offered
 from .._utils._numpy_io import (
     _sanitize_trace_id,
@@ -190,7 +191,9 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
 
 def _load_recipe(path: Path) -> FigureRecord:
     with open_named(path, "r") as f:
-        data = parse_recipe_text(f.read())
+        text = f.read()
+    check_bytes(len(text), path, MAX_RECIPE_BYTES)
+    data = parse_recipe_text(text)
 
     check_offered(data)
 
@@ -274,7 +277,10 @@ def _resolve_data_references(
     # resolve those same references back into real array data -- otherwise a
     # sub-panel's arg would carry the raw filename STRING as its "data" value,
     # and replay would try to plot a filename.
+    loaded = 0
+
     def _resolve_call_list(call_list) -> None:
+        nonlocal loaded
         for call in call_list:
             for arg in call.get("args", []):
                 _drop_memory_keys(arg)
@@ -291,6 +297,8 @@ def _resolve_data_references(
                         # Get dtype from YAML to ensure proper type conversion
                         dtype = arg.get("dtype")
                         arr = load_array(file_path, dtype=dtype)
+                        loaded += arr.size
+                        check_values(loaded)
 
                         # Check if this was a list of arrays
                         if arg.get("_is_array_list"):
@@ -298,6 +306,12 @@ def _resolve_data_references(
                             n_arrays = arg.get(
                                 "_n_arrays", arr.shape[1] if arr.ndim > 1 else 1
                             )
+                            there = arr.shape[1] if arr.ndim > 1 else 1
+                            if n_arrays > there:
+                                raise ValueError(
+                                    f"The recipe says that '{data_ref}' holds "
+                                    f"{n_arrays} arrays, but it holds {there}."
+                                )
                             array_lengths = arg.get("_array_lengths")
 
                             arrays = []
@@ -418,21 +432,6 @@ def _resolve_single_csv_references(
     return data
 
 
-def recipe_to_dict(path: Union[str, Path]) -> Dict[str, Any]:
-    """Load recipe as raw dictionary (for inspection).
+__all__ = ["load_recipe", "parse_recipe_text"]
 
-    Parameters
-    ----------
-    path : str or Path
-        Path to .yaml recipe file.
-
-    Returns
-    -------
-    dict
-        Raw recipe data.
-    """
-    path = Path(path)
-
-    yaml = YAML()
-    with open(path) as f:
-        return dict(yaml.load(f))
+# EOF

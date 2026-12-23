@@ -12,7 +12,7 @@ Two layers, both here:
   override, a declarative spec) and refuses the TeX settings by name, with a
   message that says what to change. Fonts named by their file (``_fonts``) and
   recipe settings that are not about appearance (``_settings``) are refused in
-  the same pass.
+  the same pass, and so are descriptions that are too large (``_limits``).
 * :func:`guard_tex` stands where matplotlib starts a TeX program. In a host
   the program is not started, whatever led there. Elsewhere it runs with TeX's
   own limits on files and commands switched on.
@@ -24,6 +24,7 @@ from typing import Any
 
 from ._fonts import refuse_font_file
 from ._hosting import HostRefusal, is_hosted
+from ._limits import check_amount, check_setting
 from ._settings import refuse_setting
 
 #: TeX's own switches: files only below its working folder and its own trees,
@@ -78,6 +79,7 @@ def check_offered(*given: Any) -> None:
     """
     if not is_hosted():
         return
+    check_amount(*given)
     seen = set()
     todo = [("", node) for node in given]
     while todo:
@@ -90,9 +92,11 @@ def check_offered(*given: Any) -> None:
                 name = f"{path}.{key}" if path else str(key)
                 if not isinstance(value, dict):
                     _refuse_setting(name, value)
+                    check_setting(name, value)
                 elif str(key) == "rcparams":
                     for setting, given_value in value.items():
                         refuse_setting(str(setting), given_value)
+                        check_setting(str(setting), given_value, True)
                 todo.append((name, value))
         elif isinstance(node, (list, tuple)):
             if id(node) in seen:

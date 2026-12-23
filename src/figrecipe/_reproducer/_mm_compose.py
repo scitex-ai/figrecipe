@@ -52,7 +52,10 @@ def _build_mm_composed(record):
     from .._wrappers import RecordingAxes, RecordingFigure
     from .._composition._shared_axes import share_as_recorded
     from .._recorder._call_artists import note_panel
+    from .._host._limits import check_panels
     from ._core import _replay_call
+
+    check_panels(1, len(record.axes))
 
     # Build the figure WITHOUT pyplot: plt.figure() asks matplotlib for a GUI
     # figure manager, which under the GUI editor's Django worker thread tries to
