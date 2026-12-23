@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.56.0] - 2026-12-23
+## [0.56.0] - 2026-12-24
 
 A host is a Django site that mounts the editor or the REST API for several
 people. The local editor you start yourself is not one.
