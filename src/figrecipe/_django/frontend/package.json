@@ -49,7 +49,7 @@
   },
   "scitexSdk": {
     "version": "0.5.34",
-    "commit": "aef6c6c6b4bc0e7a86700a1e38dc92579dd8affa",
+    "commit": "0de678691d983fe5614e9b8f99b3bfd07fda8c9a",
     "reason": "File names in the chat and names in the element inspector are always shown as text."
   }
 }

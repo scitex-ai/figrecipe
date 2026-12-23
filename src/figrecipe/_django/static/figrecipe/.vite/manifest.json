@@ -1,6 +1,6 @@
 {
-  "_mobile-CzlgxRFD.js": {
-    "file": "assets/mobile-CzlgxRFD.js",
+  "_mobile-DGP-cqxE.js": {
+    "file": "assets/mobile-DGP-cqxE.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-CzlgxRFD.js"
+      "_mobile-DGP-cqxE.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -29,7 +29,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-CzlgxRFD.js"
+      "_mobile-DGP-cqxE.js"
     ],
     "assets": [
       "assets/scitex-icon-navy-inverted.svg"

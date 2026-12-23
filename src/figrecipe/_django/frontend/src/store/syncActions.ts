@@ -4,10 +4,11 @@ import { api, ApiSessionExpired } from "../api/client";
 import type {
   AxesLabels,
   BBox,
-  CallRecord,
   ElementDetails,
   StatBracket,
 } from "../types/editor";
+import { notSavedMessage, type SaveAnswer } from "../utils/notSaved";
+import { callsOf } from "../utils/styleRows";
 import { gettext, interpolate } from "@scitex/sdk/ui/ts/_base/gettext.ts";
 
 type Get = () => {
@@ -27,14 +28,13 @@ export function createSyncActions(set: Set, get: Get) {
     // ── Load calls for an axes index ──────────────────────
     loadCalls: async (axIndex: number) => {
       try {
-        const data = await api.get<{ calls: CallRecord[] }>(
-          `calls?ax_index=${axIndex}`,
-        );
+        const calls = callsOf(await api.get<unknown>(`calls?ax_index=${axIndex}`));
         set((s: any) => ({
-          calls: { ...s.calls, [String(axIndex)]: data.calls ?? [] },
+          calls: { ...s.calls, [String(axIndex)]: calls },
         }));
       } catch (error) {
         if (error instanceof ApiSessionExpired) return;
+        console.error("[Editor] Failed to load the recorded calls:", error);
         set((s: any) => ({
           calls: { ...s.calls, [String(axIndex)]: [] },
         }));
@@ -201,7 +201,7 @@ export function createSyncActions(set: Set, get: Get) {
       y: number,
     ): Promise<boolean> => {
       try {
-        const data = await api.post<{
+        const data = await api.post<SaveAnswer & {
           success: boolean;
           image: string;
           bboxes: Record<string, BBox>;
@@ -227,6 +227,8 @@ export function createSyncActions(set: Set, get: Get) {
             ),
           }));
         }
+        const message = notSavedMessage(data);
+        if (message) get().showToast(gettext(message), "error");
         return true;
       } catch (e) {
         if (e instanceof ApiSessionExpired) return false;

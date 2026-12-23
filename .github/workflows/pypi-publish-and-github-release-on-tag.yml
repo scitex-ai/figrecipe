@@ -103,7 +103,7 @@ jobs:
         with:
           repository: scitex-ai/scitex-sdk
           # Immutable library source genuinely published as scitex-sdk 0.5.34.
-          ref: aef6c6c6b4bc0e7a86700a1e38dc92579dd8affa  # scitex-sdk 0.5.34 release commit
+          ref: 0de678691d983fe5614e9b8f99b3bfd07fda8c9a  # scitex-sdk 0.5.34 release commit
           path: scitex-sdk
           persist-credentials: false
       - uses: actions/setup-node@v4

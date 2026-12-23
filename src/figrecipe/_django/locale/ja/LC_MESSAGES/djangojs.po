@@ -1834,3 +1834,11 @@ msgid ""
 msgstr ""
 "変更は表示されていますが、保存されていません。このレシピの隣のファイルがリンク"
 "か、読み取り専用の可能性があります。"
+
+#: frontend/src/components/Properties/LegendSection.tsx
+msgid "Moved by hand"
+msgstr "手動で移動"
+
+#: frontend/src/utils/notSaved.ts
+msgid "The change is shown now, but a recipe does not keep it."
+msgstr "変更は表示されていますが、レシピには保存されません。"
