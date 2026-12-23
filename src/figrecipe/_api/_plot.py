@@ -162,6 +162,9 @@ for _s in (
         PLOT_TYPES[f"{_BRAND_ALIAS}_{_s}"] = f"{_BRAND_ALIAS}_{_s}"
 del _s, _BRAND_ALIAS
 
+#: The source line, in points: that of the legend in the SCITEX style.
+SOURCE_FONTSIZE = 6
+
 # Keys that are not matplotlib kwargs
 RESERVED_KEYS = {
     "type",
@@ -265,6 +268,9 @@ def create_figure_from_spec(
     caption = spec.get("caption")
     if caption:
         _add_caption(fig, caption, spec.get("caption_fontsize", 8))
+    sources = spec.get("sources")
+    if sources is not None and sources.found:
+        _add_source_line(fig, sources, caption, spec.get("caption_fontsize", 8))
 
     result = {
         "figure": fig,
@@ -347,18 +353,31 @@ def _parse_axes_position(ax_spec: Dict) -> tuple:
 
 
 def _add_caption(fig, caption: str, fontsize: int) -> None:
-    """Add caption text below figure."""
+    """Add caption text below figure, recorded so that the recipe draws it again."""
+    fig.text(0.5, -0.02, caption, ha="center", va="top", fontsize=fontsize, wrap=True)
+
+
+def _add_source_line(fig, sources, caption: Optional[str], fontsize: int) -> None:
+    """Write where the numbers come from below the figure and its caption."""
+    from ._sources import wrap_to_width
+
     underlying_fig = fig._fig if hasattr(fig, "_fig") else fig
-    underlying_fig.text(
-        0.5,
-        -0.02,
-        caption,
-        ha="center",
+    width_in, height_in = underlying_fig.get_size_inches()
+    above = 0.0
+    if caption:
+        lines = caption.count("\n") + 1
+        above = lines * fontsize * 1.4 / 72 / height_in
+    line = wrap_to_width(sources.line, width_in * 72, SOURCE_FONTSIZE)
+    fig.text(
+        0.0,
+        -0.02 - above,
+        line.replace("$", r"\$"),  # plain text, never a formula
+        ha="left",
         va="top",
-        fontsize=fontsize,
-        wrap=True,
-        transform=underlying_fig.transFigure,
+        fontsize=SOURCE_FONTSIZE,
     )
+    if hasattr(fig, "record"):
+        fig.record.sources = list(sources.found)
 
 
 def _save_figure(

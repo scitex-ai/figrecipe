@@ -326,6 +326,9 @@ class FigureRecord:
     # Append fields to retain the positional constructor order of older callers.
     sharex: Union[bool, str] = False
     sharey: Union[bool, str] = False
+    # Project files behind the figure whose recorded origin stands under it:
+    # {"file", "text"} each. The drawn line itself is one of ``figure_texts``.
+    sources: Optional[List[Dict[str, Any]]] = None
     # The id figrecipe generated for this record, if it did (else None).
     auto_id: Optional[str] = field(default=None, init=False, repr=False, compare=False)
 
@@ -414,6 +417,8 @@ class FigureRecord:
             metadata["caption"] = self.caption
         if self.stats is not None:
             metadata["stats"] = self.stats
+        if self.sources:
+            metadata["sources"] = self.sources
         if metadata:
             result["metadata"] = metadata
         # Add crop_info if set (for bbox recalculation after cropping)
@@ -470,6 +475,7 @@ class FigureRecord:
             mm_layout=fig_data.get("mm_layout"),
             colorbars=fig_data.get("colorbars", []),
             figure_panel_captions=fig_data.get("panel_captions"),
+            sources=metadata.get("sources"),
         )
 
         # Reconstruct axes

@@ -15,8 +15,10 @@ XValues = Union[List[Union[float, str]], str]
 AxisLimits = List[Union[float, str]]
 
 
-def _build_result(result: Dict[str, Any]) -> Dict[str, Any]:
+def _build_result(result: Dict[str, Any], sources: str = "") -> Dict[str, Any]:
+    said = {"sources": sources} if sources else {}
     return {
+        **said,
         "image_path": str(result["image_path"]) if result.get("image_path") else None,
         "recipe_path": str(result["recipe_path"])
         if result.get("recipe_path")
@@ -93,9 +95,17 @@ def _create(
     ylim: Optional[List[float]],
     stat_annotations: Optional[List[Dict[str, Any]]],
     stats_results: Optional[List[Dict[str, Any]]] = None,
+    source_files: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    """Build a spec dict and delegate to create_figure_from_spec."""
+    """Build a spec dict and delegate to create_figure_from_spec.
+
+    Where the numbers come from is looked up here for every tool alike: in
+    ``data_file`` without being asked, and in the ``source_files`` named.
+    """
     from ..._api._plot import create_figure_from_spec
+    from ..._api._sources import find_sources
+
+    sources = find_sources([plot_spec.get("data_file"), *(source_files or [])])
 
     # Merge stats_results into stat_annotations (stats_results takes precedence)
     parsed = _parse_stats_results(stats_results)
@@ -121,6 +131,7 @@ def _create(
         spec["ylim"] = ylim
     if effective_annotations:
         spec["stat_annotations"] = effective_annotations
+    spec["sources"] = sources
 
     result = create_figure_from_spec(
         spec=spec,
@@ -129,7 +140,7 @@ def _create(
         save_recipe=True,
         show=False,
     )
-    return _build_result(result)
+    return _build_result(result, sources.report)
 
 
 # EOF

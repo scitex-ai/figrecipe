@@ -28,6 +28,7 @@ def register(mcp) -> None:  # noqa: ANN001
         dpi: int = 300,
         title: Optional[str] = None,
         caption: Optional[str] = None,
+        source_files: Optional[List[str]] = None,
         legend: bool = False,
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
@@ -53,6 +54,8 @@ def register(mcp) -> None:  # noqa: ANN001
         width_mm, height_mm : float
             Square canvas recommended (default 80×80).
         style, dpi, title, caption, legend, stat_annotations, stats_results : ...
+        source_files : list of str, optional  — Project files that inline numbers
+            came from; their recorded origin is written under the figure.
 
         Returns
         -------
@@ -84,6 +87,7 @@ def register(mcp) -> None:  # noqa: ANN001
             ylabel=None,
             title=title,
             caption=caption,
+            source_files=source_files,
             legend=legend,
             xlim=None,
             ylim=None,
@@ -111,6 +115,7 @@ def register(mcp) -> None:  # noqa: ANN001
         ylabel: Optional[str] = None,
         title: Optional[str] = None,
         caption: Optional[str] = None,
+        source_files: Optional[List[str]] = None,
         legend: bool = False,
         xlim: Optional[List[float]] = None,
         ylim: Optional[List[float]] = None,
@@ -135,6 +140,8 @@ def register(mcp) -> None:  # noqa: ANN001
         edgecolor : str, optional
         width_mm, height_mm, style, dpi, xlabel, ylabel, title, caption : ...
         legend, xlim, ylim, stat_annotations, stats_results : ...
+        source_files : list of str, optional  — Project files that inline numbers
+            came from; their recorded origin is written under the figure.
 
         Returns
         -------
@@ -166,6 +173,7 @@ def register(mcp) -> None:  # noqa: ANN001
             ylabel=ylabel,
             title=title,
             caption=caption,
+            source_files=source_files,
             legend=legend,
             xlim=xlim,
             ylim=ylim,
@@ -191,6 +199,7 @@ def register(mcp) -> None:  # noqa: ANN001
         ylabel: Optional[str] = None,
         title: Optional[str] = None,
         caption: Optional[str] = None,
+        source_files: Optional[List[str]] = None,
         legend: bool = False,
         xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
@@ -215,6 +224,8 @@ def register(mcp) -> None:  # noqa: ANN001
             Fill transparency (default 0.3).
         width_mm, height_mm, style, dpi, xlabel, ylabel, title, caption : ...
         legend, xlim, ylim, stat_annotations, stats_results : ...
+        source_files : list of str, optional  — Project files that inline numbers
+            came from; their recorded origin is written under the figure.
 
         Returns
         -------
@@ -240,6 +251,7 @@ def register(mcp) -> None:  # noqa: ANN001
             ylabel=ylabel,
             title=title,
             caption=caption,
+            source_files=source_files,
             legend=legend,
             xlim=xlim,
             ylim=ylim,
