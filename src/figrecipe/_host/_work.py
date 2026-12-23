@@ -38,8 +38,9 @@ _MOST_INK = 1_000_000_000
 _MOST_LETTER_INK = 100_000_000
 #: Simple steps of one compiled call; about ten seconds.
 _MOST_STEPS = 1_000_000_000
-#: Points times values of a smoothed density, whose steps are slower.
-_MOST_KERNELS = 200_000_000
+#: Places times points of a smoothed density. Measured with seaborn on one
+#: core: 200 x 200 places for 10,000 points take three seconds.
+_MOST_KERNELS = 2_000_000_000
 
 
 def _by_name(function: str, args: list, kwargs: dict) -> Dict[str, Any]:
@@ -124,16 +125,7 @@ def check_call(function: str, args: Any, kwargs: dict) -> None:
             "values",
         )
     if function in _DENSITIES:
-        points = _number(given.get("points", given.get("gridsize")), 200)
-        if function == "kdeplot" and given.get("y") is not None:
-            side = math.sqrt(_MOST_KERNELS / max(amount, 1))
-            if points > side:
-                refuse(
-                    f"'gridsize' set to {points:g} on both sides for {amount:,} values",
-                    f"{side:.0f} for that many",
-                )
-        name = "points" if "points" in given else "gridsize"
-        _check_product(name, points, amount, "values", _MOST_KERNELS)
+        _check_density(function, given, max(map(_count, (*args, *kwargs.values())), default=0))
     _check_letters(function, given, args)
 
 
@@ -145,6 +137,24 @@ def _check_product(
             f"'{name}' set to {number:,.6g} for {times:,.0f} {of}",
             f"{most / times:,.6g} for that many, or fewer {of}",
         )
+
+
+def _check_density(function: str, given: dict, points: int) -> None:
+    """Every point adds to every place where the density is drawn."""
+    name = "points" if "points" in given else "gridsize"
+    places = _number(given.get(name), 200)
+    both = function == "kdeplot" and given.get("y") is not None
+    if places ** (2 if both else 1) * points <= _MOST_KERNELS:
+        return
+    most = _MOST_KERNELS / max(points, 1)
+    most = math.sqrt(most) if both else most
+    if given.get(name) is None:
+        most = _MOST_KERNELS / places ** (2 if both else 1)
+        refuse(f"a '{function}' of {points:,} points", f"{most:,.0f} points")
+    refuse(
+        f"'{name}' set to {places:,.0f} for {points:,} points",
+        f"{most:,.0f} for that many",
+    )
 
 
 def _check_spectrum(function: str, given: dict) -> None:
