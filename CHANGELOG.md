@@ -87,6 +87,8 @@ people. The local editor you start yourself is not one.
 - A figure with several panels and a figure caption passes its own check when it
   is saved.
 - `ax.scatter(..., c="red")` with exactly three points draws them red.
+- `fr.sns` functions draw on a figrecipe axes without `hue` or `color`, and
+  their legends too. `size_norm` and `hue_norm` survive in the recipe.
 - **The Details panel changes the plot you click.** The Style section with the
   colour picker, line width, marker and name appears for the selected line, bars,
   points or area, and a change reaches that plot only, also next to a reference
