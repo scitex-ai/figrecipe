@@ -15,6 +15,7 @@ import { useCallback, useState } from "react";
 import { api } from "../../api/client";
 import { useEditorStore } from "../../store/useEditorStore";
 import { NOT_SAVED, type SaveAnswer, wasNotSaved } from "../../utils/notSaved";
+import { callOfElement, styleRows } from "../../utils/styleRows";
 import { StatsOverlay } from "../StatsOverlay/StatsOverlay";
 import { AxesPositionSection } from "./AxesPositionSection";
 import { ElementDetails } from "./ElementDetails";
@@ -32,6 +33,8 @@ export function Properties() {
     selectedElement,
     selectedBbox,
     calls: callsMap,
+    colorMap,
+    loadCalls,
     showToast,
     refreshAfterMutation,
     placedFigures,
@@ -39,13 +42,14 @@ export function Properties() {
   const [activeTab, setActiveTab] = useState<TabId>("edit");
 
   // Read calls from centralized store (loaded by selectElement action)
-  const axKey =
-    selectedBbox?.ax_index !== undefined ? String(selectedBbox.ax_index) : null;
+  const axIndex = selectedBbox?.ax_index;
+  const axKey = axIndex !== undefined ? String(axIndex) : null;
   const calls = axKey ? (callsMap[axKey] ?? []) : [];
 
-  const matchedCall = calls.find(
-    (c) => c.call_id === selectedBbox?.call_id || c.call_id === selectedElement,
-  );
+  const matchedCall = callOfElement(calls, colorMap, selectedElement);
+  const rows = matchedCall
+    ? styleRows(matchedCall, colorMap, selectedElement)
+    : [];
 
   const handleParamUpdate = useCallback(
     async (callId: string, param: string, value: unknown) => {
@@ -56,15 +60,14 @@ export function Properties() {
           value,
         });
         refreshAfterMutation();
+        if (axIndex !== undefined) loadCalls(axIndex);
         if (wasNotSaved(answer)) showToast(gettext(NOT_SAVED), "error");
       } catch (e) {
         showToast(interpolate(gettext("Update failed: %s"), [e]), "error");
       }
     },
-    [showToast, refreshAfterMutation],
+    [axIndex, loadCalls, showToast, refreshAfterMutation],
   );
-
-  const axIndex = selectedBbox?.ax_index;
 
   return (
     <div className="properties-panel">
@@ -82,10 +85,10 @@ export function Properties() {
               <span className="selected-item-identity-label">{gettext("Type")}</span>
               <span>{selectedBbox?.type ?? gettext("unknown")}</span>
             </span>
-            {selectedBbox?.call_id && (
+            {matchedCall && (
               <span className="selected-item-identity-row">
                 <span className="selected-item-identity-label">{gettext("Call ID")}</span>
-                <span>{selectedBbox.call_id}</span>
+                <span>{matchedCall.call_id}</span>
               </span>
             )}
             {axIndex !== undefined && (
@@ -162,36 +165,20 @@ export function Properties() {
                 )}
 
                 {/* Style — from matched call kwargs */}
-                {matchedCall && Object.keys(matchedCall.kwargs).length > 0 && (
+                {matchedCall && rows.length > 0 && (
                   <PropSection title={gettext("Style")}>
-                    {Object.entries(matchedCall.kwargs).map(([key, val]) => {
-                      if (val === null || val === undefined) return null;
-                      const isColor =
-                        typeof val === "string" &&
-                        /^#[0-9a-fA-F]{3,8}$/.test(val);
-                      const isNumber = typeof val === "number";
-                      const isBool = typeof val === "boolean";
-                      return (
-                        <PropRow
-                          key={key}
-                          label={key}
-                          value={val as string | number | boolean}
-                          editable
-                          type={
-                            isColor
-                              ? "color"
-                              : isNumber
-                                ? "number"
-                                : isBool
-                                  ? "checkbox"
-                                  : "text"
-                          }
-                          onChange={(v) =>
-                            handleParamUpdate(matchedCall.call_id, key, v)
-                          }
-                        />
-                      );
-                    })}
+                    {rows.map((row) => (
+                      <PropRow
+                        key={`${matchedCall.call_id}:${row.name}`}
+                        label={row.name}
+                        value={row.value}
+                        editable={row.editable}
+                        type={row.type}
+                        onChange={(v) =>
+                          handleParamUpdate(matchedCall.call_id, row.name, v)
+                        }
+                      />
+                    ))}
                   </PropSection>
                 )}
 

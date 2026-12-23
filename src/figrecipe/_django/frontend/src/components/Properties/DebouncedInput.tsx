@@ -6,10 +6,15 @@ export function DebouncedInput({
   label,
   value: initialValue,
   onCommit,
+  type = "text",
+  required = false,
 }: {
   label: string;
   value: string;
   onCommit: (val: string) => void;
+  type?: "text" | "number";
+  /** An empty field goes back to the value it had. */
+  required?: boolean;
 }) {
   const [val, setVal] = useState(initialValue);
   const committed = useRef(false);
@@ -20,11 +25,15 @@ export function DebouncedInput({
   }, [initialValue]);
 
   const commit = useCallback(() => {
+    if (required && val.trim() === "") {
+      setVal(initialValue);
+      return;
+    }
     if (!committed.current && val !== initialValue) {
       committed.current = true;
       onCommit(val);
     }
-  }, [val, initialValue, onCommit]);
+  }, [val, initialValue, onCommit, required]);
 
   return (
     <div className="property-row">
@@ -32,7 +41,9 @@ export function DebouncedInput({
         <span className="property-label">{label}</span>
         <input
           className="property-input"
-          type="text"
+          type={type}
+          step={type === "number" ? "any" : undefined}
+          aria-label={label}
           value={val}
           onChange={(e) => {
             setVal(e.target.value);

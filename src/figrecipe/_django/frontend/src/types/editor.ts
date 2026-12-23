@@ -85,6 +85,10 @@ export interface CallRecord {
   method: string;
   ax_index: number;
   kwargs: Record<string, unknown>;
+  /** The settings a change of which shows on the canvas. */
+  editable?: string[];
+  /** One colour may be given for the whole plot. */
+  takes_color?: boolean;
 }
 
 export interface PreviewResponse {

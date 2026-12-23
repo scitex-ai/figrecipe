@@ -66,6 +66,17 @@ people. The local editor you start yourself is not one.
 
 ### Fixed
 
+- **The Details panel changes the plot you click.** The Style section with the
+  colour picker, line width, marker and name appears for the selected line, bars,
+  points or area, and a change reaches that plot only, also next to a reference
+  line and in composed figures whose panels repeat an id. A colour is saved once,
+  when the picker closes. A value matplotlib does not accept is answered with a
+  message and the figure stays as it was.
+- **Title, axis labels and legend are those of the selected panel**, and a change
+  is saved in the recipe. Moving a panel by numbers and hiding a legend show on
+  the canvas only; the editor says so.
+- A thin line can be clicked again after an edit, and a line width or point size
+  that the recipe names is the one the canvas shows.
 - `fr.save` and `fig.savefig` check the saved recipe, and `fr.reproduce` opens a
   ZIP bundle, inside `project_files` too.
 - A recipe whose single data table lies in a subfolder is read from the path it

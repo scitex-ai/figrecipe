@@ -1,6 +1,6 @@
 {
-  "_mobile-Djv8THrT.js": {
-    "file": "assets/mobile-Djv8THrT.js",
+  "_mobile-iiW0dAZu.js": {
+    "file": "assets/mobile-iiW0dAZu.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-Djv8THrT.js"
+      "_mobile-iiW0dAZu.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -29,7 +29,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-Djv8THrT.js"
+      "_mobile-iiW0dAZu.js"
     ],
     "assets": [
       "assets/scitex-icon-navy-inverted.svg"
