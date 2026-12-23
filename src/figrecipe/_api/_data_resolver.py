@@ -7,6 +7,8 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
+from .._project_files import locate
+
 # Cache for loaded CSV files
 _csv_cache: Dict[str, Any] = {}
 
@@ -60,13 +62,11 @@ def resolve_data(
             return _load_csv_column(data_file, data)
 
         # Otherwise, treat as file path
-        path = Path(data)
-        if path.exists():
-            if path.suffix == ".npy":
-                return np.load(path)
-            elif path.suffix == ".csv":
-                return np.loadtxt(path, delimiter=",")
-            elif path.suffix == ".npz":
+        if Path(data).suffix in (".npy", ".csv", ".npz"):
+            path = locate(data)
+            if path.exists():
+                if path.suffix == ".csv":
+                    return np.loadtxt(path, delimiter=",")
                 return np.load(path)
 
     return data
@@ -79,7 +79,7 @@ def _load_csv_column(csv_path: str, column_name: str) -> np.ndarray:
     """
     global _csv_cache
 
-    csv_path = str(Path(csv_path).resolve())
+    csv_path = str(locate(csv_path).resolve())
 
     # Check cache
     if csv_path not in _csv_cache:
