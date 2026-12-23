@@ -240,10 +240,25 @@ def _find_data_file(base_dirs, data_ref: str) -> Path:
     return first
 
 
-def _drop_memory_keys(arg: Dict[str, Any]) -> None:
-    """Remove the keys that only a live record carries; no saved recipe has them."""
-    for key in ("_source_file", "_array", "_loaded_array"):
+def _count(values: Any) -> int:
+    """How many single values a (nested) list holds."""
+    if isinstance(values, list):
+        return sum(map(_count, values))
+    return 1
+
+
+def _drop_memory_keys(arg: Dict[str, Any]) -> int:
+    """Remove the keys that only a live record carries; the values that remain.
+
+    ``_array`` stays: ``data_format="inline"`` keeps the data of an argument
+    there, as a list. Returns how many values that are.
+    """
+    for key in ("_source_file", "_loaded_array"):
         arg.pop(key, None)
+    if not isinstance(arg.get("_array"), list):
+        arg.pop("_array", None)
+        return 0
+    return _count(arg["_array"])
 
 
 def _resolve_data_references(
@@ -288,7 +303,8 @@ def _resolve_data_references(
         nonlocal loaded
         for call in call_list:
             for arg in call.get("args", []):
-                _drop_memory_keys(arg)
+                loaded += _drop_memory_keys(arg)
+                check_values(loaded)
                 data_ref = arg.get("data")
 
                 # Check if it's a file reference
@@ -413,6 +429,7 @@ def _resolve_single_csv_references(
     arrays_by_trace = load_single_csv(csv_path)
 
     # Map loaded arrays back to args
+    inline = 0
     for ax_key, ax_data in data.get("axes", {}).items():
         trace_data = arrays_by_trace.get(ax_key, {})
 
@@ -423,7 +440,8 @@ def _resolve_single_csv_references(
                 trace_arrays = trace_data.get(sanitized_id, {})
 
                 for arg in call.get("args", []):
-                    _drop_memory_keys(arg)
+                    inline += _drop_memory_keys(arg)
+                    check_values(inline)
                     var_name = arg.get("name", "").lower()
 
                     if var_name in trace_arrays:

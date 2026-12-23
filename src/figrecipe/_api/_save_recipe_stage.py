@@ -9,7 +9,12 @@ from functools import wraps
 from pathlib import Path
 from typing import Optional
 
-from .._host._project_files import remove_file, remove_tree, scratch_folder
+from .._host._project_files import (
+    output_files,
+    remove_file,
+    remove_tree,
+    scratch_folder,
+)
 from .._host._turn import turn
 from .._logging import get_logger
 from ._save_config import format_saved_target
@@ -21,9 +26,18 @@ def one_save(save):
     """Hold the turn to draw, and lend the save a folder for its scratch files."""
 
     @wraps(save)
-    def saving(*args, **kwargs):
-        with turn(), scratch_folder("figrecipe-save-") as folder:
-            return save(*args, **kwargs, _work_dir=folder)
+    def saving(fig, path, *args, **kwargs):
+        with (
+            turn(),
+            output_files(path) as place,
+            scratch_folder("figrecipe-save-") as folder,
+        ):
+            saved = save(fig, place, *args, **kwargs, _work_dir=folder)
+        if place is path or not isinstance(saved, tuple):
+            return saved
+        # Tell the caller the names it knows, not the real folder behind them.
+        here = Path(path).parent
+        return tuple(here / p.name if isinstance(p, Path) else p for p in saved)
 
     return saving
 

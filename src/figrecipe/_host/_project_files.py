@@ -79,6 +79,24 @@ def recipe_files(recipe: PathLike) -> Iterator[None]:
 
 
 @contextmanager
+def output_files(path: PathLike) -> Iterator[PathLike]:
+    """In a host that declared no project, a save reaches its own folder only.
+
+    For a program of the host that saves a figure itself, at a place it chose.
+    A request of figrecipe's own pages always declares its project. Yields the
+    path to write to: the real folder, because nothing is written through a link.
+    """
+    if _BOUNDS.get() is not None or not is_hosted() or hasattr(path, "write"):
+        yield path
+        return
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    folder = path.parent.resolve()
+    with project_files(folder):
+        yield folder / path.name
+
+
+@contextmanager
 def scratch_folder(prefix: str = "figrecipe-") -> Iterator[Path]:
     """A temporary folder that figrecipe may also use inside a project."""
     with tempfile.TemporaryDirectory(prefix=prefix) as name:
