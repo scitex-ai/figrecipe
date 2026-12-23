@@ -78,14 +78,20 @@ MAX_DRAW_SECONDS = 30.0
 #: Python loses a stop that arrives in a finalizer, so it is sent again until the
 #: turn ends. The time between leaves room to clean up.
 _GRACE_SECONDS = 1.0
-#: How soon to look again when the thread is taking a lock right now.
+#: How soon to look again when the thread must not be stopped right now.
 _RETRY_SECONDS = 0.001
+#: A stop in these could leave a lock of the process taken for good: the one of
+#: the log, of an import, or of a queue.
 _LOCKING = (
     "threading.py",
     "logging/__init__.py",
     "<frozen importlib._bootstrap>",
     "weakref.py",
 )
+#: ``contextlib`` enters and leaves a ``with`` block. A stop on the first line of
+#: its ``__exit__`` passes the clean-up of the block by: the turn stays taken, and
+#: the person gets the bare stop instead of the sentence of ``HostTookTooLong``.
+_LEAVING = ("contextlib.py",)
 
 
 class HostBusy(HostRefusal):
@@ -163,14 +169,10 @@ def _receive_stop(seconds: float = 5.0) -> None:
     )
 
 
-def _is_locking(thread: int) -> bool:
-    """True while a thread is inside the few lines that take or free a lock.
-
-    A stop there could leave a lock of the process taken for good: the one of
-    the log, of an import, or of a queue.
-    """
+def _must_not_stop(thread: int) -> bool:
+    """True while a thread takes or frees a lock, or enters or leaves a block."""
     frame = sys._current_frames().get(thread)
-    return frame is not None and frame.f_code.co_filename.endswith(_LOCKING)
+    return frame is not None and frame.f_code.co_filename.endswith(_LOCKING + _LEAVING)
 
 
 class _Watch:
@@ -199,7 +201,7 @@ class _Watch:
             with self._lock:
                 if self._over.is_set():
                     return
-                if _is_locking(self._thread):
+                if _must_not_stop(self._thread):
                     wait = _RETRY_SECONDS
                     continue
                 self.stopped = True

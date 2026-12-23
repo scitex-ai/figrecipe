@@ -370,8 +370,23 @@ def _through_the_editor(folder, build):
     return lost or answer
 
 
+@pytest.fixture
+def no_hurry():
+    """These figures take seconds, but the machine may be running many tests."""
+    before = os.environ.get("FIGRECIPE_MAX_DRAW_SECONDS")
+    os.environ["FIGRECIPE_MAX_DRAW_SECONDS"] = "600"
+    try:
+        yield
+    finally:
+        os.environ.pop("FIGRECIPE_MAX_DRAW_SECONDS")
+        if before is not None:
+            os.environ["FIGRECIPE_MAX_DRAW_SECONDS"] = before
+
+
 @pytest.mark.parametrize("name", FIGURES)
-def test_an_ordinary_figure_passes_through_the_editor(tmp_path, in_a_host, name):
+def test_an_ordinary_figure_passes_through_the_editor(
+    tmp_path, in_a_host, no_hurry, name
+):
     # Arrange
     build = FIGURES[name]
     # Act

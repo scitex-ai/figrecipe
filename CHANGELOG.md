@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.56.0] - 2026-12-24
+## [0.56.1] - 2026-12-24
+
+The first published version of 0.56.
+
+### Fixed
+
+- A figure whose working time ends at the very moment it is finished can no longer
+  keep the turn: the stop waits while a `with` block is entered or left.
+
+## [0.56.0] - 2026-12-24 [not published]
 
 A host is a Django site that mounts the editor or the REST API for several
 people. The local editor you start yourself is not one.

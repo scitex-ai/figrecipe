@@ -1,6 +1,7 @@
 """Two people's figures do not share their settings."""
 
 import ast
+import contextlib
 import os
 import subprocess
 import sys
@@ -257,6 +258,34 @@ def test_a_figure_that_ends_at_the_limit_never_blocks_the_turn(short_turns):
         _in_threads(lambda step=step: person(0.2485 + step * 0.0001))
     # Assert
     assert (_turn.LOCK._owner, answers <= {"finish", "This f"}) == (None, True)
+
+
+def _runs_in(filename):
+    """Whether a thread whose present line is in ``filename`` may be stopped."""
+    names = {"on": True}
+    code = compile("def spin():\n    while on:\n        pass\n", filename, "exec")
+    exec(code, names)  # noqa: S102 - the line above
+    thread = threading.Thread(target=names["spin"])
+    thread.start()
+    while sys._current_frames()[thread.ident].f_code.co_filename != filename:
+        time.sleep(0.001)
+    spared = _turn._must_not_stop(thread.ident)
+    names["on"] = False
+    thread.join()
+    return not spared
+
+
+@pytest.mark.parametrize(
+    "filename, may",
+    [("drawing.py", True), (contextlib.__file__, False), (threading.__file__, False)],
+)
+def test_a_block_that_is_being_left_is_not_stopped(filename, may):
+    """A stop on the first line of ``__exit__`` would leave the turn taken."""
+    # Arrange
+    # Act
+    stopped = _runs_in(filename)
+    # Assert
+    assert stopped is may
 
 
 def test_a_researchers_own_figure_has_no_working_limit():
