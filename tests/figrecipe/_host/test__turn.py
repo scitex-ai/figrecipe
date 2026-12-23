@@ -1,9 +1,11 @@
 """Two people's figures do not share their settings."""
 
+import ast
 import os
 import threading
 import time
-from contextlib import suppress
+from contextlib import nullcontext, suppress
+from pathlib import Path
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -182,6 +184,14 @@ def _draw_for_ever():
                 sum(range(1000))
 
 
+def _busy(seconds, inside=nullcontext):
+    """Work of that many seconds. A loop belongs in a function: see ``turn``."""
+    end = time.perf_counter() + seconds
+    while time.perf_counter() < end:
+        with inside():
+            pass
+
+
 def _draw_a_little():
     with drawing():
         pass
@@ -234,9 +244,7 @@ def test_a_figure_that_ends_at_the_limit_never_blocks_the_turn(short_turns):
     def person(seconds):
         def work():
             with drawing():
-                end = time.perf_counter() + seconds
-                while time.perf_counter() < end:
-                    pass
+                _busy(seconds)
 
         answers.add(_told(work)[:6])
         for _ in range(1000):  # a late stop would arrive here
@@ -272,10 +280,7 @@ def test_the_turn_is_free_after_many_stops_inside_nested_turns(short_turns):
     # Arrange
     def nested():
         with turn():
-            end = time.perf_counter() + 5
-            while time.perf_counter() < end:
-                with turn():
-                    pass
+            _busy(5, turn)
 
     answers = []
     # Act
@@ -286,6 +291,39 @@ def test_the_turn_is_free_after_many_stops_inside_nested_turns(short_turns):
         _turn.LOCK.release()
     # Assert
     assert answers == ["This f", True] * 150
+
+
+def _loops_in_a_turn(tree):
+    """Lines of loops written in the block of a turn, not in a function it calls."""
+    turns = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.With)
+        and any(
+            ast.unparse(item.context_expr).endswith(("turn()", "drawing()"))
+            for item in node.items
+        )
+    ]
+    return [
+        loop.lineno
+        for block in turns
+        for loop in ast.walk(block)
+        if isinstance(loop, (ast.For, ast.While))
+    ]
+
+
+def test_no_turn_of_the_package_has_a_loop_in_its_block():
+    """Python 3.12 and later can miss a stop there: see ``turn``."""
+    # Arrange
+    root = Path(fr.__file__).parent
+    # Act
+    found = {
+        str(path.relative_to(root)): lines
+        for path in root.rglob("*.py")
+        if (lines := _loops_in_a_turn(ast.parse(path.read_text(encoding="utf-8"))))
+    }
+    # Assert
+    assert found == {}
 
 
 def test_a_stop_that_became_another_error_is_told_as_a_stop(short_turns):

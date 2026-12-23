@@ -225,6 +225,10 @@ def turn() -> Iterator[None]:
 
     Inside a turn this does nothing: the turn is taken before the working
     limit starts and freed after it ended, so a stop never meets the queue.
+
+    Call a function in the block; write no loop there. Python 3.12 and later can
+    leave the jump back of a ``while`` outside the ``with`` around it, and a stop
+    that arrives at that jump then passes the ``with`` by.
     """
     queue = LOCK
     if queue.is_mine():

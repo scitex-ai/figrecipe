@@ -29,6 +29,7 @@ def _django():
             ALLOWED_HOSTS=["*"],
             INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.auth"],
             ROOT_URLCONF="tests.figrecipe._rest._host",
+            SCITEX_APP_MODE="standalone",  # tests that run later are not in a host
         )
     if not apps.ready:
         django.setup()
