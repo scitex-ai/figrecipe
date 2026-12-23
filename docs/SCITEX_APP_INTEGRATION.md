@@ -120,8 +120,19 @@ Without a declared project, opening a recipe reaches the files in its own folder
 and nothing is written. A thread starts without a project: declare it inside the
 thread. Host code that uses matplotlib in the same process takes a turn with
 `figrecipe._host._turn.drawing()`, because matplotlib's settings belong to the
-process. A
-setting or file that is not offered raises `figrecipe._host._hosting.HostRefusal`,
+process.
+
+A turn waits for up to 60 seconds and works for up to 30. The second limit is
+the host's to choose: `FIGRECIPE_MAX_DRAW_SECONDS`, a Django setting or, without
+Django settings, an environment variable; 0 means none. A figure at its limit is
+stopped, its figures are closed, the settings are put back, and
+`figrecipe._host._turn.HostTookTooLong` says so. Python stops between two of its
+own steps, so one long call into numpy or the renderer ends first. The sizes in
+`figrecipe._host._limits` keep such calls short. The
+[plan for 0.57](drawing-in-a-separate-process.md) is to draw in a process that
+can be ended at any point.
+
+A setting, size or file that is not offered raises `figrecipe._host._hosting.HostRefusal`,
 whose text is written for the person who made the figure.
 
 ## Frontend and static assets

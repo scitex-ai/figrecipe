@@ -1,14 +1,17 @@
 """Two people's figures do not share their settings."""
 
+import os
 import threading
 import time
 from contextlib import suppress
 
 import matplotlib as mpl
+import matplotlib.pyplot as plt
 import pytest
 
 import figrecipe as fr
 from figrecipe._host import _turn
+from figrecipe._host._hosting import HostRefusal
 from figrecipe._host._turn import drawing, turn
 
 
@@ -153,6 +156,118 @@ def test_the_editor_draws_in_turns_and_reads_without():
     answers = [draws(name) for name in drawing_views + reading_views]
     # Assert
     assert answers == [True] * 5 + [False] * 4
+
+
+@pytest.fixture
+def short_turns():
+    """A host whose turns may work for a quarter of a second."""
+    names = {"FIGRECIPE_HOSTED": "1", "FIGRECIPE_MAX_DRAW_SECONDS": "0.25"}
+    before = {name: os.environ.get(name) for name in names}
+    os.environ.update(names)
+    try:
+        yield
+    finally:
+        for name, value in before.items():
+            os.environ.pop(name)
+            os.environ.update({} if value is None else {name: value})
+
+
+def _draw_for_ever():
+    """Work that goes on after every error, as a long list of calls does."""
+    with drawing():
+        plt.figure()
+        mpl.rcParams["lines.linewidth"] = 99
+        while True:
+            with suppress(Exception):
+                sum(range(1000))
+
+
+def _draw_a_little():
+    with drawing():
+        pass
+
+
+def _told(work):
+    try:
+        work()
+    except HostRefusal as refusal:
+        return str(refusal)
+    return "finished"
+
+
+def test_a_figure_that_takes_too_long_is_stopped_with_a_message(short_turns):
+    # Arrange
+    work = _draw_for_ever
+    # Act
+    told = _told(work)
+    # Assert
+    assert "longer than 0.25 seconds" in told
+
+
+def test_a_stopped_figure_leaves_nothing_behind(short_turns):
+    # Arrange
+    before = (mpl.rcParams["lines.linewidth"], plt.get_fignums())
+    # Act
+    _told(_draw_for_ever)
+    # Assert
+    assert (mpl.rcParams["lines.linewidth"], plt.get_fignums()) == before
+
+
+def test_the_next_person_draws_after_a_stopped_figure(short_turns):
+    # Arrange
+    got = []
+    first = threading.Thread(target=_told, args=(_draw_for_ever,))
+    first.start()
+    while _turn.LOCK._owner is None:
+        time.sleep(0.001)
+    # Act
+    _in_threads(lambda: got.append(_told(_draw_a_little)))
+    first.join()
+    # Assert
+    assert got == ["finished"]
+
+
+def test_a_figure_that_ends_at_the_limit_never_blocks_the_turn(short_turns):
+    # Arrange
+    answers = set()
+
+    def person(seconds):
+        def work():
+            with drawing():
+                end = time.perf_counter() + seconds
+                while time.perf_counter() < end:
+                    pass
+
+        answers.add(_told(work)[:6])
+        for _ in range(1000):  # a late stop would arrive here
+            time.perf_counter()
+
+    # Act
+    for step in range(60):
+        _in_threads(lambda step=step: person(0.2485 + step * 0.0001))
+    # Assert
+    assert (_turn.LOCK._owner, _turn.LOCK._depth, answers <= {"finish", "This f"}) == (
+        None,
+        0,
+        True,
+    )
+
+
+def test_a_researchers_own_figure_has_no_working_limit():
+    # Arrange
+    before = os.environ.get("FIGRECIPE_MAX_DRAW_SECONDS")
+    os.environ["FIGRECIPE_MAX_DRAW_SECONDS"] = "0.05"
+
+    def work():
+        with drawing():
+            time.sleep(0.2)
+
+    # Act
+    told = _told(work)
+    os.environ.pop("FIGRECIPE_MAX_DRAW_SECONDS")
+    os.environ.update({} if before is None else {"FIGRECIPE_MAX_DRAW_SECONDS": before})
+    # Assert
+    assert told == "finished"
 
 
 # EOF

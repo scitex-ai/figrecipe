@@ -31,6 +31,15 @@ people. The local editor you start yourself is not one.
   composed canvas up to 40 million (A3 at 300 dpi has 17 million). Larger ones
   are answered with a message; SVG and PDF downloads are not limited by the
   page size.
+- **One figure works for up to 30 seconds** (`FIGRECIPE_MAX_DRAW_SECONDS`, a
+  Django setting or an environment variable). A figure that takes longer is
+  stopped with a message, and the next person draws. One long call into compiled
+  code ends first; the limits below keep such calls short.
+- **A figure has a size limit in other ways too**: 400 panels, 20,000 plotting
+  calls, 20 million values, 100 MB for one data file, and bounds for bins, grid
+  sizes, contour levels, minor ticks, fonts, markers and line widths. They are far
+  above the figures of the gallery and the recipes we know. The message names the
+  number and the limit.
 - **Chat history is a local feature.** The session endpoints answer 501.
 
 ### Changed everywhere
@@ -62,8 +71,19 @@ people. The local editor you start yourself is not one.
   that names the Python call; they reported success before without doing
   anything.
 
+### Removed
+
+- `figrecipe._serializer.recipe_to_dict`, which nothing used.
+
 ### Fixed
 
+- A lifted legend, a hitmap and a picture used in `fr.compose` are written and
+  read inside the project like every other file of a figure. In a host, an SVG
+  shows the pictures that are embedded in it.
+- The REST API answers 503 with `retryable` when other figures are being drawn.
+- A figure with several panels and a figure caption passes its own check when it
+  is saved.
+- `ax.scatter(..., c="red")` with exactly three points draws them red.
 - **The Details panel changes the plot you click.** The Style section with the
   colour picker, line width, marker and name appears for the selected line, bars,
   points or area, and a change reaches that plot only, also next to a reference

@@ -5,7 +5,7 @@
 import base64
 
 from ..._host._hosting import HostRefusal
-from ..._host._turn import HostBusy, drawing
+from ..._host._turn import HostBusy, HostTookTooLong, drawing
 from ..._utils._optional import missing_extra
 
 try:
@@ -115,7 +115,7 @@ def handle_add_image_from_url(request, editor):
         with drawing():  # only now: fetching may take a while
             _add_image_panel(editor, img_array, filename, drop_x, drop_y)
             return _render_after_image(editor)
-    except HostBusy:
+    except (HostBusy, HostTookTooLong):
         raise
     except Exception as e:
         # One text for every reason: what the server found at an address is not

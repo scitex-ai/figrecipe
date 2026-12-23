@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .._host._hosting import HostRefusal
 from .._host._project_files import project_files
-from .._host._turn import HostBusy, drawing
+from .._host._turn import HostBusy, HostTookTooLong, drawing
 from .._utils._optional import missing_extra
 
 try:
@@ -43,7 +43,7 @@ from .handlers import (
     handle_download_fig,
     handle_single_call,
 )
-from .services import get_or_create_editor
+from .services import get_or_create_editor, remove_editor
 
 logger = slogging.getLogger(__name__)
 
@@ -97,6 +97,13 @@ def _get_editor(request):
     except FileNotFoundError:
         logger.warning("[FigRecipe] Recipe not found: %s", recipe_path)
         return None
+
+
+def _forget_editor(request):
+    """Let the next request open the recipe again."""
+    recipe_path = _get_recipe_path(request)
+    if recipe_path:
+        remove_editor(editor_key(request, recipe_path))
 
 
 # ── Endpoints that work without an editor ──────────────────────────
@@ -256,6 +263,10 @@ def _dispatch(request, endpoint):
         with drawing():
             return _answer(request, endpoint)
     except HostBusy as exc:
+        return _access_response(exc)
+    except HostTookTooLong as exc:
+        # The figure was left in the middle of a change: open it afresh.
+        _forget_editor(request)
         return _access_response(exc)
 
 
