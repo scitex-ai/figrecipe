@@ -28,6 +28,7 @@ from scitex_sdk.host import CapabilityUnavailable
 
 from . import api_policy
 from ._error_hygiene import sanitize_error_response
+from ._own_page import is_own_request
 from ._project_access import (
     AccessError,
     bind_editor,
@@ -231,8 +232,11 @@ def api_dispatch(request, endpoint):
     """
     if hub_mode():
         response = _hosted_api_dispatch(request, endpoint)
-    else:
+    elif is_own_request(request, endpoint):
         response = _dispatch(request, endpoint)
+    else:
+        text = "The local editor takes changes from its own page only."
+        response = JsonResponse({"error": text}, status=403)
     response.setdefault("X-Content-Type-Options", "nosniff")
     return sanitize_error_response(request, response)
 

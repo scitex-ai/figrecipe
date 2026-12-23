@@ -59,6 +59,18 @@ def _database_is_configured() -> bool:
     return bool(engine) and not engine.endswith("dummy")
 
 
+def _sessions_are_separate() -> bool:
+    """Can one person's chat history be told from another's here?
+
+    The chat models keep no owner: they are made for one person. In a host
+    every signed-in person would see the same list, so history stays off there
+    until the models carry an owner.
+    """
+    from ..._hosting import is_hosted
+
+    return not is_hosted()
+
+
 def _chat_unavailable(request):
     """Say the feature is not available here, in the feature's own terms.
 
@@ -74,11 +86,10 @@ def _chat_unavailable(request):
 
     return JsonResponse(
         {
-            "error": "chat history is not available in the standalone editor",
+            "error": "chat history is not available in this editor",
             "detail": (
-                "The standalone editor runs without a database, so chat "
-                "sessions are not stored. This feature is available in the "
-                "hosted editor."
+                "Chat sessions need a database that belongs to one person. "
+                "They are not stored here."
             ),
         },
         status=501,
@@ -101,20 +112,20 @@ def handle_api_chat_stream(request, editor):
 
 def handle_api_session_list(request, editor):
     """Wrapper: session list/create — ignores editor."""
-    if not _database_is_configured():
+    if not (_sessions_are_separate() and _database_is_configured()):
         return _chat_unavailable(request)
     return _raw_session_list(request)
 
 
 def handle_api_session_detail(request, editor, session_id):
     """Wrapper: session get/patch/delete — ignores editor."""
-    if not _database_is_configured():
+    if not (_sessions_are_separate() and _database_is_configured()):
         return _chat_unavailable(request)
     return _raw_session_detail(request, session_id)
 
 
 def handle_api_session_messages(request, editor, session_id):
     """Wrapper: session messages get/add — ignores editor."""
-    if not _database_is_configured():
+    if not (_sessions_are_separate() and _database_is_configured()):
         return _chat_unavailable(request)
     return _raw_session_messages(request, session_id)
