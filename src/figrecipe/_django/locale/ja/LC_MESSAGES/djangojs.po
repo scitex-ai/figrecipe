@@ -1830,3 +1830,11 @@ msgstr "%s を開く"
 
 msgid "Figure canvas"
 msgstr "図のキャンバス"
+
+#: frontend/utils/notSaved.ts
+msgid ""
+"The change is shown but not saved. A file beside this recipe may be a link "
+"or read-only."
+msgstr ""
+"変更は表示されていますが、保存されていません。このレシピの隣のファイルがリンク"
+"か、読み取り専用の可能性があります。"

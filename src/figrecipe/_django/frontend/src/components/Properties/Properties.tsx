@@ -14,6 +14,7 @@
 import { useCallback, useState } from "react";
 import { api } from "../../api/client";
 import { useEditorStore } from "../../store/useEditorStore";
+import { NOT_SAVED, type SaveAnswer, wasNotSaved } from "../../utils/notSaved";
 import { StatsOverlay } from "../StatsOverlay/StatsOverlay";
 import { AxesPositionSection } from "./AxesPositionSection";
 import { ElementDetails } from "./ElementDetails";
@@ -49,8 +50,13 @@ export function Properties() {
   const handleParamUpdate = useCallback(
     async (callId: string, param: string, value: unknown) => {
       try {
-        await api.post("update_call", { call_id: callId, param, value });
+        const answer = await api.post<SaveAnswer>("update_call", {
+          call_id: callId,
+          param,
+          value,
+        });
         refreshAfterMutation();
+        if (wasNotSaved(answer)) showToast(gettext(NOT_SAVED), "error");
       } catch (e) {
         showToast(interpolate(gettext("Update failed: %s"), [e]), "error");
       }
