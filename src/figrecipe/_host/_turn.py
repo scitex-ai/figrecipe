@@ -16,7 +16,6 @@ renderer, a font) is stopped only when that call returns. The limits in
 """
 
 import ctypes
-import logging
 import os
 import sys
 import threading
@@ -25,7 +24,14 @@ from collections import deque
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
+try:
+    import scitex_logging as slogging
+except ImportError:  # figrecipe works without it
+    import logging as slogging
+
 from ._hosting import HostRefusal, is_hosted
+
+logger = slogging.getLogger(__name__)
 
 
 class _Queue:
@@ -157,7 +163,7 @@ def _receive_stop(seconds: float = 5.0) -> None:
         return
     if sys.version_info >= (3, 12) or sys.gettrace() is None:
         _send(thread, None)
-    logging.getLogger(__name__).critical(
+    logger.critical(
         "A stop did not arrive within %g seconds. The turn is free again. Please "
         "report this with your version of Python.",
         seconds,
