@@ -9,8 +9,6 @@ import pytest
 import figrecipe as fr
 from figrecipe._host._hosting import HostRefusal
 
-from ._recipes import in_a_host  # noqa: F401  (a fixture)
-
 VALUES = {
     "numbers": ([0, 1, 2, 3], [1, 3, 2, 5]),
     "floats": (np.linspace(0, 1, 13), np.linspace(2, 1, 13) ** 2),
@@ -61,7 +59,7 @@ def test_inline_data_stands_in_the_recipe_and_comes_back(tmp_path):
 
 
 @pytest.mark.parametrize("save", ["save", "savefig", "save_recipe"])
-def test_every_way_to_save_tells_the_name_it_was_given(tmp_path, in_a_host, save):  # noqa: F811
+def test_every_way_to_save_tells_the_name_it_was_given(tmp_path, in_a_host, save):
     # Arrange
     (tmp_path / "real").mkdir()
     (tmp_path / "linked").symlink_to("real")
@@ -77,7 +75,7 @@ def test_every_way_to_save_tells_the_name_it_was_given(tmp_path, in_a_host, save
     assert (told, (tmp_path / "real" / "plot.yaml").is_file()) == (path, True)
 
 
-def test_a_name_relative_to_the_working_folder_is_kept(tmp_path, in_a_host):  # noqa: F811
+def test_a_name_relative_to_the_working_folder_is_kept(tmp_path, in_a_host):
     # Arrange
     before = os.getcwd()
     os.chdir(tmp_path)
@@ -95,7 +93,7 @@ def test_a_name_relative_to_the_working_folder_is_kept(tmp_path, in_a_host):  # 
     )
 
 
-def test_nothing_is_written_through_a_link_beside_it(tmp_path, in_a_host):  # noqa: F811
+def test_nothing_is_written_through_a_link_beside_it(tmp_path, in_a_host):
     # Arrange
     outside = tmp_path / "outside"
     outside.mkdir()
