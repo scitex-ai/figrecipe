@@ -17,6 +17,7 @@ renderer, a font) is stopped only when that call returns. The limits in
 
 import ctypes
 import os
+import sys
 import threading
 from collections import deque
 from contextlib import contextmanager
@@ -26,24 +27,21 @@ from ._hosting import HostRefusal, is_hosted
 
 
 class _Queue:
-    """A lock that serves in the order of arrival and can be taken again.
+    """A lock that serves in the order of arrival.
 
     ``threading.RLock`` lets whoever asks at the right moment pass, so someone
-    drawing many figures could keep another person waiting.
+    drawing many figures could keep another person waiting. Whoever has the
+    turn does not take it again (see :func:`turn`), so there is no count that
+    could be wrong.
     """
 
     def __init__(self):
         self._changed = threading.Condition()
         self._waiting = deque()
         self._owner = None
-        self._depth = 0
 
     def acquire(self, timeout: Optional[float] = None) -> bool:
-        me = threading.get_ident()
         with self._changed:
-            if self._owner == me:
-                self._depth += 1
-                return True
             ticket = object()
             self._waiting.append(ticket)
 
@@ -53,7 +51,7 @@ class _Queue:
             try:
                 if not self._changed.wait_for(is_my_turn, timeout):
                     return False
-                self._owner, self._depth = me, 1
+                self._owner = threading.get_ident()
                 return True
             finally:
                 self._waiting.remove(ticket)
@@ -61,10 +59,8 @@ class _Queue:
 
     def release(self) -> None:
         with self._changed:
-            self._depth -= 1
-            if self._depth == 0:
-                self._owner = None
-                self._changed.notify_all()
+            self._owner = None
+            self._changed.notify_all()
 
     def is_mine(self) -> bool:
         return self._owner == threading.get_ident()
@@ -80,6 +76,14 @@ MAX_DRAW_SECONDS = 30.0
 #: Python loses a stop that arrives in a finalizer, so it is sent again until the
 #: turn ends. The time between leaves room to clean up.
 _GRACE_SECONDS = 1.0
+#: How soon to look again when the thread is taking a lock right now.
+_RETRY_SECONDS = 0.001
+_LOCKING = (
+    "threading.py",
+    "logging/__init__.py",
+    "<frozen importlib._bootstrap>",
+    "weakref.py",
+)
 
 
 class HostBusy(HostRefusal):
@@ -114,8 +118,6 @@ class _Stop(BaseException):
 
 def max_draw_seconds() -> float:
     """The working limit of a turn; 0 or less means none."""
-    import sys
-
     value = os.environ.get("FIGRECIPE_MAX_DRAW_SECONDS")
     conf = sys.modules.get("django.conf")
     if conf is not None and conf.settings.configured:
@@ -130,6 +132,16 @@ def _send(thread: int, stop) -> None:
     ctypes.pythonapi.PyThreadState_SetAsyncExc(
         ctypes.c_ulong(thread), ctypes.py_object(stop) if stop else None
     )
+
+
+def _is_locking(thread: int) -> bool:
+    """True while a thread is inside the few lines that take or free a lock.
+
+    A stop there could leave a lock of the process taken for good: the one of
+    the log, of an import, or of a queue.
+    """
+    frame = sys._current_frames().get(thread)
+    return frame is not None and frame.f_code.co_filename.endswith(_LOCKING)
 
 
 class _Watch:
@@ -158,6 +170,9 @@ class _Watch:
             with self._lock:
                 if self._over.is_set():
                     return
+                if _is_locking(self._thread):
+                    wait = _RETRY_SECONDS
+                    continue
                 self.stopped = True
                 _send(self._thread, _Stop)
             wait = _GRACE_SECONDS
@@ -203,18 +218,26 @@ def _watched() -> Iterator[None]:
 
 @contextmanager
 def turn() -> Iterator[None]:
-    """Wait for the turn to draw and hold it for the block."""
-    outermost = is_hosted() and not LOCK.is_mine()
-    if not LOCK.acquire(MAX_WAIT_SECONDS if is_hosted() else None):
+    """Wait for the turn to draw and hold it for the block.
+
+    Inside a turn this does nothing: the turn is taken before the working
+    limit starts and freed after it ended, so a stop never meets the queue.
+    """
+    queue = LOCK
+    if queue.is_mine():
+        yield
+        return
+    hosted = is_hosted()
+    if not queue.acquire(MAX_WAIT_SECONDS if hosted else None):
         raise HostBusy()
     try:
-        if outermost:
+        if hosted:
             with _settings_restored(), _watched():
                 yield
         else:
             yield
     finally:
-        LOCK.release()
+        queue.release()
 
 
 @contextmanager

@@ -246,11 +246,7 @@ def test_a_figure_that_ends_at_the_limit_never_blocks_the_turn(short_turns):
     for step in range(60):
         _in_threads(lambda step=step: person(0.2485 + step * 0.0001))
     # Assert
-    assert (_turn.LOCK._owner, _turn.LOCK._depth, answers <= {"finish", "This f"}) == (
-        None,
-        0,
-        True,
-    )
+    assert (_turn.LOCK._owner, answers <= {"finish", "This f"}) == (None, True)
 
 
 def test_a_researchers_own_figure_has_no_working_limit():
@@ -268,6 +264,28 @@ def test_a_researchers_own_figure_has_no_working_limit():
     os.environ.update({} if before is None else {"FIGRECIPE_MAX_DRAW_SECONDS": before})
     # Assert
     assert told == "finished"
+
+
+def test_the_turn_is_free_after_many_stops_inside_nested_turns(short_turns):
+    """Nothing but nested turns inside, so that a stop often meets one."""
+
+    # Arrange
+    def nested():
+        with turn():
+            end = time.perf_counter() + 5
+            while time.perf_counter() < end:
+                with turn():
+                    pass
+
+    answers = []
+    # Act
+    for number in range(150):
+        os.environ["FIGRECIPE_MAX_DRAW_SECONDS"] = str(0.001 + number * 5e-5)
+        _in_threads(lambda: answers.append(_told(nested)[:6]))
+        _in_threads(lambda: answers.append(_turn.LOCK.acquire(5)))
+        _turn.LOCK.release()
+    # Assert
+    assert answers == ["This f", True] * 150
 
 
 # EOF
