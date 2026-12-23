@@ -10,7 +10,7 @@ from typing import Any, Dict, Union
 
 import numpy as np
 
-from .._project_files import make_folder, replace_file, write_beside
+from .._host._project_files import make_folder, replace_file, write_beside
 from .._recorder import FigureRecord
 from .._recorder._panel_id import panel_label_for_position
 from .._utils._grid import parse_grid_id

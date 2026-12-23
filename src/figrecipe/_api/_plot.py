@@ -215,8 +215,8 @@ def create_figure_from_spec(
 
     import figrecipe as fr
 
-    from .._project_files import locate
-    from .._tex import check_offered
+    from .._host._project_files import locate
+    from .._host._tex import check_offered
 
     check_offered(spec)
 

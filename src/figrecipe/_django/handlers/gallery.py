@@ -311,7 +311,7 @@ def copy_template_into(template_name: str, working_dir) -> str:
     if not yaml_src.exists():
         raise FileNotFoundError(f"Template not found: {template_name}")
 
-    from figrecipe._project_files import make_folder, refuse_links, replace_file
+    from figrecipe._host._project_files import make_folder, refuse_links, replace_file
 
     def copy(source, target):
         make_folder(target.parent)

@@ -213,7 +213,7 @@ def handle_stats_import_plot_spec(request, editor):
     rel = f"{stem}_{counter:03d}.yaml"
     target = Path(working_dir) / rel
 
-    from ..._project_files import refuse_links
+    from ..._host._project_files import refuse_links
     from .._project_access import check_output
 
     for output in (

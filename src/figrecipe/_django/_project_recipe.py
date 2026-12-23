@@ -53,7 +53,7 @@ def validate_recipe(access, path):
         raise AccessError("Recipe is outside the selected project", 403) from exc
     from ruamel.yaml.error import YAMLError
 
-    from figrecipe._project_files import open_named, project_files
+    from figrecipe._host._project_files import open_named, project_files
 
     try:
         with project_files(access.root), open_named(resolved, "r") as stream:

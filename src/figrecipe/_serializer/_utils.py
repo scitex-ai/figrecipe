@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from .._project_files import link_beside
+from .._host._project_files import link_beside
 
 
 def _convert_numpy_types(obj: Any) -> Any:

@@ -2,12 +2,12 @@
 
 import os
 import stat
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 
 import pytest
 
-from figrecipe._hosting import HostRefusal
-from figrecipe._project_files import (
+from figrecipe._host._hosting import HostRefusal
+from figrecipe._host._project_files import (
     link_beside,
     locate,
     make_folder,
@@ -132,16 +132,15 @@ def test_there_a_recipe_still_reaches_its_own_folder(project, in_a_host):
     assert text == "mine"
 
 
-@pytest.mark.parametrize("bounded", [False, True])
-def test_a_replaced_link_leaves_its_target_alone(project, bounded):
+@pytest.mark.parametrize(
+    "scope", [nullcontext, project_files], ids=["local", "in a project"]
+)
+def test_a_replaced_link_leaves_its_target_alone(project, scope):
     # Arrange
     target = project.parent / "other" / "data.csv"
     (project / "x.csv").symlink_to(target)
     # Act
-    if bounded:
-        with project_files(project):
-            replace_file(project / "x.csv", b"new")
-    else:
+    with scope(project):
         write_beside(project / "x.csv", b"new")
     texts = (target.read_text(), (project / "x.csv").read_text())
     # Assert

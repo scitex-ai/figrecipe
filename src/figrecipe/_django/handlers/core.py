@@ -50,7 +50,7 @@ def _persist_recipe_snapshot(editor, img_b64=None):
     import base64
     from pathlib import Path
 
-    from ..._project_files import refuse_links, replace_file
+    from ..._host._project_files import refuse_links, replace_file
 
     if not getattr(editor, "recipe_path", None):
         return False

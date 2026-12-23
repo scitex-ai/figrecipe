@@ -5,7 +5,7 @@
 import json
 from pathlib import Path
 
-from ..._hosting import HostRefusal
+from ..._host._hosting import HostRefusal
 from ..._utils._optional import missing_extra
 from .._project_access import client_path
 
@@ -438,7 +438,7 @@ def handle_api_file_content(request, editor, file_path):
     """Serve raw file content for Viewer pane (image, text, etc.)."""
     import mimetypes
 
-    from ..._project_files import open_named
+    from ..._host._project_files import open_named
     from .._file_response import file_response
 
     working_dir = resolve_working_dir(request, editor)

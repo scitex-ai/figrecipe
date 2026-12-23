@@ -4,7 +4,7 @@
 
 import time
 
-from ..._hosting import HostRefusal
+from ..._host._hosting import HostRefusal
 from ..._utils._optional import missing_extra
 
 try:
@@ -56,7 +56,7 @@ def handle_api_new(request, editor):
             counter += 1
         file_path = working_dir / rel_path
 
-        from ..._project_files import refuse_links
+        from ..._host._project_files import refuse_links
         from .._project_access import check_output
 
         for output in (

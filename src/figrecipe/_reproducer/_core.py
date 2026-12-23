@@ -9,12 +9,12 @@ from typing import Any, Dict, List, Optional, Union
 import numpy as np
 from matplotlib.axes import Axes
 
-from .._project_files import open_named, recipe_files
+from .._host._project_files import open_named, recipe_files
 from .._recorder import CallRecord, FigureRecord
 from .._serializer import load_recipe
 from .._serializer._clew import collecting_inputs, record_input
 from .._serializer._derived_sources import snapshot_sources
-from .._tex import check_offered
+from .._host._tex import check_offered
 from .._utils._bundle import resolve_recipe_path
 from .._utils._grid import grid_id, parse_grid_id
 from ._colorbars import _replay_colorbars

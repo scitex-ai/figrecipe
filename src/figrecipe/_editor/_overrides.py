@@ -20,8 +20,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from .._project_files import open_named, refuse_links, replace_file
-from .._tex import check_offered
+from .._host._project_files import open_named, refuse_links, replace_file
+from .._host._tex import check_offered
 
 
 @dataclass

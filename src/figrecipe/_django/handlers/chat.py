@@ -66,7 +66,7 @@ def _sessions_are_separate() -> bool:
     every signed-in person would see the same list, so history stays off there
     until the models carry an owner.
     """
-    from ..._hosting import is_hosted
+    from ..._host._hosting import is_hosted
 
     return not is_hosted()
 

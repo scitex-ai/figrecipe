@@ -100,7 +100,7 @@ its authorized project.
 
 ## What a figure may use in a host
 
-`figrecipe._hosting.is_hosted()` decides it from the process, never from a
+`figrecipe._host._hosting.is_hosted()` decides it from the process, never from a
 request: Django settings in use mean a host unless they say
 `SCITEX_APP_MODE = "standalone"`. A worker process without Django settings
 declares itself with `FIGRECIPE_HOSTED=1`.
@@ -110,14 +110,14 @@ reads and writes files in its own project only. The editor declares the project
 of each request. Host code that reproduces a recipe itself does the same:
 
 ```python
-from figrecipe._project_files import project_files
+from figrecipe._host._project_files import project_files
 
 with project_files(project_root):
     fig, ax = figrecipe.reproduce(project_root / "figures/plot.yaml")
 ```
 
 Without a declared project, a recipe reaches the files in its own folder. A
-setting or file that is not offered raises `figrecipe._hosting.HostRefusal`,
+setting or file that is not offered raises `figrecipe._host._hosting.HostRefusal`,
 whose text is written for the person who made the figure.
 
 ## Frontend and static assets

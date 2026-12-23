@@ -12,7 +12,7 @@ from typing import Any, Dict, Optional, Tuple, Union
 import pandas as pd
 
 from ._paths import DATA_FILENAME, SPEC_FILENAME, STYLE_FILENAME
-from .._tex import check_offered
+from .._host._tex import check_offered
 from .._reproducer._warnings import ReplayFailureWarning
 
 

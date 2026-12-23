@@ -211,8 +211,8 @@ def render_icon(
     import warnings
     from hashlib import sha256
 
-    from ..._hosting import HostRefusal, is_hosted
-    from ..._project_files import locate, open_named
+    from ..._host._hosting import HostRefusal, is_hosted
+    from ..._host._project_files import locate, open_named
     from ..._serializer._clew import record_input
     from ._icon_packs import resolve_named_icon
 

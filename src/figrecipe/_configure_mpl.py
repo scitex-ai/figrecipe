@@ -212,7 +212,7 @@ def configure_mpl(
     # LaTeX with graceful fallback — try to render a tiny equation, on
     # failure flip back to mathtext (cm).
     if enable_latex:
-        from ._tex import guard_tex
+        from ._host._tex import guard_tex
 
         guard_tex()
         latex_config = {

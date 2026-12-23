@@ -11,8 +11,8 @@ from contextlib import contextmanager, suppress
 import pytest
 
 import figrecipe as fr
-from figrecipe._hosting import HostRefusal
-from figrecipe._tex import TEX_LIMITS, check_offered, guard_tex
+from figrecipe._host._hosting import HostRefusal
+from figrecipe._host._tex import TEX_LIMITS, check_offered, guard_tex
 
 
 @contextmanager

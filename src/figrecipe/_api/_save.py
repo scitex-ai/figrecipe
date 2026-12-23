@@ -13,7 +13,7 @@ from typing import Optional
 # the same try-import policy as the scitex-clew integration; falls back to
 # print() when scitex-logging is absent.
 from .._logging import get_logger
-from .._project_files import copy_result
+from .._host._project_files import copy_result
 from .._serializer._clew import record_output
 
 # Import helpers from separate module

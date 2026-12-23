@@ -78,21 +78,21 @@ def terminal_port():
     for _ in range(75):
         try:
             socket.create_connection(("127.0.0.1", port), timeout=2).close()
-            return port
+            break
         except OSError:
             time.sleep(0.2)
-    raise AssertionError("the terminal server never listened")
+    yield port
 
 
 @pytest.mark.parametrize(
     "origin, status",
     [
-        (None, "101"),
-        ("http://127.0.0.1:31296", "101"),
-        ("http://localhost:31296", "101"),
-        ("https://elsewhere.example", "403"),
-        ("http://127.0.0.1.elsewhere.example", "403"),
-        ("null", "403"),
+        ([], "101"),
+        (["Origin: http://127.0.0.1:31296"], "101"),
+        (["Origin: http://localhost:31296"], "101"),
+        (["Origin: https://elsewhere.example"], "403"),
+        (["Origin: http://127.0.0.1.elsewhere.example"], "403"),
+        (["Origin: null"], "403"),
     ],
 )
 def test_who_gets_a_terminal(terminal_port, origin, status):
@@ -104,9 +104,8 @@ def test_who_gets_a_terminal(terminal_port, origin, status):
         "Connection: Upgrade",
         "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
         "Sec-WebSocket-Version: 13",
+        *origin,
     ]
-    if origin is not None:
-        lines.append(f"Origin: {origin}")
     # Act
     with socket.create_connection(("127.0.0.1", terminal_port), timeout=10) as link:
         link.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
