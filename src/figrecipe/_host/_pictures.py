@@ -9,7 +9,6 @@ from typing import Any, Iterator, Union
 
 from .._utils._optional import missing_extra
 from ._hosting import HostRefusal, is_hosted
-from ._limits import check_bytes
 from ._project_files import open_named
 from ._size import MAX_COMPOSED_PIXELS, check_pixels
 
@@ -29,7 +28,6 @@ def open_picture(path: Union[str, Path]) -> Iterator[Any]:
     with open_named(path) as stream:
         if path.suffix.lower() == ".svg":
             content = stream.read()
-            check_bytes(len(content), path)
             stream = io.BytesIO(_draw_svg(content, path))
         with Image.open(stream, formats=FORMATS if is_hosted() else None) as image:
             check_pixels(*image.size, limit=MAX_COMPOSED_PIXELS)

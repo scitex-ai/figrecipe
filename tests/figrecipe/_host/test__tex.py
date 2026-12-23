@@ -203,16 +203,16 @@ def test_a_setting_that_is_off_is_fine(in_a_host):
     assert answer is None
 
 
-def test_shared_and_circular_nodes_are_read_once(in_a_host):
+def test_shared_and_circular_nodes_are_refused_without_a_long_search(in_a_host):
     # Arrange
     node = {}
     for _ in range(60):
         node = {"a": node, "b": node}
     node["self"] = node
     # Act
-    answer = check_offered(node)
     # Assert
-    assert answer is None
+    with pytest.raises(HostRefusal):
+        check_offered(node)
 
 
 def test_mathtext_works_in_a_host(tmp_path, in_a_host):

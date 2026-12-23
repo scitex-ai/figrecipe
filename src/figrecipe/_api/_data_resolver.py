@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 import numpy as np
 
 from .._host._hosting import is_hosted
+from .._host._limits import check_unpacked
 from .._host._project_files import locate, open_named
 
 # Cache for loaded CSV files
@@ -68,7 +69,9 @@ def resolve_data(
             with open_named(data) as stream:
                 if data.endswith(".csv"):
                     return np.loadtxt(stream, delimiter=",")
-                return np.load(io.BytesIO(stream.read()))
+                loaded = np.load(io.BytesIO(stream.read()))
+                check_unpacked(loaded, data)
+                return loaded
 
     return data
 

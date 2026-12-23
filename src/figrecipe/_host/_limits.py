@@ -25,8 +25,8 @@ MAX_VALUES = 20_000_000
 MAX_DEPTH = 100
 MAX_PANELS = 400
 MAX_CALLS = 20_000
-#: One recipe, and one data file when it is unpacked.
-MAX_RECIPE_BYTES = 20_000_000
+#: The text of a recipe, and one data file when it is unpacked.
+MAX_RECIPE_BYTES = 5_000_000
 MAX_DATA_BYTES = 100_000_000
 MAX_TEXT = 100_000
 
@@ -260,6 +260,12 @@ def check_bytes(size: int, name: Any, limit: int = MAX_DATA_BYTES) -> None:
         )
 
 
+def check_unpacked(archive: Any, name: Any) -> None:
+    """Refuse an ``.npz`` file that is too large when it is unpacked."""
+    members = getattr(getattr(archive, "zip", None), "infolist", list)()
+    check_bytes(sum(member.file_size for member in members), name)
+
+
 def check_call(function: str, args: Any, kwargs: dict) -> None:
     """Refuse one plotting call that would work too long; only in a host."""
     if not is_hosted():
@@ -365,6 +371,7 @@ __all__ = [
     "check_calls",
     "check_panels",
     "check_setting",
+    "check_unpacked",
     "check_values",
 ]
 

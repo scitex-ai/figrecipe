@@ -5,13 +5,12 @@
 import csv
 import io
 import locale
-import os
 from pathlib import Path
 from typing import Literal, Union
 
 import numpy as np
 
-from .._host._limits import check_bytes
+from .._host._limits import check_unpacked
 from .._host._project_files import make_folder, open_named, write_beside
 from ._grid import grid_id, parse_grid_id
 
@@ -262,7 +261,6 @@ def load_array_csv(path: Union[str, Path], dtype=None) -> np.ndarray:
     v2_unit = None
 
     with open_named(path, "r", newline="") as f:
-        check_bytes(os.fstat(f.fileno()).st_size, path)
         reader = csv.reader(f)
         for row in reader:
             if not row:
@@ -330,7 +328,7 @@ def load_array(path: Union[str, Path], dtype=None) -> np.ndarray:
 
     if path.suffix == ".npz":
         with open_named(path) as stream, np.load(stream) as f:
-            check_bytes(sum(m.file_size for m in f.zip.infolist()), path)
+            check_unpacked(f, path)
             arr = f["data"]
             if dtype is not None:
                 arr = arr.astype(dtype)
@@ -339,7 +337,6 @@ def load_array(path: Union[str, Path], dtype=None) -> np.ndarray:
         return load_array_csv(path, dtype=dtype)
     else:
         with open_named(path) as stream:
-            check_bytes(os.fstat(stream.fileno()).st_size, path)
             arr = np.load(stream)
         if dtype is not None:
             arr = arr.astype(dtype)
@@ -555,7 +552,6 @@ def load_single_csv(path: Union[str, Path]) -> dict:
 
     path = Path(path)
     with open_named(path) as stream:
-        check_bytes(os.fstat(stream.fileno()).st_size, path)
         df = pd.read_csv(stream)
 
     result = {}
