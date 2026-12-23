@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from .._host._turn import drawing
 from .._utils._optional import missing_extra
 
 try:
@@ -104,7 +105,8 @@ def get_or_create_editor(
             return editor
         _editor_cache.pop(session_key, None)
 
-    editor = _create_editor(recipe_path, style)
+    with drawing():
+        editor = _create_editor(recipe_path, style)
     _editor_cache[session_key] = (editor, time.time())
     return editor
 

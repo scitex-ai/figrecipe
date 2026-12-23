@@ -17,10 +17,12 @@ import os
 import secrets
 import shutil
 import stat
+import sys
+import tempfile
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Iterator, NamedTuple, Optional, Union
+from typing import Iterator, NamedTuple, Optional, Tuple, Union
 
 from ._hosting import HostRefusal, is_hosted
 
@@ -30,6 +32,14 @@ PathLike = Union[str, Path]
 class _Bounds(NamedTuple):
     root: Path  # nothing outside this folder
     base: Path  # where relative names start
+    scratch: Tuple[Path, ...] = ()  # figrecipe's own temporary folders
+
+    def home(self, path: Path) -> Optional[Path]:
+        """The one of these folders that holds ``path``."""
+        for folder in (self.root, *self.scratch):
+            if path.is_relative_to(folder):
+                return folder
+        return None
 
 
 _BOUNDS: ContextVar[Optional[_Bounds]] = ContextVar(
@@ -67,6 +77,22 @@ def recipe_files(recipe: PathLike) -> Iterator[None]:
         yield
 
 
+@contextmanager
+def scratch_folder(prefix: str = "figrecipe-") -> Iterator[Path]:
+    """A temporary folder that figrecipe may also use inside a project."""
+    with tempfile.TemporaryDirectory(prefix=prefix) as name:
+        folder = Path(name).resolve()
+        bounds = _BOUNDS.get()
+        if bounds is None:
+            yield folder
+            return
+        token = _BOUNDS.set(bounds._replace(scratch=(*bounds.scratch, folder)))
+        try:
+            yield folder
+        finally:
+            _BOUNDS.reset(token)
+
+
 def _bounds() -> Optional[_Bounds]:
     bounds = _BOUNDS.get()
     if bounds is None and is_hosted():
@@ -98,9 +124,16 @@ def locate(path: PathLike) -> Path:
         real = (bounds.base / path).resolve()
     except (OSError, RuntimeError, ValueError) as exc:
         raise _outside(path) from exc
-    if not real.is_relative_to(bounds.root):
+    if bounds.home(real) is None:
         raise _outside(path)
     return real
+
+
+def named_path(path: PathLike) -> Path:
+    """``path`` as it was named, once :func:`locate` has accepted it."""
+    bounds = _bounds()
+    locate(path)
+    return Path(path) if bounds is None else bounds.base / path
 
 
 def _step(name: str, folder: int, create: bool) -> int:
@@ -117,22 +150,25 @@ def _step(name: str, folder: int, create: bool) -> int:
 
 
 @contextmanager
-def _open_folder(folder: Path, bounds: _Bounds, create: bool = False) -> Iterator[int]:
+def _open_folder(
+    folder: Path, bounds: _Bounds, create: bool = False, named: PathLike = ""
+) -> Iterator[int]:
     """A descriptor of ``folder``, reached from the root without any link."""
     if not _BY_FOLDER:
         raise HostRefusal("This operating system cannot host figrecipe projects.")
     folder = Path(os.path.abspath(bounds.base / folder))
-    if not folder.is_relative_to(bounds.root):
-        raise _outside(folder)
-    here = os.open(bounds.root, _FOLDER)
+    home = bounds.home(folder)
+    if home is None:
+        raise _outside(named or folder)
+    here = os.open(home, _FOLDER)
     try:
-        for name in folder.relative_to(bounds.root).parts:
+        for name in folder.relative_to(home).parts:
             try:
                 deeper = _step(name, here, create)
             except (PermissionError, FileNotFoundError):
                 raise
             except OSError as exc:  # a link where a folder should be
-                raise _outside(folder) from exc
+                raise _outside(named or folder) from exc
             os.close(here)
             here = deeper
         yield here
@@ -146,7 +182,7 @@ def open_named(path: PathLike, mode: str = "rb", **kwargs):
     if bounds is None:
         return open(path, mode, **kwargs)
     real = locate(path)
-    with _open_folder(real.parent, bounds) as folder:
+    with _open_folder(real.parent, bounds, named=path) as folder:
         flags = os.O_RDONLY | _NO_FOLLOW | getattr(os, "O_NONBLOCK", 0)
         try:
             handle = os.open(real.name, flags, dir_fd=folder)
@@ -162,7 +198,7 @@ def open_named(path: PathLike, mode: str = "rb", **kwargs):
 
 def make_folder(path: PathLike) -> None:
     """Create ``path`` and its parents."""
-    bounds = _BOUNDS.get()
+    bounds = _bounds()
     if bounds is None:
         Path(path).mkdir(parents=True, exist_ok=True)
         return
@@ -178,7 +214,7 @@ def replace_file(path: PathLike, content: bytes) -> Path:
     a file that is replaced are kept.
     """
     path = Path(path)
-    bounds = _BOUNDS.get()
+    bounds = _bounds()
     if bounds is None and not _BY_FOLDER:
         partial = path.with_name(f".{path.name}.{secrets.token_hex(8)}.tmp")
         try:
@@ -194,7 +230,7 @@ def replace_file(path: PathLike, content: bytes) -> Path:
         finally:
             os.close(folder)
     else:
-        with _open_folder(path.parent, bounds, create=True) as folder:
+        with _open_folder(path.parent, bounds, create=True, named=path) as folder:
             _replace_in(folder, path.name, content)
     return path
 
@@ -226,7 +262,7 @@ def write_beside(path: PathLike, content: bytes) -> Path:
     a declared project the write is always :func:`replace_file`.
     """
     path = Path(path)
-    if in_project() or path.is_symlink():
+    if _bounds() is not None or path.is_symlink():
         return replace_file(path, content)
     path.write_bytes(content)
     return path
@@ -234,7 +270,7 @@ def write_beside(path: PathLike, content: bytes) -> Path:
 
 def copy_result(scratch: PathLike, path: PathLike) -> None:
     """Copy a finished scratch file to the place the caller chose."""
-    if in_project():
+    if _bounds() is not None:
         replace_file(path, Path(scratch).read_bytes())
     else:
         shutil.copyfile(scratch, path)
@@ -243,18 +279,61 @@ def copy_result(scratch: PathLike, path: PathLike) -> None:
 def link_beside(path: PathLike, target: str) -> None:
     """Make ``path`` a link to ``target``, replacing what has the name."""
     path = Path(path)
-    bounds = _BOUNDS.get()
+    bounds = _bounds()
     if bounds is None:
         if path.is_symlink() or path.exists():
             path.unlink()
         path.symlink_to(target)
         return
-    with _open_folder(path.parent, bounds) as folder:
+    with _open_folder(path.parent, bounds, named=path) as folder:
         try:
             os.unlink(path.name, dir_fd=folder)
         except FileNotFoundError:
             pass
         os.symlink(target, path.name, dir_fd=folder)
+
+
+def remove_file(path: PathLike) -> None:
+    """Remove a file, or a link without touching what it leads to."""
+    path = Path(path)
+    bounds = _bounds()
+    if bounds is None:
+        path.unlink()
+        return
+    with _open_folder(path.parent, bounds, named=path) as folder:
+        os.unlink(path.name, dir_fd=folder)
+
+
+def remove_tree(path: PathLike) -> None:
+    """Remove a folder with everything in it."""
+    path = Path(path)
+    bounds = _bounds()
+    if bounds is None:
+        shutil.rmtree(path)
+        return
+    if sys.version_info < (3, 11):
+        raise OSError("removing a project folder needs Python 3.11")
+    with _open_folder(path.parent, bounds, named=path) as folder:
+        shutil.rmtree(path.name, dir_fd=folder)
+
+
+def move_file(old: PathLike, new: PathLike) -> None:
+    """Give a file (or a link) a new name; an existing name is kept."""
+    old, new = Path(old), Path(new)
+    bounds = _bounds()
+    if bounds is None:
+        if new.is_symlink() or new.exists():
+            raise FileExistsError(f"File already exists: {new.name}")
+        old.rename(new)
+        return
+    with _open_folder(old.parent, bounds) as source:
+        with _open_folder(new.parent, bounds) as target:
+            try:
+                os.stat(new.name, dir_fd=target, follow_symlinks=False)
+            except FileNotFoundError:
+                os.rename(old.name, new.name, src_dir_fd=source, dst_dir_fd=target)
+                return
+    raise FileExistsError(f"File already exists: {new.name}")
 
 
 def refuse_links(*paths: PathLike) -> None:
@@ -273,11 +352,16 @@ __all__ = [
     "link_beside",
     "locate",
     "make_folder",
+    "move_file",
+    "named_path",
     "open_named",
     "project_files",
     "recipe_files",
     "refuse_links",
+    "remove_file",
+    "remove_tree",
     "replace_file",
+    "scratch_folder",
     "write_beside",
 ]
 

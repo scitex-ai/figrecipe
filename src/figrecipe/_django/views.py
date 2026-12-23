@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .._host._hosting import HostRefusal
 from .._host._project_files import project_files
+from .._host._turn import HostBusy, drawing
 from .._utils._optional import missing_extra
 
 try:
@@ -248,6 +249,17 @@ def _hosted_api_dispatch(request, endpoint):
 
 
 def _dispatch(request, endpoint):
+    """Answer an API call; one that draws takes its turn first."""
+    if not api_policy.draws(endpoint):
+        return _answer(request, endpoint)
+    try:
+        with drawing():
+            return _answer(request, endpoint)
+    except HostBusy as exc:
+        return _access_response(exc)
+
+
+def _answer(request, endpoint):
     """Dispatch API calls to handler functions."""
     editor = _get_editor(request)
 

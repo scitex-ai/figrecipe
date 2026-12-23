@@ -5,9 +5,11 @@
 from __future__ import annotations
 
 import json
-import zipfile
 from pathlib import Path
 from typing import Any, Optional, Tuple, Union
+
+from .._host._project_files import make_folder, named_path
+from .._host._zip import read_members, read_zip, write_members, write_zip
 
 __all__ = ["Pltz"]
 
@@ -34,7 +36,7 @@ class Pltz:
     def __init__(self, path: Union[str, Path]):
         from ._load import load_bundle
 
-        self.path = Path(path)
+        self.path = named_path(path)
         self.spec, self.style, self.data = load_bundle(self.path)
 
     @classmethod
@@ -72,46 +74,36 @@ class Pltz:
         Pltz
             Loaded Pltz instance wrapping the saved bundle.
         """
-        import shutil
-        import tempfile
-
         path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
+        make_folder(path.parent)
 
         bundle_spec = {"plot_type": plot_type}
         if spec:
             bundle_spec.update(spec)
 
-        tmp = Path(tempfile.mktemp(suffix=".plt.zip"))
-        try:
-            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
+        with write_zip(path) as zf:
+            zf.writestr(
+                "manifest.json",
+                json.dumps({"bundle_type": "PLTZ", "version": "1.0"}, indent=2),
+            )
+            zf.writestr(
+                "spec.json",
+                json.dumps(bundle_spec, indent=2),
+            )
+            zf.writestr(
+                "style.json",
+                json.dumps(style or {}, indent=2),
+            )
+            zf.writestr("exports/figure.png", png_bytes)
+            if hitmap_bytes:
+                zf.writestr("exports/hitmap.png", hitmap_bytes)
+            if hitmap_color_map:
                 zf.writestr(
-                    "manifest.json",
-                    json.dumps({"bundle_type": "PLTZ", "version": "1.0"}, indent=2),
+                    "metadata/hitmap_color_map.json",
+                    json.dumps(hitmap_color_map, indent=2),
                 )
-                zf.writestr(
-                    "spec.json",
-                    json.dumps(bundle_spec, indent=2),
-                )
-                zf.writestr(
-                    "style.json",
-                    json.dumps(style or {}, indent=2),
-                )
-                zf.writestr("exports/figure.png", png_bytes)
-                if hitmap_bytes:
-                    zf.writestr("exports/hitmap.png", hitmap_bytes)
-                if hitmap_color_map:
-                    zf.writestr(
-                        "metadata/hitmap_color_map.json",
-                        json.dumps(hitmap_color_map, indent=2),
-                    )
-                if data_csv:
-                    zf.writestr("data.csv", data_csv)
-            shutil.move(str(tmp), str(path))
-        except Exception:
-            if tmp.exists():
-                tmp.unlink()
-            raise
+            if data_csv:
+                zf.writestr("data.csv", data_csv)
 
         return cls(path)
 
@@ -145,7 +137,7 @@ class Pltz:
             PNG bytes, or None if no preview image is stored.
         """
         try:
-            with zipfile.ZipFile(self.path) as zf:
+            with read_zip(self.path) as zf:
                 for name in zf.namelist():
                     if name.endswith(".png") and "hitmap" not in name:
                         return zf.read(name)
@@ -187,8 +179,7 @@ class Pltz:
         re-rendering the figure.
         """
         # Read all current entries
-        with zipfile.ZipFile(self.path, "r") as zf:
-            entries = {name: zf.read(name) for name in zf.namelist()}
+        entries = read_members(self.path)
 
         # Detect prefix used inside ZIP (figrecipe uses {stem}/ as root dir)
         root_dir = self.path.stem
@@ -211,19 +202,7 @@ class Pltz:
         entries[style_key] = json.dumps(self.style, indent=2, default=str).encode()
 
         # Rebuild ZIP atomically via temp file
-        import shutil
-        import tempfile
-
-        tmp = Path(tempfile.mktemp(suffix=self.path.suffix))
-        try:
-            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
-                for name, data in entries.items():
-                    zf.writestr(name, data)
-            shutil.move(str(tmp), str(self.path))
-        except Exception:
-            if tmp.exists():
-                tmp.unlink()
-            raise
+        write_members(self.path, entries)
 
     def update_preview(self) -> None:
         """Re-render and update preview PNG in bundle."""
@@ -231,8 +210,7 @@ class Pltz:
         if not preview:
             return
 
-        with zipfile.ZipFile(self.path, "r") as zf:
-            entries = {name: zf.read(name) for name in zf.namelist()}
+        entries = read_members(self.path)
 
         # Find existing PNG (not hitmap)
         png_key = next(
@@ -247,19 +225,7 @@ class Pltz:
 
         entries[png_key] = preview
 
-        import shutil
-        import tempfile
-
-        tmp = Path(tempfile.mktemp(suffix=self.path.suffix))
-        try:
-            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
-                for name, data in entries.items():
-                    zf.writestr(name, data)
-            shutil.move(str(tmp), str(self.path))
-        except Exception:
-            if tmp.exists():
-                tmp.unlink()
-            raise
+        write_members(self.path, entries)
 
     def reproduce(self) -> Tuple[Any, Any]:
         """Reproduce figure from bundle.

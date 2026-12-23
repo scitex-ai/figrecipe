@@ -12,6 +12,7 @@ import pytest
 
 import figrecipe as fr
 from figrecipe._host._hosting import HostRefusal
+from figrecipe._host._project_files import project_files
 from figrecipe._host._tex import TEX_LIMITS, check_offered, guard_tex
 
 
@@ -53,9 +54,10 @@ def _recipe(tmp_path, edit=None):
     ax.plot([0, 1, 2], [0, 1, 4], id="line")
     ax.set_title("$x^2$")
     path = tmp_path / "figure.yaml"
-    fr.save(  # stx-allow: STX-FM019
-        fig, path.with_suffix(".png"), validate=False, verbose=False
-    )
+    with project_files(tmp_path):
+        fr.save(  # stx-allow: STX-FM019
+            fig, path.with_suffix(".png"), validate=False, verbose=False
+        )
     if edit is not None:
         from ruamel.yaml import YAML
 

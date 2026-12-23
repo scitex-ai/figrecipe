@@ -17,7 +17,7 @@ STANDALONE_SETTINGS = "figrecipe._django.settings"
 
 
 class HostRefusal(ValueError):
-    """A figure asks for something a host does not offer; the text says what."""
+    """A figure asks for something that is not offered here; the text says what."""
 
 
 def is_hosted() -> bool:

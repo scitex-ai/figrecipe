@@ -12,6 +12,7 @@ import io
 import json
 from pathlib import Path
 
+from ..._host._size import MAX_COMPOSED_PIXELS, check_pixels
 from ..._utils._optional import missing_extra
 from .._project_access import client_path
 
@@ -83,6 +84,8 @@ def _compose_pil(figures, dark_mode):
 
     logger.info("[Compose] Canvas: %d x %d px", canvas_w, canvas_h)
 
+    check_pixels(canvas_w, canvas_h, MAX_COMPOSED_PIXELS)
+
     # Create canvas with appropriate background
     bg = (30, 30, 30, 255) if dark_mode else (255, 255, 255, 255)
     canvas = Image.new("RGBA", (canvas_w, canvas_h), bg)
@@ -97,7 +100,9 @@ def _compose_pil(figures, dark_mode):
             continue
 
         img_data = base64.b64decode(img_b64)
-        img = Image.open(io.BytesIO(img_data), formats=["PNG"]).convert("RGBA")
+        img = Image.open(io.BytesIO(img_data), formats=["PNG"])
+        check_pixels(*img.size, MAX_COMPOSED_PIXELS)
+        img = img.convert("RGBA")
 
         # Resize to match the exact canvas dimensions
         target_w = int(fig["width"])

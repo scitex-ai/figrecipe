@@ -9,7 +9,14 @@ Zero external dependencies — pure pathlib.
 from pathlib import Path
 from typing import List, Optional, Union
 
-from .._host._project_files import make_folder, open_named, refuse_links, replace_file
+from .._host._project_files import (
+    make_folder,
+    move_file,
+    open_named,
+    refuse_links,
+    remove_file,
+    replace_file,
+)
 
 
 class LocalFilesAdapter:
@@ -63,16 +70,14 @@ class LocalFilesAdapter:
         entry = self._entry(path)
         if not (entry.is_symlink() or entry.exists()):
             raise FileNotFoundError(f"File not found: {path}")
-        entry.unlink()
+        remove_file(entry)
 
     def rename(self, old_path: str, new_path: str) -> None:
         old = self._entry(old_path)
         new = self._entry(new_path)
         if not (old.is_symlink() or old.exists()):
             raise FileNotFoundError(f"File not found: {old_path}")
-        if new.is_symlink() or new.exists():
-            raise FileExistsError(f"File already exists: {new_path}")
-        old.rename(new)
+        move_file(old, new)
 
     def copy(self, src_path: str, dest_path: str) -> None:
         self._store(self._entry(dest_path), self.read(src_path, binary=True))

@@ -197,6 +197,11 @@ def test_the_answer_is_the_same_text_for_every_reason(url):
         ("::ffff:127.0.0.1", False),
         ("64:ff9b::7f00:1", False),
         ("2002:7f00:1::", False),
+        ("fec0::1", False),
+        ("::127.0.0.1", False),
+        ("64:ff9b:1::7f00:1", False),
+        ("::ffff:0:7f00:1", False),
+        ("5f00::1", False),
     ],
 )
 def test_which_addresses_are_public(address, public):

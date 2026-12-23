@@ -2,6 +2,8 @@
 
 from scitex_sdk.host import AccessError
 
+from figrecipe._host._hosting import HostRefusal
+
 
 def validate_data(access, data, base, _seen=None):
     """Constrain serializer data references, including embedded subpanels."""
@@ -40,8 +42,13 @@ def validate_recipe(access, path):
 
     from figrecipe._utils._bundle import resolve_recipe_path
 
+    from figrecipe._host._project_files import open_named, project_files
+
     try:
-        resolved, _ = resolve_recipe_path(path)
+        with project_files(access.root):
+            resolved, _ = resolve_recipe_path(path)
+    except HostRefusal as exc:
+        raise AccessError("Recipe is outside the selected project", 403) from exc
     except (FileNotFoundError, ValueError):
         return
     try:
@@ -52,8 +59,6 @@ def validate_recipe(access, path):
     except (AccessError, OSError, ValueError) as exc:
         raise AccessError("Recipe is outside the selected project", 403) from exc
     from ruamel.yaml.error import YAMLError
-
-    from figrecipe._host._project_files import open_named, project_files
 
     try:
         with project_files(access.root), open_named(resolved, "r") as stream:
