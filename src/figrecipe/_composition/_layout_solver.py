@@ -5,7 +5,7 @@
 from pathlib import Path
 from typing import Any, Dict, List
 
-from .._utils._optional import missing_extra
+from .._host._pictures import open_picture
 
 
 def solve_layout_to_mm(
@@ -27,17 +27,12 @@ def solve_layout_to_mm(
     dict
         Sources dict with mm positioning: {path: {"xy_mm": ..., "size_mm": ...}}
     """
-    try:
-        from PIL import Image
-    except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
-        raise missing_extra(exc) from exc
-
     # Get sizes of all sources
     sizes = []
     for src in sources:
         path = Path(src)
         if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".gif"}:
-            with Image.open(path) as img:
+            with open_picture(path) as img:
                 # Assume 300 dpi, convert to mm
                 w_mm = img.width / 300 * 25.4
                 h_mm = img.height / 300 * 25.4
