@@ -7,6 +7,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-23
+
+A host is a Django site that mounts the editor or the REST API for several
+people. The local editor you start yourself is not one.
+
+### Changed for hosts
+
+- **Text is drawn with mathtext.** A recipe, style, override, spec or bundle
+  that sets `text.usetex`, `text.latex.*`, `pgf.*` or `usetex` is answered with
+  a message that says which setting to remove. `$x^2$` and other mathtext work
+  as before. Fonts are named by family, not by file.
+- **A project's figures use that project's files.** Data files, icon images,
+  overrides, styles and bundles are opened, and figures are saved, inside the
+  project of the request. Host code that opens or saves figures itself, also in
+  a thread it starts, names the folder with
+  `figrecipe._host._project_files.project_files(folder)`; a worker process
+  without Django settings sets `FIGRECIPE_HOSTED=1`. See
+  `docs/SCITEX_APP_INTEGRATION.md`.
+- **Figures are drawn one after the other**, in the order of the requests, and
+  matplotlib's settings return to what they were after each one. Lists, tables
+  and files do not wait. A request that waits longer than a minute is answered
+  with 503.
+- **Pictures have a size limit.** A drawing has up to 75 million pixels and a
+  composed canvas up to 40 million (A3 at 300 dpi has 17 million). Larger ones
+  are answered with a message; SVG and PDF downloads are not limited by the
+  page size.
+- **Chat history is a local feature.** The session endpoints answer 501.
+
+### Changed everywhere
+
+- **A recipe sets how its figure looks.** Of the matplotlib settings stored in a
+  recipe, those about appearance are applied: fonts, sizes, colours, lines,
+  ticks, axes, legend, layout and the look of the saved image. Settings of the
+  author's machine are left out. Any other setting is answered with a message
+  that names it, and saving no longer records it.
+- **The editor saves beside a recipe in one step.** A recipe opened by a link is
+  edited where it really is. When the image, caption or data folder beside it is
+  a link, the change is not saved, and the editor says so. A linked data file is
+  replaced by the new file, and the file it led to stays as it was.
+- **Project files open as pictures or download.** `api/file-content` shows PNG,
+  JPEG, WebP and GIF in the browser; every other type is a download. The
+  editor's own viewers show SVG, PDF, audio and video as before.
+- **Images by web address come from public addresses**: PNG, JPEG, WebP and GIF,
+  up to 20 MB, within 20 seconds. Drop the file on the canvas when it is on your
+  own network.
+- **LaTeX text on your own computer runs with TeX's own limits**
+  (`openin_any=p`, `openout_any=p`, `shell_escape=f`). A preamble that reads a
+  file by its full path has to name it another way.
+- **The local editor and its terminal answer their own page.** Programs without
+  browser headers are served as before.
+- **The editor is built with scitex-sdk 0.5.34.** File names in the chat and
+  names in the element inspector are always shown as text.
+- **MCP tools without a function say so.** `align_panels`, `align_smart`,
+  `distribute_panels`, `save_bundle` and `reproduce_bundle` answer with an error
+  that names the Python call; they reported success before without doing
+  anything.
+
+### Fixed
+
+- `fr.save` and `fig.savefig` check the saved recipe, and `fr.reproduce` opens a
+  ZIP bundle, inside `project_files` too.
+- A recipe whose single data table lies in a subfolder is read from the path it
+  names.
+
 ## [0.55.2] - 2026-12-23
 
 The first published release of the 0.55.1 changes below; 0.55.1 was tagged but
