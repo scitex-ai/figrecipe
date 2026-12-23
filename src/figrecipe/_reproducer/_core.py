@@ -11,6 +11,7 @@ from matplotlib.axes import Axes
 from .._host._hosting import HostRefusal
 from .._host._project_files import open_named, recipe_files, scratch_folder
 from .._recorder import CallRecord, FigureRecord
+from .._recorder._call_artists import note_call
 from .._serializer import load_recipe
 from .._serializer._clew import collecting_inputs, record_input
 from .._serializer._derived_sources import snapshot_sources
@@ -382,7 +383,9 @@ def _replay_call(
     # reconstructed objects, seaborn). Match order matters — see _replay_dispatch.
     handler = find_special_handler(method_name)
     if handler is not None:
-        return handler(ax, call, result_cache)
+        result = handler(ax, call, result_cache)
+        note_call(call, result)
+        return result
 
     # Only public drawing methods are ever recorded.
     method = None if method_name.startswith("_") else getattr(ax, method_name, None)
@@ -425,7 +428,7 @@ def _replay_call(
 
     # Call the method
     try:
-        return method(*fixed.args, **fixed.kwargs)
+        result = method(*fixed.args, **fixed.kwargs)
     except HostRefusal:
         raise
     except Exception as e:
@@ -434,6 +437,8 @@ def _replay_call(
 
         warnings.warn(f"Failed to replay {method_name}: {e}", ReplayFailureWarning)
         return None
+    note_call(call, result)
+    return result
 
 
 def _reconstruct_call_args(

@@ -51,6 +51,7 @@ def _build_mm_composed(record):
     from .._recorder import Recorder
     from .._wrappers import RecordingAxes, RecordingFigure
     from .._composition._shared_axes import share_as_recorded
+    from .._recorder._call_artists import note_panel
     from ._core import _replay_call
 
     # Build the figure WITHOUT pyplot: plt.figure() asks matplotlib for a GUI
@@ -109,6 +110,7 @@ def _build_mm_composed(record):
         # marginals in composed panels away from the live render -- the residual
         # live-vs-reproduce divergence. Matching the live replay path converges
         # them (panels round-trip pixel-for-pixel).
+        note_panel(ax, ax_record)
         for call in ax_record.calls:
             result = _replay_call(ax, call, result_cache)
             if result is not None:

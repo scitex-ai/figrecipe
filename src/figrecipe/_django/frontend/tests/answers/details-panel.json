@@ -1,0 +1,70 @@
+{
+  "calls": {
+    "calls": [
+      {
+        "call_id": "first",
+        "method": "plot",
+        "ax_index": 1,
+        "kwargs": {
+          "clip_on": false,
+          "color": "#0080c0"
+        },
+        "editable": [
+          "clip_on",
+          "color"
+        ],
+        "takes_color": true
+      },
+      {
+        "call_id": "second",
+        "method": "plot",
+        "ax_index": 1,
+        "kwargs": {
+          "color": "#ff4632",
+          "linewidth": 2,
+          "marker": "o",
+          "label": "B",
+          "clip_on": false
+        },
+        "editable": [
+          "color",
+          "linewidth",
+          "marker",
+          "label",
+          "clip_on"
+        ],
+        "takes_color": true
+      }
+    ]
+  },
+  "color_map": {
+    "ax1_line0": {
+      "type": "line",
+      "call_id": "first",
+      "original_color": "#0080c0"
+    },
+    "ax1_line1": {
+      "type": "line",
+      "call_id": "second",
+      "original_color": "#ff4632"
+    },
+    "ax1_line2": {
+      "type": "line",
+      "call_id": null,
+      "original_color": "#0080c0"
+    }
+  },
+  "labels": {
+    "title": "Rates",
+    "xlabel": "",
+    "ylabel": "",
+    "suptitle": ""
+  },
+  "legend": {
+    "has_legend": true,
+    "visible": true,
+    "loc": "upper left",
+    "x": null,
+    "y": null
+  }
+}
