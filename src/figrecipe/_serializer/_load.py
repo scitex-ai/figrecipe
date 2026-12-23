@@ -14,7 +14,12 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from .._host._project_files import locate, open_named, recipe_files
 from .._recorder import FigureRecord
-from .._host._limits import MAX_RECIPE_BYTES, check_bytes, check_values
+from .._host._limits import (
+    MAX_RECIPE_BYTES,
+    check_bytes,
+    check_text_type,
+    check_values,
+)
 from .._host._tex import check_offered
 from .._utils._numpy_io import (
     _sanitize_trace_id,
@@ -425,6 +430,7 @@ def _resolve_single_csv_references(
                         arr = trace_arrays[var_name]
                         dtype = arg.get("dtype")
                         if dtype is not None:
+                            check_text_type(str(dtype), arr)
                             arr = arr.astype(dtype)
                         arg["data"] = arr.tolist()
                         arg["_loaded_array"] = arr

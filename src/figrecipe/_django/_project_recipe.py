@@ -32,6 +32,32 @@ def validate_data(access, data, base, _seen=None):
             validate_data(access, item, base, seen)
 
 
+def _yaml_errors():
+    from ruamel.yaml.error import YAMLError
+
+    try:
+        import yaml
+    except ImportError:
+        return (YAMLError,)
+    return (YAMLError, yaml.YAMLError)
+
+
+def _read(text):
+    """The recipe as plain data, by the fast reader when it is installed.
+
+    Only the names of files are looked at here, and both readers agree on them.
+    """
+    try:
+        import yaml
+
+        loader = yaml.CSafeLoader
+    except (ImportError, AttributeError):
+        from ruamel.yaml import YAML
+
+        return YAML(typ="safe").load(text)
+    return yaml.load(text, Loader=loader)
+
+
 def validate_recipe(access, path):
     if not path.exists():
         return  # The handler retains its normal missing-file response.
@@ -39,8 +65,6 @@ def validate_recipe(access, path):
     # confined extraction capability, keep this local-editor feature standalone.
     if path.suffix.lower() == ".zip":
         raise AccessError("ZIP recipes require the standalone editor", 501)
-    from ruamel.yaml import YAML
-
     from figrecipe._utils._bundle import resolve_recipe_path
 
     from figrecipe._host._project_files import open_named, project_files
@@ -59,14 +83,12 @@ def validate_recipe(access, path):
         access.path(resolved.with_suffix(".overrides.json"))
     except (AccessError, OSError, ValueError) as exc:
         raise AccessError("Recipe is outside the selected project", 403) from exc
-    from ruamel.yaml.error import YAMLError
-
     try:
         with project_files(access.root), open_named(resolved, "r") as stream:
             text = stream.read()
         check_bytes(len(text), path, MAX_RECIPE_BYTES)
-        data = YAML(typ="safe").load(text)
-    except (YAMLError, UnicodeDecodeError) as exc:
+        data = _read(text)
+    except (*_yaml_errors(), UnicodeDecodeError) as exc:
         raise AccessError("Invalid recipe YAML", 400) from exc
     # The loader looks for data beside the real recipe, then beside a link
     # to it (see ``_serializer._load._data_base_dirs``): confine both.

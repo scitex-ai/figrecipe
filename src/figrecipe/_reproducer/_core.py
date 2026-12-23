@@ -15,10 +15,11 @@ from .._recorder._call_artists import note_call
 from .._serializer import load_recipe
 from .._serializer._clew import collecting_inputs, record_input
 from .._serializer._derived_sources import snapshot_sources
-from .._host._limits import check_call, check_calls, check_panels
+from .._host._limits import check_calls, check_panels
 from .._host._size import fitting_dpi
 from .._host._tex import check_offered
 from .._host._turn import drawing
+from .._host._work import check_call
 from .._utils._bundle import resolve_recipe_path
 from .._utils._grid import grid_id, parse_grid_id
 from ._colorbars import _replay_colorbars

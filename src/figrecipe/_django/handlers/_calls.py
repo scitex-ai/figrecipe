@@ -17,7 +17,7 @@ try:
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
-from ..._host._limits import check_call
+from ..._host._work import check_call
 from ..._recorder._call_artists import find_call, named_calls
 from ..._reproducer._core import _reconstruct_call_args
 from ._panels import panel_index, panel_key
@@ -93,6 +93,15 @@ def _for_the_panel(name, call, ax_index):
     }
 
 
+def _may_change(call, param):
+    """A setting the canvas shows, or one the recipe already has."""
+    from figrecipe._editor._call_overrides import is_editable
+
+    if call.function in ("diagram", "schematic") or param in call.kwargs:
+        return True
+    return is_editable(call.function, param)
+
+
 def handle_calls(request, editor):
     """GET /calls -- all calls by name; with ``ax_index`` the list of one panel."""
     record = getattr(editor.fig, "record", None)
@@ -140,6 +149,14 @@ def handle_update_call(request, editor):
     if found is None:
         return JsonResponse({"error": f"Call {name} not found"}, status=404)
     call = found[1]
+    if not _may_change(call, param):
+        return JsonResponse(
+            {
+                "error": f"'{param}' of a {call.function} cannot be changed here. "
+                "Nothing was saved."
+            },
+            status=400,
+        )
     # An id that is not a name of its own means the first call that has it.
     name = next(n for n, (_, c) in named_calls(record).items() if c is call)
 

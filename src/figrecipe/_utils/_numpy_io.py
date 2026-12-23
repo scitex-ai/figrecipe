@@ -10,7 +10,7 @@ from typing import Literal, Union
 
 import numpy as np
 
-from .._host._limits import check_unpacked
+from .._host._limits import check_letters, check_text_type, check_unpacked
 from .._host._project_files import make_folder, open_named, write_beside
 from ._grid import grid_id, parse_grid_id
 
@@ -297,6 +297,10 @@ def load_array_csv(path: Union[str, Path], dtype=None) -> np.ndarray:
     else:
         data = data_rows
 
+    if dtype is not None and np.dtype(dtype).kind in "SU":
+        check_text_type(str(dtype), data)
+        check_letters([cell for row in data_rows for cell in row])
+
     # Infer dtype if not provided
     if dtype is None:
         # Try to convert to float, fall back to object for non-numeric data
@@ -331,6 +335,7 @@ def load_array(path: Union[str, Path], dtype=None) -> np.ndarray:
             check_unpacked(f, path)
             arr = f["data"]
             if dtype is not None:
+                check_text_type(str(dtype), arr)
                 arr = arr.astype(dtype)
             return arr
     elif path.suffix == ".csv":
@@ -339,6 +344,7 @@ def load_array(path: Union[str, Path], dtype=None) -> np.ndarray:
         with open_named(path) as stream:
             arr = np.load(stream)
         if dtype is not None:
+            check_text_type(str(dtype), arr)
             arr = arr.astype(dtype)
         return arr
 

@@ -214,6 +214,18 @@ def test_a_value_matplotlib_refuses_leaves_the_figure_as_it_was(page):
     )
 
 
+@pytest.mark.parametrize("param", ["transform", "figure", "no_such_setting"])
+def test_a_setting_that_cannot_be_changed_is_refused_and_not_saved(page, param):
+    # Arrange
+    before = page.recipe.read_bytes()
+    # Act
+    answer = page.post("update_call", call_id="second", param=param, value="x")
+    # Assert
+    assert (answer.status_code, param in answer.json()["error"]) == (400, True) and (
+        page.recipe.read_bytes() == before
+    )
+
+
 def test_panels_that_repeat_an_id_are_edited_one_by_one(tmp_path):
     # Arrange
     fig, axes = fr.subplots(1, 2)
