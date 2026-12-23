@@ -13,7 +13,15 @@ from typing import Any, Dict
 
 from ._hosting import is_hosted
 from ._limits import MAX_VALUES, weight
-from ._ranges import check_argument, is_listed, is_number, refuse, short
+from ._ranges import (
+    check_argument,
+    check_ticks,
+    is_listed,
+    is_number,
+    refuse,
+    short,
+)
+from ._text import as_number
 
 _LEVELS = ("contour", "contourf", "tricontour", "tricontourf")
 _SPECTRA = ("specgram", "psd", "csd", "cohere")
@@ -67,7 +75,12 @@ def _by_name(function: str, args: list, kwargs: dict) -> Dict[str, Any]:
 
 
 def _plain(value: Any) -> Any:
-    return value.item() if getattr(value, "ndim", None) == 0 else value
+    """A single number, also when it is written as a text or alone in a list."""
+    while isinstance(value, (list, tuple)) and len(value) == 1:
+        value = value[0]
+    if getattr(value, "size", None) == 1 and hasattr(value, "item"):
+        value = value.item()
+    return as_number(value)
 
 
 def _count(value: Any) -> int:
@@ -98,7 +111,7 @@ def check_call(function: str, args: Any, kwargs: dict) -> None:
             continue  # what the text says, and a column of the data
         if name not in kwargs and not is_listed(name):
             continue  # given by position, so it is data
-        check_argument(name, _plain(value))
+        check_argument(name, _plain(value) if is_listed(name) else value)
     amount = sum(weight(v) for v in (*args, *kwargs.values()))
     most = _MOST_DATA.get(function, MAX_VALUES)
     if amount > most:
@@ -117,6 +130,8 @@ def check_call(function: str, args: Any, kwargs: dict) -> None:
         )
     if function in _SPECTRA:
         _check_spectrum(function, given)
+    if function == "tick_params":
+        check_ticks(given)
     if function == "boxplot":
         _check_product(
             "bootstrap",
@@ -185,7 +200,7 @@ def _check_letters(function: str, given: dict, args: list) -> None:
 def _check_ink(function: str, given: dict, args: list) -> None:
     import numpy as np
 
-    size = given.get("s", 0)
+    size = _plain(given.get("s", 0))
     if function == "plot":
         size = _number(given.get("markersize", given.get("ms")), 0) ** 2
     if size is None or isinstance(size, str):
