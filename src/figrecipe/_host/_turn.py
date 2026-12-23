@@ -24,14 +24,8 @@ from collections import deque
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
-try:
-    import scitex_logging as slogging
-except ImportError:  # figrecipe works without it
-    import logging as slogging
-
+from .._logging import get_logger
 from ._hosting import HostRefusal, is_hosted
-
-logger = slogging.getLogger(__name__)
 
 
 class _Queue:
@@ -163,10 +157,9 @@ def _receive_stop(seconds: float = 5.0) -> None:
         return
     if sys.version_info >= (3, 12) or sys.gettrace() is None:
         _send(thread, None)
-    logger.critical(
-        "A stop did not arrive within %g seconds. The turn is free again. Please "
-        "report this with your version of Python.",
-        seconds,
+    get_logger(__name__).critical(
+        f"A stop did not arrive within {seconds:g} seconds. The turn is free again. "
+        "Please report this with your version of Python."
     )
 
 
