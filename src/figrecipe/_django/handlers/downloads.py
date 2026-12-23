@@ -13,6 +13,7 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
 
 try:
     from django.http import HttpResponse, JsonResponse
+    from django.utils.http import content_disposition_header
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
@@ -114,7 +115,7 @@ def handle_download_csv(request, editor):
         filename = f"{editor.recipe_path.stem}_data.csv"
 
     response = HttpResponse(csv_bytes, content_type="text/csv")
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Content-Disposition"] = content_disposition_header(True, filename)
     return response
 
 
@@ -145,5 +146,5 @@ def handle_download_fig(request, editor, fmt):
         filename = f"{editor.recipe_path.stem}.{fmt}"
 
     response = HttpResponse(content, content_type=mimetype)
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Content-Disposition"] = content_disposition_header(True, filename)
     return response

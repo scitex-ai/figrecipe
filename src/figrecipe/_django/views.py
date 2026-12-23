@@ -228,6 +228,7 @@ def api_dispatch(request, endpoint):
         response = _hosted_api_dispatch(request, endpoint)
     else:
         response = _dispatch(request, endpoint)
+    response.setdefault("X-Content-Type-Options", "nosniff")
     return sanitize_error_response(request, response)
 
 
