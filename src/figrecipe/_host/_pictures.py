@@ -50,6 +50,9 @@ def _draw_svg(content: bytes, path: Path) -> bytes:
     from cairosvg.surface import PNGSurface
 
     tree = Tree(bytestring=content, url_fetcher=_own_content)
+    for part in tree.xml_tree.iter():
+        if str(part.tag).endswith("style") and "@import" in (part.text or "").lower():
+            _own_content("@import", "text/css")
     page = SimpleNamespace(dpi=96, font_size=16, context_width=0, context_height=0)
     width, height, box = node_format(page, tree)
     check_pixels(
@@ -69,8 +72,7 @@ def _own_content(url: str, resource_type: str) -> bytes:
     if url.startswith("data:"):
         return fetch(url, resource_type)
     raise HostRefusal(
-        "This SVG shows another file. Embed that picture in the SVG, or save the "
-        "SVG as PNG."
+        "This SVG uses another file. Embed it in the SVG, or save the SVG as PNG."
     )
 
 

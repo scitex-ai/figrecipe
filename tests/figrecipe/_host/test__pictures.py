@@ -111,6 +111,24 @@ def test_an_svg_shows_what_is_inside_it(two_folders, name):
     assert answer == {"embedded": (255, 0, 0), "linked": "refused"}[name]
 
 
+@pytest.mark.parametrize("rule", ['@import "{}";', "@IMPORT url({});"])
+def test_an_svg_with_an_outside_style_is_refused(two_folders, rule):
+    # Arrange
+    pytest.importorskip("cairosvg")
+    project, picture = two_folders
+    svg = project / "styled.svg"
+    svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><style>'
+        + rule.format(picture.with_suffix(".css").as_uri())
+        + "</style></svg>"
+    )
+    # Act
+    # Assert
+    with pytest.raises(HostRefusal, match="another file"):
+        with open_picture(svg):
+            pass
+
+
 def test_a_huge_svg_is_refused_before_it_is_drawn(two_folders):
     # Arrange
     pytest.importorskip("cairosvg")

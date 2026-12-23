@@ -195,7 +195,7 @@ class RecordingAxes(
 
     def _create_recording_wrapper(self, method_name: str, method: callable):
         """Create a wrapper function that records the call."""
-        from .._host._limits import check_call
+        from .._host._work import check_call
         from ._axes_helpers import (
             inject_clip_on_from_style,
             inject_method_defaults,

@@ -36,10 +36,13 @@ people. The local editor you start yourself is not one.
   stopped with a message, and the next person draws. One long call into compiled
   code ends first; the limits below keep such calls short.
 - **A figure has a size limit in other ways too**: 400 panels, 20,000 plotting
-  calls, 20 million values, 5 MB for a recipe, 100 MB for one data file, and bounds for bins, grid
-  sizes, contour levels, minor ticks, fonts, markers and line widths. They are far
-  above the figures of the gallery and the recipes we know. The message names the
-  number and the limit.
+  calls, 20 million values, 1 MB for a recipe and 100 MB for one data file. The
+  settings that decide how long a drawing takes, such as bins, contour levels,
+  image filters, fonts, markers and line widths, have a range each. Data,
+  positions, axis limits and dates have none. The message names the setting, its
+  value and the range.
+- **Linear algebra uses one core while a host draws**, when `threadpoolctl` is
+  installed. Otherwise set `OPENBLAS_NUM_THREADS=1` for the process.
 - **Chat history is a local feature.** The session endpoints answer 501.
 
 ### Changed everywhere
@@ -89,7 +92,8 @@ people. The local editor you start yourself is not one.
   points or area, and a change reaches that plot only, also next to a reference
   line and in composed figures whose panels repeat an id. A colour is saved once,
   when the picker closes. A value matplotlib does not accept is answered with a
-  message and the figure stays as it was.
+  message and the figure stays as it was. A setting that cannot be changed there
+  is refused; it was reported as saved before.
 - **Title, axis labels and legend are those of the selected panel**, and a change
   is saved in the recipe. Moving a panel by numbers and hiding a legend show on
   the canvas only; the editor says so.
