@@ -97,7 +97,7 @@ def _compose_pil(figures, dark_mode):
             continue
 
         img_data = base64.b64decode(img_b64)
-        img = Image.open(io.BytesIO(img_data)).convert("RGBA")
+        img = Image.open(io.BytesIO(img_data), formats=["PNG"]).convert("RGBA")
 
         # Resize to match the exact canvas dimensions
         target_w = int(fig["width"])
