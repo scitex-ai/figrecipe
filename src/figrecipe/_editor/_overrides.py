@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from .._project_files import open_named, refuse_links, replace_file
 from .._tex import check_offered
 
 
@@ -269,8 +270,8 @@ def save_overrides(
     data["_version"] = "1.0"
     data["_saved_at"] = datetime.now().isoformat()
 
-    with open(path, "w") as f:
-        json.dump(data, f, indent=2)
+    refuse_links(path)
+    replace_file(path, json.dumps(data, indent=2).encode("utf-8"))
 
     return path
 
@@ -296,7 +297,7 @@ def load_overrides(path: Path) -> Optional[StyleOverrides]:
     if not path.exists():
         return None
 
-    with open(path) as f:
+    with open_named(path, "r") as f:
         data = json.load(f)
 
     # Remove metadata

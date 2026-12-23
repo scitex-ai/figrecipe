@@ -37,7 +37,6 @@ Both are fixed by routing every workspace read/write through ONE resolver,
 
 import base64
 import json
-import shutil
 from pathlib import Path
 
 from .._project_access import client_path
@@ -312,13 +311,22 @@ def copy_template_into(template_name: str, working_dir) -> str:
     if not yaml_src.exists():
         raise FileNotFoundError(f"Template not found: {template_name}")
 
-    working_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(yaml_src, working_dir / yaml_src.name)
+    from figrecipe._project_files import make_folder, refuse_links, replace_file
+
+    def copy(source, target):
+        make_folder(target.parent)
+        replace_file(target, source.read_bytes())
+
+    copy(yaml_src, working_dir / yaml_src.name)
 
     data_dir_name = f"{template_name}_data"
     data_dir_src = TEMPLATES_DIR / data_dir_name
     if data_dir_src.is_dir():
-        shutil.copytree(data_dir_src, working_dir / data_dir_name, dirs_exist_ok=True)
+        refuse_links(working_dir / data_dir_name)
+        for source in sorted(data_dir_src.rglob("*")):
+            if source.is_file():
+                target = working_dir / data_dir_name / source.relative_to(data_dir_src)
+                copy(source, target)
     return yaml_src.name
 
 

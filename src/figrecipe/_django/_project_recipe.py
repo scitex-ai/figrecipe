@@ -3,8 +3,14 @@
 from scitex_sdk.host import AccessError
 
 
-def validate_data(access, data, base):
+def validate_data(access, data, base, _seen=None):
     """Constrain serializer data references, including embedded subpanels."""
+    # A YAML node may be shared by many parents; reading it once is enough.
+    seen = set() if _seen is None else _seen
+    if isinstance(data, (dict, list)):
+        if id(data) in seen:
+            return
+        seen.add(id(data))
     if isinstance(data, dict):
         for key, value in data.items():
             if isinstance(value, str) and (
@@ -17,10 +23,10 @@ def validate_data(access, data, base):
                     raise AccessError(
                         "Recipe data is outside the selected project", 403
                     ) from exc
-            validate_data(access, value, base)
+            validate_data(access, value, base, seen)
     elif isinstance(data, list):
         for item in data:
-            validate_data(access, item, base)
+            validate_data(access, item, base, seen)
 
 
 def validate_recipe(access, path):
@@ -47,8 +53,11 @@ def validate_recipe(access, path):
         raise AccessError("Recipe is outside the selected project", 403) from exc
     from ruamel.yaml.error import YAMLError
 
+    from figrecipe._project_files import open_named, project_files
+
     try:
-        data = YAML(typ="safe").load(resolved.read_text())
+        with project_files(access.root), open_named(resolved, "r") as stream:
+            data = YAML(typ="safe").load(stream.read())
     except (YAMLError, UnicodeDecodeError) as exc:
         raise AccessError("Invalid recipe YAML", 400) from exc
     # The loader looks for data beside the real recipe, then beside a link

@@ -2,7 +2,6 @@
 # -*- coding: utf-8 -*-
 """Save function helpers for the public API."""
 
-import shutil
 import tempfile
 from pathlib import Path
 from typing import Optional
@@ -14,6 +13,7 @@ from typing import Optional
 # the same try-import policy as the scitex-clew integration; falls back to
 # print() when scitex-logging is absent.
 from .._logging import get_logger
+from .._project_files import copy_result
 from .._serializer._clew import record_output
 
 # Import helpers from separate module
@@ -364,7 +364,7 @@ def save_figure(
             dpi=dpi,
         )
 
-    shutil.copyfile(work_path, image_path)  # the one write of the output
+    copy_result(work_path, image_path)  # the one write of the output
 
     # Capture axes bounding boxes (adjusted for crop if cropping occurred)
     _capture_axes_bboxes(fig, crop_offset)

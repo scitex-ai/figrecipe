@@ -33,6 +33,7 @@ import io
 from pathlib import Path
 from typing import Any, List, Optional, Sequence, Tuple
 
+from .._project_files import make_folder, open_named, replace_file
 from .._utils._optional import missing_extra
 
 try:
@@ -196,7 +197,8 @@ def table_revision(
             return None
         import hashlib
 
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        with open_named(path) as stream:
+            return hashlib.sha256(stream.read()).hexdigest()
     except OSError as exc:
         logger.warning("[FigRecipe] Could not read the project table: %s", exc)
         return None
@@ -251,24 +253,8 @@ def save_project_table(
             )
             raise TableRevisionConflict(current)
     try:
-        import os
-        import tempfile
-
-        project.mkdir(parents=True, exist_ok=True)
-        fd, tmp_name = tempfile.mkstemp(
-            dir=str(project), prefix=path.name + ".", suffix=".tmp"
-        )
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as tmp:
-                tmp.write(table_to_csv(names, rows))
-            os.replace(tmp_name, path)
-        except BaseException:
-            try:
-                os.unlink(tmp_name)
-            except OSError:
-                pass
-            raise
-        return path
+        make_folder(project)
+        return replace_file(path, table_to_csv(names, rows).encode("utf-8"))
     except OSError as exc:
         logger.warning("[FigRecipe] Could not store the edited table: %s", exc)
         return None
@@ -286,7 +272,8 @@ def load_project_table(
     try:
         if not path.is_file():
             return None
-        return read_table_csv(path.read_text(encoding="utf-8"))
+        with open_named(path, "r", encoding="utf-8") as stream:
+            return read_table_csv(stream.read())
     except OSError as exc:
         logger.warning("[FigRecipe] Could not read the project table: %s", exc)
         return None

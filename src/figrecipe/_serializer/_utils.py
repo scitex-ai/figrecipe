@@ -8,6 +8,8 @@ from typing import Any
 
 import numpy as np
 
+from .._project_files import link_beside
+
 
 def _convert_numpy_types(obj: Any) -> Any:
     """Recursively convert numpy types to Python native types."""
@@ -77,6 +79,4 @@ def _link_source_data(source: Path, target: Path) -> None:
     if not target.is_symlink() and target.exists() and target.samefile(source):
         return
     relative = os.path.relpath(source, parent)
-    if target.is_symlink() or target.exists():
-        target.unlink()
-    target.symlink_to(relative)
+    link_beside(target, relative)
