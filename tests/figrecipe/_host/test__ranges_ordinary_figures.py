@@ -404,40 +404,44 @@ def test_a_density_with_the_default_grid_is_drawn(in_a_host, points):
     assert refused is None
 
 
+class Data(int):
+    """That many values of data."""
+
+
+def _filled(value):
+    return np.zeros(int(value)) if isinstance(value, Data) else value
+
+
 @pytest.mark.parametrize(
     "call, told",
     [
-        (("specgram", [1000], {"NFFT": 2, "noverlap": 1, "pad_to": 10**7}), "'pad_to'"),
         (
-            ("specgram", [1000, 2, 2, 0, None, None, 1, None, None, 10**7], {}),
+            ("specgram", [Data(1000)], {"NFFT": 2, "noverlap": 1, "pad_to": 10**7}),
             "'pad_to'",
         ),
-        (("boxplot", [1000], {"bootstrap": 10**9}), "'bootstrap'"),
-        (("boxplot", [1000], {"bootstrap": 10**5}), "'bootstrap'"),
-        (("plot", [10**6], {"markersize": 40}), "'markersize'"),
+        (
+            ("specgram", [Data(1000), 2, 2, 0, None, None, 1, None, None, 10**7], {}),
+            "'pad_to'",
+        ),
+        (("boxplot", [Data(1000)], {"bootstrap": 10**9}), "'bootstrap'"),
+        (("boxplot", [Data(1000)], {"bootstrap": 10**5}), "'bootstrap'"),
+        (("plot", [Data(10**6)], {"markersize": 40}), "'markersize'"),
         (("text", [0, 0, "a" * 19_000], {"fontsize": 400}), "'fontsize'"),
-        (("hist2d", [10, 10], {"bins": 40_000}), "'bins'"),
-        (("hist", [10], {"bins": 10**9}), "'bins'"),
-        (("kdeplot", [10**7], {"gridsize": 1000}), "'gridsize' set to 1,000"),
-        (("sns.kdeplot", [], {"x": 10**6, "y": 10**6}), "1,000,000 points"),
-        (("plot", [10], {"dashes": [1e-9, 1e-9]}), "'dashes'"),
-        (("plot", [10], {"linestyle": (0, [1e-9, 1e-9])}), "'linestyle'"),
-        (("bar", [10, 10], {"hatch": "/" * 99}), "'hatch' set to 99 signs"),
-        (("imshow", [100], {"filterrad": float("nan")}), "'filterrad'"),
+        (("hist2d", [Data(10), Data(10)], {"bins": 40_000}), "'bins'"),
+        (("hist", [Data(10)], {"bins": 10**9}), "'bins'"),
+        (("kdeplot", [Data(10**7)], {"gridsize": 1000}), "'gridsize' set to 1,000"),
+        (("sns.kdeplot", [], {"x": Data(10**6), "y": Data(10**6)}), "1,000,000 points"),
+        (("plot", [Data(10)], {"dashes": [1e-9, 1e-9]}), "'dashes'"),
+        (("plot", [Data(10)], {"linestyle": (0, [1e-9, 1e-9])}), "'linestyle'"),
+        (("bar", [Data(10), Data(10)], {"hatch": "/" * 99}), "'hatch' set to 99 signs"),
+        (("imshow", [Data(100)], {"filterrad": float("nan")}), "'filterrad'"),
     ],
 )
 def test_what_a_refusal_names(in_a_host, call, told):
     # Arrange
     function, args, kwargs = call
-
-    def data(value):
-        return np.zeros(value) if type(value) is int and value >= 10 else value
-
-    # A whole number stands for that many values of data.
-    first = {"text": 0, "hist2d": 2, "bar": 2}.get(function, 1)
-    args = [*map(data, args[:first]), *args[first:]]
-    if function == "sns.kdeplot":
-        kwargs = {name: data(value) for name, value in kwargs.items()}
+    args = [_filled(value) for value in args]
+    kwargs = {name: _filled(value) for name, value in kwargs.items()}
     # Act
     # Assert
     with pytest.raises(HostRefusal, match=told):

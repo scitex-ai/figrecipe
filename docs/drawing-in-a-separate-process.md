@@ -92,8 +92,8 @@ The drawing process is ready when these hold with the ranges of `_host/_ranges.p
 - A figure of another person, opened at the same moment, is answered as fast as
   without it.
 - The same editor opens its recipe again afterwards, with the last saved state.
-- Every figure in `tests/figrecipe/_host/test__ordinary_figures.py`, the gallery and
-  the recipes we know are drawn, edited and saved.
+- Every figure in `tests/figrecipe/_host/test__ranges_ordinary_figures.py`, the
+  gallery and the recipes we know are drawn, edited and saved.
 - After a thousand figures ended this way, no process, file descriptor or scratch
   folder is left over.
 
