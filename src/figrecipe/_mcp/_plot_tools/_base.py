@@ -131,7 +131,6 @@ def _create(
         spec["ylim"] = ylim
     if effective_annotations:
         spec["stat_annotations"] = effective_annotations
-    spec["sources"] = sources
 
     result = create_figure_from_spec(
         spec=spec,
@@ -139,6 +138,7 @@ def _create(
         dpi=dpi,
         save_recipe=True,
         show=False,
+        sources=sources,
     )
     return _build_result(result, sources.report)
 

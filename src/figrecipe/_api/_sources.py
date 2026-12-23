@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, List, Optional
 
-__all__ = ["Sources", "find_sources", "wrap_to_width"]
+__all__ = ["Sources", "find_sources", "sources_of_panels", "wrap_to_width"]
 
 NONE_NAMED = (
     "none named; if these numbers come from a file of the project, "
@@ -91,6 +91,33 @@ def find_sources(files: Iterable[str], root: Optional[Path] = None) -> Sources:
             sources.unknown.append(name)
         else:
             sources.found.append({"file": inside.as_posix(), "text": origin.text})
+    return sources
+
+
+def sources_of_panels(panels: Iterable[str]) -> Sources:
+    """What the recipes of the panels of a composed figure say, each file once.
+
+    A panel may be named by its image: its recipe lies beside it.
+    """
+    import yaml
+
+    sources = Sources()
+    seen = set()
+    for name in panels:
+        recipe = Path(name)
+        if recipe.suffix.lower() not in (".yaml", ".yml"):
+            recipe = recipe.with_suffix(".yaml")
+        if not recipe.is_file():
+            sources.unknown.append(str(name))
+            continue
+        data = yaml.safe_load(recipe.read_text(encoding="utf-8")) or {}
+        entries = (data.get("metadata") or {}).get("sources") or []
+        if not entries:
+            sources.unknown.append(str(name))
+        for entry in entries:
+            if (key := (entry["file"], entry["text"])) not in seen:
+                seen.add(key)
+                sources.found.append({"file": entry["file"], "text": entry["text"]})
     return sources
 
 

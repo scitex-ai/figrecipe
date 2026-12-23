@@ -83,9 +83,31 @@ def test_every_tool_with_a_caption_takes_source_files():
     from figrecipe._mcp.server import mcp
 
     tools = asyncio.run(mcp.list_tools())
-    captioned = [tool for tool in tools if "caption" in tool.parameters.get("properties", {}) and tool.name.startswith(("plt_", "fr_"))]
+    captioned = [tool for tool in tools if "caption" in tool.parameters.get("properties", {}) and tool.name.startswith(("plt_", "fr_")) and tool.name != "plt_compose"]
     assert len(captioned) > 50
     assert [tool.name for tool in captioned if "source_files" not in tool.parameters["properties"]] == []
+
+
+def test_a_free_spec_has_the_sources_of_its_files_and_cannot_bring_its_own(project):
+    plot = {"type": "line", "x": "month", "y": "ratio", "data_file": "data/jobs/v.csv"}
+    spec = {"figure": {"nrows": 1, "ncols": 2}, "sources": "Made up", "axes": [{"row": 0, "col": c, "plots": [plot]} for c in (0, 1)]}
+    result = call("plt_plot", spec=spec)
+    assert result["sources"] == "drawn under the figure: Source: Labour $1$ Bureau"
+    assert texts_drawn_again(result) == [r"Source: Labour \$1\$ Bureau"]
+
+
+def test_a_composed_figure_keeps_the_caption_and_each_source_once(project):
+    import yaml
+
+    for name in ("a.png", "b.png"):
+        call("plt_line", x="month", y="ratio", data_file="data/jobs/v.csv", output_path=name)
+    call("plt_line", **XY, output_path="c.png")
+    result = call("plt_compose", sources=["a.yaml", "b.png", "c.png"], output_path="all.png", caption="Three panels")
+    assert result["sources"].startswith("drawn under the figure: Source: Labour $1$ Bureau. no origin is recorded for c.png")
+    recipe = yaml.safe_load(Path(result["recipe_path"]).read_text())
+    drawn = " ".join(text["s"] for text in recipe["figure"]["texts"])
+    assert drawn.count("Labour") == 1 and "Three panels" in drawn + str(recipe.get("metadata"))
+    assert recipe["metadata"]["sources"] == [{"file": "data/jobs/v.csv", "text": "Labour $1$ Bureau"}]
 
 
 def test_the_shared_builder_is_documented():
