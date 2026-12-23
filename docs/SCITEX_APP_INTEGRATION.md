@@ -116,7 +116,11 @@ with project_files(project_root):
     fig, ax = figrecipe.reproduce(project_root / "figures/plot.yaml")
 ```
 
-Without a declared project, a recipe reaches the files in its own folder. A
+Without a declared project, opening a recipe reaches the files in its own folder,
+and nothing is written. A thread starts without a project: declare it inside the
+thread. Host code that uses matplotlib in the same process takes a turn with
+`figrecipe._host._turn.drawing()`, because matplotlib's settings belong to the
+process. A
 setting or file that is not offered raises `figrecipe._host._hosting.HostRefusal`,
 whose text is written for the person who made the figure.
 
