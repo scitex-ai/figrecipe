@@ -86,6 +86,15 @@ def style_colorbar(cbar: "Colorbar", style: Optional[dict] = None) -> "Colorbar"
     return cbar
 
 
+def own_colorbars(ax, recorded=()) -> list:
+    """The colorbar axes that took their space from ``ax``, in order.
+
+    ``recorded``: ``Colorbar`` objects with a record of their own, left out.
+    """
+    known = {id(cbar.ax) for cbar in recorded}
+    return [cax for cax in getattr(ax, "_colorbars", ()) if id(cax) not in known]
+
+
 def add_colorbar(
     fig: "Figure",
     mappable: "AxesImage",

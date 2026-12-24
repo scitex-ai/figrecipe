@@ -25,6 +25,7 @@ The flow (driven from ``_public.add_figure_caption``):
 from typing import Any, Dict, List
 
 from .._utils._units import inch_to_mm, mm_to_inch
+from ._fit import contains_cjk
 
 __all__ = [
     "resolve_caption_font_pt",
@@ -335,7 +336,15 @@ def place_caption(
         # wide figure) would otherwise stretch the inter-word gaps to several
         # times a normal space — left-align it instead so the body still reads
         # cleanly while the full lines stay flush left-and-right.
-        if is_last or gaps < 1 or total_words < _JUSTIFY_MIN_FILL * span:
+        # Also left-align when the words do not fit (a negative gap would draw
+        # them on top of each other) and for CJK, which is set without spaces.
+        if (
+            is_last
+            or gaps < 1
+            or total_words < _JUSTIFY_MIN_FILL * span
+            or total_words > span
+            or contains_cjk(line)
+        ):
             kwargs = {"ha": "left", "va": "center", "fontsize": fontsize}
             mpl_fig.text(content_left, y, line, **kwargs)
             _record_text(record, content_left, y, line, kwargs)

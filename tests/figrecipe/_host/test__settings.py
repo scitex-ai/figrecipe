@@ -96,10 +96,15 @@ def test_every_setting_of_this_matplotlib_is_sorted():
     # Arrange
     import matplotlib as mpl
 
+    from figrecipe._host._tex_choice import allow_tex
+
     # Act
-    refused = {
-        name for name in mpl.rcParams if not may_set(name) and not of_the_machine(name)
-    }
+    with allow_tex():
+        refused = {
+            name
+            for name in mpl.rcParams
+            if not may_set(name) and not of_the_machine(name)
+        }
     # Assert
     assert refused == {"figure.hooks"}
 

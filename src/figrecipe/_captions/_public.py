@@ -145,6 +145,11 @@ def add_figure_caption(
 
     font_pt = resolve_caption_font_pt(font_size, mpl_fig)
     lines = wrap_caption_lines(clean_caption, wrap_width)
+    # Character wrapping can overflow a narrow figure or wide (CJK) glyphs;
+    # re-break by measured width so every line fits under the axes.
+    from ._fit import fit_caption_lines
+
+    lines = fit_caption_lines(mpl_fig, lines, font_pt)
     band_in = caption_band_inches(len(lines), font_pt, pad_mm)
 
     # Persist the caption text itself for round-trip metadata.

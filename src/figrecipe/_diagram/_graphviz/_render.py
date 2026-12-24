@@ -7,10 +7,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from ..._host._programs import check_program, offers
+
 
 def _check_graphviz() -> bool:
     """Check if graphviz (dot) is available."""
-    return shutil.which("dot") is not None
+    return offers("dot") and shutil.which("dot") is not None
 
 
 def _render_with_graphviz(
@@ -19,6 +21,7 @@ def _render_with_graphviz(
     format: str,
 ) -> Path:
     """Render using graphviz (dot)."""
+    check_program("dot")
     with tempfile.NamedTemporaryFile(mode="w", suffix=".dot", delete=False) as f:
         f.write(dot_content)
         dot_path = f.name

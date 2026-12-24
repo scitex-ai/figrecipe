@@ -376,9 +376,6 @@ def handle_datatable_plot(request, editor):
         for new_id in _recorded_call_ids(fig) - known_ids:
             sidecar[new_id] = provenance
 
-        if hasattr(editor, "_capture_axes_positions"):
-            editor._initial_axes_positions = editor._capture_axes_positions()
-
         img, bboxes, size = render_with_overrides(
             editor.fig, editor.get_effective_style(), editor.dark_mode
         )

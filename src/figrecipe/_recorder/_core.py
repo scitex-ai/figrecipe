@@ -118,6 +118,10 @@ class AxesRecord:
     # Same, but in the *uncropped* figure fraction (mpl ax.get_position()).
     # Paired with FigureRecord.content_bbox it lets compose tile crop-aware.
     bbox_uncropped: Optional[List[float]] = None
+    # Colorbars that a call of this axes drew itself (``stx_conf_mat``,
+    # ``sns.heatmap``), same frame: no record of their own says where the
+    # layout engine put them.
+    colorbar_bboxes: Optional[List[List[float]]] = None
     # The exact ``add_axes([l, b, w, h])`` input ``plt.compose`` used to place
     # this panel (uncropped figure fraction, PRE-replay). Unlike ``bbox`` (the
     # POST-replay, cropped position) this lets the reproducer rebuild the panel
@@ -125,6 +129,9 @@ class AxesRecord:
     # replay -- so divider plotters (stx_scatter_hist) re-split identically and
     # every panel lands pixel-for-pixel where the live compose put it.
     compose_bbox: Optional[List[float]] = None
+    # Axes of the same source panel this one shares a scale with in a composed
+    # figure, e.g. {"y": "ax_mm_0"} (None: no shared scale).
+    compose_share: Optional[Dict[str, str]] = None
     # Managed inset sub-panels (ax.inset_axes). On a recipe LOADED from disk this
     # holds the deserialized list of {bounds, transform, axes_record}; during LIVE
     # recording it stays None and `subpanel_recorders` (below) is used instead.
@@ -159,8 +166,12 @@ class AxesRecord:
             result["final_spines"] = dict(self.final_spines)
         if self.bbox_uncropped is not None:
             result["bbox_uncropped"] = self.bbox_uncropped
+        if self.colorbar_bboxes:
+            result["colorbar_bboxes"] = self.colorbar_bboxes
         if self.compose_bbox is not None:
             result["compose_bbox"] = self.compose_bbox
+        if self.compose_share:
+            result["compose_share"] = self.compose_share
         if self.caption is not None:
             result["caption"] = self.caption
         if self.stats is not None:
@@ -216,7 +227,9 @@ def _axes_record_from_dict(
         final_ylim=tuple(final_ylim) if final_ylim is not None else None,
         final_spines=ax_data.get("final_spines"),
         bbox_uncropped=ax_data.get("bbox_uncropped"),
+        colorbar_bboxes=ax_data.get("colorbar_bboxes"),
         compose_bbox=ax_data.get("compose_bbox"),
+        compose_share=ax_data.get("compose_share"),
     )
     for call_data in ax_data.get("calls", []):
         ax_record.calls.append(CallRecord.from_dict(call_data, position))

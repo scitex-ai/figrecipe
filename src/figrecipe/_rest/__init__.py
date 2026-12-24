@@ -35,8 +35,19 @@ RENDERED = ApiSchema(
         ApiField("media_type", "string", True, "MIME type of the image"),
         ApiField("content_base64", "string", True, "The image, base64-encoded"),
         ApiField("bytes", "integer", True, "Size of the decoded image"),
-        ApiField("width_mm", "number", False, "Width of the rendered image"),
-        ApiField("height_mm", "number", False, "Height of the rendered image"),
+        ApiField(
+            "width_mm", "number", False,
+            "Width of the whole image: the axes with their names, ticks and title",
+        ),
+        ApiField("height_mm", "number", False, "Height of the whole image"),
+        ApiField(
+            "axes_width_mm", "number", False,
+            "Width of the axes of the first panel",
+        ),
+        ApiField(
+            "axes_height_mm", "number", False,
+            "Height of the axes of the first panel",
+        ),
         ApiField("spec_digest", "string", True, "sha256 of the canonical checked spec"),
     ),
 )
@@ -59,7 +70,9 @@ OPERATIONS = (
                 "object",
                 True,
                 "Declarative figure spec: figure{width_mm,height_mm,nrows,ncols,"
-                "style}, plots[] or axes[]{row,col,plots[]}, labels; data inline",
+                "style}, plots[] or axes[]{row,col,plots[]} with at least one plot, "
+                "xlabel, ylabel, title; data inline. figure.width_mm and height_mm are "
+                "the size of the whole image; the axes fill what the names leave",
             ),
             ApiField("format", "string", False, "Output format", ("png", "svg", "pdf")),
             ApiField(

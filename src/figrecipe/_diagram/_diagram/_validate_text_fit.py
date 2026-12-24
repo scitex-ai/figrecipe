@@ -47,13 +47,39 @@ def _overlap_mm(a, b) -> float:
     return max(0.0, min(w, h))
 
 
+def visible_line_extent(raw: str, x0: float, y0: float, x1: float, y1: float,
+                        y_up: bool = True) -> tuple:
+    """Shrink a multi-line text's extent to its non-blank lines.
+
+    A label may keep a blank leading (or trailing) line on purpose, e.g. to
+    leave room above the title for an icon placed with ``add_icon``. The
+    rendered extent still spans that blank line, so an icon sitting in it
+    looked like an overlap. Lines are assumed to share one height.
+    """
+    lines = raw.split("\n")
+    if len(lines) < 2:
+        return x0, y0, x1, y1
+    lead = next((i for i, ln in enumerate(lines) if ln.strip()), len(lines))
+    trail = next(
+        (i for i, ln in enumerate(reversed(lines)) if ln.strip()), len(lines)
+    )
+    if lead == len(lines) or (lead == 0 and trail == 0):
+        return x0, y0, x1, y1
+    ylo, yhi = min(y0, y1), max(y0, y1)
+    line_h = (yhi - ylo) / len(lines)
+    top_cut, bottom_cut = lead * line_h, trail * line_h
+    if y_up:  # the first line is at the high end of the axis
+        return x0, ylo + bottom_cut, x1, yhi - top_cut
+    return x0, ylo + top_cut, x1, yhi - bottom_cut
+
+
 def validate_text_within_own_box(fig, ax, diagram: "Diagram") -> None:
     """Raise ValueError if any box's text extends past its padded inner width.
 
     Must be called after render. Codeblock internals are skipped (they are
     laid out on a character grid by the codeblock renderer).
     """
-    fig.canvas.draw()
+    fig.draw_without_rendering()
     renderer = fig.canvas.get_renderer()
     to_data = ax.transData.inverted()
     rects = {
@@ -75,8 +101,11 @@ def validate_text_within_own_box(fig, ax, diagram: "Diagram") -> None:
         ):
             continue
         bb = text.get_window_extent(renderer).transformed(to_data)
+        visible = visible_line_extent(
+            text.get_text(), bb.x0, bb.y0, bb.x1, bb.y1, not ax.yaxis_inverted()
+        )
         for iid, irect in icon_rects.items():
-            if _overlap_mm((bb.x0, bb.y0, bb.x1, bb.y1), irect) > 0.05:
+            if _overlap_mm(visible, irect) > 0.05:
                 problems.append(f"text '{label[:40]}' overlaps icon '{iid}'")
         cx, cy = (bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2
         owner = next(

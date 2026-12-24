@@ -15,6 +15,7 @@ from .._host._project_files import (
     remove_tree,
     scratch_folder,
 )
+from .._host._tex_choice import allow_tex
 from .._host._turn import turn
 from .._logging import get_logger
 from ._save_config import format_saved_target
@@ -29,6 +30,7 @@ def one_save(save):
     def saving(fig, path, *args, **kwargs):
         with (
             turn(),
+            allow_tex(),  # the check draws what was just drawn
             output_files(path) as place,
             scratch_folder("figrecipe-save-") as folder,
         ):

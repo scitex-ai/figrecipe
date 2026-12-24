@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-"""Pure Mermaid rendering — delegate to mermaid-cli or mermaid.ink."""
+"""Pure Mermaid rendering — delegate to mermaid-cli, or to mermaid.ink when named."""
 
-import warnings
 from pathlib import Path
 
 from ._render import (
@@ -42,7 +41,8 @@ class Mermaid:
         scale : float
             Scale factor (mermaid-cli only).
         backend : str
-            'auto', 'mermaid-cli', or 'mermaid.ink'.
+            'auto' (the installed mermaid-cli), 'mermaid-cli', or
+            'mermaid.ink', a website that gets the text of the diagram.
 
         Returns
         -------
@@ -56,10 +56,12 @@ class Mermaid:
             if _check_mermaid_cli():
                 backend = "mermaid-cli"
             else:
-                backend = "mermaid.ink"
-                warnings.warn(
-                    "mermaid-cli (mmdc) not found, falling back to mermaid.ink online API",
-                    stacklevel=2,
+                # The website is used when it is named, never by itself.
+                raise RuntimeError(
+                    "No program to draw this diagram is installed. Install mermaid-cli "
+                    "(npm install -g @mermaid-js/mermaid-cli). "
+                    "backend='mermaid.ink' uses that website instead, and sends it "
+                    "the text of the diagram."
                 )
 
         if backend == "mermaid-cli":

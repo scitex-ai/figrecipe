@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-25
+
 ### Added
 
 - **The program writes where the numbers come from.** The MCP plot tools look up
@@ -16,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   written, or that a file has no recorded origin; nothing is made up. The recipe
   keeps the files and the line, and `plt_compose` writes the sources of all its
   panels once.
+- **Your own editor themes.** A YAML file under `<project>/.scitex/figrecipe/styles/`
+  is offered in the editor's **Theme** menu and needs only the settings that differ
+  from the SCITEX preset. The standalone editor also lists the styles under
+  `$SCITEX_DIR/figrecipe/styles/`. In a host a theme file follows the same rules as
+  every other file of a project.
+- **`figrecipe.io.save_html(fig, path)`** writes one interactive page that needs no
+  network: values at the pointer, a box to zoom, a double click to go back.
+  `figrecipe.io.html_fragment(path)` gives the part to put into another page.
 
 ### Changed
 
@@ -23,6 +33,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A panel with a caption keeps its size in a composed figure: the space below it
   is no longer reserved for a caption that compose does not draw there. The
   recipe records it as `figure.panel_bbox`.
+- Require `scitex-config>=0.4.2`. In 0.4.2, `get_scitex_dir()` no longer
+  falls back to `SCITEX_DIR` from a `.env` file, so no part of the stack reads
+  `.env`.
+- The command line says that it ignores `FIGRECIPE_CONFIG`, and a warning names a
+  runtime folder of an older version that is no longer read.
+- Graph and diagram SVGs are made without painting the whole canvas first, which took
+  about half of the time for large graphs. The result is the same.
+- `ax.pie` writes percentages only when you pass `autopct`, as matplotlib does. The
+  SCITEX style had added them to every pie.
+- Running figrecipe's own tests no longer writes a file into the site-packages of the
+  environment. Coverage of subprocesses is set in `pyproject.toml`.
+- **A pushed version tag publishes.** Pushing a `v*` tag whose commit is on `main` and
+  whose version matches `pyproject.toml` runs the tests, builds, publishes to PyPI and
+  creates the GitHub release, with no manual dispatch. `workflow_dispatch` from `main`
+  stays as a way to run it again for an existing tag.
+- **A figure from the API has the size it was asked for.** `figure.width_mm` and
+  `height_mm` were the size of the axes, so 80 x 60 mm came back as 93 x 76 mm. Now they
+  are the size of the image, and the axes get what the names, ticks and caption leave.
+  Nothing is scaled. The answer also names the size of the axes. A size with no room for
+  the axes is refused. `render_spec_to_bytes` does the same with `whole_page=True`, and
+  the plot tools keep the size of the axes.
+- The description of the API names `xlabel`, `ylabel` and `title` instead of "labels".
+- **A replayed recipe keeps to the look of the figure.** It sets fonts, sizes, colours,
+  lines, ticks, grid, legend and layout. A recipe that draws its text with LaTeX is opened
+  with `fr.reproduce(..., allow_tex=True)` or inside `with fr.allow_tex():`
+  (`figrecipe reproduce --allow-tex`, or `FIGRECIPE_ALLOW_TEX=1` for the editor). Scripts
+  that use LaTeX themselves work as before.
+- A host draws with figrecipe and matplotlib alone. Graphs are laid out by figrecipe there.
+  `FIGRECIPE_PROGRAMS=dot` lets a host use Graphviz.
+- **A diagram is sent to a website only when you name it.** Without an installed Mermaid or
+  Graphviz, `backend="auto"` sent the text of the diagram to mermaid.ink. It says now what
+  to install. `backend="mermaid.ink"` still uses the website.
 
 ### Fixed
 
@@ -33,6 +75,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `caption` of a declarative spec is kept in the recipe. It was missing from
   the figure drawn again.
 - `plt_compose` draws its `caption`, which it had ignored.
+- **A composed figure keeps shared scales.** Axes made with `sharex` or
+  `sharey` were each scaled to their own data once `compose` placed them by
+  millimetres. With the inner tick labels hidden, two different scales then
+  stood under one set of numbers, without a warning. `compose` now links such
+  axes again, and the saved recipe records the link (`compose_share`).
+- **A title at the left or the right takes the font, size and colour of the style.**
+  Only the centred title did, so Japanese text in the others could be drawn as
+  empty boxes.
+- R10 reported an icon placed in a box title's intentional blank line (a title like `"\nTitle"` with an icon above it via `add_icon`) as overlapping the text. The icon-overlap test now uses the extent of the title's non-blank lines; text lines are never trimmed, so a real overlap is still reported.
+- Figures that differed from the figure their recipe gives, so that `fr.save` refused
+  them, are kept in full: `ax.set(...)` with ticks, labels or limits, `violinplot` with
+  `positions` or `showmeans`, the baseline colour of `stem`, `sns.stripplot` with its
+  random jitter, error bars that seaborn resamples (they use seed 0 unless you give one),
+  and the "1e6" beside an axis in the first figure of a process.
+- `sns.heatmap` and other seaborn plots of a whole table keep the table in the recipe.
+  Only a note that there had been one was kept, so the figure could not be drawn again.
+- **A panel's own colorbar keeps its place in a composed figure.** The colorbar that
+  `stx_conf_mat` or `sns.heatmap` draws stood elsewhere, with other ticks, when the
+  composed figure was drawn again, and `fr.save` refused the figure.
+- The editor works in its folder also where `SCITEX_API_TOKEN` is set. The SDK then took
+  the folder for the name of an app and asked the cloud for its files.
+- `fr.reproduce` draws a recipe with the font sizes and the font chosen in the editor.
+  A size recorded with a title or a label had won over them.
+- A figure that grew in the editor by further plots keeps its size and the places of
+  its panels when it is opened again. They had been squeezed into the first size.
+- The lint rule STX-P009 no longer flags `lw="signal"`, which asks the style for its
+  width instead of overriding it.
+- A function given as `autopct` is kept in the recipe as the labels it wrote, and the
+  figure drawn again shows the same ones.
+- A long or Japanese caption is broken into lines that fit the figure. It had been
+  wrapped by a number of letters and could make the image several times too wide.
+- `fr.save` takes `caption=`, as the lint message STX-FM019 has said.
+- `figrecipe --json <command>` answers with JSON for every command that has a `--json`
+  option. Several, `diff` among them, printed text.
+- `figrecipe crop` with a bad margin and `gui` with a port outside 1-65535 say so
+  instead of failing with a traceback, and an unknown style name is an error.
+- `Diagram.save` reports a layout that failed its rules for SVG and PDF too, gives a path
+  without a suffix the one of the file it writes, and writes the hitmap as PNG beside
+  any format.
+- Opening a figure that already stands on the canvas selects it instead of placing the
+  same file a second time.
+- **The names of both axes are on the page of a figure made in the editor.** The page was
+  made for the empty axes, so a name that came with the first plot was cut. The page grows
+  by what is missing. The axes keep their size.
+- A new figure has no title until somebody writes one. It carried "New Figure".
+- Save writes one picture for a figure of one panel. It also wrote `composed.png`, so the
+  figure stood twice in the list of a paper. Several panels are still composed, and a
+  second figure no longer writes over the first one.
+- The picture beside a recipe has a white page. Its black text was lost on a dark one.
+- The button that takes back the changes of the look works again, and is called "Reset
+  look". In Japanese it had the same words as Undo.
+- The API refuses a figure spec that draws nothing, and says what a spec needs. An empty
+  `{}` came back as an empty picture and a success.
+- The lint rules STX-I001, I009, P001, P002, P003 and P005 were skipped without a word where
+  the umbrella package `scitex` is not installed. They need figrecipe only, and so do FM010
+  and FM011, which said otherwise. I001 and I009 name figrecipe besides `stx.plt`.
 
 ## [0.56.4] - 2026-12-24
 

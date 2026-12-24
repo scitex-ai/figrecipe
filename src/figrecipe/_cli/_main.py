@@ -2,6 +2,8 @@
 # -*- coding: utf-8 -*-
 """Main CLI entry point for figrecipe."""
 
+import os
+
 import click
 from rich.console import Console
 
@@ -155,16 +157,20 @@ def main(
 
     Use 'figrecipe gui open' to launch the GUI editor.
 
-    Target config precedence (not implemented by this CLI entry point):
-      config.yaml -> $FIGRECIPE_CONFIG -> ~/.scitex/figrecipe/config.yaml -> defaults
-
-    This entry point does not automatically load that chain. Pass explicit
-    command options and input files; style and GUI readers have separate scope.
+    Pass explicit command options and input files. The CLI does not load
+    FIGRECIPE_CONFIG as a general settings file.
     """
     # Stash --json so subcommands can read it via ctx.obj
     ctx.ensure_object(dict)
     ctx.obj["as_json"] = as_json
     _apply_consumer_branding(ctx.info_name)
+
+    if os.environ.get("FIGRECIPE_CONFIG"):
+        click.echo(
+            "Warning: FIGRECIPE_CONFIG is ignored by the FigRecipe CLI. "
+            "Pass configuration through command options and input files.",
+            err=True,
+        )
 
     if version:
         click.echo(f"figrecipe {__version__}")

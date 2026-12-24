@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Optional, Tuple, Union
 
 from .._host._pictures import open_picture
+from .._host._tex_choice import check_recipe_tex
 from .._recorder import FigureRecord
 from .._serializer import load_recipe
 from .._utils._grid import grid_id
@@ -106,6 +107,13 @@ def parse_source_spec(
     return record, ax_key
 
 
+def _load(path: Path) -> FigureRecord:
+    """A recipe to be drawn as a panel."""
+    record = load_recipe(path)
+    check_recipe_tex(record)
+    return record
+
+
 def parse_source_spec_with_path(
     spec: Union[str, Path, FigureRecord, Tuple],
 ) -> Tuple[FigureRecord, str, Optional[Path]]:
@@ -119,9 +127,9 @@ def parse_source_spec_with_path(
         if is_image_file(path):
             recipe = find_companion_recipe(path)
             if recipe is not None:
-                return load_recipe(recipe), _DEFAULT_AX_KEY, recipe
+                return _load(recipe), _DEFAULT_AX_KEY, recipe
             return create_image_record(path), _DEFAULT_AX_KEY, path
-        return load_recipe(path), _DEFAULT_AX_KEY, path
+        return _load(path), _DEFAULT_AX_KEY, path
     elif isinstance(spec, FigureRecord):
         return spec, _DEFAULT_AX_KEY, None
     elif isinstance(spec, tuple) and len(spec) == 2:
@@ -131,9 +139,9 @@ def parse_source_spec_with_path(
             if is_image_file(path):
                 recipe = find_companion_recipe(path)
                 if recipe is not None:
-                    return load_recipe(recipe), ax_key, recipe
+                    return _load(recipe), ax_key, recipe
                 return create_image_record(path), _DEFAULT_AX_KEY, path
-            return load_recipe(path), ax_key, path
+            return _load(path), ax_key, path
         elif isinstance(source, FigureRecord):
             return source, ax_key, None
         raise TypeError(f"Invalid source in tuple: {type(source)}")

@@ -18,6 +18,7 @@ from .._serializer._derived_sources import snapshot_sources
 from .._host._limits import check_calls, check_panels
 from .._host._size import fitting_dpi
 from .._host._tex import check_offered
+from .._host._tex_choice import check_recipe_tex
 from .._host._turn import drawing
 from .._host._work import check_call
 from .._utils._bundle import resolve_recipe_path
@@ -86,6 +87,7 @@ def reproduce(
 def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
     """Load the recipe at ``path`` (+ overrides) and rebuild the figure."""
     record = load_recipe(path)
+    manual_overrides = {}
 
     # Check for override file and merge if exists
     if apply_overrides:
@@ -97,6 +99,7 @@ def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
             with open_named(overrides_path, "r") as f:
                 data = json.load(f)
             check_offered(data)
+            check_recipe_tex(data)
 
             # Apply style overrides
             manual_overrides = data.get("manual_overrides", {})
@@ -113,7 +116,17 @@ def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
                         if call.id in call_overrides:
                             call.kwargs.update(call_overrides[call.id])
 
-    return reproduce_from_record(record, calls=calls, skip_decorations=skip_decorations)
+    figure, axes = reproduce_from_record(
+        record, calls=calls, skip_decorations=skip_decorations
+    )
+    if manual_overrides:
+        # The recorded calls drew the labels with the sizes they name. The
+        # person chose these later, so they win.
+        from ..styles._font_overrides import apply_font_overrides
+
+        for axis in figure.get_axes():
+            apply_font_overrides(axis, manual_overrides)
+    return figure, axes
 
 
 def reproduce_from_record(
@@ -140,6 +153,7 @@ def reproduce_from_record(
         Reproduced axes (wrapped, numpy array for multi-axes).
     """
     check_offered(record)
+    check_recipe_tex(record)
     check_calls(
         sum(len(a.calls) + len(a.decorations) for a in record.axes.values())
     )

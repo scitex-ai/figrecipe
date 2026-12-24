@@ -120,4 +120,17 @@ def test_a_font_that_is_not_a_file_is_refused(tmp_path):
         FontProperties(fname=str(tmp_path / "pipe.ttf"))
 
 
-# EOF
+def test_an_installed_font_is_known_through_a_linked_folder(tmp_path, in_a_host):
+    # Arrange
+    import os
+
+    from matplotlib.font_manager import findfont
+
+    installed = findfont("DejaVu Sans")
+    linked = tmp_path / "fonts"
+    linked.symlink_to(os.path.dirname(installed), target_is_directory=True)
+    same = str(linked / os.path.basename(installed))
+    # Act
+    font = FontProperties(fname=same)
+    # Assert
+    assert font.get_file() == same

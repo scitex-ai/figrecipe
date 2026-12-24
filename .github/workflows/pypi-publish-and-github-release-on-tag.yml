@@ -4,8 +4,9 @@ name: release
 # pool. An unconfirmed self-hosted admission uses the hosted fail-loud path;
 # the owning SIF wrappers still refuse missing runtimes or image digests.
 # Frontend, full native tests and artifact validation precede the existing
-# PyPI OIDC publisher and GitHub release. Tag pushes qualify the source and
-# build artifacts. To publish a qualified existing tag, dispatch from main.
+# PyPI OIDC publisher and GitHub release. A pushed `v*` tag whose commit is on
+# main and whose version matches pyproject.toml is qualified and published with
+# no further dispatch. workflow_dispatch from main re-runs an existing tag.
 # Promote source through a separate PR before tagging.
 
 on:
@@ -228,17 +229,8 @@ jobs:
           name: dist
           path: dist/
 
-  authorize-publication:
-    needs: resolve
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Confirm manual publication from main
-        run: test "$GITHUB_EVENT_NAME" = workflow_dispatch && test "$GITHUB_REF" = refs/heads/main
-
   publish:
-    needs: [build, runner-admission, authorize-publication]
+    needs: [build, runner-admission]
     runs-on: >-
       ${{ needs.runner-admission.outputs.native_authorized == 'true'
           && fromJSON('{"group":"Organization","labels":["self-hosted","Linux","X64","scitex-org-cpu"]}')

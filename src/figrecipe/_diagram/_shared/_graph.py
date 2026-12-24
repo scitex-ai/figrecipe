@@ -313,7 +313,8 @@ class Diagram:
         format : str
             Output format: png, svg, pdf.
         backend : str
-            Rendering backend: 'mermaid-cli', 'graphviz', 'mermaid.ink', 'auto'.
+            Rendering backend: 'auto' (an installed program), 'mermaid-cli',
+            'graphviz', or 'mermaid.ink', a website that gets the text of the diagram.
         scale : float
             Scale factor for output (default: 2.0 for high-res).
 

@@ -72,3 +72,56 @@ def test_render_marks_a_sideways_overflow_as_failed():
     plt.close(fig)
     # Assert
     assert "R10" in errors
+
+
+class TestVisibleLineExtent:
+    """A blank leading/trailing line is not part of the text's visible extent.
+
+    TSUBAME's figures leave a blank first line in a box title so an icon
+    placed with add_icon sits above the title; R10 counted that blank line
+    as text and reported the icon as overlapping.
+    """
+
+    def test_a_single_line_is_unchanged(self):
+        # Arrange
+        from figrecipe._diagram._diagram._validate_text_fit import (
+            visible_line_extent,
+        )
+
+        # Act
+        extent = visible_line_extent("Title", 0, 0, 10, 4)
+        # Assert
+        assert extent == (0, 0, 10, 4)
+
+    def test_a_blank_first_line_is_cut_from_the_top(self):
+        # Arrange
+        from figrecipe._diagram._diagram._validate_text_fit import (
+            visible_line_extent,
+        )
+
+        # Act
+        extent = visible_line_extent("\nTitle", 0, 0, 10, 4)
+        # Assert: two lines of 2 mm, the upper one is blank
+        assert extent == (0, 0, 10, 2)
+
+    def test_on_an_inverted_axis_the_cut_is_at_the_low_end(self):
+        # Arrange
+        from figrecipe._diagram._diagram._validate_text_fit import (
+            visible_line_extent,
+        )
+
+        # Act
+        extent = visible_line_extent("\nTitle", 0, 0, 10, 4, y_up=False)
+        # Assert
+        assert extent == (0, 2, 10, 4)
+
+    def test_text_lines_are_never_cut(self):
+        # Arrange
+        from figrecipe._diagram._diagram._validate_text_fit import (
+            visible_line_extent,
+        )
+
+        # Act
+        extent = visible_line_extent("Title\nSubtitle", 0, 0, 10, 4)
+        # Assert
+        assert extent == (0, 0, 10, 4)

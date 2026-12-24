@@ -132,6 +132,7 @@ _LAZY_ATTRS: dict[str, tuple[str, str]] = {
     "add_panel_captions": ("._captions._public", "add_panel_captions"),
     "set_manuscript_mode": ("._captions._manuscript_mode", "set_manuscript_mode"),
     "manuscript_mode": ("._captions._manuscript_mode", "manuscript_mode"),
+    "allow_tex": ("._host._tex_choice", "allow_tex"),
     "is_manuscript_mode": ("._captions._manuscript_mode", "is_manuscript_mode"),
     # ._composition
     "align_panels": ("._composition", "align_panels"),
@@ -310,6 +311,7 @@ __all__ = [
     "add_panel_captions",
     "set_manuscript_mode",
     "manuscript_mode",
+    "allow_tex",
     "is_manuscript_mode",
     "panel_label",
     # Bundle format

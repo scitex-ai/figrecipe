@@ -111,6 +111,7 @@ def save(
     facecolor: Optional[str] = None,
     save_hitmap: bool = False,
     save_editable: bool = False,
+    caption: Optional[str] = None,
 ):
     """Save a figure as image and recipe. Unified API with fig.savefig().
 
@@ -158,6 +159,10 @@ def save(
         If True, write the editable-figure JSON (schema
         ``scitex.plt.figure.editable``) to ``<stem>.json`` next to the image.
         Default False — opt in for the GUI / web editor.
+    caption : str, optional
+        Figure caption, added with :func:`figrecipe.add_figure_caption` before
+        saving (figrecipe >= 0.57.0). Skipped when the figure already carries
+        this exact caption, so saving twice does not draw it twice.
 
     Returns
     -------
@@ -167,6 +172,12 @@ def save(
     """
     from .._serializer._derived_sources import declares_figure_sources
     from ._save import save_figure
+
+    record = getattr(fig, "record", None)
+    if caption is not None and getattr(record, "caption", None) != caption:
+        from .._captions._public import add_figure_caption
+
+        add_figure_caption(fig, caption)
 
     result = declares_figure_sources(save_figure)(
         fig=fig,
@@ -205,6 +216,7 @@ def reproduce(
     calls: Optional[List[str]] = None,
     skip_decorations: bool = False,
     apply_style: bool = True,
+    allow_tex: bool = False,
 ) -> Tuple[Figure, Union[Axes, List[Axes]]]:
     """Reproduce a figure from a recipe file or bundle.
 
@@ -222,6 +234,9 @@ def reproduce(
         If True, skip decoration calls.
     apply_style : bool
         If True (default), apply saved style.
+    allow_tex : bool
+        Draw a recipe that uses LaTeX text with the LaTeX of this machine.
+        Without it such a recipe is not drawn. Not available in a host.
 
     Returns
     -------
@@ -230,6 +245,12 @@ def reproduce(
     axes : Axes or list of Axes
         Reproduced axes.
     """
+    if allow_tex:
+        from .._host import _tex_choice
+
+        with _tex_choice.allow_tex():
+            return reproduce(path, calls, skip_decorations, apply_style)
+
     from .._host._project_files import recipe_files
     from .._host._zip import is_zip, read_zip
 

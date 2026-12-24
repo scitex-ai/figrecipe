@@ -45,6 +45,8 @@ from .._project_access import client_path
 try:
     import scitex_logging as slogging
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
+    from ..._utils._optional import missing_extra
+
     raise missing_extra(exc) from exc
 
 # The install hint is imported in the FAILURE path, not at module scope, on

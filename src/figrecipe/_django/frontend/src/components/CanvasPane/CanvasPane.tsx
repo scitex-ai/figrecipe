@@ -189,13 +189,13 @@ export function CanvasPane({
           <button
             className="pane-header-btn"
             type="button"
-            title={gettext("Restore original")}
-            aria-label={gettext("Restore original")}
+            title={gettext("Discard the changes of the look since the recipe was made")}
+            aria-label={gettext("Discard the changes of the look since the recipe was made")}
             disabled={canvasFigures.length === 0}
             onClick={restore}
           >
             <i className="fas fa-undo-alt" aria-hidden="true" />
-            <span className="pane-header-btn__label">{gettext("Restore")}</span>
+            <span className="pane-header-btn__label">{gettext("Reset look")}</span>
           </button>
           <button
             className="pane-header-btn"

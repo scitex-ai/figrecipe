@@ -4,6 +4,7 @@
 
 Applies mm-based styling to matplotlib axes for publication-quality figures.
 """
+
 from .._utils._optional import missing_extra
 
 try:
@@ -276,9 +277,20 @@ def apply_style_mm(ax: Axes, style: Dict[str, Any]) -> float:
         label.set_fontsize(tick_fs)
         label.set_fontfamily(font_family)
 
-    # Set title font, size, and padding
-    ax.title.set_fontfamily(font_family)
-    ax.title.set_fontsize(title_fs)
+    # The offset text ("1e6") too: it keeps the size of the moment the axes
+    # was made, which for the first figure of a process is matplotlib's.
+    for axis in (ax.xaxis, ax.yaxis):
+        axis.get_offset_text().set_fontsize(tick_fs)
+        axis.get_offset_text().set_fontfamily(font_family)
+
+    # Set title font, size, and padding. All three title artists: a title set
+    # with loc="left"/"right" lives in _left_title/_right_title, which
+    # ax.title does not reach (it kept a CJK-less face -> tofu).
+    from .._utils._axes_titles import axes_title_texts
+
+    for title in axes_title_texts(ax):
+        title.set_fontfamily(font_family)
+        title.set_fontsize(title_fs)
     title_pad_pt = style.get("title_pad_pt", 4.0)
     ax.set_title(ax.get_title(), pad=title_pad_pt)
 

@@ -162,10 +162,12 @@ def violinplot_plot(
         inner = violin_style.get("inner", "box")
     if kde_extend is None:
         kde_extend = violin_style.get("kde_extend", False)
-    if positions is None:
+    own_positions = positions is not None
+    if not own_positions:
         positions = list(range(1, len(dataset) + 1))
 
     # --- Draw violin bodies ---
+    showmeans = showmedians = showextrema = False
     if kde_extend:
         from ._violin_kde import draw_kde_violins
 
@@ -203,10 +205,12 @@ def violinplot_plot(
         rec_kw.update(
             inner=inner,
             kde_extend=kde_extend,
-            showmeans=False,
-            showmedians=False,
-            showextrema=False,
+            showmeans=showmeans,
+            showmedians=showmedians,
+            showextrema=showextrema,
         )
+        if own_positions:
+            rec_kw["positions"] = np.asarray(positions).tolist()
         if not kde_extend and "bodies" in result:
             body_colors, body_alphas = [], []
             for body in result["bodies"]:

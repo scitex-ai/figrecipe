@@ -271,11 +271,11 @@ def test_local_tex_runs_with_its_limits_on(tex_program):
 
 
 @pytest.mark.parametrize("edit", [_in_rcparams, _in_a_text_option])
-def test_a_local_recipe_may_use_tex(tmp_path, edit):
+def test_a_local_recipe_uses_tex_when_asked_to(tmp_path, edit):
     # Arrange
     path = _recipe(tmp_path, edit)
     # Act
-    fig, _ = fr.reproduce(path)
+    fig, _ = fr.reproduce(path, allow_tex=True)
     # Assert
     assert fig.fig.axes[0].title.get_usetex() is True
 

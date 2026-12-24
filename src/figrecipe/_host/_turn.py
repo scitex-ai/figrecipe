@@ -399,6 +399,10 @@ def _settings_restored() -> Iterator[None]:
 
     before = (loader._STYLE_CACHE, loader._CURRENT_STYLE_NAME)
     with mpl.rc_context():
+        if is_hosted():
+            # Every way to draw in a host comes through here: the editor, the
+            # API and the tools. Whatever this machine's matplotlibrc says.
+            mpl.rcParams["text.usetex"] = False
         try:
             yield
         finally:

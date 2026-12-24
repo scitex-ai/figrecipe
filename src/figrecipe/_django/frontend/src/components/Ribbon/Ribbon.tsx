@@ -113,9 +113,9 @@ function HomePanel({ active }: { active: boolean }) {
         />
         <RibbonButton
           icon="fas fa-undo"
-          label={gettext("Restore")}
+          label={gettext("Reset look")}
           onClick={restore}
-          title={gettext("Restore original")}
+          title={gettext("Discard the changes of the look since the recipe was made")}
         />
         <RibbonButton
           icon="fas fa-download"

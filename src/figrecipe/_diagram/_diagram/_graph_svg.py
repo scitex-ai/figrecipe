@@ -205,6 +205,9 @@ def _dot_positions(
 
     ``heights`` (mm per node id) overrides the box height node by node.
     """
+    from ..._host._programs import check_program
+
+    check_program("dot")
     heights = heights or {}
     w_in, h_in = box[0] / _MM_PER_INCH, box[1] / _MM_PER_INCH
     lines = [

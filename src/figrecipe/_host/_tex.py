@@ -25,6 +25,7 @@ from typing import Any
 from ._fonts import refuse_font_file
 from ._hosting import HostRefusal, is_hosted
 from ._limits import check_amount, check_text_type
+from ._programs import check_program
 from ._ranges import check_rcparam, check_setting
 from ._settings import refuse_setting
 
@@ -121,6 +122,8 @@ class _TexAwareSubprocess:
         program = command if isinstance(command, (str, os.PathLike)) else command[0]
         stem = os.path.basename(os.fspath(program)).lower().removesuffix(".exe")
         if stem not in TEX_PROGRAMS:
+            # Ghostscript, pdftops, ffmpeg and the like.
+            check_program(stem)
             return kwargs
         if is_hosted():
             raise HostRefusal(_message("usetex"))
@@ -141,15 +144,18 @@ _SUBPROCESS = _TexAwareSubprocess()
 
 
 def guard_tex() -> None:
-    """Put :data:`TEX_LIMITS` and the host rule on every TeX run of matplotlib.
+    """Put :data:`TEX_LIMITS` and the host rule on every program of matplotlib.
 
-    Replaces the name ``subprocess`` inside the four matplotlib modules that
-    start TeX programs; no other code sees a difference. Safe to call again.
+    Replaces the name ``subprocess`` inside the matplotlib modules that start
+    programs for a figure: TeX, the PostScript tools and the writers of films.
+    No other code sees a difference. Safe to call again. ``font_manager`` is
+    left out: it asks ``fc-list`` for the fonts, with words of its own.
     """
-    from matplotlib import cbook, dviread, texmanager
+    import matplotlib
+    from matplotlib import animation, cbook, dviread, texmanager
     from matplotlib.backends import backend_pgf
 
-    for module in (cbook, dviread, texmanager, backend_pgf):
+    for module in (matplotlib, animation, cbook, dviread, texmanager, backend_pgf):
         module.subprocess = _SUBPROCESS
 
 

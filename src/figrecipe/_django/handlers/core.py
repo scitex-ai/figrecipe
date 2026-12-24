@@ -36,6 +36,67 @@ def _dpi_from_request(request):
         return None
 
 
+def _note_live_geometry(fig):
+    """Bring the record up to the figure's size and panels before it is written.
+
+    A plot added in the editor can widen the figure and give it another panel.
+    ``save_recipe`` writes the record as it is, which still had the first size.
+    """
+    from figrecipe._api._save_helpers import (
+        _capture_axes_bboxes,
+        _capture_content_layout,
+    )
+    from figrecipe._reproducer._mm_compose import is_mm_composed
+
+    record = fig.record
+    if is_mm_composed(record):
+        return  # its panels carry their places themselves
+    record.figsize = tuple(float(v) for v in fig.get_size_inches())
+    positions = [ax._position for ax in fig.flat]
+    if positions:
+        record.nrows = max(row for row, _ in positions) + 1
+        record.ncols = max(column for _, column in positions) + 1
+    _capture_axes_bboxes(fig)
+    _capture_content_layout(fig)
+
+
+def _on_white(png):
+    """The preview has no background, so black text is lost on a dark page."""
+    import io
+
+    try:
+        from PIL import Image
+    except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
+        raise missing_extra(exc) from exc
+
+    drawn = Image.open(io.BytesIO(png)).convert("RGBA")
+    page = Image.new("RGBA", drawn.size, "white")
+    out = io.BytesIO()
+    Image.alpha_composite(page, drawn).convert("RGB").save(out, "PNG")
+    return out.getvalue()
+
+
+def write_figure_png(editor):
+    """The figure of the editor as the picture beside its recipe, for a paper."""
+    import io
+    from pathlib import Path
+
+    from figrecipe._editor._helpers import render_with_overrides
+
+    from ..._host._project_files import refuse_links, replace_file
+    from ..._host._size import fitting_dpi
+
+    target = Path(editor.recipe_path).with_suffix(".png")
+    refuse_links(target)
+    render_with_overrides(editor.fig, editor.get_effective_style(), editor.dark_mode)
+    fig = getattr(editor.fig, "_fig", editor.fig)
+    dpi = fitting_dpi(fig.get_size_inches(), 300)
+    out = io.BytesIO()
+    fig.savefig(out, format="png", dpi=dpi, facecolor=fig.get_facecolor())
+    replace_file(target, out.getvalue())
+    return target
+
+
 def _persist_recipe_snapshot(editor, img_b64=None):
     """Write the live record back to the recipe file (YAML + PNG).
 
@@ -65,6 +126,7 @@ def _persist_recipe_snapshot(editor, img_b64=None):
             recipe.with_suffix(".tex"),
             recipe.with_name(f"{recipe.stem}_data"),
         )
+        _note_live_geometry(editor.fig)
         editor.fig.save_recipe(editor.recipe_path)
         editor._recipe_digest = recipe_digest(editor.recipe_path)
     except Exception as save_err:
@@ -72,7 +134,10 @@ def _persist_recipe_snapshot(editor, img_b64=None):
         return False
     if img_b64:
         try:
-            replace_file(recipe.with_suffix(".png"), base64.b64decode(img_b64))
+            picture = base64.b64decode(img_b64)
+            if not editor.dark_mode:
+                picture = _on_white(picture)
+            replace_file(recipe.with_suffix(".png"), picture)
         except Exception as png_err:
             logger.warning("[FigRecipe] recipe PNG refresh failed: %s", png_err)
     return True

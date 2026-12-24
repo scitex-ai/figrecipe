@@ -169,9 +169,9 @@ export function Toolbar() {
         <button
           className="toolbar__btn"
           onClick={restore}
-          title={gettext("Restore original (Ctrl+Z)")}
+          title={gettext("Discard the changes of the look since the recipe was made")}
         >
-          {gettext("Restore")}
+          {gettext("Reset look")}
         </button>
 
         {/* Download dropdown */}

@@ -6,8 +6,8 @@ Convention (scitex ecosystem-wide):
     - Static config:   ~/.scitex/figrecipe/<file>            (e.g. config.yaml)
     - Runtime data:    ~/.scitex/figrecipe/runtime/<sub>/    (cache, jobs, ...)
 
-The SCITEX_DIR env var (resolved via scitex-config when available, else falling
-back to ``~/.scitex``) is honoured so users can relocate the whole tree.
+The SCITEX_DIR env var is resolved by scitex-config so users can relocate
+the whole tree.
 
 Public API:
     runtime_dir(sub=None, ensure=True) -> Path
@@ -15,30 +15,13 @@ Public API:
 
 from __future__ import annotations
 
-import os
+import warnings
 from pathlib import Path
 from typing import Optional
 
-_PKG = "figrecipe"
+from scitex_config import get_scitex_dir
 
-
-def _scitex_dir() -> Path:
-    """Return SCITEX_DIR (env var > scitex-config helper > default).
-
-    Defensive: never raises. If scitex-config is unavailable or misbehaves,
-    falls back to ``$SCITEX_DIR`` or ``~/.scitex``.
-    """
-    try:
-        from scitex_config import get_scitex_dir  # type: ignore
-
-        return Path(get_scitex_dir()).expanduser()
-    except Exception:
-        pass
-
-    env_val = os.getenv("SCITEX_DIR")
-    if env_val:
-        return Path(env_val).expanduser()
-    return Path.home() / ".scitex"
+_LEGACY_RUNTIME_DIRS = {"cache", "jobs"}
 
 
 def runtime_dir(sub: Optional[str] = None, ensure: bool = True) -> Path:
@@ -58,8 +41,18 @@ def runtime_dir(sub: Optional[str] = None, ensure: bool = True) -> Path:
     pathlib.Path
         Absolute path under ``<SCITEX_DIR>/figrecipe/runtime[/sub]``.
     """
-    base = _scitex_dir() / _PKG / "runtime"
-    path = base if not sub else base.joinpath(*str(sub).strip("/").split("/"))
+    root = get_scitex_dir() / "figrecipe"
+    parts = str(sub).strip("/").split("/") if sub else []
+    path = root.joinpath("runtime", *parts)
+    if parts and parts[0] in _LEGACY_RUNTIME_DIRS:
+        legacy = root / parts[0]
+        if legacy.is_dir():
+            warnings.warn(
+                f"FigRecipe no longer reads the legacy runtime directory "
+                f"{legacy}. The current location is {root / 'runtime' / parts[0]}.",
+                UserWarning,
+                stacklevel=2,
+            )
     if ensure:
         path.mkdir(parents=True, exist_ok=True)
     return path

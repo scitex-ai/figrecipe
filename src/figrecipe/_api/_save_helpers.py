@@ -15,6 +15,7 @@ try:
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
+from .._utils._colorbar import own_colorbars
 from .._utils._grid import grid_id
 
 console = slogging.getConsole(f"{__name__}.console")
@@ -672,6 +673,11 @@ def _capture_content_layout(fig) -> None:
                     continue
                 pos = mpl_ax.get_position()
                 ax_record.bbox_uncropped = [pos.x0, pos.y0, pos.width, pos.height]
+                live = getattr(fig.record, "live_colorbars", None) or ()
+                ax_record.colorbar_bboxes = [
+                    [float(v) for v in cax.get_position().bounds]
+                    for cax in own_colorbars(mpl_ax, live)
+                ] or None
                 recorded_ids.add(id(mpl_ax))
                 if any(c.function in _DIVIDER_PLOTTERS for c in ax_record.calls):
                     divider_axes.append(

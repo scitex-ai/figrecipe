@@ -50,6 +50,7 @@ def _build_mm_composed(record):
 
     from .._recorder import Recorder
     from .._wrappers import RecordingAxes, RecordingFigure
+    from .._composition._shared_axes import share_as_recorded
     from .._recorder._call_artists import note_panel
     from .._host._limits import check_panels
     from ._core import _replay_call
@@ -98,6 +99,7 @@ def _build_mm_composed(record):
             continue
         ax = fig.add_axes((bbox[0], bbox[1], bbox[2], bbox[3]))
         mpl_axes.append(ax)
+        share_as_recorded(ax, ax_record, axes_by_key)
         axes_by_key[ax_key] = ax
 
         if record.style is not None:

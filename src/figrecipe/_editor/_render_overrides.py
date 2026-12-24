@@ -8,6 +8,8 @@ from typing import Any, Dict, List, Optional
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
+from ..styles._font_overrides import apply_font_overrides
+from ._dark_mode import apply_dark_mode  # re-exported
 from ._call_overrides import names_setting
 
 #: What an edit of one element leaves among the overrides. Without a style
@@ -72,7 +74,7 @@ def _apply_style(fig: Figure, overrides: Dict[str, Any], record: Any) -> None:
         apply_style_mm(ax, overrides)
 
         # Apply specific overrides that aren't handled by apply_style_mm
-        _apply_font_overrides(ax, overrides)
+        apply_font_overrides(ax, overrides)
         _apply_tick_overrides(ax, overrides)
         _apply_behavior_overrides(ax, overrides)
         _apply_legend_overrides(ax, overrides)
@@ -84,38 +86,6 @@ def _apply_style(fig: Figure, overrides: Dict[str, Any], record: Any) -> None:
         if color_palette is not None:
             ax_record = _find_ax_record(ax, axes_list, record)
             apply_color_palette(ax, color_palette, ax_record)
-
-
-def _apply_font_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
-    """Apply font-related overrides to axes."""
-    # Font sizes (YAML: fonts_axis_label_pt, legacy: axis_font_size_pt)
-    axis_fs = overrides.get("fonts_axis_label_pt", overrides.get("axis_font_size_pt"))
-    if axis_fs is not None:
-        ax.xaxis.label.set_fontsize(axis_fs)
-        ax.yaxis.label.set_fontsize(axis_fs)
-
-    tick_fs = overrides.get("fonts_tick_label_pt", overrides.get("tick_font_size_pt"))
-    if tick_fs is not None:
-        ax.tick_params(labelsize=tick_fs)
-
-    title_fs = overrides.get("fonts_title_pt", overrides.get("title_font_size_pt"))
-    if title_fs is not None:
-        ax.title.set_fontsize(title_fs)
-
-    family = overrides.get("fonts_family", overrides.get("font_family"))
-    if family is not None:
-        from ..styles._fonts import font_family_chain
-
-        family = font_family_chain(family)
-        ax.xaxis.label.set_fontfamily(family)
-        ax.yaxis.label.set_fontfamily(family)
-        ax.title.set_fontfamily(family)
-        for label in ax.get_xticklabels() + ax.get_yticklabels():
-            label.set_fontfamily(family)
-        legend = ax.get_legend()
-        if legend is not None:
-            for t in legend.get_texts():
-                t.set_fontfamily(family)
 
 
 def _apply_tick_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
@@ -445,86 +415,6 @@ def _update_legend_colors(ax: Axes, palette: List[Any]) -> None:
                 handle.set_color(color)
             elif hasattr(handle, "set_facecolor"):
                 handle.set_facecolor(color)
-
-
-def apply_dark_mode(fig: Figure) -> None:
-    """
-    Apply dark mode colors to figure.
-
-    Parameters
-    ----------
-    fig : Figure
-        Matplotlib figure.
-    """
-    # Dark theme colors
-    bg_color = "#1a1a1a"
-    text_color = "#e8e8e8"
-
-    # Update rcParams for dark mode (pie charts, panel labels)
-    import matplotlib as mpl
-
-    mpl.rcParams["text.color"] = text_color
-    mpl.rcParams["axes.labelcolor"] = text_color
-    mpl.rcParams["xtick.color"] = text_color
-    mpl.rcParams["ytick.color"] = text_color
-
-    # Figure background
-    fig.patch.set_facecolor(bg_color)
-
-    # Figure-level text elements (suptitle, supxlabel, supylabel)
-    if hasattr(fig, "_suptitle") and fig._suptitle is not None:
-        fig._suptitle.set_color(text_color)
-    if hasattr(fig, "_supxlabel") and fig._supxlabel is not None:
-        fig._supxlabel.set_color(text_color)
-    if hasattr(fig, "_supylabel") and fig._supylabel is not None:
-        fig._supylabel.set_color(text_color)
-
-    for ax in fig.get_axes():
-        _apply_dark_mode_to_axes(ax, bg_color, text_color)
-
-
-def _apply_dark_mode_to_axes(ax: Axes, bg_color: str, text_color: str) -> None:
-    """Apply dark mode colors to a single axes."""
-    # Axes background
-    ax.set_facecolor(bg_color)
-
-    # Text colors
-    ax.xaxis.label.set_color(text_color)
-    ax.yaxis.label.set_color(text_color)
-    ax.title.set_color(text_color)
-
-    # Tick labels and tick marks
-    ax.tick_params(colors=text_color, which="both")
-
-    # Explicitly set tick label colors (for specgram and other plots)
-    for label in ax.get_xticklabels() + ax.get_yticklabels():
-        label.set_color(text_color)
-
-    # Spines
-    for spine in ax.spines.values():
-        spine.set_color(text_color)
-
-    # All text objects on axes (panel labels, pie labels, annotations)
-    for text in ax.texts:
-        text.set_color(text_color)
-
-    # Stat annotation bracket lines (Line2D with clip_on=False)
-    for line in ax.get_lines():
-        # Bracket lines have clip_on=False and are typically black
-        if not line.get_clip_on():
-            current_color = line.get_color()
-            # Only update if it's a dark color (black or near-black)
-            if current_color in ["black", "k", "#000000", (0, 0, 0), (0.0, 0.0, 0.0)]:
-                line.set_color(text_color)
-
-    # Legend
-    legend = ax.get_legend()
-    if legend is not None:
-        frame = legend.get_frame()
-        frame.set_facecolor(bg_color)
-        frame.set_edgecolor(text_color)
-        for text in legend.get_texts():
-            text.set_color(text_color)
 
 
 __all__ = ["apply_overrides", "apply_color_palette", "apply_dark_mode"]
