@@ -71,7 +71,7 @@ figure id.
 
 Requires Python >= 3.10.
 
-The core package and its extras require `scitex-sdk>=0.5.35`. The frontend build
+The core package and its extras require `scitex-sdk>=0.5.36`. The frontend build
 uses the immutable SDK 0.5.35 source and lock. Production main-bundle source
 maps retain paths and mappings without embedded sources; debugging requires the
 matching source checkout or sdist and the pinned SDK source.

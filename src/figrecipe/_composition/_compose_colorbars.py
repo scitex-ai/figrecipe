@@ -103,7 +103,9 @@ def _cax_in_panel(
     """Map a source ``cax_bbox`` into the composed panel rectangle."""
     left, bottom, width, height = panel
     cx, cy, cw, ch = cax_bbox
-    content = getattr(source_record, "content_bbox", None)
+    from ._crop_aware import placed_bbox
+
+    content = placed_bbox(source_record)
     if content is not None and len(content) == 4 and content[2] > 0 and content[3] > 0:
         x0, y0, w0, h0 = content
         cx, cy, cw, ch = (cx - x0) / w0, (cy - y0) / h0, cw / w0, ch / h0

@@ -31,6 +31,7 @@ def register(mcp) -> None:  # noqa: ANN001
         ylabel: Optional[str] = None,
         title: Optional[str] = None,
         caption: Optional[str] = None,
+        source_files: Optional[List[str]] = None,
         legend: bool = False,
         xlim: Optional[AxisLimits] = None,
         ylim: Optional[List[float]] = None,
@@ -74,6 +75,8 @@ def register(mcp) -> None:  # noqa: ANN001
             [{x1, x2, p_value|text, y?, style?}, ...]
         stats_results : list of dict, optional
             scitex.stats result dicts (auto-converted to stat_annotations).
+        source_files : list of str, optional  — Project files that inline numbers
+            came from; their recorded origin is written under the figure.
 
         Returns
         -------
@@ -105,6 +108,7 @@ def register(mcp) -> None:  # noqa: ANN001
             ylabel=ylabel,
             title=title,
             caption=caption,
+            source_files=source_files,
             legend=legend,
             xlim=xlim,
             ylim=ylim,
@@ -132,6 +136,7 @@ def register(mcp) -> None:  # noqa: ANN001
         ylabel: Optional[str] = None,
         title: Optional[str] = None,
         caption: Optional[str] = None,
+        source_files: Optional[List[str]] = None,
         legend: bool = False,
         xlim: Optional[List[float]] = None,
         ylim: Optional[List[float]] = None,
@@ -154,6 +159,8 @@ def register(mcp) -> None:  # noqa: ANN001
             Bar height as fraction of spacing (default 0.8).
         width_mm, height_mm, style, dpi, xlabel, ylabel, title, caption : ...
         legend, xlim, ylim, stat_annotations, stats_results : ...
+        source_files : list of str, optional  — Project files that inline numbers
+            came from; their recorded origin is written under the figure.
 
         Returns
         -------
@@ -184,6 +191,7 @@ def register(mcp) -> None:  # noqa: ANN001
             ylabel=ylabel,
             title=title,
             caption=caption,
+            source_files=source_files,
             legend=legend,
             xlim=xlim,
             ylim=ylim,

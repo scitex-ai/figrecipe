@@ -9,14 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The program writes where the numbers come from.** The MCP plot tools look up
+  the origin recorded beside a project file (`scitex_sdk.origins`) and write it
+  under the figure: for `data_file` without being asked, for inline numbers when
+  the new `source_files` names the files. The result's `sources` says what was
+  written, or that a file has no recorded origin; nothing is made up. The recipe
+  keeps the files and the line, and `plt_compose` writes the sources of all its
+  panels once.
 - **Your own editor themes.** A YAML file under `<project>/.scitex/figrecipe/styles/`
   is offered in the editor's **Theme** menu and needs only the settings that differ
   from the SCITEX preset. The standalone editor also lists the styles under
   `$SCITEX_DIR/figrecipe/styles/`. In a host a theme file follows the same rules as
   every other file of a project.
 
+### Changed
+
+- Needs `scitex-sdk` 0.5.36, the first version with `scitex_sdk.origins`.
+- A panel with a caption keeps its size in a composed figure: the space below it
+  is no longer reserved for a caption that compose does not draw there. The
+  recipe records it as `figure.panel_bbox`.
+- Require `scitex-config>=0.4.2`. In 0.4.2, `get_scitex_dir()` no longer
+  falls back to `SCITEX_DIR` from a `.env` file, so no part of the stack reads
+  `.env`.
+- The command line says that it ignores `FIGRECIPE_CONFIG`, and a warning names a
+  runtime folder of an older version that is no longer read.
+
 ### Fixed
 
+- The `caption` of a declarative spec is kept in the recipe. It was missing from
+  the figure drawn again.
+- `plt_compose` draws its `caption`, which it had ignored.
 - **A composed figure keeps shared scales.** Axes made with `sharex` or
   `sharey` were each scaled to their own data once `compose` placed them by
   millimetres. With the inner tick labels hidden, two different scales then
@@ -26,14 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only the centred title did, so Japanese text in the others could be drawn as
   empty boxes.
 - R10 reported an icon placed in a box title's intentional blank line (a title like `"\nTitle"` with an icon above it via `add_icon`) as overlapping the text. The icon-overlap test now uses the extent of the title's non-blank lines; text lines are never trimmed, so a real overlap is still reported.
-
-### Changed
-
-- Require `scitex-config>=0.4.2`. In 0.4.2, `get_scitex_dir()` no longer
-  falls back to `SCITEX_DIR` from a `.env` file, so no part of the stack reads
-  `.env`.
-- The command line says that it ignores `FIGRECIPE_CONFIG`, and a warning names a
-  runtime folder of an older version that is no longer read.
 
 ## [0.56.4] - 2026-12-24
 

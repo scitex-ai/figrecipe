@@ -38,6 +38,7 @@ def plt_plot(
     output_path: str,
     dpi: int = 300,
     save_recipe: bool = True,
+    source_files: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Create a publication-ready matplotlib figure from a single declarative spec dict — one call covers subplots, plots (line/scatter/bar/hist/box/violin/heatmap/errorbar/etc.), axis labels/limits, legend, title, stat annotations, and style. Drop-in replacement for hand-writing `fig, ax = plt.subplots(); ax.plot(...); ax.set_xlabel(...); ax.legend(); fig.savefig(...)` sequences. Use whenever the user asks to "make a plot / figure", "plot this data", "create a bar/scatter/line chart", "draw a histogram/boxplot/violin/heatmap", "save the figure as PNG/PDF/SVG", or describes a figure declaratively. Also writes a YAML recipe so the figure can be reproduced later with `plt_reproduce`.
 
@@ -54,11 +55,15 @@ def plt_plot(
         DPI for raster output (default: 300).
     save_recipe : bool
         If True, also save as figrecipe YAML recipe.
+    source_files : list of str, optional
+        Project files that inline numbers came from; their recorded origin is
+        written under the figure. A data_file is looked up by itself.
 
     Returns
     -------
     dict
-        Result with 'image_path', 'recipe_path' and 'warnings': a list of
+        Result with 'sources' (what is written about the origin, or why
+        nothing is), 'image_path', 'recipe_path' and 'warnings': a list of
         {"code", "message"}, empty when all is well. Pass each message on
         to the user or act on it.
 
@@ -68,6 +73,7 @@ def plt_plot(
         If no plots are specified or data is missing.
     """
     from .._api._plot import create_figure_from_spec
+    from .._api._sources import find_sources
 
     # Validate spec has plots with data
     plots = spec.get("plots", [])
@@ -78,15 +84,19 @@ def plt_plot(
         if not (p.get("x") or p.get("y") or p.get("data") or p.get("z")):
             raise ValueError(f"Plot {i} has no data (x, y, data, or z required)")
 
+    drawn = [*plots, *(p for a in axes_specs for p in a.get("plots") or [])]
+    sources = find_sources([*(p.get("data_file") for p in drawn), *(source_files or [])])
     result = create_figure_from_spec(
         spec=spec,
         output_path=output_path,
         dpi=dpi,
         save_recipe=save_recipe,
         show=False,
+        sources=sources,
     )
 
     return {
+        "sources": sources.report,
         "image_path": str(result["image_path"]) if result["image_path"] else None,
         "recipe_path": str(result["recipe_path"])
         if result.get("recipe_path")
@@ -208,7 +218,8 @@ def plt_compose(
     Returns
     -------
     dict
-        Result with 'output_path', 'success', 'layout_spec', 'recipe_path',
+        Result with 'output_path', 'success', 'sources' (the recorded origins
+        of the panels, written once below), 'layout_spec', 'recipe_path',
         and 'sources_dir' (if symlinks created).
 
     Examples
@@ -238,6 +249,8 @@ def plt_compose(
 
     from .. import compose as fr_compose
     from .. import save as fr_save
+    from .._api._plot import add_source_line_below
+    from .._api._sources import sources_of_panels
     from .._composition._layout_solver import solve_layout_to_mm
 
     # Convert list sources to mm-based dict
@@ -256,7 +269,10 @@ def plt_compose(
         dpi=dpi,
         panel_labels=panel_labels,
         label_style=label_style,
+        caption=caption,
     )
+    panel_sources = sources_of_panels(sources_mm)
+    add_source_line_below(fig, panel_sources)
 
     # Save output with recipe
     output_path = Path(output_path)
@@ -265,6 +281,7 @@ def plt_compose(
     result = {
         "output_path": str(output_path),
         "success": True,
+        "sources": panel_sources.report,
         "layout_spec": {
             "canvas_size_mm": list(fig.record.canvas_size_mm)
             if hasattr(fig.record, "canvas_size_mm")
