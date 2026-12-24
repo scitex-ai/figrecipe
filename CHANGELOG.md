@@ -30,6 +30,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the figure drawn again.
 - `plt_compose` draws its `caption`, which it had ignored.
 
+## [0.56.3] - 2026-12-24
+
+### Fixed
+
+- On Python 3.13 a figure whose working time ends at the very moment it is finished
+  no longer keeps the turn: the watch does the clean-up that was passed by, so the
+  next figure is drawn within a moment. Python 3.11 and 3.12 were not affected.
+
+### Changed
+
+- The release tests use the organization's number of workers instead of every core
+  of the machine.
+
+## [0.56.2] - 2026-12-24 [not published]
+
+Please do not use 0.56.1: it loses the data of figures saved with
+`data_format="inline"`.
+
+### Fixed
+
+- A figure saved with `data_format="inline"` keeps its data. 0.56.1 dropped it when
+  the recipe was opened, so the figure came back empty and `fr.save` failed.
+- A program of a host (a Django site) saves its own figures again without naming a
+  project first; the save reaches the folder it writes to and nothing else.
+
 ## [0.56.1] - 2026-12-24
 
 The first published version of 0.56.
