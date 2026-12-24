@@ -249,7 +249,7 @@ def test_room_for_the_names_leaves_the_size_of_the_axes(_django_ready, tmp_path)
     fig, ax = fr.subplots(
         axes_width_mm=40, axes_height_mm=30, margin_bottom_mm=1, constrained_layout=False
     )
-    ax.set_xlabel("temperature")
+    ax.set_xlabel("temperature", fontsize=90)
     before = ax.get_window_extent().size / fig.fig.dpi
     # Act
     grown = keep_names_on_page(fig)

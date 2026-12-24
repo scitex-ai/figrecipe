@@ -50,7 +50,12 @@ def _check_file(file: Any) -> None:
     if is_hosted():
         from matplotlib.font_manager import fontManager
 
-        if any(str(file) == font.fname for font in fontManager.ttflist):
+        known = {font.fname for font in fontManager.ttflist}
+        if str(file) in known:
+            return
+        # The same file by another path: a linked folder of the installation.
+        real = os.path.realpath(str(file))
+        if any(os.path.realpath(name) == real for name in known):
             return
         raise HostRefusal(_message(f"'{os.path.basename(str(file))}'"))
     try:
