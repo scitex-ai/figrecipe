@@ -184,6 +184,8 @@ jobs:
       # run-in-sif.sh layers THIS (tagged) checkout + [all,dev] into a writable
       # target, then runs pytest. fail-loud on a missing SIF/shim.
       - name: Run tests in the reused CI SIF (apptainer exec — deps layered, not on the bare runner)
+        env:
+          CI_XDIST_WORKERS: ${{ vars.CI_XDIST_WORKERS }}
         run: bash .github/ci/exec-in-sif.sh run-in-sif.sh ${{ matrix.python-version }}
 
   build:
