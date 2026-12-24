@@ -100,8 +100,10 @@ jobs:
         run: |
           set -euo pipefail
           owned=$(mktemp -d "${RUNNER_TEMP:?}/figrecipe-browser.XXXXXXXX")
-          mkdir -p "$owned/tmp" "$owned/cache" "$owned/scitex" "$owned/mpl"
-          for pair in "OWNED=$owned" "TMPDIR=$owned/tmp" "XDG_CACHE_HOME=$owned/cache" "PIP_CACHE_DIR=$owned/cache/pip" "SCITEX_DIR=$owned/scitex" "MPLCONFIGDIR=$owned/mpl" "MPLBACKEND=Agg" "PLAYWRIGHT_BROWSERS_PATH=$owned/browsers" "FIGRECIPE_BROWSER_REQUIRED=1"; do
+          mkdir -p "$owned/cache" "$owned/scitex" "$owned/mpl"
+          # The runner's own temporary folder: Chromium keeps a socket below TMPDIR, and
+          # the path of a socket may have about 100 characters.
+          for pair in "OWNED=$owned" "TMPDIR=$RUNNER_TEMP" "XDG_CACHE_HOME=$owned/cache" "PIP_CACHE_DIR=$owned/cache/pip" "SCITEX_DIR=$owned/scitex" "MPLCONFIGDIR=$owned/mpl" "MPLBACKEND=Agg" "PLAYWRIGHT_BROWSERS_PATH=$owned/browsers" "FIGRECIPE_BROWSER_REQUIRED=1"; do
             printf '%s\n' "$pair" >> "${GITHUB_ENV:?}"
           done
           python3 -m venv "$owned/venv"
