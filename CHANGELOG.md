@@ -70,6 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A size recorded with a title or a label had won over them.
 - A figure that grew in the editor by further plots keeps its size and the places of
   its panels when it is opened again. They had been squeezed into the first size.
+- The lint rule STX-P009 no longer flags `lw="signal"`, which asks the style for its
+  width instead of overriding it.
 
 ## [0.56.4] - 2026-12-24
 

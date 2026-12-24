@@ -31,6 +31,18 @@ from __future__ import annotations
 
 import ast
 
+# Named widths figrecipe resolves from the active style
+# (see ``_wrappers._axes_helpers._resolve_signal_linewidth_token``).
+LINEWIDTH_STYLE_TOKENS = frozenset({"signal"})
+
+
+def _is_linewidth_token(node) -> bool:
+    return (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and node.value in LINEWIDTH_STYLE_TOKENS
+    )
+
 
 def _make_style_kwarg_checker(P006, P007, P008, P009):
     """Build an AST NodeVisitor class that flags style-override kwargs.
@@ -38,7 +50,9 @@ def _make_style_kwarg_checker(P006, P007, P008, P009):
     - ``scatter(..., s=...)`` → P006
     - any call with ``fontsize=...`` → P007
     - any call with ``figsize=...``  → P008
-    - any call with ``linewidth=`` / ``lw=`` → P009
+    - any call with ``linewidth=`` / ``lw=`` → P009, except a documented
+      style token (``lw="signal"``, the style's dense-trace width), which asks
+      the style for a width instead of overriding it
 
     Returned class follows the scitex-linter checker contract:
     ``__init__(source_lines, config)`` + ``.issues`` list + ``.category``.
@@ -96,7 +110,10 @@ def _make_style_kwarg_checker(P006, P007, P008, P009):
                 self._emit(P007, node)
             if "figsize" in kwargs:
                 self._emit(P008, node)
-            if "linewidth" in kwargs or "lw" in kwargs:
+            if any(
+                kw.arg in ("linewidth", "lw") and not _is_linewidth_token(kw.value)
+                for kw in node.keywords
+            ):
                 self._emit(P009, node)
             self.generic_visit(node)
 
