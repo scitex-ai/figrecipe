@@ -243,3 +243,63 @@ class TestSavefigWithConstrainedLayout:
             if not (img.height < 1500):
                 raise AssertionError(f'Image too large: {img.height}px tall')
         assert True  # TQ001-placeholder: body exercises code under test
+
+class TestPanelSizes:
+    """A panel is placed at the size it was saved with, by recipe or by picture."""
+
+    @pytest.fixture
+    def panel(self, tmp_path):
+        import figrecipe as fr
+
+        fr.load_style("SCITEX")
+        fig, ax = fr.subplots(axes_width_mm=30, axes_height_mm=50)
+        ax.plot([0, 1], [0, 1])
+        fr.save(fig, tmp_path / "tall.png", validate=False, verbose=False)
+        return tmp_path / "tall.png"
+
+    def test_a_recipe_is_placed_as_large_as_its_picture(self, panel):
+        # Arrange
+        from figrecipe._composition._layout_solver import solve_layout_to_mm
+
+        recipe, picture = str(panel.with_suffix(".yaml")), str(panel)
+        # Act
+        placed = solve_layout_to_mm([recipe, picture])
+        # Assert: the picture has a white rim of 1 mm on each side.
+        assert placed[recipe]["size_mm"] == pytest.approx(
+            [side - 2 for side in placed[picture]["size_mm"]], abs=0.2
+        )
+
+    def test_a_recipe_without_a_size_gets_the_default(self, tmp_path):
+        # Arrange
+        import figrecipe as fr
+        from figrecipe._composition._layout_solver import solve_layout_to_mm
+
+        fig, ax = fr.subplots()
+        ax.plot([0, 1], [0, 1])
+        fr.save(fig, tmp_path / "only.yaml", validate=False, verbose=False)
+        recipe = tmp_path / "only.yaml"
+        kept = [
+            line
+            for line in recipe.read_text(encoding="utf-8").splitlines()
+            if not line.startswith("  content_size_mm")
+        ]
+        text = "\n".join(kept)
+        recipe.write_text(text, encoding="utf-8")
+        # Act
+        placed = solve_layout_to_mm([str(recipe)])
+        # Assert
+        assert placed[str(recipe)]["size_mm"] == (60.0, 45.0)
+
+    def test_a_grid_takes_the_number_of_columns(self, panel):
+        # Arrange
+        import shutil
+
+        from figrecipe._composition._layout_solver import solve_layout_to_mm
+
+        paths = [str(panel)]
+        for name in ("b.png", "c.png", "d.png"):
+            paths.append(str(shutil.copy(panel, panel.with_name(name))))
+        # Act
+        placed = solve_layout_to_mm(paths, "grid", cols=3)
+        # Assert
+        assert len({spec["xy_mm"][0] for spec in placed.values()}) == 3

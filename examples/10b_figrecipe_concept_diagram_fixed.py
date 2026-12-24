@@ -44,7 +44,7 @@ def main(
         content=[
             "import figrecipe",
             "fig, ax = figrecipe.subplots()",
-            "ax.plot_line(x, y)",
+            "ax.plot(x, y)",
             "figrecipe.save(fig, 'fig.png')",
         ],
         width_mm=80,

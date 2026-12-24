@@ -55,7 +55,16 @@ def subplots(
 ) -> Tuple[RecordingFigure, RecordingAxes | ndarray]
 ```
 
-Drop-in replacement for `plt.subplots()`. All mm parameters are optional; omit for matplotlib defaults.
+Drop-in replacement for `plt.subplots()`. Sizes in mm are those of each **axes**,
+not of the page.
+
+| Call | What you get |
+|---|---|
+| both `axes_*_mm` given | axes of exactly this size |
+| only one given | the other from the style (SCITEX: 40 x 28 mm) |
+| no mm argument | the style's page (SCITEX: 70 x 55 mm); the axes fill what the labels leave |
+| `figsize=` given too | `figsize` wins; the mm arguments are ignored, with a warning |
+| style `MATPLOTLIB` | matplotlib's own size; mm arguments are ignored, with a warning |
 
 ## fr.save()
 

@@ -1,20 +1,79 @@
-"""Smoke import mirror for figrecipe._cli._compose.
-
-Auto-generated subpackage mirror placeholder; replace with real tests
-as the module matures. Satisfies the src<->tests mirror audit rule.
-"""
-
+"""``figrecipe compose`` with real panels: each keeps the size it was saved with."""
 
 import pytest
+from click.testing import CliRunner
+
+import figrecipe as fr
+from figrecipe._cli import main
+from figrecipe._utils._dimension_info import get_dimension_info
 
 
-def test_import__cli__compose_module():
+@pytest.fixture
+def panels(tmp_path):
+    """Three saved panels with axes of 30 x 20, 45 x 20 and 30 x 25 mm."""
+    fr.load_style("SCITEX")
+    for name, width, height in (("a", 30, 20), ("b", 45, 20), ("c", 30, 25)):
+        fig, ax = fr.subplots(axes_width_mm=width, axes_height_mm=height)
+        ax.plot([1, 2, 3], [1, 4, 9], id=name)
+        fr.save(fig, tmp_path / f"{name}.png", validate=False, verbose=False)
+    return tmp_path
+
+
+def _compose(folder, names, *options):
+    """Run the command; the axes of the composed figure, drawn from its recipe."""
+    result = CliRunner().invoke(
+        main,
+        ["compose", *(str(folder / n) for n in names), "-o", str(folder / "o.png")]
+        + list(options),
+    )
+    assert result.exit_code == 0, result.output
+    fig, _ = fr.reproduce(folder / "o.yaml")
+    infos = [get_dimension_info(fig.fig, ax) for ax in fig.fig.axes]
+    return infos
+
+
+def test_each_panel_keeps_its_size(panels):
     # Arrange
+    names = ["a.yaml", "b.yaml"]
+    # Act
+    sizes = [info["axes_size_mm"] for info in _compose(panels, names)]
+    # Assert
+    assert [v for size in sizes for v in size] == pytest.approx(
+        [30, 20, 45, 20], abs=0.2
+    )
+
+
+@pytest.mark.parametrize(
+    "options,columns,rows",
+    [
+        (("--layout", "horizontal"), 3, 1),
+        (("--layout", "vertical"), 1, 3),
+        (("--layout", "grid", "--cols", "2"), 2, 2),
+    ],
+)
+def test_the_layout_places_the_panels(panels, options, columns, rows):
     # Arrange
+    names = ["a.yaml", "b.yaml", "c.yaml"]
     # Act
+    boxes = [i["axes_bbox_px"] for i in _compose(panels, names, *options)]
+    places = len({round(b["x0"], -1) for b in boxes}), len(
+        {round(b["y0"], -1) for b in boxes}
+    )
     # Assert
-    module_path = 'figrecipe._cli._compose'
+    assert places == (columns, rows)
+
+
+def test_a_file_that_is_no_figure_is_an_error(panels):
+    # Arrange
+    (panels / "x.yaml").write_text("a: [1", encoding="utf-8")
     # Act
-    mod = pytest.importorskip(module_path)
+    result = CliRunner().invoke(
+        main,
+        ["compose", str(panels / "a.yaml"), str(panels / "x.yaml"), "-o",
+         str(panels / "o.png")],
+    )
     # Assert
-    assert mod.__name__ == module_path
+    assert (result.exit_code, "Composition failed" in result.output) == (1, True)
+
+
+# EOF

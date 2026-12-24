@@ -56,7 +56,7 @@ its final display size before choosing the exception.
 * [33_diagram-icons](33_diagram-icons.md) — Vector SVG icons, Font Awesome Free (pinned, cached, CC BY credit)
 * [15_quick-start](15_quick-start.md) — Legacy quick-start (preserved)
 * [16_plot-types](16_plot-types.md) — All supported plot types with examples
-* [17_composition](17_composition.md) — Multi-panel figure composition (grid and mm-based)
+* [17_composition](17_composition.md) — Multi-panel figure composition (tiled, grid, mm-based) and what it does to panel sizes
 * [18_cropping](18_cropping.md) — Figure cropping, whitespace removal
 * [24_l-shaped-scale-bar](24_l-shaped-scale-bar.md) — L-shaped time/amplitude scale bar for axis-off trace / EEG panels
 * [26_tight-layout-and-page-filling](26_tight-layout-and-page-filling.md) — use the page tightly (tiled over grid, never stretch); fr.empty_cells / fr.layout_report as the deterministic foundation

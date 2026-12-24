@@ -188,3 +188,52 @@ def test_style_supplied_defaults_do_not_warn():
     announced = bool(discarded)
     # Assert
     assert not announced
+
+
+# ---------------------------------------------------------------------------
+# no mm layout is made at all: figsize wins, or the style has none
+# ---------------------------------------------------------------------------
+
+
+def _ignored(**kwargs):
+    """The warnings that name an mm request nobody carries out."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fr.subplots(**kwargs)
+    return [str(w.message) for w in caught if "IGNORED" in str(w.message)]
+
+
+@pytest.fixture
+def matplotlib_style():
+    fr.load_style("MATPLOTLIB")
+    yield
+    fr.load_style("SCITEX")
+
+
+def test_mm_beside_figsize_is_announced(scitex_style):
+    # Arrange
+    asked = {"figsize": (4, 3), "axes_width_mm": 80}
+    # Act
+    messages = _ignored(**asked)
+    # Assert
+    assert ["axes_width_mm=80" in m and "figsize" in m for m in messages] == [True]
+
+
+def test_mm_under_a_style_without_mm_is_announced(matplotlib_style):
+    # Arrange
+    asked = {"axes_width_mm": 80, "axes_height_mm": 60}
+    # Act
+    messages = _ignored(**asked)
+    # Assert
+    assert ["axes_height_mm=60" in m and "style" in m for m in messages] == [True]
+
+
+@pytest.mark.parametrize("asked", [{}, {"figsize": (4, 3)}])
+def test_no_mm_request_says_nothing(matplotlib_style, asked):
+    # Arrange
+    expected = []
+    # Act
+    messages = _ignored(**asked)
+    # Assert
+    assert messages == expected
+

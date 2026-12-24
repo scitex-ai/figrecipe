@@ -30,7 +30,7 @@ above installs the currently published FigRecipe.
 | `editor` | GUI editor (`figrecipe gui open`) |
 | `app` | Workspace-app integration (scitex-cloud) |
 | `desktop` | Native desktop launcher |
-| `mcp` | MCP server (`figrecipe mcp serve`) |
+| `mcp` | MCP server (`figrecipe mcp start`) |
 | `demo` | Bundled demo data + recipes |
 | `dev` / `docs` | Test + docs tooling |
 | `all` | Everything above |

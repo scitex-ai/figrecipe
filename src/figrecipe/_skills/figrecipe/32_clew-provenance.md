@@ -17,7 +17,7 @@ figrecipe records, best-effort and without any call from you:
 | Event | Recorded as |
 |---|---|
 | `fr.save(fig, "f.png")` / `stx.io.save(fig, "f.png")` | outputs: `f.png`, `f.yaml`, `f_data/*.csv` |
-| `fr.reproduce("f.yaml")`, `fr.load_recipe`, compose sources | inputs: the recipe, each data file it references, an applied `f.overrides.json` |
+| `fr.reproduce("f.yaml")`, `fr.utils.load_recipe`, compose sources | inputs: the recipe, each data file it references, an applied `f.overrides.json` |
 
 ## `derived_from` (level-2 minimal slice)
 

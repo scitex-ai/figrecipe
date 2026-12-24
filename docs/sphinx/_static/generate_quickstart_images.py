@@ -72,18 +72,20 @@ def create_composition_example():
     fr.save(fig2, OUT / "quickstart_panel_b.png", verbose=False)
 
     # Compose
-    fr.compose(
-        sources=[OUT / "quickstart_panel_a.yaml", OUT / "quickstart_panel_b.yaml"],
-        output_path=OUT / "quickstart_composed.png",
-        layout="horizontal",
+    fig, _ = fr.compose(
+        layout=[["A", "B"]],
+        sources={
+            "A": OUT / "quickstart_panel_a.yaml",
+            "B": OUT / "quickstart_panel_b.yaml",
+        },
         panel_labels=True,
     )
+    fr.save(fig, OUT / "quickstart_composed.png", verbose=False)
     console.info(f"Created: {OUT / 'quickstart_composed.png'}")
 
 
 if __name__ == "__main__":
     create_trig_plot()
     create_bundle_example()
-    # Note: Composition example skipped - requires compose API fix
-    # create_composition_example()
+    create_composition_example()
     console.info("\nDone! Quickstart images generated.")

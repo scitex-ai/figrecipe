@@ -8,7 +8,8 @@ tags: [figrecipe-mcp-tools, figrecipe]
 
 # MCP Tools
 
-All tools are prefixed `plt_` and available via the figrecipe MCP server.
+The main tools are prefixed `plt_`. For `fr_` and `diagram_` see
+[14_mcp-tool-catalog.md](14_mcp-tool-catalog.md).
 
 Start server: `figrecipe mcp start`
 
@@ -35,8 +36,11 @@ result = plt_plot(
     save_recipe=True,
 )
 # result: {"image_path": "figure.png", "recipe_path": "figure.yaml",
-#          "success": True, "warnings": []}
+#          "success": True, "warnings": [], "sources": "..."}
 ```
+
+`width_mm` and `height_mm` are the size of the axes, here and in the per-type
+tools; labels and margins come on top. The MATPLOTLIB style ignores them.
 
 ### Where the numbers come from
 
@@ -89,7 +93,7 @@ result = plt_reproduce(
 Compose multiple figures into one panel figure.
 
 ```python
-# Grid-based (list sources)
+# A list: every panel at the size it was saved with
 result = plt_compose(
     sources=["panel_a.png", "panel_b.png", "panel_c.png"],
     output_path="figure.png",
@@ -122,11 +126,11 @@ Crop whitespace from a figure image.
 ```python
 result = plt_crop(
     input_path="figure.png",
-    output_path=None,          # defaults to input + ".cropped" suffix
+    output_path=None,          # defaults to figure_cropped.png
     margin_mm=1.0,
     overwrite=False,
 )
-# result: {"output_path": "figure.cropped.png", "success": True}
+# result: {"output_path": "figure_cropped.png", "success": True}
 ```
 
 ## Information and validation
@@ -145,7 +149,8 @@ result = plt_info(
 
 ### plt_validate
 
-Validate that a recipe can reproduce its original figure.
+Check that two replays of a recipe agree. It does not compare with the original
+image.
 
 ```python
 result = plt_validate(
@@ -186,7 +191,7 @@ result = plt_get_plot_types()
 
 ```python
 result = plt_list_styles()
-# result: {"presets": ["SCITEX", "SCITEX_DARK", "MATPLOTLIB", ...], "count": N}
+# result: {"presets": ["MATPLOTLIB", "SCITEX"], "count": 2}
 ```
 
 ## More tools

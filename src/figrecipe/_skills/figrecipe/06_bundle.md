@@ -14,13 +14,15 @@ A bundle is a self-contained ZIP file containing everything needed to view, edit
 
 ```
 my_figure.zip
-├── spec.json          # WHAT to plot (semantic specification)
-├── style.json         # HOW it looks (colors, fonts, sizes)
-├── data.csv           # Raw data (immutable source)
-├── recipe.yaml        # Reproducible recipe (for fr.reproduce())
-└── exports/
-    ├── figure.png
-    └── figure_hitmap.png
+└── my_figure/
+    ├── spec.json          # WHAT to plot (semantic specification)
+    ├── style.json         # HOW it looks (colors, fonts, sizes)
+    ├── data.csv           # Raw data (immutable source)
+    ├── recipe.yaml        # Reproducible recipe (for fr.reproduce())
+    ├── recipe_data/       # Arrays of the recipe
+    └── exports/
+        ├── figure.png
+        └── figure_hitmap.png   # with save_hitmap=True
 ```
 
 ## fr.save_bundle()
@@ -56,24 +58,27 @@ spec, style, data = fr.load_bundle("my_figure.zip")
 # data: DataFrame or None (data.csv contents)
 ```
 
-## fr.reproduce_bundle()
+## Reproduce a bundle
 
 ```python
-fig, axes = fr.reproduce_bundle("my_figure.zip")
-# Reproduces the figure from bundle contents
+fig, ax = fr.reproduce("my_figure.zip")   # from the recipe: same sizes, all axes
 ```
 
-`fr.reproduce()` also accepts `.zip` bundles and auto-detects the format.
+`fr.reproduce_bundle("my_figure.zip")` redraws from `spec.json` and `style.json`
+instead, so it shows edits to these files. It does not keep the axes size in mm
+and draws the traces of all axes into one: do not use it for the final figure.
 
 ## Figz and Pltz classes
 
-`Figz` and `Pltz` are the bundle-aware figure/axes wrappers:
+`Pltz` opens a single-plot bundle, `Figz` a multi-panel one:
 
 ```python
 from figrecipe import Figz, Pltz
-```
 
-These are returned by `reproduce_bundle()` and provide structured access to bundle contents.
+fr.save(fig, "plot.plt.zip")
+plot = Pltz("plot.plt.zip")
+plot.spec, plot.style, plot.data
+```
 
 ## Principles
 

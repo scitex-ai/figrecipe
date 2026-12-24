@@ -35,7 +35,8 @@ def diff(
     ORIGINAL is the path to the original image.
     REPRODUCED is the path to the reproduced image.
 
-    Reports match/mismatch statistics. For visualization, use 'figrecipe hitmap'.
+    Reports match/mismatch statistics. For visualization, use 'figrecipe
+    show-hitmap'.
 
     Examples:
         figrecipe diff original.png reproduced.png

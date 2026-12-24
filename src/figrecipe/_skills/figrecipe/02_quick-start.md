@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Quick start
-  [DETAILS] Smallest example — subplots → plot_line → save (PNG + companion CSV).
+  [DETAILS] Smallest example — subplots → plot → save (image, recipe and data).
 tags: [figrecipe-quick-start]
 ---
 
@@ -13,31 +13,38 @@ tags: [figrecipe-quick-start]
 import figrecipe as fr
 
 fig, ax = fr.subplots()
-ax.plot_line([1, 2, 3], [1, 4, 9], label="quadratic")
+ax.plot([1, 2, 3], [1, 4, 9], label="quadratic")
 ax.set_xyt("x", "y", "Demo")
-fr.save(fig, "demo.png")        # writes demo.png + demo.csv
+fr.save(fig, "demo.png")        # writes demo.png, demo.yaml and demo_data/*.csv
 ```
 
 ## Reproduce from a recipe
 
 ```python
-fr.reproduce("demo.png.recipe.yaml")
+fig, ax = fr.reproduce("demo.yaml")   # or "demo.png"
 ```
 
 ## Compose multiple panels
 
 ```python
-panel_a = fr.subplots()[0]
-panel_b = fr.subplots()[0]
-composed = fr.compose([panel_a, panel_b], layout="2x1")
-fr.save(composed, "two-panel.png")
+for name, y in (("a", [1, 4, 9]), ("b", [9, 4, 1])):
+    fig, ax = fr.subplots(axes_width_mm=60, axes_height_mm=40)
+    ax.plot([1, 2, 3], y)
+    fr.save(fig, f"{name}.png")
+
+# Sources are saved files. One row of equally high panels keeps their true size.
+fig, axes = fr.compose(layout=[["A", "B"]], sources={"A": "a.yaml", "B": "b.yaml"})
+fr.save(fig, "two-panel.png")
 ```
+
+A grid of `(row, col)` keys draws every panel at one size, whatever its own:
+see [17_composition.md](17_composition.md).
 
 ## Crop whitespace
 
 ```python
 from figrecipe import crop
-crop("plot.png", out="plot-tight.png")
+crop("demo.png", output_path="demo-tight.png")
 ```
 
 ## Apply a publication style

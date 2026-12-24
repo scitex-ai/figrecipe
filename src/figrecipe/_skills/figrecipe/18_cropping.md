@@ -51,7 +51,8 @@ fr.crop("figure.png", overwrite=True)
 
 # Get crop offset metadata
 path, offset = fr.crop("figure.png", return_offset=True)
-# offset: {"left": N, "top": N, "right": N, "bottom": N}  (pixels)
+# offset, in pixels: left, upper, right, lower (the crop box in the input),
+# original_width, original_height, new_width, new_height
 ```
 
 The public `fr.crop()` supports one uniform millimeter or pixel margin. The

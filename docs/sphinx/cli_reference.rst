@@ -27,7 +27,13 @@ Create a figure from a declarative YAML specification.
    # Options:
    #   -o, --output PATH    Output file path
    #   --dpi INTEGER        DPI for raster output (default: 300)
-   #   --no-recipe          Don't save recipe file
+   #   -f, --format TEXT    Output format: png, pdf, svg
+   #   --style TEXT         Style preset to apply
+   #   --save-recipe        Also save the recipe
+   #   --show               Display the figure
+
+``width_mm`` and ``height_mm`` in the specification are the size of the axes, not of
+the page.
 
 reproduce
 ^^^^^^^^^
@@ -46,7 +52,8 @@ Reproduce a figure from its saved recipe.
 compose
 ^^^^^^^
 
-Compose multiple figures into a single multi-panel figure.
+Compose recipes, images or bundle folders into a single multi-panel figure. Every
+panel keeps the size it was saved with.
 
 .. code-block:: bash
 
@@ -55,9 +62,10 @@ Compose multiple figures into a single multi-panel figure.
    # Options:
    #   -o, --output PATH    Output file path
    #   --layout TEXT        Layout: horizontal, vertical, grid
-   #   --gap FLOAT          Gap between panels in mm
-   #   --labels/--no-labels Add panel labels (A, B, C...)
-   #   --label-style TEXT   uppercase, lowercase, numeric
+   #   --cols INTEGER       Columns of the grid layout
+   #   --dpi INTEGER        DPI for raster output (default: 300)
+
+For panel labels and gaps use ``fr.compose()`` in Python.
 
 gui
 ^^^
@@ -85,11 +93,12 @@ Image Processing
 convert
 ^^^^^^^
 
-Convert between image formats.
+Convert a recipe or a raster image to another format. Only a recipe gives a vector
+figure; PDF and EPS files cannot be read.
 
 .. code-block:: bash
 
-   figrecipe convert input.png output.pdf
+   figrecipe convert figure.yaml -f pdf -o figure.pdf
 
 crop
 ^^^^
@@ -102,7 +111,7 @@ Crop whitespace from figure images.
 
    # Options:
    #   -o, --output PATH    Output file path
-   #   --margin FLOAT       Margin to keep in mm (default: 1.0)
+   #   --margin TEXT        Margin to keep, such as 2mm or 10px (default: 1mm)
    #   --overwrite          Overwrite input file
 
 diff
@@ -114,16 +123,16 @@ Compare two images and show statistics.
 
    figrecipe diff original.png reproduced.png
 
-   # Output: MSE, SSIM, and other comparison metrics
+   # Output: whether they match, and how many pixels differ
 
-hitmap
-^^^^^^
+show-hitmap
+^^^^^^^^^^^
 
 Generate a hitmap visualization showing differences between images.
 
 .. code-block:: bash
 
-   figrecipe hitmap original.png reproduced.png -o diff.png
+   figrecipe show-hitmap original.png reproduced.png -o diff.png
 
    # Options:
    #   -o, --output PATH    Output file path
@@ -140,12 +149,16 @@ Extract plotted data from a recipe file.
 
    figrecipe extract recipe.yaml
 
-   # Output: JSON with {call_id: {x: [...], y: [...], ...}}
+   # Options:
+   #   -o, --output PATH    Folder for the files (default: recipe_data)
+   #   -f, --format TEXT    csv (default), npz, json
+   #   --axes TEXT          Only these axes, such as ax_0_0
 
 validate
 ^^^^^^^^
 
-Validate that a recipe reproduces its original figure.
+Check that two replays of a recipe agree. It does not compare with the original
+figure.
 
 .. code-block:: bash
 
@@ -172,17 +185,14 @@ Diagram
 diagram
 ^^^^^^^
 
-Create diagrams from YAML specifications.
+Create and render flowcharts.
 
 .. code-block:: bash
 
-   figrecipe diagram create spec.yaml -o diagram.png
-
-   # Subcommands:
-   #   create      Create diagram from spec
-   #   compile     Compile to Mermaid/Graphviz format
-   #   render      Render to image file
-   #   presets     List available presets
+   figrecipe diagram create flow.mmd --type workflow   # write a new diagram file
+   figrecipe diagram render flow.mmd flow.png          # make the image
+   figrecipe diagram show-presets                      # list the presets
+   figrecipe diagram show-backends                     # list what can render
 
 Style & Appearance
 ------------------
@@ -196,17 +206,20 @@ Manage figure styles.
 
    figrecipe style list              # List available presets
    figrecipe style show PRESET       # Show preset details
-   figrecipe style apply recipe.yaml # Apply style to recipe
 
-fonts
-^^^^^
+To use a style call ``fr.load_style("SCITEX")`` in the script or pass
+``figrecipe plot --style SCITEX``. ``figrecipe style apply`` acts on its own process
+only.
+
+list-fonts
+^^^^^^^^^^
 
 Check font availability.
 
 .. code-block:: bash
 
-   figrecipe fonts check "Arial"     # Check if font is available
-   figrecipe fonts list              # List available fonts
+   figrecipe list-fonts --check "Arial"   # Check if font is available
+   figrecipe list-fonts                   # List available fonts
 
 Integration
 -----------
@@ -221,7 +234,7 @@ MCP (Model Context Protocol) server commands for AI agent integration.
    figrecipe mcp start               # Start MCP server
    figrecipe mcp list-tools          # List available MCP tools
    figrecipe mcp list-tools -v       # Verbose tool listing
-   figrecipe mcp install --claude-code  # Install to Claude Code
+   figrecipe mcp install --claude-code  # Print the block to paste
 
 list-python-apis
 ^^^^^^^^^^^^^^^^
@@ -238,21 +251,19 @@ List available Python API functions.
 Utility
 -------
 
-completion
-^^^^^^^^^^
-
-Generate shell completion scripts.
+Shell completion
+^^^^^^^^^^^^^^^^
 
 .. code-block:: bash
 
-   figrecipe completion bash > ~/.figrecipe-complete.bash
-   figrecipe completion zsh > ~/.figrecipe-complete.zsh
+   figrecipe print-shell-completion --shell bash     # Print the script
+   figrecipe install-shell-completion --shell bash   # Install it
 
-version
-^^^^^^^
+show-version
+^^^^^^^^^^^^
 
 Show version information.
 
 .. code-block:: bash
 
-   figrecipe version
+   figrecipe show-version

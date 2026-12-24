@@ -27,12 +27,12 @@ def load_style(style="SCITEX", dark=False, background=None):
         - "SCITEX" / "FIGRECIPE": Scientific publication style (default)
         - "MATPLOTLIB": Vanilla matplotlib defaults
         - Path to custom YAML file: "/path/to/my_style.yaml"
-        - None or False: Unload style (reset to matplotlib defaults)
+        - None or False: same as `unload_style()`
     dark : bool, optional
         If True, apply dark theme transformation (default: False).
         Equivalent to appending "_DARK" to preset name.
     background : str, optional
-        Override default background color. E.g., 'white' for opaque figures.
+        Override the default background, which is opaque white.
         Sets theme.light.figure_bg and theme.light.axes_bg.
         Use 'transparent' for transparent background.
 
@@ -50,17 +50,15 @@ def load_style(style="SCITEX", dark=False, background=None):
     >>> fr.load_style()
     >>> fr.load_style("SCITEX")  # explicit
 
-    >>> # Load with white background (override transparent default)
-    >>> fr.load_style("SCITEX", background='white')
+    >>> # Load with transparent background (the default is opaque white)
+    >>> fr.load_style("SCITEX", background='transparent')
 
     >>> # Load dark theme
     >>> fr.load_style("SCITEX_DARK")
     >>> fr.load_style("SCITEX", dark=True)  # equivalent
 
     >>> # Reset to vanilla matplotlib
-    >>> fr.load_style(None)    # unload
-    >>> fr.load_style(False)   # unload
-    >>> fr.load_style("MATPLOTLIB")  # explicit vanilla
+    >>> fr.load_style("MATPLOTLIB")
 
     >>> # Access style values
     >>> style = fr.load_style("SCITEX")
@@ -90,18 +88,18 @@ def load_style(style="SCITEX", dark=False, background=None):
 
 
 def unload_style():
-    """Unload the current style and reset to matplotlib defaults.
+    """Unload the current style and reset rcParams to matplotlib defaults.
 
-    After calling this, subsequent `subplots()` calls will use vanilla
-    matplotlib behavior without FigRecipe styling.
+    The next `subplots()` call loads SCITEX again. For figures without
+    FigRecipe styling call `load_style("MATPLOTLIB")` instead.
 
     Examples
     --------
     >>> import figrecipe as fr
     >>> fr.load_style("SCITEX")  # Apply scientific style
     >>> fig, ax = fr.subplots()  # Styled
-    >>> fr.unload_style()        # Reset to matplotlib defaults
-    >>> fig, ax = fr.subplots()  # Vanilla matplotlib
+    >>> fr.unload_style()        # rcParams are matplotlib's again
+    >>> fig, ax = fr.subplots()  # Styled again: SCITEX is the default
     """
     from ..styles import unload_style as _unload_style
 
