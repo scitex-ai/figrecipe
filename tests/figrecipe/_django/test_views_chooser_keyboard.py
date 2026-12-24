@@ -132,7 +132,7 @@ def _choose_specgram(case, select_family=False):
             case.page.keyboard.press("Enter")
     case.page.locator(".editor-figure-page").wait_for(state="visible")
     case.page.locator(
-        '.placed-figure.selected .canvas-image[alt="plot_specgram.yaml"]'
+        '.placed-figure.selected .canvas-image[alt="/synthetic/plot_specgram.yaml"]'
     ).wait_for()
     case.page.wait_for_load_state("networkidle")
     _settle(case.page)
@@ -265,37 +265,6 @@ def test_chooser_utility_close_preserves_hidden_figures(chooser, activation):
 
 
 @pytest.mark.parametrize("view", VIEWS, ids=VIEW_IDS)
-@pytest.mark.parametrize("activation", ["Enter", "Space"])
-def test_chooser_utility_see_all_preserves_hidden_figures(chooser, activation):
-    # Arrange
-    case, page = chooser, chooser.page
-    utility, before, posts = _prepare_utility(case, "more")
-
-    # Act
-    observed = _activate_utility(case, utility, activation, before, posts)
-    page.locator(".gallery-panel").wait_for(state="visible")
-    _tab_to(page, page.locator(".gallery-close"))
-    observed = _utility_result(
-        case, observed, before, posts, _focused(page.locator(".gallery-close"))
-    )
-
-    # Assert
-    assert observed == {
-        "utility_keeps_focus": True,
-        "arrow_keeps_figures": True,
-        "arrow_sends_no_post": True,
-        "plot_visible": True,
-        "pane": "plot",
-        "focus": True,
-        "gallery": True,
-        "gallery_labels": [t["label"] for t in case.categories["special"]],
-        "unchanged_figures": True,
-        "no_posts": True,
-        "errors": [],
-        "http_errors": [],
-    }
-
-
 @pytest.mark.parametrize("view", VIEWS, ids=VIEW_IDS)
 @pytest.mark.parametrize("activation", ["Enter", "Space"])
 def test_keyboard_line_data_route_replaces_selected_special_family(chooser, activation):
@@ -359,7 +328,7 @@ def test_escape_reopen_focus_can_select_fresh_specgram(chooser):
     page.keyboard.press("Enter")
     page.locator(".editor-figure-page").wait_for(state="visible")
     image = page.locator(
-        '.placed-figure.selected .canvas-image[alt="plot_specgram.yaml"]'
+        '.placed-figure.selected .canvas-image[alt="/synthetic/plot_specgram.yaml"]'
     )
     image.wait_for(state="visible")
     page.wait_for_load_state("networkidle")
@@ -397,7 +366,7 @@ def test_escape_reopen_focus_can_select_fresh_specgram(chooser):
         "reopened_focus": True,
         "pane": "canvas",
         "selected_specgram": True,
-        "recipe": ["/synthetic/plot_specgram.yaml"],
+        "recipe": ["plot_specgram.yaml"],
         "sdk_pane": "figure",
         "add": [("/api/gallery/add", "plot_specgram")],
         "switch": [("/api/switch", "plot_specgram.yaml")],

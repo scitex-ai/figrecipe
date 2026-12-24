@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Adding a template a second time no longer writes over the figure made from the first
+  one: a changed figure stays, and the new copy gets a name of its own.
+- A link that names a figure opens the editor on that figure, also on the first visit.
+  It opened on the data table.
+
 ### Changed
 
 - When a change in the editor cannot be saved, the message says so without guessing at
