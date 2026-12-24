@@ -85,3 +85,52 @@ def test_a_deleted_file_leaves_the_open_editor_alone(recipe):
     again = services.get_or_create_editor("one", str(recipe))
     # Assert
     assert again is opened
+
+
+def test_other_numbers_beside_the_same_recipe_are_a_change(recipe):
+    # Arrange
+    services.get_or_create_editor("one", str(recipe))
+    numbers = next(recipe.with_name("chart_data").glob("*_y.csv"))
+    numbers.write_text(numbers.read_text().replace("7", "9"))
+    # Act
+    editor = services.get_or_create_editor("one", str(recipe))
+    # Assert
+    assert list(editor.fig.get_axes()[0].lines[0].get_ydata()) == [4, 0, 9]
+
+
+def test_a_file_written_while_the_editor_opens_is_read_anew(recipe, monkeypatch):
+    # Arrange
+    from figrecipe._editor import _hitmap
+
+    drawn = _hitmap.generate_hitmap
+
+    def slow(fig, *args, **kwargs):
+        monkeypatch.setattr(_hitmap, "generate_hitmap", drawn)
+        _write(recipe, "written meanwhile")
+        return drawn(fig, *args, **kwargs)
+
+    monkeypatch.setattr(_hitmap, "generate_hitmap", slow)
+    services.get_or_create_editor("one", str(recipe))
+    # Act
+    editor = services.get_or_create_editor("one", str(recipe))
+    # Assert
+    assert _title(editor) == "written meanwhile"
+
+
+def test_a_picture_opened_by_its_name_keeps_the_open_editor(recipe):
+    # Arrange
+    picture = str(recipe.with_suffix(".png"))
+    opened = services.get_or_create_editor("one", picture)
+    # Act
+    known = opened._recipe_digest
+    # Assert
+    assert known == services.recipe_digest(recipe)
+
+
+def test_a_new_figure_without_a_file_can_be_opened():
+    # Arrange
+    no_file = None
+    # Act
+    editor = services._create_editor(no_file)
+    # Assert
+    assert editor._recipe_digest is None

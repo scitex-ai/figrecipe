@@ -91,9 +91,21 @@ class EditorState:
 
 
 def recipe_digest(recipe_path: Optional[Path]) -> Optional[str]:
-    """What the recipe file holds now; ``None`` when there is no such file."""
+    """The recipe file as it is now, with its data; ``None`` without such a file.
+
+    The numbers may stand in files beside the recipe (``chart_data/``,
+    ``chart.csv``). These are told apart by size and time, not read: they can be
+    large, and this is asked with every request.
+    """
     try:
-        return hashlib.sha256(Path(recipe_path).read_bytes()).hexdigest()
+        recipe = Path(recipe_path)
+        found = hashlib.sha256(recipe.read_bytes())
+        beside = recipe.with_name(f"{recipe.stem}_data")
+        for path in (recipe.with_suffix(".csv"), *sorted(beside.glob("*"))):
+            if path.is_file():
+                about = path.stat()
+                found.update(f"{path.name} {about.st_size} {about.st_mtime_ns}\n".encode())
+        return found.hexdigest()
     except (OSError, TypeError):
         return None
 
@@ -148,6 +160,13 @@ def _create_editor(
     from figrecipe._editor import _resolve_source, _resolve_style
     from figrecipe._editor._hitmap import generate_hitmap, hitmap_to_base64
 
+    # Taken before the recipe is read: what is written while it is read and drawn
+    # must count as a change. A picture is opened by the recipe beside it.
+    before = {}
+    if recipe_path:  # a new figure has no file yet
+        source = Path(recipe_path)
+        for path in (source, source.with_suffix(".yaml")):
+            before[path.resolve()] = recipe_digest(path)
     fig, resolved_path = _resolve_source(recipe_path)
     style_dict = _resolve_style(style)
 
@@ -174,7 +193,7 @@ def _create_editor(
         _hitmap_generated=True,
     )
     editor._hitmap_base64 = hitmap_base64
-    editor._recipe_digest = recipe_digest(editor.recipe_path)
+    editor._recipe_digest = before.get(editor.recipe_path)
     logger.info("[FigRecipe] Created editor for %s", recipe_path)
     return editor
 
