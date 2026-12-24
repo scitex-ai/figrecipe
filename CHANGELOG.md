@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- CI: the editor tests in a browser run on GitHub's own machines when the organization
+  variable `CI_CHECKS_RUNS_ON` says so. Releases stay on our runners.
 - Needs `scitex-sdk` 0.5.36, the first version with `scitex_sdk.origins`.
 - A panel with a caption keeps its size in a composed figure: the space below it
   is no longer reserved for a caption that compose does not draw there. The
