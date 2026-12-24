@@ -168,6 +168,7 @@ def _create_editor(
         for path in (source, source.with_suffix(".yaml")):
             before[path.resolve()] = recipe_digest(path)
     fig, resolved_path = _resolve_source(recipe_path)
+    logger.debug("[FigRecipe] Read %s", recipe_path)
     style_dict = _resolve_style(style)
 
     mpl_fig = fig._fig if hasattr(fig, "_fig") else fig

@@ -1,5 +1,7 @@
 """An open editor notices when its recipe was written by somebody else."""
 
+import logging
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -98,21 +100,36 @@ def test_other_numbers_beside_the_same_recipe_are_a_change(recipe):
     assert list(editor.fig.get_axes()[0].lines[0].get_ydata()) == [4, 0, 9]
 
 
-def test_a_file_written_while_the_editor_opens_is_read_anew(recipe, monkeypatch):
-    # Arrange
-    from figrecipe._editor import _hitmap
+class _WriteOnce(logging.Handler):
+    """Writes the recipe when the editor says that it has read it."""
 
-    drawn = _hitmap.generate_hitmap
+    def __init__(self, recipe):
+        super().__init__(logging.DEBUG)
+        self.recipe = recipe
 
-    def slow(fig, *args, **kwargs):
-        monkeypatch.setattr(_hitmap, "generate_hitmap", drawn)
-        _write(recipe, "written meanwhile")
-        return drawn(fig, *args, **kwargs)
+    def emit(self, record):
+        if self.recipe and "Read " in record.getMessage():
+            recipe, self.recipe = self.recipe, None
+            _write(recipe, "written meanwhile")
 
-    monkeypatch.setattr(_hitmap, "generate_hitmap", slow)
+
+@pytest.fixture
+def written_meanwhile(recipe):
+    logger = logging.getLogger("figrecipe._django.services")
+    level, handler = logger.level, _WriteOnce(recipe)
+    logger.setLevel(logging.DEBUG)
+    logger.addHandler(handler)
     services.get_or_create_editor("one", str(recipe))
+    logger.removeHandler(handler)
+    logger.setLevel(level)
+    return recipe
+
+
+def test_a_file_written_while_the_editor_opens_is_read_anew(written_meanwhile):
+    # Arrange
+    recipe = str(written_meanwhile)
     # Act
-    editor = services.get_or_create_editor("one", str(recipe))
+    editor = services.get_or_create_editor("one", recipe)
     # Assert
     assert _title(editor) == "written meanwhile"
 
