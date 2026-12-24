@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.56.2] - 2026-12-24
+
+Please do not use 0.56.1: it loses the data of figures saved with
+`data_format="inline"`.
+
+### Fixed
+
+- A figure saved with `data_format="inline"` keeps its data. 0.56.1 dropped it when
+  the recipe was opened, so the figure came back empty and `fr.save` failed.
+- A program of a host (a Django site) saves its own figures again without naming a
+  project first; the save reaches the folder it writes to and nothing else.
+
 ## [0.56.1] - 2026-12-24
 
 The first published version of 0.56.
