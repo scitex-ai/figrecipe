@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-25
+
 ### Added
 
 - **The program writes where the numbers come from.** The MCP plot tools look up
