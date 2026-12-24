@@ -64,7 +64,10 @@ def _on_white(png):
     """The preview has no background, so black text is lost on a dark page."""
     import io
 
-    from PIL import Image
+    try:
+        from PIL import Image
+    except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
+        raise missing_extra(exc) from exc
 
     drawn = Image.open(io.BytesIO(png)).convert("RGBA")
     page = Image.new("RGBA", drawn.size, "white")

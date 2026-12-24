@@ -158,7 +158,9 @@ def _render_in_turn(spec: dict, dpi: int, fmt: str) -> tuple:
         with matplotlib.rc_context({"text.usetex": False}):
             try:
                 axes_mm = []
-                image = render_spec_to_bytes(spec, dpi=dpi, fmt=fmt, axes_mm=axes_mm)
+                image = render_spec_to_bytes(
+                    spec, dpi=dpi, fmt=fmt, axes_mm=axes_mm, whole_page=True
+                )
                 return image, axes_mm[0]
             except Exception as exc:  # noqa: BLE001 - the renderer's own refusal
                 import matplotlib.pyplot as plt

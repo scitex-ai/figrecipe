@@ -42,7 +42,7 @@ RENDERED = ApiSchema(
         ApiField("height_mm", "number", False, "Height of the whole image"),
         ApiField(
             "axes_width_mm", "number", False,
-            "Width of the axes of the first panel, which the spec asks for",
+            "Width of the axes of the first panel",
         ),
         ApiField(
             "axes_height_mm", "number", False,
@@ -72,7 +72,7 @@ OPERATIONS = (
                 "Declarative figure spec: figure{width_mm,height_mm,nrows,ncols,"
                 "style}, plots[] or axes[]{row,col,plots[]} with at least one plot, "
                 "xlabel, ylabel, title; data inline. figure.width_mm and height_mm are "
-                "the size of the axes, all panels together; the image is larger",
+                "the size of the whole image; the axes fill what the names leave",
             ),
             ApiField("format", "string", False, "Output format", ("png", "svg", "pdf")),
             ApiField(

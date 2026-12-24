@@ -15,6 +15,14 @@ def _codes(spec, **caps):
     return set()
 
 
+def _first_message(spec):
+    try:
+        validate_spec(spec)
+    except SpecRefused as exc:
+        return exc.errors[0]["message"]
+    return ""
+
+
 def test_data_file_is_refused():
     # Arrange
     spec = {"plots": [{**LINE, "data_file": "/etc/passwd", "x": "a"}]}
@@ -271,18 +279,17 @@ def test_every_data_key_refuses_a_path_string(key):
 @pytest.mark.parametrize("spec", [{}, {"plots": []}, {"xlabel": "t"}, {"axes": [{"row": 0}]}])
 def test_a_spec_that_draws_nothing_is_refused_with_what_it_needs(spec):
     # Arrange
+    needed = "at least one plot"
     # Act
-    with pytest.raises(SpecRefused) as refused:
-        validate_spec(spec)
+    message = _first_message(spec)
     # Assert
-    assert "at least one plot" in refused.value.errors[0]["message"]
+    assert needed in message
 
 
 def test_labels_is_answered_with_the_keys_that_exist():
     # Arrange
     spec = {"plots": [{"type": "line", "y": [1, 2]}], "labels": {"x": "t"}}
     # Act
-    with pytest.raises(SpecRefused) as refused:
-        validate_spec(spec)
+    message = _first_message(spec)
     # Assert
-    assert "use xlabel, ylabel and title" in refused.value.errors[0]["message"]
+    assert "use xlabel, ylabel and title" in message

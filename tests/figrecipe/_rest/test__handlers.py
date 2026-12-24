@@ -292,18 +292,32 @@ def test_a_busy_host_answers_503_and_says_try_again():
     assert answer == (503, True)
 
 
+@pytest.mark.parametrize("fmt", ["png", "svg", "pdf"])
+def test_the_image_has_the_size_the_spec_asks_for(served, fmt):
+    # Arrange
+    spec = {**SPEC, "figure": {"width_mm": 80, "height_mm": 60}}
+    # Act
+    data = _post({"spec": spec, "format": fmt}).json()["data"]
+    # Assert
+    assert (data["width_mm"], data["height_mm"]) == pytest.approx((80, 60), abs=0.2)
+
+
 def test_the_answer_tells_the_axes_from_the_whole_image(served):
     # Arrange
     spec = {**SPEC, "figure": {"width_mm": 80, "height_mm": 60}}
     # Act
     data = _post({"spec": spec, "dpi": 100}).json()["data"]
     # Assert
-    assert (
-        round(data["axes_width_mm"]),
-        round(data["axes_height_mm"]),
-        data["width_mm"] > 80,
-        data["height_mm"] > 60,
-    ) == (80, 60, True, True)
+    assert 40 < data["axes_width_mm"] < 78 and 30 < data["axes_height_mm"] < 58
+
+
+def test_a_size_without_room_for_the_axes_is_refused(served):
+    # Arrange
+    spec = {**SPEC, "figure": {"width_mm": 80, "height_mm": 10}}
+    # Act
+    response = _post({"spec": spec})
+    # Assert
+    assert (response.status_code, "Ask for a larger size" in response.content.decode()) == (422, True)
 
 
 def test_an_empty_spec_is_a_400_that_says_what_is_needed(served):

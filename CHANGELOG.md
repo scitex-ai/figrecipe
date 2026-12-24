@@ -46,9 +46,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whose version matches `pyproject.toml` runs the tests, builds, publishes to PyPI and
   creates the GitHub release, with no manual dispatch. `workflow_dispatch` from `main`
   stays as a way to run it again for an existing tag.
-- The answer of the API names two sizes: `axes_width_mm` and `axes_height_mm`, which
-  `figure.width_mm` and `height_mm` ask for, and `width_mm` and `height_mm` of the whole
-  image. Its description names `xlabel`, `ylabel` and `title` instead of "labels".
+- **A figure from the API has the size it was asked for.** `figure.width_mm` and
+  `height_mm` were the size of the axes, so 80 x 60 mm came back as 93 x 76 mm. Now they
+  are the size of the image, and the axes get what the names, ticks and caption leave.
+  Nothing is scaled. The answer also names the size of the axes. A size with no room for
+  the axes is refused. `render_spec_to_bytes` does the same with `whole_page=True`, and
+  the plot tools keep the size of the axes.
+- The description of the API names `xlabel`, `ylabel` and `title` instead of "labels".
 
 ### Fixed
 
