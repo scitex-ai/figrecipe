@@ -33,7 +33,9 @@ if [ -z "$WORKERS" ]; then
     WORKERS="$("$PY" - <<'PYWORKERS'
 import math, os
 from pathlib import Path
-limits = [os.cpu_count() or 1]
+# The three Python versions run at the same time on one host: each takes a third
+# of the cores. With all cores each, 96 workers on 32 cores starved everything else.
+limits = [max(1, (os.cpu_count() or 1) // 3)]
 if hasattr(os, 'sched_getaffinity'):
     limits.append(len(os.sched_getaffinity(0)))
 try:
