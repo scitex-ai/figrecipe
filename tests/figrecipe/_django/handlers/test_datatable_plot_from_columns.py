@@ -306,10 +306,10 @@ def test_saving_an_old_figure_repairs_its_recipe_too(_django_ready, tmp_path):
     from figrecipe._django.handlers.style import handle_save
     from figrecipe._django.services import _create_editor
 
-    fig, ax = fr.subplots(margin_bottom_mm=1, margin_left_mm=1, constrained_layout=False)
+    fig, ax = fr.subplots(constrained_layout=False)
     ax.plot([100, 200], [100, 200])
-    ax.set_xlabel("temperature")
-    ax.set_ylabel("hardness")
+    ax.set_xlabel("temperature", fontsize=40)
+    ax.set_ylabel("hardness", fontsize=40)
     recipe = tmp_path / "old.yaml"
     fig.save_recipe(recipe)
     before = fr.reproduce(recipe)[0].fig.get_size_inches().tolist()
@@ -318,9 +318,9 @@ def test_saving_an_old_figure_repairs_its_recipe_too(_django_ready, tmp_path):
     again = fr.reproduce(recipe)[0].fig
     again.canvas.draw()
     boxes = [a.label.get_window_extent() for a in (again.axes[0].xaxis, again.axes[0].yaxis)]
-    grown = [now > was for now, was in zip(again.get_size_inches(), before)]
+    grown = [bool(now > was) for now, was in zip(again.get_size_inches(), before)]
     # Assert
-    assert (grown, [box.x0 >= 0 and box.y0 >= 0 for box in boxes]) == ([True, True], [True, True])
+    assert (grown, [bool(box.x0 >= 0 and box.y0 >= 0) for box in boxes]) == ([True, True], [True, True])
 
 
 def test_saving_a_figure_with_room_leaves_its_recipe_alone(_django_ready, tmp_path):
