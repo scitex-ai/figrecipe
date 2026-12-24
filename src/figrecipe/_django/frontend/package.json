@@ -48,8 +48,8 @@
     "jsdom": "^27.3.0"
   },
   "scitexSdk": {
-    "version": "0.5.34",
-    "commit": "0de678691d983fe5614e9b8f99b3bfd07fda8c9a",
-    "reason": "File names in the chat and names in the element inspector are always shown as text."
+    "version": "0.5.35",
+    "commit": "e615d7c8816914e9e2126d7b34fe8d069fa15949",
+    "reason": "Messages of the editor start below the header of a host, where they can be read."
   }
 }
