@@ -64,6 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A panel's own colorbar keeps its place in a composed figure.** The colorbar that
   `stx_conf_mat` or `sns.heatmap` draws stood elsewhere, with other ticks, when the
   composed figure was drawn again, and `fr.save` refused the figure.
+- The editor works in its folder also where `SCITEX_API_TOKEN` is set. The SDK then took
+  the folder for the name of an app and asked the cloud for its files.
 
 ## [0.56.4] - 2026-12-24
 

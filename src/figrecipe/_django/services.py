@@ -55,14 +55,17 @@ class EditorState:
     def files(self):
         """Get FilesBackend for file operations.
 
-        Tries scitex-app's get_files() first (supports local + cloud),
-        falls back to LocalFilesAdapter (pure pathlib, zero deps).
+        The local backend of scitex-sdk, or LocalFilesAdapter (pure pathlib)
+        without the SDK. The backend is named: with ``SCITEX_API_TOKEN`` set the
+        SDK would take the folder for the name of an app in the cloud.
         """
         if self._files_backend is None:
             try:
                 from scitex_sdk.app import get_files
 
-                self._files_backend = get_files(root=str(self.working_dir))
+                self._files_backend = get_files(
+                    root=str(self.working_dir), backend="local"
+                )
             except ImportError:
                 from ._local_files import LocalFilesAdapter
 

@@ -251,7 +251,7 @@ def _get_working_dir_and_backend(request, editor):
         try:
             from scitex_sdk.app import get_files
 
-            files_backend = get_files(root=str(working_dir))
+            files_backend = get_files(root=str(working_dir), backend="local")
         except ImportError:
             from .._local_files import LocalFilesAdapter
 
