@@ -16,12 +16,14 @@ renderer, a font) is stopped only when that call returns. The limits in
 """
 
 import ctypes
+import inspect
 import os
 import sys
 import threading
 import time
 from collections import deque
-from contextlib import contextmanager
+from contextlib import _GeneratorContextManager, contextmanager, suppress
+from functools import wraps
 from typing import Iterator, Optional
 
 from .._logging import get_logger
@@ -91,7 +93,84 @@ _LOCKING = (
 #: ``contextlib`` enters and leaves a ``with`` block. A stop on the first line of
 #: its ``__exit__`` passes the clean-up of the block by: the turn stays taken, and
 #: the person gets the bare stop instead of the sentence of ``HostTookTooLong``.
-_LEAVING = ("contextlib.py",)
+_LEAVING = ("contextlib.py", os.path.join("_host", "_turn.py"))
+#: How soon a stopped turn is looked at again: did it end, or was it left?
+_LOOK_SECONDS = 0.02
+
+
+#: The outermost block of each thread that is in one, by thread.
+_BLOCKS = {}
+
+
+class _Block(_GeneratorContextManager):
+    """A ``with`` block of this module that another thread can end, too.
+
+    Since Python 3.13 a stop arrives one step later than it was sent. When the
+    work ends in between, that step is the first line of ``__exit__``, which
+    is then left without the clean-up. The watch sees that the code around the
+    block is gone and calls :meth:`end_from_outside`.
+    """
+
+    def __enter__(self):
+        thread = threading.get_ident()
+        self._first = _BLOCKS.setdefault(thread, self) is self
+        self.around = _caller()
+        try:
+            return super().__enter__()
+        except BaseException:
+            self._forget(thread)
+            raise
+
+    def __exit__(self, *error):
+        try:
+            return super().__exit__(*error)
+        finally:
+            self._forget(threading.get_ident())
+
+    def _forget(self, thread):
+        if self._first:
+            _BLOCKS.pop(thread, None)
+        self.around = None
+
+    def is_left(self, thread) -> bool:
+        """Whether ``thread`` no longer runs the code around the block."""
+        frame = sys._current_frames().get(thread)
+        while frame is not None:
+            if frame is self.around:
+                return False
+            frame = frame.f_back
+        return True
+
+    def end_from_outside(self, thread) -> None:
+        """What ``__exit__`` did not do: run the clean-up of the generators."""
+        self._forget(thread)
+        with suppress(HostTookTooLong):
+            self.gen.close()
+
+
+def _caller():
+    """The frame that has the ``with``: it runs as long as the block does.
+
+    A helper with ``yield`` in its own ``with`` rests while the work runs, so the
+    code that uses the helper is taken.
+    """
+    frame = sys._getframe(2)
+    while frame.f_back is not None and (
+        frame.f_code.co_flags & inspect.CO_GENERATOR
+        or frame.f_code.co_filename.endswith(_LEAVING)
+    ):
+        frame = frame.f_back
+    return frame
+
+
+def _block(function):
+    """``contextmanager`` for a block that is ended also when it is left hard."""
+
+    @wraps(function)
+    def helper(*args, **kwargs):
+        return _Block(function, args, kwargs)
+
+    return helper
 
 
 class HostBusy(HostRefusal):
@@ -186,6 +265,7 @@ class _Watch:
         self.seconds = seconds
         self.stopped = False
         self._thread = threading.get_ident()
+        self._block = _BLOCKS.get(self._thread)
         self._over = threading.Event()
         self._lock = threading.Lock()
 
@@ -196,17 +276,25 @@ class _Watch:
             ).start()
 
     def _run(self) -> None:
-        wait = self.seconds
+        wait, again = self.seconds, 0.0
         while not self._over.wait(wait):
             with self._lock:
                 if self._over.is_set():
                     return
+                if self.stopped and self._block.is_left(self._thread):
+                    break
                 if _must_not_stop(self._thread):
                     wait = _RETRY_SECONDS
                     continue
-                self.stopped = True
-                _send(self._thread)
-            wait = _GRACE_SECONDS
+                if time.monotonic() >= again:
+                    self.stopped = True
+                    _send(self._thread)
+                    again = time.monotonic() + _GRACE_SECONDS
+            wait = _LOOK_SECONDS
+        else:
+            return
+        _send(self._thread, None)
+        self._block.end_from_outside(self._thread)
 
     def end(self) -> None:
         with self._lock:
@@ -250,7 +338,7 @@ def _watched() -> Iterator[None]:
         raise HostTookTooLong(watch.seconds) from None
 
 
-@contextmanager
+@_block
 def turn() -> Iterator[None]:
     """Wait for the turn to draw and hold it for the block.
 
@@ -321,7 +409,7 @@ def _settings_restored() -> Iterator[None]:
                 invalidate_cache()
 
 
-@contextmanager
+@_block
 def drawing() -> Iterator[None]:
     """A turn that leaves the process as it found it, also after an error.
 

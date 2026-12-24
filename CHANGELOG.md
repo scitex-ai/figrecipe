@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.56.2] - 2026-12-24
+## [0.56.3] - 2026-12-24
+
+### Fixed
+
+- On Python 3.13 a figure whose working time ends at the very moment it is finished
+  no longer keeps the turn: the watch does the clean-up that was passed by, so the
+  next figure is drawn within a moment. Python 3.11 and 3.12 were not affected.
+
+### Changed
+
+- The release tests use the organization's number of workers instead of every core
+  of the machine.
+
+## [0.56.2] - 2026-12-24 [not published]
 
 Please do not use 0.56.1: it loses the data of figures saved with
 `data_format="inline"`.
