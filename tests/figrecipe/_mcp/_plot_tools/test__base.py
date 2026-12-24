@@ -3,6 +3,7 @@
 import asyncio
 import inspect
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -14,14 +15,16 @@ XY = {"x": [1, 2, 3], "y": [3, 1, 2]}
 
 
 @pytest.fixture
-def project(tmp_path, monkeypatch):
+def project(tmp_path):
     folder = tmp_path / "data/jobs"
     folder.mkdir(parents=True)
     (folder / "v.csv").write_text("month,ratio\n1,1.1\n2,1.2\n3,1.0\n")
     (folder / "source.json").write_text(json.dumps({"origin": {"text": "Labour $1$ Bureau"}}))
     (tmp_path / "own.csv").write_text("month,ratio\n1,1\n2,2\n")
-    monkeypatch.chdir(tmp_path)
-    return tmp_path
+    before = os.getcwd()
+    os.chdir(tmp_path)  # the tools take the working folder as the project
+    yield tmp_path
+    os.chdir(before)
 
 
 def call(tool, **arguments):
@@ -43,71 +46,138 @@ def texts_drawn_again(result):
     return [text.get_text() for text in getattr(figure, "_fig", figure).texts]
 
 
+DRAWN = "drawn under the figure: Source: Labour $1$ Bureau"
+LINE = r"Source: Labour \$1\$ Bureau"
+ORIGIN = [{"file": "data/jobs/v.csv", "text": "Labour $1$ Bureau"}]
+
+
 def test_a_figure_from_a_file_has_its_source_without_being_asked(project):
-    result = call("plt_line", x="month", y="ratio", data_file="data/jobs/v.csv")
-    assert result["sources"] == "drawn under the figure: Source: Labour $1$ Bureau"
-    assert texts_drawn_again(result) == [r"Source: Labour \$1\$ Bureau"]
+    # Arrange
+    table = {"x": "month", "y": "ratio", "data_file": "data/jobs/v.csv"}
+    # Act
+    result = call("plt_line", **table)
+    # Assert
+    assert (result["sources"], texts_drawn_again(result)) == (DRAWN, [LINE])
 
 
 def test_inline_numbers_get_the_source_of_the_file_named(project):
-    result = call("plt_bar", x=["a", "b"], height=[1, 2], source_files=["data/jobs/v.csv"])
-    assert "Labour" in result["sources"] and len(texts_drawn_again(result)) == 1
+    # Arrange
+    bars = {"x": ["a", "b"], "height": [1, 2], "source_files": ["data/jobs/v.csv"]}
+    # Act
+    result = call("plt_bar", **bars)
+    # Assert
+    assert (result["sources"], texts_drawn_again(result)) == (DRAWN, [LINE])
 
 
 def test_nothing_named_still_draws_and_says_what_to_do(project):
+    # Arrange
+    advice = "call again with source_files"
+    # Act
     result = call("plt_line", **XY)
-    assert result["success"] and "call again with source_files" in result["sources"]
-    assert texts_drawn_again(result) == []
+    # Assert
+    assert (
+        result["success"],
+        advice in result["sources"],
+        texts_drawn_again(result),
+    ) == (True, True, [])
 
 
 def test_a_file_without_an_origin_is_said_and_nothing_is_drawn(project):
+    # Arrange
+    words = "no origin is recorded for own.csv"
+    # Act
     result = call("plt_line", x="month", y="ratio", data_file="own.csv")
-    assert "no origin is recorded for own.csv" in result["sources"]
-    assert texts_drawn_again(result) == []
+    # Assert
+    assert (words in result["sources"], texts_drawn_again(result)) == (True, [])
 
 
 def test_the_caption_and_the_source_survive_saving_the_figure_again(project):
+    # Arrange
     import yaml
 
     import figrecipe as fr
 
-    result = call("plt_line", **XY, caption="Three months", source_files=["data/jobs/v.csv"])
-    figure, _ = fr.reproduce(result["recipe_path"])
+    named = {"caption": "Three months", "source_files": ["data/jobs/v.csv"]}
+    figure, _ = fr.reproduce(call("plt_line", **XY, **named)["recipe_path"])
+    # Act
     _, again, *_ = fr.save(figure, project / "again.png", validate=False)
+    # Assert
     recipe = yaml.safe_load(Path(again).read_text())
-    assert [text["s"] for text in recipe["figure"]["texts"]] == ["Three months", r"Source: Labour \$1\$ Bureau"]
-    assert recipe["metadata"]["sources"] == [{"file": "data/jobs/v.csv", "text": "Labour $1$ Bureau"}]
+    assert (
+        [text["s"] for text in recipe["figure"]["texts"]],
+        recipe["metadata"]["sources"],
+    ) == (["Three months", LINE], ORIGIN)
 
 
-def test_every_tool_with_a_caption_takes_source_files():
+@pytest.fixture
+def captioned_tools():
+    pytest.importorskip("fastmcp")
     from figrecipe._mcp.server import mcp
 
-    tools = asyncio.run(mcp.list_tools())
-    captioned = [tool for tool in tools if "caption" in tool.parameters.get("properties", {}) and tool.name.startswith(("plt_", "fr_")) and tool.name != "plt_compose"]
-    assert len(captioned) > 50
-    assert [tool.name for tool in captioned if "source_files" not in tool.parameters["properties"]] == []
+    return {
+        tool.name: tool.parameters["properties"]
+        for tool in asyncio.run(mcp.list_tools())
+        if "caption" in tool.parameters.get("properties", {})
+        and tool.name.startswith(("plt_", "fr_"))
+        and tool.name != "plt_compose"
+    }
+
+
+def test_there_are_many_tools_with_a_caption(captioned_tools):
+    # Arrange
+    least = 50
+    # Act
+    found = len(captioned_tools)
+    # Assert
+    assert found > least
+
+
+def test_every_tool_with_a_caption_takes_source_files(captioned_tools):
+    # Arrange
+    wanted = "source_files"
+    # Act
+    without = [name for name, takes in captioned_tools.items() if wanted not in takes]
+    # Assert
+    assert without == []
 
 
 def test_a_free_spec_has_the_sources_of_its_files_and_cannot_bring_its_own(project):
+    # Arrange
     plot = {"type": "line", "x": "month", "y": "ratio", "data_file": "data/jobs/v.csv"}
-    spec = {"figure": {"nrows": 1, "ncols": 2}, "sources": "Made up", "axes": [{"row": 0, "col": c, "plots": [plot]} for c in (0, 1)]}
+    spec = {
+        "figure": {"nrows": 1, "ncols": 2},
+        "sources": "Made up",
+        "axes": [{"row": 0, "col": c, "plots": [plot]} for c in (0, 1)],
+    }
+    # Act
     result = call("plt_plot", spec=spec)
-    assert result["sources"] == "drawn under the figure: Source: Labour $1$ Bureau"
-    assert texts_drawn_again(result) == [r"Source: Labour \$1\$ Bureau"]
+    # Assert
+    assert (result["sources"], texts_drawn_again(result)) == (DRAWN, [LINE])
 
 
 def test_a_composed_figure_keeps_the_caption_and_each_source_once(project):
+    # Arrange
     import yaml
 
+    table = {"x": "month", "y": "ratio", "data_file": "data/jobs/v.csv"}
     for name in ("a.png", "b.png"):
-        call("plt_line", x="month", y="ratio", data_file="data/jobs/v.csv", output_path=name)
+        call("plt_line", **table, output_path=name)
     call("plt_line", **XY, output_path="c.png")
-    result = call("plt_compose", sources=["a.yaml", "b.png", "c.png"], output_path="all.png", caption="Three panels")
-    assert result["sources"].startswith("drawn under the figure: Source: Labour $1$ Bureau. no origin is recorded for c.png")
+    panels = ["a.yaml", "b.png", "c.png"]
+    # Act
+    result = call(
+        "plt_compose", sources=panels, output_path="all.png", caption="Three panels"
+    )
+    # Assert
     recipe = yaml.safe_load(Path(result["recipe_path"]).read_text())
     drawn = " ".join(text["s"] for text in recipe["figure"]["texts"])
-    assert drawn.count("Labour") == 1 and "Three panels" in drawn + str(recipe.get("metadata"))
-    assert recipe["metadata"]["sources"] == [{"file": "data/jobs/v.csv", "text": "Labour $1$ Bureau"}]
+    told = f"{DRAWN}. no origin is recorded for c.png"
+    assert (
+        result["sources"].startswith(told),
+        drawn.count("Labour"),
+        "Three panels" in drawn + str(recipe.get("metadata")),
+        recipe["metadata"]["sources"],
+    ) == (True, 1, True, ORIGIN)
 
 
 def _panel_sizes(path):
@@ -120,15 +190,23 @@ def _panel_sizes(path):
 @pytest.mark.parametrize("kind", ["yaml", "png"])
 def test_notes_below_a_panel_do_not_make_it_smaller_in_a_composed_figure(project, kind):
     """Compose writes one caption and one source line, so no panel keeps room for its own."""
+    # Arrange
     named = {"source_files": ["data/jobs/v.csv"]}
     for name, more in {"plain": {}, "noted": {**named, "caption": "Three months"}}.items():
         call("plt_line", **XY, **more, xlabel="x", ylabel="y", output_path=f"{name}.png")
-    plain = call("plt_compose", sources=[f"plain.{kind}"] * 1 + [f"noted.{kind}"], output_path="two.png")
-    first, second = _panel_sizes(plain["recipe_path"])
+    panels = [f"plain.{kind}", f"noted.{kind}"]
+    # Act
+    both = call("plt_compose", sources=panels, output_path="two.png")
+    # Assert
+    first, second = _panel_sizes(both["recipe_path"])
     assert first == pytest.approx(second, abs=0.02)
 
 
 def test_the_shared_builder_is_documented():
+    # Arrange
     from figrecipe._mcp._plot_tools import _base
 
-    assert "source_files" in inspect.getdoc(_base._create)
+    # Act
+    text = inspect.getdoc(_base._create)
+    # Assert
+    assert "source_files" in text

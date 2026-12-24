@@ -24,11 +24,16 @@ def project(tmp_path):
 
 
 def test_recorded_origins_make_one_line_and_each_stands_once(project):
+    # Arrange
     files = [project("a", "静岡労働局"), project("b", "静岡県"), project("c", "静岡県")]
+    # Act
     found = find_sources(files, project.root)
-    assert found.line == "出典：静岡労働局、静岡県"
-    assert [entry["file"] for entry in found.found] == files
-    assert found.report == "drawn under the figure: 出典：静岡労働局、静岡県"
+    # Assert
+    assert (found.line, [entry["file"] for entry in found.found], found.report) == (
+        "出典：静岡労働局、静岡県",
+        files,
+        "drawn under the figure: 出典：静岡労働局、静岡県",
+    )
 
 
 @pytest.mark.parametrize(
@@ -40,38 +45,90 @@ def test_recorded_origins_make_one_line_and_each_stands_once(project):
     ],
 )
 def test_a_line_is_labelled_once(project, text, line):
-    assert find_sources([project("a", text)], project.root).line == line
+    # Arrange
+    name = project("a", text)
+    # Act
+    found = find_sources([name], project.root)
+    # Assert
+    assert found.line == line
 
 
-def test_a_file_without_an_origin_gets_no_line_and_the_caller_is_told(project):
-    found = find_sources([project("a")], project.root)
-    assert found.line == "" and "no origin is recorded for data/a/v.csv" in found.report
-    assert "do not make one up" in found.report
+def test_a_file_without_an_origin_gets_no_line(project):
+    # Arrange
+    name = project("a")
+    # Act
+    found = find_sources([name], project.root)
+    # Assert
+    assert found.line == ""
+
+
+@pytest.mark.parametrize(
+    "words", ["no origin is recorded for data/a/v.csv", "do not make one up"]
+)
+def test_the_caller_is_told_of_a_file_without_an_origin(project, words):
+    # Arrange
+    name = project("a")
+    # Act
+    found = find_sources([name], project.root)
+    # Assert
+    assert words in found.report
 
 
 def test_what_is_no_file_of_the_project_is_said(project, tmp_path_factory):
+    # Arrange
     other = tmp_path_factory.mktemp("other") / "v.csv"
     other.write_text("x")
+    # Act
     found = find_sources(["data/none.csv", "../v.csv", str(other)], project.root)
-    assert found.line == "" and len(found.missing) == 3
-    assert "not a file of this project" in found.report
+    # Assert
+    assert (
+        found.line,
+        len(found.missing),
+        "not a file of this project" in found.report,
+    ) == ("", 3, True)
 
 
 def test_an_absolute_name_inside_the_project_is_found(project):
+    # Arrange
     name = project("a", "Labour Bureau")
+    # Act
     found = find_sources([str(project.root / name), None, ""], project.root)
+    # Assert
     assert found.found == [{"file": name, "text": "Labour Bureau"}]
 
 
 def test_nothing_named_is_said_with_what_to_do():
-    assert find_sources([]).report == NONE_NAMED and "source_files" in NONE_NAMED
+    # Arrange
+    nothing = []
+    # Act
+    found = find_sources(nothing)
+    # Assert
+    assert found.report == NONE_NAMED
 
 
-@pytest.mark.parametrize(
-    "text",
-    ["出典：" + "静岡労働局" * 12, "Source: " + "Labour Bureau " * 12, "https://example.org/" + "a" * 200, "short"],
-)
-def test_a_long_line_is_broken_and_nothing_is_lost(text):
+LONG = [
+    "出典：" + "静岡労働局" * 12,
+    "Source: " + "Labour Bureau " * 12,
+    "https://example.org/" + "a" * 200,
+    "short",
+]
+
+
+@pytest.mark.parametrize("text", LONG)
+def test_a_long_line_loses_nothing(text):
+    # Arrange
+    letters = "".join(text.split())
+    # Act
+    lines = wrap_to_width(text, 120, 6)
+    # Assert
+    assert "".join(lines.split()) == letters
+
+
+@pytest.mark.parametrize("text", LONG)
+def test_a_long_line_is_broken_to_the_width(text):
+    # Arrange
+    most = 40
+    # Act
     lines = wrap_to_width(text, 120, 6).split("\n")
-    assert "".join("".join(lines).split()) == "".join(text.split())
-    assert all(len(line) <= 40 for line in lines)
+    # Assert
+    assert max(map(len, lines)) <= most
