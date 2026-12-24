@@ -52,6 +52,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only the centred title did, so Japanese text in the others could be drawn as
   empty boxes.
 - R10 reported an icon placed in a box title's intentional blank line (a title like `"\nTitle"` with an icon above it via `add_icon`) as overlapping the text. The icon-overlap test now uses the extent of the title's non-blank lines; text lines are never trimmed, so a real overlap is still reported.
+- Figures that differed from the figure their recipe gives, so that `fr.save` refused
+  them, are kept in full: `ax.set(...)` with ticks, labels or limits, `violinplot` with
+  `positions` or `showmeans`, the baseline colour of `stem`, `sns.stripplot` with its
+  random jitter, error bars that seaborn resamples (they use seed 0 unless you give one),
+  and the "1e6" beside an axis in the first figure of a process.
+- `sns.heatmap` and other seaborn plots of a whole table keep the table in the recipe.
+  Only a note that there had been one was kept, so the figure could not be drawn again.
 
 ## [0.56.4] - 2026-12-24
 

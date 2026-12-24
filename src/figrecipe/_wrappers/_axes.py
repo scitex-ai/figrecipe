@@ -101,6 +101,12 @@ class RecordingAxes(
         if callable(attr) and name == "stem":
             return self._create_stem_wrapper()
 
+        # Route set(xticks=..., title=...) to the recorded set_<name> methods
+        if callable(attr) and name == "set":
+            from ._axes_set import build_set_wrapper
+
+            return build_set_wrapper(self)
+
         # Route cla() to a wrapper that also clears this axes' recorded calls
         # and decorations: the live cla() removes every artist and every
         # decoration from the axes, but the records kept claiming them, so a
@@ -396,6 +402,11 @@ class RecordingAxes(
 
                         c = container.markerline.get_color()
                         record_kwargs["color"] = mcolors.to_hex(c)
+                        # Its other parts have colours of their own.
+                        record_kwargs["_part_colors"] = [
+                            mcolors.to_hex(container.stemlines.get_color()[0]),
+                            mcolors.to_hex(container.baseline.get_color()),
+                        ]
                     except Exception:
                         pass
 

@@ -36,6 +36,7 @@ def replay_stem_call(ax: Axes, call: CallRecord) -> Any:
 
     # Extract color before calling stem (stem doesn't accept 'color' kwarg)
     color = kwargs.pop("color", None)
+    stem_color, base_color = kwargs.pop("_part_colors", None) or (color, color)
 
     # Call stem
     container = ax.stem(*args, **kwargs)
@@ -43,8 +44,8 @@ def replay_stem_call(ax: Axes, call: CallRecord) -> Any:
     # Apply color to stem components if specified
     if color is not None:
         container.markerline.set_color(color)
-        container.stemlines.set_color(color)
-        container.baseline.set_color(color)
+        container.stemlines.set_color(stem_color)
+        container.baseline.set_color(base_color)
 
     return container
 
