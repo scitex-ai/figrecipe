@@ -7,6 +7,7 @@ import type {
   StyleOverrides,
 } from "../types/editor";
 import { gettext, interpolate } from "@scitex/sdk/ui/ts/_base/gettext.ts";
+import { composedName, exportTarget } from "../components/ExportDialog/exportTarget";
 import { relativeToWorkingDir } from "./recipeUrl";
 
 type Get = () => {
@@ -28,8 +29,8 @@ type Set = (
 ) => void;
 
 /** Build the figures payload for compose, including preview images. */
-function buildComposePayload(get: Get) {
-  const { placedFigures, workingDir, darkMode } = get();
+function buildComposePayload(get: Get, placedFigures: PlacedFigure[]) {
+  const { workingDir, darkMode } = get();
   const figures = placedFigures.map((f) => ({
     path: f.path,
     x: f.x,
@@ -127,10 +128,20 @@ export function createPersistActions(set: Set, get: Get) {
       const session = apiSessionId();
       set({ loading: true });
       try {
-        const payload = buildComposePayload(get);
+        const target = exportTarget(placedFigures, get().selectedFigureId);
+        if (target.panels.length === 1) {
+          // A figure of one panel is its own file. A second, composed picture of
+          // it stood beside it in the paper's list of figures.
+          const own = await api.post<{ image_path?: string }>(
+            "save", { overrides: get().overrides });
+          const file = relativeToWorkingDir(own.image_path || target.panels[0].path, get().workingDir);
+          get().showToast(interpolate(gettext("Saved: %s"), [file]), "success");
+          return;
+        }
+        const payload = buildComposePayload(get, target.panels);
         const result = await api.post<{ success: boolean; path: string }>(
           "api/compose",
-          { ...payload, filename: "composed" },
+          { ...payload, filename: composedName(target.figureNumber) },
         );
         // Name the project file, never the server path, so the user can find it.
         const saved = relativeToWorkingDir(result.path, get().workingDir);

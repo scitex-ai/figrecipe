@@ -179,8 +179,8 @@ msgstr "保存 (Ctrl+S)"
 
 #: frontend/src/components/CanvasPane/CanvasPane.tsx
 #: frontend/src/components/Ribbon/Ribbon.tsx
-msgid "Restore original"
-msgstr "元の状態に戻す"
+msgid "Discard the changes of the look since the recipe was made"
+msgstr "レシピを作ったあとの見た目の変更をすべて取り消します"
 
 #: frontend/src/components/CanvasPane/CanvasPane.tsx
 msgid "Export (PNG/SVG/PDF)"
@@ -955,8 +955,8 @@ msgstr "キャンバスの図を合成して保存 (Ctrl+S)"
 
 #: frontend/src/components/Ribbon/Ribbon.tsx
 #: frontend/src/components/Toolbar/Toolbar.tsx
-msgid "Restore"
-msgstr "元に戻す"
+msgid "Reset look"
+msgstr "見た目をリセット"
 
 #: frontend/src/components/Ribbon/Ribbon.tsx
 msgid "Compose and export as PNG/SVG/PDF"
@@ -1075,10 +1075,6 @@ msgstr "ヒットマップ領域を表示（デバッグ）"
 #: frontend/src/components/Toolbar/Toolbar.tsx
 msgid "Save overrides (Ctrl+S)"
 msgstr "変更を保存 (Ctrl+S)"
-
-#: frontend/src/components/Toolbar/Toolbar.tsx
-msgid "Restore original (Ctrl+Z)"
-msgstr "元の状態に戻す (Ctrl+Z)"
 
 #: frontend/src/components/Toolbar/Toolbar.tsx
 msgid "Download"

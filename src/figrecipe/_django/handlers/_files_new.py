@@ -39,8 +39,7 @@ def handle_api_new(request, editor):
     from figrecipe._editor._helpers import render_with_overrides
 
     try:
-        fig, ax = subplots()
-        ax.set_title("New Figure")
+        fig, _ = subplots()
 
         working_dir, files = _get_working_dir_and_backend(request, editor)
 

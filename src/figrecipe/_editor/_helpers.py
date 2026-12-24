@@ -232,6 +232,10 @@ def render_with_overrides(
         else:
             _reset_to_light_mode(fig)
 
+        from ._label_room import keep_names_on_page
+
+        keep_names_on_page(fig)
+
     # Validate axes bounds before rendering (prevent infinite/invalid extents)
     for ax in fig.get_axes():
         xlim = ax.get_xlim()

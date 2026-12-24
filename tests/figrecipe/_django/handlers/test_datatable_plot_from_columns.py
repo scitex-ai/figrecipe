@@ -192,3 +192,108 @@ def test_a_grown_figure_opens_again_with_its_panels_in_place(_three_plots):
     ]
     # Assert
     assert places[1] == pytest.approx(places[0])
+
+
+NAMES = {
+    "plain": ("temperature_C", "hardness_GPa"),
+    "long": ("Sintering temperature in the second furnace (°C)", "Vickers hardness HV10 (GPa)"),
+    "japanese": ("焼結温度（℃）", "ビッカース硬さ（GPa）"),
+}
+
+
+def _first_figure(tmp_path, names):
+    """What a new person does: a new figure, a table, Plot."""
+    from types import SimpleNamespace
+
+    from figrecipe._django.handlers._files_new import handle_api_new
+    from figrecipe._django.handlers.datatable import (
+        handle_datatable_import,
+        handle_datatable_plot,
+    )
+    from figrecipe._django.services import _editor_cache
+
+    def ask(body):
+        return SimpleNamespace(
+            body=json.dumps(body).encode(), GET={"working_dir": str(tmp_path)}, META={}
+        )
+
+    made = json.loads(handle_api_new(ask({}), None).content)
+    recipe = tmp_path / made["file"]
+    editor = next(e for e, _ in _editor_cache.values() if e.recipe_path == recipe)
+    rows = "\n".join(f"{1300 + 25 * i},{10 + i % 4}" for i in range(10))
+    handle_datatable_import(ask({"content": ",".join(names) + "\n" + rows, "format": "csv"}), editor)
+    handle_datatable_plot(ask({"plot_type": "line", "x": names[0], "columns": [names[1]]}), editor)
+    return editor
+
+
+@pytest.mark.parametrize("names", NAMES.values(), ids=NAMES)
+@pytest.mark.parametrize("opened", ["live", "again"])
+def test_both_axis_names_are_on_the_page(_django_ready, tmp_path, names, opened):
+    # Arrange
+    editor = _first_figure(tmp_path, names)
+    fig = editor.fig if opened == "live" else fr.reproduce(editor.recipe_path)[0]
+    # Act
+    fig.fig.canvas.draw()
+    page = fig.fig.bbox
+    boxes = [a.label.get_window_extent() for a in (fig.fig.axes[0].xaxis, fig.fig.axes[0].yaxis)]
+    # Assert
+    assert [
+        box.x0 >= 0 and box.y0 >= 0 and box.x1 <= page.x1 and box.y1 <= page.y1 for box in boxes
+    ] == [True, True]
+
+
+def test_room_for_the_names_leaves_the_size_of_the_axes(_django_ready, tmp_path):
+    # Arrange
+    from figrecipe._editor._label_room import keep_names_on_page
+
+    fig, ax = fr.subplots(axes_width_mm=40, axes_height_mm=30, constrained_layout=False)
+    ax.set_xlabel("temperature")
+    before = ax.get_window_extent().size / fig.fig.dpi
+    # Act
+    grown = keep_names_on_page(fig)
+    after = ax.get_window_extent().size / fig.fig.dpi
+    # Assert
+    assert (grown, after.tolist()) == (True, pytest.approx(before.tolist()))
+
+
+def test_a_new_figure_has_no_title(_django_ready, tmp_path):
+    # Arrange
+    # Act
+    editor = _first_figure(tmp_path, NAMES["plain"])
+    # Assert
+    assert editor.fig.flat[0].get_title() == ""
+
+
+def test_the_saved_picture_has_a_white_page(_django_ready, tmp_path):
+    # Arrange
+    from PIL import Image
+
+    # Act
+    editor = _first_figure(tmp_path, NAMES["plain"])
+    # Assert
+    with Image.open(editor.recipe_path.with_suffix(".png")) as picture:
+        assert (picture.mode, picture.getpixel((0, 0))) == ("RGB", (255, 255, 255))
+
+
+def test_save_writes_the_one_picture_of_the_figure(_django_ready, tmp_path):
+    # Arrange
+    from figrecipe._django.handlers.style import handle_save
+
+    editor = _first_figure(tmp_path, NAMES["plain"])
+    # Act
+    handle_save(_PostRequest({"overrides": {}}), editor)
+    # Assert
+    assert [p.name for p in tmp_path.rglob("*.png")] == ["new_figure_001.png"]
+
+
+def test_reset_look_gives_back_the_figure_of_the_recipe(_django_ready, tmp_path):
+    # Arrange
+    from figrecipe._django.handlers.style import handle_restore
+
+    editor = _first_figure(tmp_path, NAMES["plain"])
+    before = editor.fig.flat[0].xaxis.label.get_fontsize()
+    editor.style_overrides.update_manual_overrides({"fonts_axis_label_pt": before + 9})
+    # Act
+    answer = handle_restore(_PostRequest({}), editor)
+    # Assert
+    assert (answer.status_code, editor.fig.flat[0].xaxis.label.get_fontsize()) == (200, before)

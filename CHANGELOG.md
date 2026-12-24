@@ -97,6 +97,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   any format.
 - Opening a figure that already stands on the canvas selects it instead of placing the
   same file a second time.
+- **The names of both axes are on the page of a figure made in the editor.** The page was
+  made for the empty axes, so a name that came with the first plot was cut. The page grows
+  by what is missing. The axes keep their size.
+- A new figure has no title until somebody writes one. It carried "New Figure".
+- Save writes one picture for a figure of one panel. It also wrote `composed.png`, so the
+  figure stood twice in the list of a paper. Several panels are still composed, and a
+  second figure no longer writes over the first one.
+- The picture beside a recipe has a white page. Its black text was lost on a dark one.
+- The button that takes back the changes of the look works again, and is called "Reset
+  look". In Japanese it had the same words as Undo.
 
 ## [0.56.4] - 2026-12-24
 

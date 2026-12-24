@@ -165,14 +165,20 @@ def handle_switch_theme(request, editor):
 def handle_save(request, editor):
     from figrecipe._editor._overrides import save_overrides
 
+    from .core import write_figure_png
+
     data = json.loads(request.body) if request.body else {}
     editor.style_overrides.update_manual_overrides(data.get("overrides", {}))
 
     if editor.recipe_path:
         path = save_overrides(editor.style_overrides, editor.recipe_path)
+        image = None
+        if hasattr(getattr(editor, "fig", None), "save_recipe"):
+            image = client_path(request, write_figure_png(editor))
         return JsonResponse(
             {
                 "success": True,
+                "image_path": image,
                 "path": client_path(request, path),
                 "has_overrides": editor.style_overrides.has_manual_overrides(),
                 "timestamp": editor.style_overrides.manual_timestamp,
@@ -192,8 +198,14 @@ def handle_restore(request, editor):
     from figrecipe._editor._helpers import render_with_overrides
 
     editor.style_overrides.clear_manual_overrides()
-    editor.restore_axes_positions()
-    editor.restore_annotation_positions()
+    if editor.recipe_path:
+        # The changes of the look were drawn into the live figure. The recipe
+        # has none of them.
+        from figrecipe._reproducer._core import reproduce
+
+        editor.fig, _ = reproduce(editor.recipe_path, apply_overrides=False)
+        editor._hitmap_generated = False
+        editor._color_map = {}
 
     img, bboxes, size = render_with_overrides(editor.fig, None, editor.dark_mode)
     return JsonResponse(
@@ -202,7 +214,7 @@ def handle_restore(request, editor):
             "image": img,
             "bboxes": bboxes,
             "img_size": {"width": size[0], "height": size[1]},
-            "original_style": editor.style,
+            "original_style": getattr(editor, "style", None),
         }
     )
 
