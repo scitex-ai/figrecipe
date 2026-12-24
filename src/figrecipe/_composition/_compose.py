@@ -109,7 +109,9 @@ def compose(
         'uppercase', 'lowercase', or 'numeric'.
     caption : str, optional
         Figure-level caption text.  Rendered on the figure and persisted
-        in the recipe so it survives save→reproduce.
+        in the recipe so it survives save→reproduce. For a manuscript, where
+        LaTeX sets the caption, compose inside ``with fr.manuscript_mode():``:
+        the recipe and the ``.tex`` file keep the caption, the image has none.
     panel_captions : list of str, optional
         Per-panel caption texts.  When provided, panel labels (A, B, C...)
         are placed with the corresponding caption text on each panel.

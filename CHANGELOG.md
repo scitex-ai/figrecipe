@@ -59,6 +59,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the "1e6" beside an axis in the first figure of a process.
 - `sns.heatmap` and other seaborn plots of a whole table keep the table in the recipe.
   Only a note that there had been one was kept, so the figure could not be drawn again.
+- **A panel's own colorbar keeps its place in a composed figure.** The colorbar that
+  `stx_conf_mat` or `sns.heatmap` draws stood elsewhere, with other ticks, when the
+  composed figure was drawn again, and `fr.save` refused the figure.
 
 ## [0.56.4] - 2026-12-24
 
