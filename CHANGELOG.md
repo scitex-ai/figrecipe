@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about half of the time for large graphs. The result is the same.
 - `ax.pie` writes percentages only when you pass `autopct`, as matplotlib does. The
   SCITEX style had added them to every pie.
+- Running figrecipe's own tests no longer writes a file into the site-packages of the
+  environment. Coverage of subprocesses is set in `pyproject.toml`.
 
 ### Fixed
 
