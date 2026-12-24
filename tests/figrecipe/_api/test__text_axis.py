@@ -177,9 +177,11 @@ def logarithmic(kind, x):
 def test_names_and_dates_have_no_place_on_a_logarithmic_x(kind, x):
     # Arrange
     spec = logarithmic(kind, x)
-    # Act / Assert
-    with pytest.raises(ValueError, match="logarithmic x axis needs numbers"):
+    # Act
+    with pytest.raises(ValueError) as refused:
         draw(spec)
+    # Assert
+    assert "logarithmic x axis needs numbers" in str(refused.value)
 
 
 @pytest.mark.parametrize("kind", ["semilogx", "loglog"])
