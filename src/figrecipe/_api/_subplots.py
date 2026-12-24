@@ -112,6 +112,28 @@ def _warn_mm_layout_discarded(mm_layout, explicitly_requested: bool) -> None:
     )
 
 
+def _warn_mm_request_ignored(asked: Dict[str, Any], figsize_given: bool) -> None:
+    """Say that no mm layout is made although the caller asked for a size."""
+    asked = {name: value for name, value in asked.items() if value is not None}
+    if not asked:
+        return
+
+    import warnings
+
+    named = ", ".join(f"{name}={value}" for name, value in asked.items())
+    reason = (
+        "figsize is given too, and it wins. Leave figsize out to get the mm size."
+        if figsize_given
+        else "the loaded style (MATPLOTLIB, for example) has no mm layout. "
+        'Call fr.load_style("SCITEX") first to get the mm size.'
+    )
+    warnings.warn(
+        f"figrecipe: {named} IGNORED: {reason}",
+        UserWarning,
+        stacklevel=4,
+    )
+
+
 def _calculate_mm_layout(
     nrows: int,
     ncols: int,
@@ -348,6 +370,19 @@ def create_subplots(
         )
     else:
         mm_layout = None
+        _warn_mm_request_ignored(
+            {
+                "axes_width_mm": axes_width_mm,
+                "axes_height_mm": axes_height_mm,
+                "margin_left_mm": margin_left_mm,
+                "margin_right_mm": margin_right_mm,
+                "margin_bottom_mm": margin_bottom_mm,
+                "margin_top_mm": margin_top_mm,
+                "space_w_mm": space_w_mm,
+                "space_h_mm": space_h_mm,
+            },
+            figsize_given="figsize" in kwargs,
+        )
 
     # Apply DPI from global style if not explicitly provided.
     # Prefer output.display_dpi (inline notebook backend) over output.dpi

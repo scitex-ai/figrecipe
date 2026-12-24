@@ -10,7 +10,7 @@ import { canvasOf } from "../../types/editor";
 import { Canvas } from "../Canvas/Canvas";
 import { ExportDialog } from "../ExportDialog/ExportDialog";
 import { ProjectRecipeList } from "../ProjectRecipes/ProjectRecipeList";
-import { useSaveFlash } from "./useSaveFlash";
+import { useSavedMark } from "./useSavedMark";
 import { gettext, ngettext, interpolate } from "@scitex/sdk/ui/ts/_base/gettext.ts";
 
 export function CanvasPane({
@@ -41,7 +41,7 @@ export function CanvasPane({
   } = useEditorStore();
   const { canUndo, canRedo } = useUndoRedoState();
   const [exportOpen, setExportOpen] = useState(false);
-  const [justSaved, saveWithFlash] = useSaveFlash(save);
+  const [saved, saveAndMark] = useSavedMark(save);
   // Mount the drawing surface once, on its first visible visit. This leaves
   // session restoration ahead of its initial viewport read and keeps every
   // later tab switch from re-registering gesture listeners or resetting view.
@@ -179,11 +179,11 @@ export function CanvasPane({
             title={gettext("Save (Ctrl+S)")}
             aria-label={gettext("Save (Ctrl+S)")}
             disabled={canvasFigures.length === 0}
-            onClick={() => void saveWithFlash()}
+            onClick={() => void saveAndMark()}
           >
-            <i className={justSaved ? "fas fa-check" : "fas fa-save"} aria-hidden="true" />
+            <i className={saved ? "fas fa-check" : "fas fa-save"} aria-hidden="true" />
             <span className="pane-header-btn__label" aria-live="polite">
-              {justSaved ? gettext("Saved") : gettext("Save")}
+              {saved ? gettext("Saved") : gettext("Save")}
             </span>
           </button>
           <button

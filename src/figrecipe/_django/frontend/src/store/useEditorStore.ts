@@ -11,6 +11,7 @@ import type {
   CallRecord,
   ColumnDef,
   ElementDataLink,
+  DetailsProblem,
   ElementDetails,
   FileTreeItem,
   FilesResponse,
@@ -67,6 +68,7 @@ interface EditorState {
   /** Inspected details of the selected element (value, row/column,
    *  series) — null while loading or when nothing is selected. */
   elementDetails: ElementDetails | null;
+  elementDetailsProblem: DetailsProblem | null;
   /** Picked matrix cell (row/col) on an image/mesh element; null means
    *  the whole element. Refetching details carries it as row/col. */
   elementCell: { row: number; col: number } | null;
@@ -237,6 +239,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectedElement: null,
   selectedBbox: null,
   elementDetails: null,
+  elementDetailsProblem: null,
   elementCell: null,
   elementShapes: {},
   files: [],
@@ -634,11 +637,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return { rulerUnit: next };
     }),
   showToast: (message, type = "info") => {
-    set({ toast: { message, type } });
+    const toast = { message, type };
+    set({ toast });
     // Errors persist until dismissed (shown in the AlertBanner -- fail-loud);
     // info/success auto-clear as transient toasts.
     if (type !== "error") {
-      setTimeout(() => set({ toast: null }), 3000);
+      // Only this one: a later message has its own time.
+      setTimeout(() => set((s) => (s.toast === toast ? { toast: null } : {})), 6000);
     }
   },
   clearToast: () => set({ toast: null }),

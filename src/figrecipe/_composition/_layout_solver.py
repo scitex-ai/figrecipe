@@ -3,7 +3,7 @@
 """Layout solver for converting source lists to mm-based positioning."""
 
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from .._host._pictures import open_picture
 
@@ -25,8 +25,20 @@ def _placed_size_mm(image: Path):
         return None
 
 
+def _recorded_size_mm(recipe: Path):
+    """The size a recipe's figure was saved with; None for a recipe without one."""
+    from .._serializer import load_recipe
+
+    size = getattr(load_recipe(recipe), "content_size_mm", None)
+    return (float(size[0]), float(size[1])) if size else None
+
+
 def solve_layout_to_mm(
-    sources: List[str], layout: str = "horizontal", gap_mm: float = 5.0
+    sources: List[str],
+    layout: str = "horizontal",
+    gap_mm: float = 5.0,
+    cols: Optional[int] = None,
+    recorded_sizes: bool = False,
 ) -> Dict[str, Dict[str, Any]]:
     """Convert list of sources to mm-based positioning dict.
 
@@ -38,6 +50,11 @@ def solve_layout_to_mm(
         Layout mode: 'horizontal', 'vertical', or 'grid'.
     gap_mm : float
         Gap between panels in mm.
+    cols : int, optional
+        Columns of a 'grid'. By default as many as make it about square.
+    recorded_sizes : bool
+        Place a recipe at the size it was saved with. Otherwise it gets
+        60 x 45 mm, as ever; this becomes the rule in 0.58.0.
 
     Returns
     -------
@@ -55,8 +72,8 @@ def solve_layout_to_mm(
                 h_mm = img.height / 300 * 25.4
                 sizes.append(_placed_size_mm(path) or (w_mm, h_mm))
         else:
-            # Recipe file - use default size
-            sizes.append((60.0, 45.0))
+            recorded = _recorded_size_mm(path) if recorded_sizes else None
+            sizes.append(recorded or (60.0, 45.0))
 
     # Calculate positions based on layout
     sources_mm = {}
@@ -73,7 +90,7 @@ def solve_layout_to_mm(
     else:  # grid
         import math
 
-        ncols = max(1, int(math.ceil(math.sqrt(len(sources)))))
+        ncols = cols or max(1, int(math.ceil(math.sqrt(len(sources)))))
         col, row_height = 0, 0.0
         for src, (w, h) in zip(sources, sizes):
             sources_mm[src] = {"xy_mm": (x, y), "size_mm": (w, h)}

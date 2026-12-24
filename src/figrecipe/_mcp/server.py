@@ -12,7 +12,7 @@ Usage:
 """
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from .._utils._optional import missing_extra
 
@@ -162,7 +162,7 @@ def plt_reproduce(
 
 @mcp.tool
 def plt_compose(
-    sources: List[str],
+    sources: Union[List[str], Dict[str, Dict[str, List[float]]]],
     output_path: str,
     layout: str = "horizontal",
     gap_mm: float = 5.0,
@@ -177,7 +177,8 @@ def plt_compose(
     """Combine multiple figures or panels into a single publication-figure with automatic A/B/C/D labels, precise mm-based placement, and an editable recipe. Drop-in replacement for manual `matplotlib.gridspec.GridSpec`, `subplot2grid`, Inkscape / Illustrator panel-assembly, and ImageMagick `montage`. Use whenever the user asks to "combine these figures", "make a multi-panel figure", "panels A, B, C side by side", "lay out subfigures", "arrange panels at exact mm positions", "add panel labels", or is assembling a final manuscript figure from individual plots.
 
     Supports two modes:
-    1. Grid-based layout (list sources): automatic arrangement with layout parameter
+    1. List of sources: arranged by the layout parameter. An image keeps its size,
+       a recipe is placed at 60 x 45 mm (give a dict to choose the size)
     2. Free-form positioning (dict sources): precise mm-based positioning
 
     All layouts are internally converted to mm-based positioning, enabling:
@@ -189,7 +190,7 @@ def plt_compose(
     ----------
     sources : list of str or dict
         Either:
-        - List of paths to source images or recipe files (grid-based layout)
+        - List of paths to source images or recipe files
         - Dict mapping source paths to positioning specs with 'xy_mm' and 'size_mm':
           {"panel_a.yaml": {"xy_mm": [0, 0], "size_mm": [80, 50]}, ...}
     output_path : str
@@ -198,7 +199,7 @@ def plt_compose(
         Layout mode for list sources: 'horizontal', 'vertical', or 'grid'.
         Ignored when using dict sources with mm positioning.
     gap_mm : float
-        Gap between panels in millimeters (for grid-based layout only).
+        Gap between panels in millimeters (for list sources only).
     dpi : int
         DPI for output.
     panel_labels : bool
@@ -211,7 +212,7 @@ def plt_compose(
         If True (default), create symlinks to source files for traceability.
     canvas_size_mm : tuple of (float, float), optional
         Canvas size as (width_mm, height_mm) for free-form positioning.
-        Required when sources is a dict with mm positioning.
+        Computed from the panels when omitted.
     save_recipe : bool
         If True (default), save a .compose.yaml recipe file for future editing.
 
@@ -224,7 +225,7 @@ def plt_compose(
 
     Examples
     --------
-    Grid-based layout:
+    List of sources:
 
     >>> compose(
     ...     sources=["panel_a.png", "panel_b.png"],
@@ -326,7 +327,7 @@ def plt_validate(
     recipe_path: str,
     mse_threshold: float = 100.0,
 ) -> Dict[str, Any]:
-    """Verify a recipe regenerates a pixel-close copy of the original figure (MSE-based). Use when the user asks to "validate this recipe", "check the recipe still works", "verify reproducibility", "does this YAML still make the same figure?", or is auditing recipe health before trusting it for a paper. Returns `valid`, `mse`, and a diagnostic message.
+    """Check that two replays of a recipe agree (MSE-based); it does not compare with the original figure. Use when the user asks to "validate this recipe", "check the recipe still works", "verify reproducibility", "does this YAML still make the same figure?", or is auditing recipe health before trusting it for a paper. Returns `valid`, `mse`, and a diagnostic message.
 
     Parameters
     ----------

@@ -30,13 +30,24 @@ function formatNumber(value: number | null | undefined): string | number {
 }
 
 export function ElementDetails() {
-  const { selectedElement, elementDetails, elementCell, setElementCell } =
+  const { selectedElement, elementDetails, elementDetailsProblem, elementCell, setElementCell } =
     useEditorStore();
 
   if (!selectedElement) return null;
   const details = elementDetails;
 
-  // The fetch is in flight (or failed): say so instead of showing the
+  if (elementDetailsProblem?.element === selectedElement) {
+    if (elementDetailsProblem.message === null) return null;
+    return (
+      <PropSection title={gettext("Details")}>
+        <div className="properties-empty-hint">
+          {interpolate(gettext("Error: %s"), [elementDetailsProblem.message])}
+        </div>
+      </PropSection>
+    );
+  }
+
+  // The fetch is in flight: say so instead of showing the
   // previous element's numbers under the new one's name.
   if (!details || details.element !== selectedElement) {
     return (

@@ -55,7 +55,7 @@ export function PanelRowItems({
               onShowPanel();
             }}
           >
-            <span className="inner-editor__tabdot" aria-hidden="true" style={{ background: color }} />
+            {canvasKeys.length > 1 ? <span className="inner-editor__tabdot" aria-hidden="true" style={{ background: color }} /> : null}
             {label}
           </NavigationTab>
         );

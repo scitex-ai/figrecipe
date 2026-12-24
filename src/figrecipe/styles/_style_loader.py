@@ -110,6 +110,21 @@ def _load_yaml(path: Union[str, Path], named: bool = False) -> Dict:
     return style
 
 
+def _announce_unknown_sections(style: Dict, name: str) -> None:
+    """Sections SCITEX does not have do nothing; 0.58.0 refuses them."""
+    import warnings
+
+    known = _load_yaml(_PRESETS_DIR / "SCITEX.yaml")
+    wrong = sorted(str(key) for key in style if key not in known and key != "_name")
+    if wrong:
+        warnings.warn(
+            f"figrecipe: the style file {name} has unknown sections: {wrong}. "
+            "They have no effect, and figrecipe 0.58.0 refuses the file.",
+            FutureWarning,
+            stacklevel=3,
+        )
+
+
 def reload_style(style: Optional[Union[str, Path]] = None) -> DotDict:
     """Reload style from YAML file (clears cache).
 
@@ -357,6 +372,8 @@ def load_style(
         )
 
     style_dict = _load_yaml(style_path, named=named)
+    if named:
+        _announce_unknown_sections(style_dict, style_name)
 
     # Apply dark theme if requested
     if apply_dark:

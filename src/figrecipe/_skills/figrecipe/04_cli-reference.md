@@ -99,7 +99,7 @@ The shared configuration contract remains outstanding.
 |---|---|
 | `plot` | Create a figure from a declarative YAML/JSON spec |
 | `reproduce` | Reproduce a figure from a YAML recipe |
-| `compose` | Compose multiple figures into one |
+| `compose` | Compose multiple figures into one, each at the size it was saved with |
 | `gui` | Launch interactive GUI editor (requires `[editor]` extra) |
 
 ### Image processing

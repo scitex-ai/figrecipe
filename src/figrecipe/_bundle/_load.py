@@ -123,7 +123,11 @@ def reproduce_bundle(
     path: Union[str, Path],
     apply_style: bool = True,
 ):
-    """Reproduce figure from bundle.
+    """Redraw a figure from the ``spec.json`` and ``style.json`` of a bundle.
+
+    Shows edits to these files. The axes size in mm is not kept and the traces of
+    several axes are drawn into one: use ``fr.reproduce(path)``, which replays the
+    recipe in the bundle, for the figure as it was saved.
 
     Parameters
     ----------
@@ -170,6 +174,14 @@ def reproduce_bundle(
     # Ensure axes is iterable
     if not hasattr(axes, "__iter__"):
         axes = [axes]
+
+    if len(spec.get("axes", {})) > 1:
+        warnings.warn(
+            f"figrecipe: reproduce_bundle() draws the {len(spec['axes'])} axes of "
+            "this bundle into one. Use fr.reproduce(path) to get all of them.",
+            UserWarning,
+            stacklevel=2,
+        )
 
     # Replay traces
     _replay_traces(spec, style, data, axes, apply_style)

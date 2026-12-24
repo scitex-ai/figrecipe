@@ -23,9 +23,9 @@ Before a figure script is allowed into a publication pipeline:
 - [ ] Representative example is config-driven and documented.
 - [ ] No `np.random.*` / `random.*` import in the script.
 - [ ] All tunable params come from `CONFIG.*`, not literals.
-- [ ] Style preset applied via `fr.load_style(...)` or
-      `figrecipe.subplots(style=...)` — no manual `rcParams` overrides
-      that bypass figrecipe.
+- [ ] Style preset applied via `fr.load_style("SCITEX")`; single values
+      changed with a dict, `fr.subplots(style={"title_font_size_pt": 9})` —
+      no manual `rcParams` overrides that bypass figrecipe.
 - [ ] Labels, values, units, and short explanations are on or next to their
       targets where legible; no avoidable cross-figure color-to-legend lookup.
       Use a separate legend only when it improves readability or comparison.

@@ -10,9 +10,9 @@ tags: [figrecipe-env-vars, figrecipe]
 
 | Variable | Purpose | Default | Type |
 |---|---|---|---|
-| `SCITEX_DARK` | Enable dark-mode palette for figures. | `false` | bool |
-| `SCITEX_RGB` | Force RGB (vs RGBA) output channel count. | `false` | bool |
-| `SCITEX_STATS_AVAILABLE` | Presence flag: set when `scitex_stats` importable; gates stats overlays. | unset | bool (presence) |
+| `FIGRECIPE_CJK_FONT` | Installed font for Japanese and other CJK text ([05_styles.md](05_styles.md)). | built-in list | font name |
+| `FIGRECIPE_MANUSCRIPT_MODE` | Leave captions out of the image; the recipe keeps them. | off | `1` |
+| `FIGRECIPE_BRAND`, `FIGRECIPE_ALIAS` | Name under which another package offers figrecipe. | `figrecipe`, `fr` | str |
 | `SOURCE_DATE_EPOCH` | Reproducible recipes: fixed `created`/`timestamp` stamps and a content-derived figure `id`. | unset | int (seconds since 1970-01-01 UTC) |
 
 ## Reproducible recipes (`SOURCE_DATE_EPOCH`)
@@ -44,22 +44,8 @@ SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python plot.py
   stored in the run's metadata under `figrecipe_fonts`
   (`{recipe, cjk_fallback, sans_serif}`).
 
-## Feature flags
+## Not environment variables
 
-- **opt-in:** `SCITEX_DARK=true` switches the palette to dark mode (off by
-  default to match publication defaults).
-- **opt-in:** `SCITEX_RGB=true` drops the alpha channel (useful for journals
-  that reject RGBA).
-
-## Notes
-
-figrecipe is a third-party-compatible package (stands alone from the SciTeX
-namespace). The `SCITEX_*` vars above are honored for ecosystem integration
-but are not required — figrecipe has matching `FIGRECIPE_*` synonyms for
-each, which take precedence when set.
-
-## Audit
-
-```bash
-grep -rhoE 'SCITEX_[A-Z0-9_]+' $HOME/proj/figrecipe/src/ | sort -u
-```
+- Dark figures: `fr.load_style("SCITEX_DARK")`.
+- Whether scitex-stats is installed: `figrecipe.utils.SCITEX_STATS_AVAILABLE`.
+- `FIGRECIPE_CONFIG` is ignored, with a warning.

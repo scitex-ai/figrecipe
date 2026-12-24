@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.1] - 2026-12-25
+
+No picture changes in this version. 0.58.0 will change composed figures; the warnings
+below name what it concerns.
+
+### Added
+
+- `fr.compose` with a grid warns about `space_*_mm`, `margin_*_mm` and
+  `constrained_layout`, which 0.58.0 refuses, and about `gap_mm`, `canvas_size_mm` and
+  `width_mm`, which have no effect on a grid until then. A style file with sections
+  figrecipe does not know is announced in the same way.
+
+### Changed
+
+- CI: the editor tests in a browser run on GitHub's own machines when the organization
+  variable `CI_CHECKS_RUNS_ON` says so. Releases stay on our runners.
+
+### Fixed
+
+- **`figrecipe compose` works.** It failed for every input. It now places recipes,
+  images and bundle folders at the size they were saved with.
+- **`plt_compose` takes positions.** The dict form with `xy_mm` and `size_mm` was refused.
+- **An ignored size is announced.** `fr.subplots()` warns when `figsize` or the loaded
+  style (MATPLOTLIB) makes it ignore sizes in mm, and `fr.reproduce_bundle()` warns
+  when it draws several axes into one.
+- **The skill pages, the command reference and the help texts match the code**: sizes
+  in mm (of the axes, not of the page), what composition does to them, style
+  unloading, commands, options and names of MCP tools. A test compares commands and
+  tool names on the pages with the code.
+- The Save button of the editor reads "Saved" until the figure changes. It said so for
+  two seconds only. The message about it stands higher, where nothing covers it, stays
+  longer, and is no longer taken away by an earlier one.
+- The details of a title or of an axis name no longer read "Loading element details…"
+  without end. Such an element has none. Details that could not be read say why.
+- One figure alone has no coloured dot in the lists of figures, panels and data. The dot
+  tells several figures apart, and a single one looked like "not saved".
+- Saving a figure whose axis names an older version had cut repairs its recipe too, not
+  only the picture beside it.
+
 ## [0.57.0] - 2026-12-25
 
 ### Added

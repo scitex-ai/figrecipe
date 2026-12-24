@@ -70,7 +70,7 @@ export function FigureRowItems({
               onShowCanvas();
             }}
           >
-            <span className="inner-editor__tabdot" aria-hidden="true" style={{ background: color }} />
+            {canvasKeys.length > 1 ? <span className="inner-editor__tabdot" aria-hidden="true" style={{ background: color }} /> : null}
             {interpolate(gettext("Figure %s"), [String(i + 1)])}
             {tracked ? (
               <span
