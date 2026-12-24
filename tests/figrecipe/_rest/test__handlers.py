@@ -290,3 +290,26 @@ def test_a_busy_host_answers_503_and_says_try_again():
         other.join()
     # Assert
     assert answer == (503, True)
+
+
+def test_the_answer_tells_the_axes_from_the_whole_image(served):
+    # Arrange
+    spec = {**SPEC, "figure": {"width_mm": 80, "height_mm": 60}}
+    # Act
+    data = _post({"spec": spec, "dpi": 100}).json()["data"]
+    # Assert
+    assert (
+        round(data["axes_width_mm"]),
+        round(data["axes_height_mm"]),
+        data["width_mm"] > 80,
+        data["height_mm"] > 60,
+    ) == (80, 60, True, True)
+
+
+def test_an_empty_spec_is_a_400_that_says_what_is_needed(served):
+    # Arrange
+    body = {"spec": {}}
+    # Act
+    response = _post(body)
+    # Assert
+    assert (response.status_code, "at least one plot" in response.content.decode()) == (400, True)

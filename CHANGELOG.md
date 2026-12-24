@@ -46,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whose version matches `pyproject.toml` runs the tests, builds, publishes to PyPI and
   creates the GitHub release, with no manual dispatch. `workflow_dispatch` from `main`
   stays as a way to run it again for an existing tag.
+- The answer of the API names two sizes: `axes_width_mm` and `axes_height_mm`, which
+  `figure.width_mm` and `height_mm` ask for, and `width_mm` and `height_mm` of the whole
+  image. Its description names `xlabel`, `ylabel` and `title` instead of "labels".
 
 ### Fixed
 
@@ -107,6 +110,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The picture beside a recipe has a white page. Its black text was lost on a dark one.
 - The button that takes back the changes of the look works again, and is called "Reset
   look". In Japanese it had the same words as Undo.
+- The API refuses a figure spec that draws nothing, and says what a spec needs. An empty
+  `{}` came back as an empty picture and a success.
 
 ## [0.56.4] - 2026-12-24
 

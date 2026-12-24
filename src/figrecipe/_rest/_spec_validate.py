@@ -53,6 +53,10 @@ STAT_KEYS = {"x1", "x2", "y", "text", "p_value", "style"}
 TEXT_ANNOTATION_KEYS = {"text", "xy", "fontsize", "ha", "va", "color", "fontweight"}
 
 
+#: Keys that people try, and the ones that do it.
+INSTEAD = {"labels": "xlabel, ylabel and title"}
+
+
 class ValidSpec(NamedTuple):
     """A checked spec and the figure size it asks for (estimated when unsized)."""
 
@@ -94,6 +98,8 @@ def _unknown(p, field: str, obj: dict, allowed) -> None:
     for key in obj:
         if key not in allowed:
             what = "is not allowed" if key == "data_file" else "is not a known key"
+            if key in INSTEAD:
+                what += f"; use {INSTEAD[key]}"
             p.add(f"{field}{key}", "unknown_key", f"{key!r} {what}")
 
 
@@ -117,6 +123,7 @@ def _top(p, spec, counter, max_panels) -> dict:
     if has_axes:
         key = "axes" if "axes" in spec else "subplots"
         out["axes"] = _axes_list(p, key, spec[key], counter, budget, nrows, ncols)
+    _something_to_draw(p, spec)
     out.update(_decorations(p, "", spec, counter))
     if "caption" in spec:
         out["caption"] = v.text(p, "caption", spec["caption"], v.MAX_CAPTION)
@@ -125,6 +132,20 @@ def _top(p, spec, counter, max_panels) -> dict:
             p, "caption_fontsize", spec["caption_fontsize"], 1, 72
         )
     return out, size
+
+
+def _something_to_draw(p, spec) -> None:
+    """An empty figure is no answer: say what a spec needs."""
+    axes = spec.get("axes", spec.get("subplots"))
+    parts = [spec, *(a for a in axes if isinstance(a, dict))] if isinstance(axes, list) else [spec]
+    drawing = ("plots", "annotations", "stat_annotations")
+    if not any(part.get(key) for part in parts for key in drawing):
+        p.add(
+            "plots",
+            "required",
+            'the spec draws nothing: give at least one plot, for example '
+            '"plots": [{"type": "line", "x": [0, 1, 2], "y": [1, 3, 2]}]',
+        )
 
 
 def _figure(p, fig, max_panels):

@@ -14,7 +14,7 @@ Usage
 """
 
 import io
-from typing import Literal
+from typing import Literal, Optional
 
 __all__ = ["render_spec_to_bytes"]
 
@@ -25,6 +25,7 @@ def render_spec_to_bytes(
     dpi: int = 300,
     fmt: Literal["png", "pdf", "svg"] = "png",
     facecolor: str = "white",
+    axes_mm: Optional[list] = None,
 ) -> bytes:
     """Render a figrecipe spec dict to image bytes.
 
@@ -38,6 +39,9 @@ def render_spec_to_bytes(
         Image format: ``"png"``, ``"pdf"``, or ``"svg"`` (default ``"png"``).
     facecolor : str
         Background colour (default ``"white"``).
+    axes_mm : list, optional
+        Receives ``(width, height)`` in mm of each axes as drawn. The page
+        around them is larger, by the names, ticks and title.
 
     Returns
     -------
@@ -62,6 +66,12 @@ def render_spec_to_bytes(
 
     buf = io.BytesIO()
     fig.savefig(buf, format=fmt, dpi=dpi, facecolor=facecolor, bbox_inches="tight")
+    if axes_mm is not None:
+        inches = fig.get_size_inches()
+        for ax in fig.get_axes():
+            box = ax.get_position()
+            sizes = box.width * inches[0], box.height * inches[1]
+            axes_mm.append(tuple(round(float(v) * 25.4, 2) for v in sizes))
     buf.seek(0)
     image_bytes = buf.read()
 

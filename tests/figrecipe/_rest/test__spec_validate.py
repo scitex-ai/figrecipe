@@ -266,3 +266,23 @@ def test_every_data_key_refuses_a_path_string(key):
     codes = {c for _, c in _codes(spec)}
     # Assert
     assert "string_not_allowed" in codes
+
+
+@pytest.mark.parametrize("spec", [{}, {"plots": []}, {"xlabel": "t"}, {"axes": [{"row": 0}]}])
+def test_a_spec_that_draws_nothing_is_refused_with_what_it_needs(spec):
+    # Arrange
+    # Act
+    with pytest.raises(SpecRefused) as refused:
+        validate_spec(spec)
+    # Assert
+    assert "at least one plot" in refused.value.errors[0]["message"]
+
+
+def test_labels_is_answered_with_the_keys_that_exist():
+    # Arrange
+    spec = {"plots": [{"type": "line", "y": [1, 2]}], "labels": {"x": "t"}}
+    # Act
+    with pytest.raises(SpecRefused) as refused:
+        validate_spec(spec)
+    # Assert
+    assert "use xlabel, ylabel and title" in refused.value.errors[0]["message"]

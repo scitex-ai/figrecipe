@@ -50,7 +50,8 @@ def _refusal(exc: SpecRefused) -> ApiProblem:
         return ApiProblem(
             400,
             "figrecipe.invalid_spec",
-            f"the spec is not valid ({len(exc.errors)} problem(s))",
+            f"the spec is not valid ({len(exc.errors)} problem(s)): "
+            f"{exc.errors[0]['message']}",
             errors=exc.errors,
         )
     return ApiProblem(
@@ -91,7 +92,7 @@ def render_figure(call) -> dict:
         raise _refusal(exc) from None
     # Vector formats embed image-like plots as rasters at this dpi too.
     _check_pixels(checked, dpi, PUBLIC_MAX_PIXELS if public else MEMBER_MAX_PIXELS)
-    image = _render(render_form(checked.spec), dpi, fmt)
+    image, axes_mm = _render(render_form(checked.spec), dpi, fmt)
     max_bytes = _limit(call, "max_output_bytes", MEMBER_MAX_OUTPUT_BYTES)
     if len(image) > max_bytes:
         raise ApiProblem(
@@ -107,6 +108,8 @@ def render_figure(call) -> dict:
         "bytes": len(image),
         "width_mm": width_mm,
         "height_mm": height_mm,
+        "axes_width_mm": axes_mm[0],
+        "axes_height_mm": axes_mm[1],
         "spec_digest": spec_digest(checked.spec),
     }
 
@@ -130,7 +133,7 @@ def _check_pixels(checked, dpi: int, cap: int) -> None:
         )
 
 
-def _render(spec: dict, dpi: int, fmt: str) -> bytes:
+def _render(spec: dict, dpi: int, fmt: str) -> tuple:
     try:
         return _render_in_turn(spec, dpi, fmt)
     except HostBusy as exc:
@@ -141,7 +144,8 @@ def _render(spec: dict, dpi: int, fmt: str) -> bytes:
         raise ApiProblem(422, "figrecipe.took_too_long", str(exc)) from None
 
 
-def _render_in_turn(spec: dict, dpi: int, fmt: str) -> bytes:
+def _render_in_turn(spec: dict, dpi: int, fmt: str) -> tuple:
+    """The image, and width and height of one panel's axes in mm."""
     import matplotlib
 
     from .._render import render_spec_to_bytes
@@ -153,7 +157,9 @@ def _render_in_turn(spec: dict, dpi: int, fmt: str) -> bytes:
             plt.switch_backend("Agg")
         with matplotlib.rc_context({"text.usetex": False}):
             try:
-                return render_spec_to_bytes(spec, dpi=dpi, fmt=fmt)
+                axes_mm = []
+                image = render_spec_to_bytes(spec, dpi=dpi, fmt=fmt, axes_mm=axes_mm)
+                return image, axes_mm[0]
             except Exception as exc:  # noqa: BLE001 - the renderer's own refusal
                 import matplotlib.pyplot as plt
 
