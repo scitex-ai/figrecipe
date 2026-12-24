@@ -21,6 +21,9 @@ ax.bar(categories, values)
 
 ### Via declarative spec (plt_plot MCP tool or figrecipe plot CLI)
 
+`width_mm` and `height_mm` are the size of the axes; with `ncols` / `nrows` it
+is divided among them. Labels and margins come on top.
+
 ```yaml
 figure:
   width_mm: 80
@@ -130,20 +133,20 @@ These are provided by the scitex/figrecipe scientific plot library. Available as
 
 | Type | MCP tool | Use when |
 |------|----------|----------|
-| `stx_line` | `plt_stx_line` | Styled line plot |
-| `stx_shaded_line` | `plt_stx_shaded_line` | Line with shaded error band |
-| `stx_mean_std` | `plt_stx_mean_std` | Mean ± standard deviation |
-| `stx_mean_ci` | `plt_stx_mean_ci` | Mean with confidence interval |
-| `stx_median_iqr` | `plt_stx_median_iqr` | Median with IQR |
-| `stx_violin` | `plt_stx_violin` | Violin with individual points |
-| `stx_scatter_hist` | `plt_stx_scatter_hist` | Scatter with marginal histograms |
-| `stx_heatmap` | `plt_stx_heatmap` | Annotated heatmap |
-| `stx_conf_mat` | `plt_stx_conf_mat` | Confusion matrix |
-| `stx_raster` | `plt_stx_raster` | Spike raster plot |
-| `stx_ecdf` | `plt_stx_ecdf` | Empirical CDF (styled) |
-| `stx_fillv` | `plt_stx_fillv` | Vertical fill regions |
-| `stx_image` | `plt_stx_image` | Image with scale bar |
-| `stx_rectangle` | `plt_stx_rectangle` | Annotated rectangle regions |
+| `stx_line` | `fr_line` | Styled line plot |
+| `stx_shaded_line` | `fr_shaded_line` | Line with shaded error band |
+| `stx_mean_std` | `fr_mean_std` | Mean ± standard deviation |
+| `stx_mean_ci` | `fr_mean_ci` | Mean with confidence interval |
+| `stx_median_iqr` | `fr_median_iqr` | Median with IQR |
+| `stx_violin` | `fr_violin` | Violin with individual points |
+| `stx_scatter_hist` | `fr_scatter_hist` | Scatter with marginal histograms |
+| `stx_heatmap` | `fr_heatmap` | Annotated heatmap |
+| `stx_conf_mat` | `fr_conf_mat` | Confusion matrix |
+| `stx_raster` | `fr_raster` | Spike raster plot |
+| `stx_ecdf` | `fr_ecdf` | Empirical CDF (styled) |
+| `stx_fillv` | `fr_fillv` | Vertical fill regions |
+| `stx_image` | `fr_image` | Image with scale bar |
+| `stx_rectangle` | `fr_rectangle` | Annotated rectangle regions |
 
 ## CSV column data in specs
 

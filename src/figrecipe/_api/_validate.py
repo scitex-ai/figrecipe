@@ -18,7 +18,9 @@ def validate_recipe(
     path: Union[str, Path],
     mse_threshold: float = 100.0,
 ) -> ValidationResult:
-    """Validate that a saved recipe can reproduce its original figure.
+    """Check that two replays of a saved recipe agree.
+
+    It does not compare with the original figure; `save` does that.
 
     For standalone validation, we reproduce twice and compare
     (This validates the recipe is self-consistent).

@@ -16,8 +16,8 @@ import figrecipe as fr
 | Symbol | Purpose |
 |---|---|
 | `subplots(...)` | Drop-in `matplotlib.pyplot.subplots` returning enriched wrappers |
-| `Figz` | Enriched figure wrapper (data tracking, mm sizing) |
-| `Pltz` | Enriched axes wrapper (`plot_line`, `set_xyt`, …) |
+| `Figz` | Multi-panel bundle (`.fig.zip`) |
+| `Pltz` | Single-plot bundle (`.plt.zip`) |
 | `sns` | Seaborn passthrough (with style harmonization) |
 
 Subplot recipes retain `sharex` and `sharey` Boolean and `"all"`, `"row"`,
@@ -32,18 +32,18 @@ sharing, not arbitrary sharing changes made later through raw Matplotlib axes.
 
 | Symbol | Purpose |
 |---|---|
-| `save(fig, path)` | Save image + companion CSV + recipe YAML |
-| `load(path)` | Load a saved figure spec |
-| `reproduce(spec)` | Re-render from a recipe |
+| `save(fig, path)` | Save image + recipe YAML + data CSVs |
+| `load(path)` | Same as `reproduce(path)` |
+| `reproduce(path)` | Re-render from a recipe, its image or a bundle |
 | `save_bundle(...)` | ZIP bundle (spec.json + data.csv + exports) |
 | `load_bundle(...)` | Inverse of `save_bundle` |
-| `reproduce_bundle(...)` | Re-render from a bundle |
+| `reproduce_bundle(...)` | Redraw from `spec.json`; loses mm sizes ([06_bundle.md](06_bundle.md)) |
 
 ## Layout / composition
 
 | Symbol | Purpose |
 |---|---|
-| `compose(panels, layout=...)` | Multi-panel composition |
+| `compose(sources, layout=...)` | Multi-panel composition of saved files |
 | `align_panels(...)` | Align edges of panels |
 | `distribute_panels(...)` | Even spacing |
 | `align_smart(...)` | Heuristic alignment |
@@ -54,7 +54,7 @@ sharing, not arbitrary sharing changes made later through raw Matplotlib axes.
 | Symbol | Purpose |
 |---|---|
 | `load_style(name)` | Apply a preset (e.g. `"SCITEX"`, `"MATPLOTLIB"`) |
-| `unload_style()` | Restore previous matplotlib rcParams |
+| `unload_style()` | Reset rcParams to matplotlib's defaults, not to your own |
 | `list_presets()` | Enumerate available preset names |
 | `colors` | Curated palette accessors |
 | `signature`, `caption_with_signature` | Provenance string + caption helper |
@@ -63,14 +63,14 @@ sharing, not arbitrary sharing changes made later through raw Matplotlib axes.
 
 | Symbol | Purpose |
 |---|---|
-| `Diagram` | Box-and-arrow diagrams; backends: matplotlib / Mermaid / Graphviz |
+| `Diagram` | Box-and-arrow diagrams; for Mermaid / Graphviz text see [07_diagram.md](07_diagram.md) |
 
 ## Inspection / validation / extraction
 
 | Symbol | Purpose |
 |---|---|
 | `info(spec)` | Summarize a recipe |
-| `validate(spec)` | Verify a recipe re-renders to the same image |
+| `validate(path)` | Check that two replays of a recipe agree |
 | `extract_data(spec)` | Recover plotted arrays from a recipe |
 
 ## Interactive

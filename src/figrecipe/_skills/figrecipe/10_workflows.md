@@ -11,7 +11,7 @@ tags: [figrecipe-workflows, figrecipe]
 ### "I need a simple plot"
 
 ```python
-fig, ax = fr.subplots(w_mm=85, h_mm=60)
+fig, ax = fr.subplots(axes_width_mm=85, axes_height_mm=60)  # the axes, not the page
 ax.plot(x, y, label="data")
 ax.set_xlabel("Time (s)")
 ax.set_ylabel("Amplitude")
@@ -22,53 +22,53 @@ fr.save(fig, "plot.png")
 
 ```python
 # From code
-fig, axes = fr.subplots(nrows=2, ncols=3, w_mm=170, h_mm=120)
+fig, axes = fr.subplots(nrows=2, ncols=3, axes_width_mm=40, axes_height_mm=28)
 for ax, data in zip(axes.flat, datasets):
     ax.plot(data)
 fr.save(fig, "panels.png")
 
 # From existing images
-fr.compose(
-    ["a.png", "b.png", "c.png", "d.png"],
-    ncols=2,
-    labels=True,  # Auto a, b, c, d labels
-    output="composed.png",
+fig, axes = fr.compose(
+    layout=[["A", "B"], ["C", "D"]],
+    sources={"A": "a.png", "B": "b.png", "C": "c.png", "D": "d.png"},
+    panel_labels=True,  # A, B, C, D; label_style="lowercase" for a, b, c, d
 )
+fr.save(fig, "composed.png")
 ```
 
 ### "I need a diagram (not a data plot)"
 
 ```python
-# Mermaid
-diagram = fr.Diagram("graph LR; A-->B; B-->C")
-diagram.render("flow.png")
-
-# Graphviz
-diagram = fr.Diagram("digraph { A -> B -> C }", backend="graphviz")
-diagram.render("graph.png")
+d = fr.Diagram(title="Pipeline", gap_mm=10)
+d.add_box("raw", "Raw data")
+d.add_box("fit", "Fit")
+d.add_arrow("raw", "fit")
+d.save("flow.png")
 ```
+
+For Mermaid or Graphviz text see [07_diagram.md](07_diagram.md).
 
 ### "I need to crop whitespace"
 
 ```python
-fr.crop("figure.pdf", output="figure_cropped.pdf", margins_mm=2)
+fr.crop("figure.png", output_path="figure_cropped.png", margin_mm=2)  # no PDF
 ```
 
 ### "I need to extract data from a figure"
 
 ```python
-data = fr.extract_data("plot.png")
-# Returns dict of extracted x, y arrays
+data = fr.extract_data("plot.yaml")   # the recipe, not the image
+# {call_id: {"x": array, "y": array}}
 ```
 
 ## Detailed Sub-skills
 
-- [quick-start.md](quick-start.md) — Core workflow: subplots, save, reproduce
-- [plot-types.md](plot-types.md) — All plot types with examples
-- [composition.md](composition.md) — Multi-panel figure composition
-- [cropping.md](cropping.md) — Figure cropping
-- [styles.md](styles.md) — Style presets
-- [diagram.md](diagram.md) — Diagrams (Mermaid, Graphviz)
+- [15_quick-start.md](15_quick-start.md) — Core workflow: subplots, save, reproduce
+- [16_plot-types.md](16_plot-types.md) — All plot types with examples
+- [17_composition.md](17_composition.md) — Multi-panel figure composition
+- [18_cropping.md](18_cropping.md) — Figure cropping
+- [05_styles.md](05_styles.md) — Style presets
+- [07_diagram.md](07_diagram.md) — Diagrams (Mermaid, Graphviz)
 
 ### Table column names and plot roles
 

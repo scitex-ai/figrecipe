@@ -234,8 +234,8 @@ def stx_scalebar(
     the vertical arm, both padded clear so they never overlap the arms or
     each other. Works with ``ax.axis("off")``.
 
-    Font sizes follow the active rcParams / SCITEX_STYLE (no hardcoded
-    ``fontsize=``).
+    The labels take ``font.size`` of the active rcParams (10 pt unless you set
+    it; the SCITEX style sets no size for free text).
 
     Parameters
     ----------

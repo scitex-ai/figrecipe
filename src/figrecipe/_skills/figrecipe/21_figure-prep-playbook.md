@@ -126,7 +126,7 @@ DO:
 
 ```python
 import figrecipe as fr
-fig, ax = fr.subplots(w_mm=85, h_mm=60, style="SCITEX")
+fig, ax = fr.subplots(axes_width_mm=85, axes_height_mm=60)  # SCITEX by default
 ax.plot(x, y)
 fr.save(fig, "output.png")
 ```

@@ -12,7 +12,7 @@ Plotting functions should `return fig` for consistency. Save and show can be han
 
 ```python
 def plot_xxx(...):
-    fig, ax = fr.subplots(w_mm=85, h_mm=60)
+    fig, ax = fr.subplots(axes_width_mm=85, axes_height_mm=60)
     ax.plot(x, y)
     return fig
 

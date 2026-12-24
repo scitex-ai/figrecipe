@@ -512,3 +512,16 @@ class TestBundlePaths:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+@pytest.mark.parametrize("ncols,warned", [(1, False), (2, True)])
+def test_reproduce_bundle_says_when_it_merges_axes(tmp_path, recwarn, ncols, warned):
+    # Arrange
+    fig, axes = fr.subplots(1, ncols)
+    for i, ax in enumerate(np.atleast_1d(axes)):
+        ax.plot([1, 2, 3], [1, 4, 9 + i], id=f"line_{i}")
+    path = fr.save_bundle(fig, tmp_path / "axes", verbose=False)
+    # Act
+    fr.reproduce_bundle(path)
+    # Assert
+    assert any("into one" in str(w.message) for w in recwarn) is warned

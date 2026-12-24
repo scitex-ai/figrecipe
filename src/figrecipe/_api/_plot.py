@@ -5,12 +5,12 @@
 Spec Format
 -----------
 figure:
-  width_mm: 80           # Figure width in mm
-  height_mm: 60          # Figure height in mm
+  width_mm: 80           # Width of the axes in mm (with ncols: of all together)
+  height_mm: 60          # Height of the axes in mm (with nrows: of all together)
   nrows: 1               # Number of subplot rows
   ncols: 1               # Number of subplot columns
   style: SCITEX          # Style preset: SCITEX or MATPLOTLIB
-  facecolor: white       # Background color (default: transparent)
+  facecolor: white       # Background color (default: that of the style)
 
 plots:                   # List of plot elements (for single axes)
   - type: line           # Plot type: line, scatter, bar, hist, box, etc.

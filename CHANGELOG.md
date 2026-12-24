@@ -27,6 +27,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   network: values at the pointer, a box to zoom, a double click to go back.
   `figrecipe.io.html_fragment(path)` gives the part to put into another page.
 
+### Fixed
+
+- **`figrecipe compose` works.** It failed for every input. It now places recipes,
+  images and bundle folders at the size they were saved with.
+- **`plt_compose` keeps the size of recipes.** A list of `.yaml` panels was drawn at
+  60 x 45 mm each, whatever their size; they now keep it, as pictures did. The dict
+  form with `xy_mm` and `size_mm`, refused until now, is accepted.
+- **An ignored size is announced.** `fr.subplots()` warns when `figsize` or the loaded
+  style (MATPLOTLIB) makes it ignore sizes in mm, and `fr.reproduce_bundle()` warns
+  when it draws several axes into one. The figures themselves are unchanged.
+- **The skill pages, the command reference and the help texts match the code**: sizes
+  in mm (of the axes, not of the page), what composition does to them, style
+  unloading, commands, options and names of MCP tools. A test compares commands and
+  tool names on the pages with the code.
+
 ### Changed
 
 - CI: the editor tests in a browser run on GitHub's own machines when the organization

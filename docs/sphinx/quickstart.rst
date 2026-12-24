@@ -79,7 +79,7 @@ For sharing reproducible figures, use the **ZIP bundle format**:
     spec, style, data = fr.load_bundle("figure.zip")
 
     # Or reproduce directly
-    fig, ax = fr.reproduce_bundle("figure.zip")
+    fig, ax = fr.reproduce("figure.zip")
 
 Saving Figures
 --------------
@@ -142,7 +142,7 @@ Recreate any figure from its recipe:
     fr.save(fig, "reproduced.png")
 
     # From ZIP bundle
-    fig, ax = fr.reproduce_bundle("figure.zip")
+    fig, ax = fr.reproduce("figure.zip")
 
     # Optionally modify and save again
     ax.set_title("Modified Title")
@@ -226,12 +226,12 @@ Compose multiple figures:
     fr.save(fig2, "panel_b.png")
 
     # Compose into multi-panel figure
-    fr.compose(
-        sources=["panel_a.yaml", "panel_b.yaml"],
-        output_path="composed.png",
-        layout="horizontal",
-        panel_labels=True
+    fig, axes = fr.compose(
+        layout=[["A", "B"]],
+        sources={"A": "panel_a.yaml", "B": "panel_b.yaml"},
+        panel_labels=True,
     )
+    fr.save(fig, "composed.png")
 
 Box-and-Arrow Diagrams
 -----------------------

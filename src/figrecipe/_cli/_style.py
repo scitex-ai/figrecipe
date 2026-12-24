@@ -126,7 +126,10 @@ def show_style(name: str, as_json: bool) -> None:
     "-y", "--yes", is_flag=True, help="Suppress interactive confirmation (assume yes)."
 )
 def apply_style_cmd(name: str, dry_run: bool, yes: bool) -> None:
-    """Apply a style preset globally.
+    """Load a style preset in this process, to check that it loads.
+
+    It has no effect on later commands or scripts: call fr.load_style(NAME) in
+    the script, or use 'figrecipe plot --style NAME'.
 
     NAME is the preset name (e.g., SCITEX, MATPLOTLIB).
 
@@ -153,7 +156,7 @@ def apply_style_cmd(name: str, dry_run: bool, yes: bool) -> None:
     "-y", "--yes", is_flag=True, help="Suppress interactive confirmation (assume yes)."
 )
 def reset_style(dry_run: bool, yes: bool) -> None:
-    """Reset to default matplotlib style.
+    """Reset the style of this process. No effect on later commands or scripts.
 
     \b
     Example:

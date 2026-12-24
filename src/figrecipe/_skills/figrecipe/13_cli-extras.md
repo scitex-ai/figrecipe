@@ -15,8 +15,8 @@ Companion to [11_cli-reference.md](11_cli-reference.md).
 ### figrecipe diagram
 
 ```bash
-figrecipe diagram render flow.mmd -o flow.png
-figrecipe diagram create --preset WORKFLOW
+figrecipe diagram create flow.mmd --type workflow
+figrecipe diagram render flow.mmd flow.png
 figrecipe diagram --help
 ```
 
@@ -27,14 +27,16 @@ figrecipe diagram --help
 ```bash
 figrecipe style list              # list all presets
 figrecipe style show SCITEX       # show preset details
-figrecipe style apply SCITEX      # apply globally
-figrecipe style reset             # reset to matplotlib defaults
 ```
 
-### figrecipe fonts
+`style apply` and `style reset` act on their own process only. To use a style call
+`fr.load_style("SCITEX")` in the script or pass `figrecipe plot --style SCITEX`.
+
+### figrecipe list-fonts
 
 ```bash
-figrecipe fonts list              # list available fonts
+figrecipe list-fonts              # list available fonts
+figrecipe list-fonts --check Arial
 ```
 
 ## Integration
@@ -43,8 +45,9 @@ figrecipe fonts list              # list available fonts
 
 ```bash
 figrecipe mcp start               # start MCP server
-figrecipe mcp run                 # run MCP server (alias)
-figrecipe mcp install             # install MCP configuration
+figrecipe mcp list-tools          # list the tools
+figrecipe mcp install             # print how to install; writes nothing
+figrecipe mcp install --claude-code   # print the config block to paste
 ```
 
 ### figrecipe skills
@@ -63,11 +66,11 @@ figrecipe list-python-apis        # list all public Python API functions
 
 ## Utility
 
-### figrecipe completion
+### Shell completion
 
 ```bash
-figrecipe completion bash         # generate bash completion
-figrecipe completion zsh          # generate zsh completion
+figrecipe print-shell-completion --shell bash     # print the script
+figrecipe install-shell-completion --shell bash   # install it
 ```
 
 ### figrecipe show-version
