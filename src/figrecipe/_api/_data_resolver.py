@@ -2,10 +2,15 @@
 # -*- coding: utf-8 -*-
 """Data resolution utilities for declarative plot creation."""
 
+import io
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 import numpy as np
+
+from .._host._hosting import is_hosted
+from .._host._limits import check_unpacked
+from .._host._project_files import locate, open_named
 
 # Cache for loaded CSV files
 _csv_cache: Dict[str, Any] = {}
@@ -60,16 +65,27 @@ def resolve_data(
             return _load_csv_column(data_file, data)
 
         # Otherwise, treat as file path
-        path = Path(data)
-        if path.exists():
-            if path.suffix == ".npy":
-                return np.load(path)
-            elif path.suffix == ".csv":
-                return np.loadtxt(path, delimiter=",")
-            elif path.suffix == ".npz":
-                return np.load(path)
+        if Path(data).suffix in (".npy", ".csv", ".npz") and locate(data).exists():
+            with open_named(data) as stream:
+                if data.endswith(".csv"):
+                    return np.loadtxt(stream, delimiter=",")
+                loaded = np.load(io.BytesIO(stream.read()))
+                check_unpacked(loaded, data)
+                return loaded
 
     return data
+
+
+def _read_csv(csv_path: str) -> Any:
+    """The whole table: a DataFrame, or header and numbers without pandas."""
+    try:
+        import pandas as pd
+    except ImportError:
+        with open_named(csv_path, "r") as f:
+            header = f.readline().strip().split(",")
+            return {"header": header, "data": np.genfromtxt(f, delimiter=",")}
+    with open_named(csv_path) as f:
+        return pd.read_csv(f)
 
 
 def _load_csv_column(csv_path: str, column_name: str) -> np.ndarray:
@@ -79,22 +95,14 @@ def _load_csv_column(csv_path: str, column_name: str) -> np.ndarray:
     """
     global _csv_cache
 
-    csv_path = str(Path(csv_path).resolve())
-
-    # Check cache
-    if csv_path not in _csv_cache:
-        try:
-            import pandas as pd
-
-            _csv_cache[csv_path] = pd.read_csv(csv_path)
-        except ImportError:
-            # Fallback to numpy with header detection
-            with open(csv_path, "r") as f:
-                header = f.readline().strip().split(",")
-            data = np.genfromtxt(csv_path, delimiter=",", skip_header=1)
-            _csv_cache[csv_path] = {"header": header, "data": data}
-
-    cached = _csv_cache[csv_path]
+    if is_hosted():
+        # Every reading is checked anew; nothing is kept between requests.
+        cached = _read_csv(csv_path)
+    else:
+        key = str(Path(csv_path).resolve())
+        if key not in _csv_cache:
+            _csv_cache[key] = _read_csv(csv_path)
+        cached = _csv_cache[key]
 
     # Extract column
     try:

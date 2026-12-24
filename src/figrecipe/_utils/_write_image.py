@@ -22,6 +22,8 @@ from io import BytesIO
 from pathlib import Path
 from typing import Iterator, Union
 
+from .._host._project_files import in_project, make_folder, replace_file
+
 _SCRATCH_PNG: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "figrecipe_scratch_png", default=False
 )
@@ -64,7 +66,9 @@ def write_image(img, path: Union[str, Path], format=None, **save_kwargs) -> Path
         save_kwargs = {**save_kwargs, **SCRATCH_PNG_KWARGS}
     buf = BytesIO()
     img.save(buf, format=format, **save_kwargs)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    make_folder(path.parent)
+    if in_project():
+        return replace_file(path, buf.getvalue())
     with open(path, "wb") as fh:
         fh.write(buf.getvalue())
     return path

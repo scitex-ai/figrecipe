@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import threading
 import urllib.request
 from wsgiref.simple_server import WSGIRequestHandler, make_server
@@ -252,3 +253,40 @@ def test_an_anonymous_render_over_real_http(served):
         PNG_MAGIC,
         "public",
     )
+
+
+def test_a_busy_host_answers_503_and_says_try_again():
+    from types import SimpleNamespace
+
+    from figrecipe._host import _turn
+    from figrecipe._rest._handlers import render_figure
+    from scitex_sdk.app.api_exec import ApiProblem
+
+    # Arrange
+    release, held = threading.Event(), threading.Event()
+
+    def someone_draws():
+        with _turn.drawing():
+            held.set()
+            release.wait(30)
+
+    other = threading.Thread(target=someone_draws)
+    other.start()
+    held.wait(30)
+    wait, _turn.MAX_WAIT_SECONDS = _turn.MAX_WAIT_SECONDS, 0.05
+    hosted = os.environ.get("FIGRECIPE_HOSTED")
+    os.environ["FIGRECIPE_HOSTED"] = "1"  # whatever settings were loaded before
+    # Act
+    try:
+        render_figure(SimpleNamespace(params={"spec": SPEC}, limits=None))
+        answer = "drawn"
+    except ApiProblem as problem:
+        answer = (problem.status, problem.retryable)
+    finally:
+        _turn.MAX_WAIT_SECONDS = wait
+        os.environ.pop("FIGRECIPE_HOSTED")
+        os.environ.update({} if hosted is None else {"FIGRECIPE_HOSTED": hosted})
+        release.set()
+        other.join()
+    # Assert
+    assert answer == (503, True)

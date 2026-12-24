@@ -62,3 +62,14 @@ def test_the_whole_caption_line_fits_in_the_image(tool, tmp_path):
     height = plt.imread(captioned["image_path"]).shape[0]
     # Assert
     assert ink_bands(captioned["image_path"])[-1][1] < height - 5
+
+
+def test_bars_that_a_limit_cuts_stay_clear_of_the_caption(tmp_path):
+    # Arrange
+    limit = [1.0, 1.15]
+    chart = saved("plt_bar", tmp_path / "plain", ylim=limit)
+    # Act
+    captioned = saved("plt_bar", tmp_path / "captioned", ylim=limit, caption=CAPTION)
+    # Assert
+    bands = ink_bands(captioned["image_path"])
+    assert len(bands) == len(ink_bands(chart["image_path"])) + 1

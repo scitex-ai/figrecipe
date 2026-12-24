@@ -48,8 +48,8 @@
     "jsdom": "^27.3.0"
   },
   "scitexSdk": {
-    "version": "0.5.30",
-    "commit": "4324bc01f7e7ad255bd7374d072802da47c58006",
-    "reason": "Published SDK used by the development host; canonical headers and complete shared spreadsheet selection."
+    "version": "0.5.35",
+    "commit": "e615d7c8816914e9e2126d7b34fe8d069fa15949",
+    "reason": "Messages of the editor start below the header of a host, where they can be read."
   }
 }

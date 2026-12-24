@@ -74,6 +74,10 @@ def handle_switch_theme(request, editor):
     from ruamel.yaml import YAML
     from ruamel.yaml.error import YAMLError
 
+    from ..._host._hosting import HostRefusal
+    from ..._host._limits import MAX_RECIPE_BYTES, check_bytes
+    from ..._host._project_files import open_named
+    from ..._host._tex import check_offered
     from .._theme_files import theme_files
 
     data = json.loads(request.body) if request.body else {}
@@ -89,7 +93,13 @@ def handle_switch_theme(request, editor):
         path = theme_files(request, editor).get(name)
         if path is not None:
             try:
-                overrides = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+                with open_named(path, "r", encoding="utf-8") as stream:
+                    text = stream.read(MAX_RECIPE_BYTES + 1)
+                check_bytes(len(text), path, MAX_RECIPE_BYTES)
+                overrides = YAML(typ="safe").load(text)
+                check_offered(overrides)
+            except HostRefusal:
+                raise  # it says what a host does not offer
             except (OSError, ValueError, YAMLError):
                 return JsonResponse({"error": "Could not read theme YAML"}, status=400)
             if not isinstance(overrides, dict):

@@ -215,6 +215,10 @@ def create_figure_from_spec(
 
     import figrecipe as fr
 
+    from .._host._tex import check_offered
+
+    check_offered(spec)
+
     # Extract figure config
     fig_config = spec.get("figure", {})
     style = fig_config.get("style")

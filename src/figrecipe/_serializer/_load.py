@@ -12,7 +12,15 @@ import numpy as np
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
+from .._host._project_files import locate, open_named, recipe_files
 from .._recorder import FigureRecord
+from .._host._limits import (
+    MAX_RECIPE_BYTES,
+    check_bytes,
+    check_text_type,
+    check_values,
+)
+from .._host._tex import check_offered
 from .._utils._numpy_io import (
     _sanitize_trace_id,
     load_array,
@@ -182,8 +190,17 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
     # through composition.
     record_input(path)
 
-    with open(path) as f:
-        data = parse_recipe_text(f.read())
+    with recipe_files(path):
+        return _load_recipe(path)
+
+
+def _load_recipe(path: Path) -> FigureRecord:
+    with open_named(path, "r") as f:
+        text = f.read()
+    check_bytes(len(text), path, MAX_RECIPE_BYTES)
+    data = parse_recipe_text(text)
+
+    check_offered(data)
 
     # Convert standalone diagram recipes to figure recipe format
     if data.get("type") == "diagram":
@@ -214,11 +231,34 @@ def _data_base_dirs(path: Path):
 
 def _find_data_file(base_dirs, data_ref: str) -> Path:
     """First existing ``base / data_ref``; else the first candidate (for errors)."""
-    candidates = [Path(base) / data_ref for base in base_dirs]
-    for candidate in candidates:
+    first = None
+    for base in base_dirs:
+        candidate = locate(Path(base) / data_ref)
         if candidate.exists():
             return candidate
-    return candidates[0]
+        first = first or candidate
+    return first
+
+
+def _count(values: Any) -> int:
+    """How many single values a (nested) list holds."""
+    if isinstance(values, list):
+        return sum(map(_count, values))
+    return 1
+
+
+def _drop_memory_keys(arg: Dict[str, Any]) -> int:
+    """Remove the keys that only a live record carries; the values that remain.
+
+    ``_array`` stays: ``data_format="inline"`` keeps the data of an argument
+    there, as a list. Returns how many values that are.
+    """
+    for key in ("_source_file", "_loaded_array"):
+        arg.pop(key, None)
+    if not isinstance(arg.get("_array"), list):
+        arg.pop("_array", None)
+        return 0
+    return _count(arg["_array"])
 
 
 def _resolve_data_references(
@@ -247,7 +287,8 @@ def _resolve_data_references(
     data_info = data.get("data", {})
     if isinstance(data_info, dict) and data_info.get("csv_format") == "single":
         csv_path = _find_data_file(base_dirs, data_info.get("csv_path", ""))
-        return _resolve_single_csv_references(data, csv_path.parent, data_info)
+        found = {**data_info, "csv_path": csv_path.name}
+        return _resolve_single_csv_references(data, csv_path.parent, found)
 
     # Original behavior: resolve individual file references. Recurses into
     # ``subpanels`` (``ax.embed()`` / ``ax.inset_axes()`` managed sub-panels):
@@ -256,9 +297,14 @@ def _resolve_data_references(
     # resolve those same references back into real array data -- otherwise a
     # sub-panel's arg would carry the raw filename STRING as its "data" value,
     # and replay would try to plot a filename.
+    loaded = 0
+
     def _resolve_call_list(call_list) -> None:
+        nonlocal loaded
         for call in call_list:
             for arg in call.get("args", []):
+                loaded += _drop_memory_keys(arg)
+                check_values(loaded)
                 data_ref = arg.get("data")
 
                 # Check if it's a file reference
@@ -272,6 +318,8 @@ def _resolve_data_references(
                         # Get dtype from YAML to ensure proper type conversion
                         dtype = arg.get("dtype")
                         arr = load_array(file_path, dtype=dtype)
+                        loaded += arr.size
+                        check_values(loaded)
 
                         # Check if this was a list of arrays
                         if arg.get("_is_array_list"):
@@ -279,6 +327,12 @@ def _resolve_data_references(
                             n_arrays = arg.get(
                                 "_n_arrays", arr.shape[1] if arr.ndim > 1 else 1
                             )
+                            there = arr.shape[1] if arr.ndim > 1 else 1
+                            if n_arrays > there:
+                                raise ValueError(
+                                    f"The recipe says that '{data_ref}' holds "
+                                    f"{n_arrays} arrays, but it holds {there}."
+                                )
                             array_lengths = arg.get("_array_lengths")
 
                             arrays = []
@@ -375,6 +429,7 @@ def _resolve_single_csv_references(
     arrays_by_trace = load_single_csv(csv_path)
 
     # Map loaded arrays back to args
+    inline = 0
     for ax_key, ax_data in data.get("axes", {}).items():
         trace_data = arrays_by_trace.get(ax_key, {})
 
@@ -385,12 +440,15 @@ def _resolve_single_csv_references(
                 trace_arrays = trace_data.get(sanitized_id, {})
 
                 for arg in call.get("args", []):
+                    inline += _drop_memory_keys(arg)
+                    check_values(inline)
                     var_name = arg.get("name", "").lower()
 
                     if var_name in trace_arrays:
                         arr = trace_arrays[var_name]
                         dtype = arg.get("dtype")
                         if dtype is not None:
+                            check_text_type(str(dtype), arr)
                             arr = arr.astype(dtype)
                         arg["data"] = arr.tolist()
                         arg["_loaded_array"] = arr
@@ -398,21 +456,6 @@ def _resolve_single_csv_references(
     return data
 
 
-def recipe_to_dict(path: Union[str, Path]) -> Dict[str, Any]:
-    """Load recipe as raw dictionary (for inspection).
+__all__ = ["load_recipe", "parse_recipe_text"]
 
-    Parameters
-    ----------
-    path : str or Path
-        Path to .yaml recipe file.
-
-    Returns
-    -------
-    dict
-        Raw recipe data.
-    """
-    path = Path(path)
-
-    yaml = YAML()
-    with open(path) as f:
-        return dict(yaml.load(f))
+# EOF

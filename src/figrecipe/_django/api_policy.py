@@ -42,6 +42,48 @@ READ_PREFIXES = (
 METHOD_SENSITIVE_PREFIXES = ("call/", "api/chat/sessions/")
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
+# These answer without drawing and do not wait for figures being drawn. An
+# endpoint that is not listed takes a turn (``figrecipe._host._turn``).
+# ``add_image_from_url`` takes its own turn once the image has arrived.
+WITHOUT_DRAWING = frozenset(
+    {
+        "ping",
+        "add_image_from_url",
+        "api/compose",
+        "api/delete",
+        "api/download",
+        "api/duplicate",
+        "api/files",
+        "api/gallery",
+        "api/gallery/add",
+        "api/gallery/demo",
+        "api/project-data",
+        "api/rename",
+        "api/tree",
+        "calls",
+        "datatable/data",
+        "datatable/import",
+        "diff",
+        "download/csv",
+        "get_axes_positions",
+        "get_captions",
+        "get_labels",
+        "list_themes",
+        "overrides",
+        "stats/list_brackets",
+        "style",
+        "theme",
+        "update_caption",
+    }
+)
+WITHOUT_DRAWING_PREFIXES = (
+    "api/chat/",
+    "api/compose/export/",
+    "api/file-content/",
+    "api/gallery/thumbnail/",
+    "call/",
+)
+
 NO_EDITOR_ENDPOINTS = frozenset(
     {
         "ping",
@@ -95,3 +137,10 @@ def requires_write(request, endpoint: str | None) -> bool:
 def allows_no_editor(endpoint: str) -> bool:
     """Return whether the existing dispatcher permits absent editor context."""
     return endpoint in NO_EDITOR_ENDPOINTS or endpoint.startswith(NO_EDITOR_PREFIXES)
+
+
+def draws(endpoint: str) -> bool:
+    """Whether an endpoint draws, or uses matplotlib in another way."""
+    return not (
+        endpoint in WITHOUT_DRAWING or endpoint.startswith(WITHOUT_DRAWING_PREFIXES)
+    )

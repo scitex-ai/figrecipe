@@ -30,10 +30,13 @@ single source of truth.
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
+
+from .._host._project_files import write_beside
 
 __all__ = ["legend_paths_for_figure", "save_separate_legends"]
 
@@ -139,7 +142,11 @@ def save_separate_legends(
                 shadow=bool(params.get("shadow", False)),
                 **(params.get("kwargs") or {}),
             )
-            legend_fig.savefig(img_path, dpi=dpi, bbox_inches="tight")
+            image = io.BytesIO()
+            legend_fig.savefig(
+                image, format=img_path.suffix[1:], dpi=dpi, bbox_inches="tight"
+            )
+            write_beside(img_path, image.getvalue())
         finally:
             plt.close(legend_fig)
 
@@ -149,8 +156,8 @@ def save_separate_legends(
 
             recipe_path = yml_path
             recipe = _legend_recipe(params, img_path.name)
-            with open(recipe_path, "w") as f:
-                _yaml.safe_dump(recipe, f, sort_keys=False)
+            text = _yaml.safe_dump(recipe, sort_keys=False)
+            write_beside(recipe_path, text.encode("utf-8"))
 
         written.append((img_path, recipe_path))
 

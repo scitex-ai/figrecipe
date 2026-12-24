@@ -28,7 +28,9 @@ uv pip install --python "$PY" -e ".[all,dev]"
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 # Warm the real font cache once before independent plotting workers start.
 "$PY" -c "import matplotlib; matplotlib.use('Agg'); from matplotlib import font_manager; font_manager.fontManager; import matplotlib.pyplot as plt; f=plt.figure(); f.canvas.draw(); plt.close(f); print('mpl font cache warmed at', matplotlib.get_cachedir())"
-WORKERS="${FIGRECIPE_CI_WORKERS:-}"
+# The organization's limit comes before the number of cores: three release jobs
+# on one 32-core host started 96 workers and raised its load to 130 (2026-12-24).
+WORKERS="${FIGRECIPE_CI_WORKERS:-${CI_XDIST_WORKERS:-}}"
 if [ -z "$WORKERS" ]; then
     WORKERS="$("$PY" - <<'PYWORKERS'
 import math, os

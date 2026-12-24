@@ -5,11 +5,18 @@
 from __future__ import annotations
 
 import json
-import shutil
+import os
 import tempfile
-import zipfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+
+from .._host._project_files import (
+    make_folder,
+    named_path,
+    open_named,
+    scratch_folder,
+)
+from .._host._zip import read_members, read_zip, write_members, write_zip
 
 if TYPE_CHECKING:
     from ._pltz import Pltz
@@ -36,13 +43,13 @@ class Figz:
     """
 
     def __init__(self, path: Union[str, Path]):
-        self.path = Path(path)
+        self.path = named_path(path)
         self._load()
 
     def _load(self) -> None:
         if not self.path.exists():
             raise FileNotFoundError(f"Figz bundle not found: {self.path}")
-        with zipfile.ZipFile(self.path, "r") as zf:
+        with read_zip(self.path) as zf:
             namelist = zf.namelist()
             self.spec = (
                 json.loads(zf.read("spec.json")) if "spec.json" in namelist else {}
@@ -78,7 +85,7 @@ class Figz:
             Loaded Figz instance.
         """
         path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
+        make_folder(path.parent)
 
         spec = {
             "figure": {"id": name, "title": name, "caption": ""},
@@ -90,7 +97,7 @@ class Figz:
             "theme": {"mode": "light"},
         }
 
-        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        with write_zip(path) as zf:
             zf.writestr("manifest.json", json.dumps(_MANIFEST, indent=2))
             zf.writestr("spec.json", json.dumps(spec, indent=2))
             zf.writestr("style.json", json.dumps(style, indent=2))
@@ -99,22 +106,12 @@ class Figz:
 
     def save(self) -> None:
         """Save spec/style changes back to bundle."""
-        with zipfile.ZipFile(self.path, "r") as zf:
-            entries = {name: zf.read(name) for name in zf.namelist()}
+        entries = read_members(self.path)
 
         entries["spec.json"] = json.dumps(self.spec, indent=2, default=str).encode()
         entries["style.json"] = json.dumps(self.style, indent=2, default=str).encode()
 
-        tmp = Path(tempfile.mktemp(suffix=self.path.suffix))
-        try:
-            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
-                for name, data in entries.items():
-                    zf.writestr(name, data)
-            shutil.move(str(tmp), str(self.path))
-        except Exception:
-            if tmp.exists():
-                tmp.unlink()
-            raise
+        write_members(self.path, entries)
 
     def add_panel(
         self,
@@ -137,13 +134,13 @@ class Figz:
             Panel size e.g. {"width_mm": 80, "height_mm": 68}.
         """
         if isinstance(pltz_source, (str, Path)):
-            pltz_bytes = Path(pltz_source).read_bytes()
+            with open_named(pltz_source) as stream:
+                pltz_bytes = stream.read()
         else:
             pltz_bytes = pltz_source
 
         # Read all current entries
-        with zipfile.ZipFile(self.path, "r") as zf:
-            entries = {name: zf.read(name) for name in zf.namelist()}
+        entries = read_members(self.path)
 
         # Store panel bytes
         entries[f"panels/{label}.plt.zip"] = pltz_bytes
@@ -168,16 +165,7 @@ class Figz:
         entries["spec.json"] = json.dumps(self.spec, indent=2, default=str).encode()
 
         # Rebuild ZIP atomically
-        tmp = Path(tempfile.mktemp(suffix=self.path.suffix))
-        try:
-            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
-                for name, data in entries.items():
-                    zf.writestr(name, data)
-            shutil.move(str(tmp), str(self.path))
-        except Exception:
-            if tmp.exists():
-                tmp.unlink()
-            raise
+        write_members(self.path, entries)
 
     def add_panel_from_png(
         self,
@@ -210,8 +198,8 @@ class Figz:
         """
         from ._pltz import Pltz
 
-        tmp = Path(tempfile.mktemp(suffix=".plt.zip"))
-        try:
+        with scratch_folder() as folder:
+            tmp = folder / "panel.plt.zip"
             Pltz.from_png(
                 png_bytes,
                 tmp,
@@ -221,9 +209,6 @@ class Figz:
                 data_csv=data_csv,
             )
             self.add_panel(label, tmp.read_bytes(), position, size)
-        finally:
-            if tmp.exists():
-                tmp.unlink()
 
     def remove_panel(self, label: str) -> None:
         """Remove a panel (rebuilds ZIP).
@@ -234,25 +219,14 @@ class Figz:
             Panel label to remove.
         """
         panel_key = f"panels/{label}.plt.zip"
-        with zipfile.ZipFile(self.path, "r") as zf:
-            entries = {
-                name: zf.read(name) for name in zf.namelist() if name != panel_key
-            }
+        entries = read_members(self.path)
+        entries.pop(panel_key, None)
 
         self.panels.pop(label, None)
         self.spec["panels"] = list(self.panels.values())
         entries["spec.json"] = json.dumps(self.spec, indent=2, default=str).encode()
 
-        tmp = Path(tempfile.mktemp(suffix=self.path.suffix))
-        try:
-            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
-                for name, data in entries.items():
-                    zf.writestr(name, data)
-            shutil.move(str(tmp), str(self.path))
-        except Exception:
-            if tmp.exists():
-                tmp.unlink()
-            raise
+        write_members(self.path, entries)
 
     def get_panel(self, label: str) -> "Pltz":
         """Extract panel as Pltz instance (via temp file).
@@ -276,7 +250,9 @@ class Figz:
         if data is None:
             raise KeyError(f"Panel '{label}' not found in {self.path}")
 
-        tmp = Path(tempfile.mktemp(suffix=".plt.zip"))
+        handle, name = tempfile.mkstemp(suffix=".plt.zip")
+        os.close(handle)
+        tmp = Path(name)
         tmp.write_bytes(data)
         return Pltz(tmp)
 
@@ -295,7 +271,7 @@ class Figz:
         """
         panel_key = f"panels/{panel_id}.plt.zip"
         try:
-            with zipfile.ZipFile(self.path, "r") as zf:
+            with read_zip(self.path) as zf:
                 if panel_key in zf.namelist():
                     return zf.read(panel_key)
         except Exception:
@@ -324,22 +300,16 @@ class Figz:
         -------
         DataFrame or None
         """
-        import tempfile as _tempfile
-
         pltz_bytes = self.get_panel_pltz(panel_id)
         if pltz_bytes is None:
             return None
 
         from ._pltz import Pltz
 
-        tmp = Path(_tempfile.mktemp(suffix=".plt.zip"))
-        try:
+        with scratch_folder() as folder:
+            tmp = folder / "panel.plt.zip"
             tmp.write_bytes(pltz_bytes)
-            pltz = Pltz(tmp)
-            return pltz.data
-        finally:
-            if tmp.exists():
-                tmp.unlink()
+            return Pltz(tmp).data
 
     def render_preview(self) -> Optional[bytes]:
         """Return preview of first panel as PNG bytes.
@@ -357,16 +327,13 @@ class Figz:
         for pid in panel_ids:
             pltz_bytes = self.get_panel_pltz(pid)
             if pltz_bytes:
-                tmp = Path(tempfile.mktemp(suffix=".plt.zip"))
-                try:
+                with scratch_folder() as folder:
+                    tmp = folder / "panel.plt.zip"
                     tmp.write_bytes(pltz_bytes)
                     pltz = Pltz(tmp)
                     preview = pltz.get_preview() or pltz.render_preview()
-                    if preview:
-                        return preview
-                finally:
-                    if tmp.exists():
-                        tmp.unlink()
+                if preview:
+                    return preview
         return None
 
 

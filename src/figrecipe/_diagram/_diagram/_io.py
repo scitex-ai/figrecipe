@@ -430,20 +430,20 @@ def _render_to_file(
             debug_fig.savefig(debug_path, dpi=dpi, facecolor="white")
         plt.close(debug_fig)
     plt.close(fig)
+    if fig._figrecipe_diagram_failed:
+        logger.error(
+            "diagram validation failed; diagnostic saved: %s; %s",
+            path.name,
+            "; ".join(fig._figrecipe_validation_errors),
+        )
+        return path
     try:
         if size_px is None:
             raise ValueError("size known only for raster output")
         w, h = size_px
         w_mm, h_mm = w / dpi * 25.4, h / dpi * 25.4
-        if fig._figrecipe_diagram_failed:
-            logger.error(
-                "diagram validation failed; diagnostic saved: %s; %s",
-                path.name,
-                "; ".join(fig._figrecipe_validation_errors),
-            )
-        else:
-            _log = getattr(logger, "success", logger.info)
-            _log("diagram saved: %s [W: %.1fmm, H: %.1fmm]", path.name, w_mm, h_mm)
+        _log = getattr(logger, "success", logger.info)
+        _log("diagram saved: %s [W: %.1fmm, H: %.1fmm]", path.name, w_mm, h_mm)
     except Exception:
         pass
     return path

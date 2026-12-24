@@ -17,6 +17,7 @@ from typing import Any, Callable, Dict, Optional
 
 from matplotlib.axes import Axes
 
+from .._host._hosting import HostRefusal
 from .._recorder import CallRecord
 from ._warnings import ReplayFailureWarning
 
@@ -77,6 +78,8 @@ def replay_stx_call(
         # Compat functions take the raw mpl axes as the first positional arg.
         mpl_ax = ax._ax if hasattr(ax, "_ax") else ax
         return func(mpl_ax, *args, **kwargs)
+    except HostRefusal:
+        raise
     except Exception as e:
         import warnings
 

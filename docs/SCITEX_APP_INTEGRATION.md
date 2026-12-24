@@ -33,9 +33,9 @@ FigRecipe allowlist. Manual Django hosts still install both entries above.
 The second leaf-owned registration discovers shared chat models from
 `scitex_sdk.app._chat` under the existing `scitex_app` label. A host that already
 owns that label must retain its single existing registration; duplicate labels
-are invalid. Chat/session history also needs a usable database. The standalone
-settings keep the dummy database and answer 501 for database-backed session
-endpoints. Leaf startup warns when the chat registration is omitted.
+are invalid. Chat history keeps no owner, so inside a host the session endpoints
+answer 501. They also need a usable database; the standalone settings keep the
+dummy database and answer 501 too. Leaf startup warns when the chat registration is omitted.
 
 The SDK mount helper preserves both `figrecipe:*` and established
 `figrecipe_app:*` reverse callers at the same paths. Plain Django `include()`
@@ -97,6 +97,45 @@ authority even if the browser changes projects afterward. Resource API
 resolution uses the SDK's `remember=False` option so late requests cannot
 overwrite the newer navigation selection. Explicit navigation still remembers
 its authorized project.
+
+## What a figure may use in a host
+
+`figrecipe._host._hosting.is_hosted()` decides it from the process, never from a
+request: Django settings in use mean a host unless they say
+`SCITEX_APP_MODE = "standalone"`. A worker process without Django settings
+declares itself with `FIGRECIPE_HOSTED=1`.
+
+In a host, figrecipe draws text with mathtext and never starts TeX. A figure
+reads and writes files in its own project only. The editor declares the project
+of each request. Host code that reproduces a recipe itself does the same:
+
+```python
+from figrecipe._host._project_files import project_files
+
+with project_files(project_root):
+    fig, ax = figrecipe.reproduce(project_root / "figures/plot.yaml")
+```
+
+Without a declared project, a figure reaches its own folder: a recipe that is
+opened reads the files beside it, and a program that saves a figure (`fr.save`,
+`fig.savefig`, `fig.save_recipe`) writes beside the name it chose. Nothing is
+written through a link. A thread starts without a project: declare it inside the
+thread. Host code that uses matplotlib in the same process takes a turn with
+`figrecipe._host._turn.drawing()`, because matplotlib's settings belong to the
+process.
+
+A turn waits for up to 60 seconds and works for up to 30. The second limit is
+the host's to choose: `FIGRECIPE_MAX_DRAW_SECONDS`, a Django setting or, without
+Django settings, an environment variable; 0 means none. A figure at its limit is
+stopped, its figures are closed, the settings are put back, and
+`figrecipe._host._turn.HostTookTooLong` says so. Python stops between two of its
+own steps, so one long call into numpy or the renderer ends first. The sizes in
+`figrecipe._host._limits` keep such calls short. The
+[plan for 0.57](drawing-in-a-separate-process.md) is to draw in a process that
+can be ended at any point.
+
+A setting, size or file that is not offered raises `figrecipe._host._hosting.HostRefusal`,
+whose text is written for the person who made the figure.
 
 ## Frontend and static assets
 

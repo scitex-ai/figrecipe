@@ -20,6 +20,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from .._host._project_files import open_named, refuse_links, replace_file
+from .._host._tex import check_offered
+
 
 @dataclass
 class StyleOverrides:
@@ -110,6 +113,7 @@ class StyleOverrides:
         value : Any
             Property value.
         """
+        check_offered({key: value})
         self.manual_overrides[key] = value
         self.manual_timestamp = datetime.now().isoformat()
 
@@ -122,6 +126,7 @@ class StyleOverrides:
         overrides : dict
             Dictionary of overrides to apply.
         """
+        check_offered(overrides)
         self.manual_overrides.update(overrides)
         self.manual_timestamp = datetime.now().isoformat()
 
@@ -177,6 +182,7 @@ class StyleOverrides:
         value : Any
             Parameter value.
         """
+        check_offered({param: value})
         if call_id not in self.call_overrides:
             self.call_overrides[call_id] = {}
         self.call_overrides[call_id][param] = value
@@ -204,6 +210,7 @@ class StyleOverrides:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "StyleOverrides":
         """Create from dictionary."""
+        check_offered(data)
         return cls(
             base_style=data.get("base_style", {}),
             programmatic_style=data.get("programmatic_style", {}),
@@ -263,8 +270,8 @@ def save_overrides(
     data["_version"] = "1.0"
     data["_saved_at"] = datetime.now().isoformat()
 
-    with open(path, "w") as f:
-        json.dump(data, f, indent=2)
+    refuse_links(path)
+    replace_file(path, json.dumps(data, indent=2).encode("utf-8"))
 
     return path
 
@@ -290,7 +297,7 @@ def load_overrides(path: Path) -> Optional[StyleOverrides]:
     if not path.exists():
         return None
 
-    with open(path) as f:
+    with open_named(path, "r") as f:
         data = json.load(f)
 
     # Remove metadata

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigRecipe API Reference &mdash; FigRecipe v0.44.5</title>
+  <title>FigRecipe API Reference &mdash; FigRecipe v0.45.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/plot_directive.css" />
@@ -15,7 +15,7 @@
 
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=9f9558aa"></script>
+      <script src="../_static/documentation_options.js?v=12310854"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -136,6 +136,8 @@
 </li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../explicit-background-alpha.html">Explicit background alpha</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../overflow-content-crop.html">Rendering ink beyond the canvas during a content crop</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../cli_reference.html">CLI Reference</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../cli_reference.html#usage">Usage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../cli_reference.html#figure-creation">Figure Creation</a><ul>
@@ -553,7 +555,9 @@ returned figure and axes with recording capabilities.</p>
 <li><p><strong>csv_format</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – CSV structure: ‘separate’ (default) or ‘single’ (scitex-compatible).</p></li>
 <li><p><strong>validate</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – If True (default), validate reproducibility after saving.</p></li>
 <li><p><strong>validate_mse_threshold</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Maximum acceptable MSE for validation (default: 100).</p></li>
-<li><p><strong>validate_error_level</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – How to handle failures: ‘error’, ‘warning’, or ‘debug’.</p></li>
+<li><p><strong>validate_error_level</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – How to handle failures: ‘error’, ‘warning’, or ‘debug’.
+Other values raise ValueError before changing files, even if
+validate=False or save_recipe=False.</p></li>
 <li><p><strong>validate_axis_range_alignment</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – If True (default), run the runtime <code class="docutils literal notranslate"><span class="pre">axis_range_alignment</span></code>
 check on the rendered figure. Catches the autoscale-with-
 different-data case that the static STX-FIG001 lint misses.</p></li>
@@ -563,7 +567,8 @@ different-data case that the static STX-FIG001 lint misses.</p></li>
 <li><p><strong>dpi</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – DPI for image output.</p></li>
 <li><p><strong>image_format</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Image format when path is YAML.</p></li>
 <li><p><strong>facecolor</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Background color. When opaque, patches are made visible.</p></li>
-<li><p><strong>save_hitmap</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – If True (default), save hitmap image for GUI editor element selection.</p></li>
+<li><p><strong>save_hitmap</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – If True, save hitmap image for GUI editor element selection.
+Default False.</p></li>
 <li><p><strong>save_editable</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – If True, write the editable-figure JSON (schema
 <code class="docutils literal notranslate"><span class="pre">scitex.plt.figure.editable</span></code>) to <code class="docutils literal notranslate"><span class="pre">&lt;stem&gt;.json</span></code> next to the image.
 Default False — opt in for the GUI / web editor.</p></li>
@@ -1713,7 +1718,13 @@ matplotlib behavior without FigRecipe styling.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="figrecipe.Diagram.add_box">
 <span class="sig-name descname"><span class="pre">add_box</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subtitle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">content</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">emphasis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'normal'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'rounded'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x_mm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y_mm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">width_mm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">height_mm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fill_color</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">border_color</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title_color</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">padding_mm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">margin_mm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">node_class</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">language</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bullet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/figrecipe/_diagram/_diagram/_core.html#Diagram.add_box"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#figrecipe.Diagram.add_box" title="Link to this definition"></a></dt>
-<dd><p>Add a rich text box. See BoxSpec for node_class/state/language/bullet.</p>
+<dd><p>Add a rich text box, optionally placed by its centre in millimetres.</p>
+<p><code class="docutils literal notranslate"><span class="pre">x_mm</span></code> and <code class="docutils literal notranslate"><span class="pre">y_mm</span></code> locate the box centre, not its top-left corner.
+With an explicit canvas height, the origin is the bottom-left and y
+increases upward. Keep half the box width/height inside the canvas
+bounds to avoid clipping. If height is omitted, it is inferred from
+the text when x, y and width are provided.</p>
+<p>See BoxSpec for node_class/state/language/bullet.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#figrecipe.Diagram" title="figrecipe._diagram._diagram._core.Diagram"><code class="xref py py-class docutils literal notranslate"><span class="pre">Diagram</span></code></a></span></p>

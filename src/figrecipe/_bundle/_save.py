@@ -4,12 +4,12 @@
 
 import hashlib
 import json
-import tempfile
 import warnings
-import zipfile
 from pathlib import Path
 from typing import Optional, Union
 
+from .._host._project_files import make_folder, scratch_folder
+from .._host._zip import read_zip, write_zip
 from .._utils._optional import missing_extra
 
 try:
@@ -90,8 +90,7 @@ def save_bundle(
         dpi = get_save_dpi()
 
     # Create temporary directory for bundle contents
-    with tempfile.TemporaryDirectory() as tmpdir:
-        tmpdir = Path(tmpdir)
+    with scratch_folder() as tmpdir:
         exports_dir = tmpdir / EXPORTS_DIR
         exports_dir.mkdir()
 
@@ -154,9 +153,9 @@ def save_bundle(
                     warnings.warn(f"Hitmap generation failed: {e}")
 
         # Create ZIP file with root directory matching zip filename
-        path.parent.mkdir(parents=True, exist_ok=True)
+        make_folder(path.parent)
         root_dir = path.stem  # e.g., "figure" from "figure.zip"
-        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        with write_zip(path) as zf:
             for file in tmpdir.rglob("*"):
                 if file.is_file():
                     arcname = Path(root_dir) / file.relative_to(tmpdir)
@@ -165,7 +164,7 @@ def save_bundle(
     if verbose:
         console.info(f"Saved bundle: {path}")
         console.info(f"  (extracts to: {path.stem}/)")
-        with zipfile.ZipFile(path, "r") as zf:
+        with read_zip(path) as zf:
             for info in zf.infolist():
                 if not info.is_dir():
                     console.info(f"  {info.filename}: {info.file_size} bytes")

@@ -60,9 +60,7 @@ def test_context_builder_uses_sdk_authority_and_requires_host_mount(hosted):
     context = build_workspace_context(
         request, current_project=types.SimpleNamespace(root=root / "beta")
     )
-    contract["1: context['working_dir'] == '.'"] = bool(
-        context["working_dir"] == "."
-    )
+    contract["1: context['working_dir'] == '.'"] = bool(context["working_dir"] == ".")
     contract["2: context['project_id'] == 'alpha'"] = bool(
         context["project_id"] == "alpha"
     )
@@ -158,6 +156,26 @@ def test_editor_applies_project_theme_without_reading_outside_project(hosted):
     ) == (["MATPLOTLIB", "SCITEX", "JOURNAL"], 400, 200, 63)
 
 
+@pytest.mark.parametrize(
+    "asked, reason",
+    [
+        ("text:\n  usetex: true\n", "LaTeX"),
+        ("note: " + "x" * 1_000_001 + "\n", "1 MB"),
+    ],
+)
+def test_project_theme_follows_the_rules_of_a_host(hosted, asked, reason):
+    # Arrange
+    client, root = hosted
+    styles = root / "alpha/.scitex/figrecipe/styles"
+    styles.mkdir(parents=True)
+    (styles / "journal.yaml").write_text(asked)
+    recipe = post(client, "api/new").json()["file"]
+    # Act
+    answer = post(client, f"switch_theme?recipe={recipe}", {"theme": "JOURNAL"})
+    # Assert
+    assert (answer.status_code, reason in answer.json()["error"]) == (400, True)
+
+
 def test_standalone_theme_scope_follows_scitex_config(tmp_path):
     # Arrange
     user_dir = tmp_path / "user"
@@ -183,7 +201,9 @@ print(json.dumps({name: str(path) for name, path in themes.items()}))
     # Act
     result = subprocess.run(
         [sys.executable, "-c", script],
-        env=dict(os.environ, SCITEX_DIR=str(user_dir), FIGRECIPE_WORKING_DIR=str(nested)),
+        env=dict(
+            os.environ, SCITEX_DIR=str(user_dir), FIGRECIPE_WORKING_DIR=str(nested)
+        ),
         check=True,
         capture_output=True,
         text=True,

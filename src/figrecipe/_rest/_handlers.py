@@ -7,8 +7,8 @@
 Nothing is stored: the image travels back inline as base64. matplotlib's
 state (pyplot's figure registry, rcParams, figrecipe's loaded style) is
 process-global and :func:`figrecipe.render_spec_to_bytes` ends with
-``plt.close("all")``, so renders are serialized by one module-level lock,
-run on the Agg backend, and inside an ``rc_context`` that pins
+``plt.close("all")``, so renders take turns with every other drawing of the
+process, run on the Agg backend, and inside an ``rc_context`` that pins
 ``text.usetex`` off (no TeX subprocess, whatever the host's rc says) and
 restores every rcParam afterwards.
 """
@@ -20,10 +20,10 @@ import hashlib
 import json
 import re
 import struct
-import threading
 
 from scitex_sdk.app.api_exec import ApiProblem
 
+from .._host._turn import HostBusy, HostTookTooLong, drawing
 from ._spec_validate import SpecRefused, render_form, validate_spec
 
 FORMATS = {"png": "image/png", "svg": "image/svg+xml", "pdf": "application/pdf"}
@@ -37,7 +37,6 @@ MEMBER_MAX_PIXELS = 60_000_000
 _MM_PER_INCH = 25.4
 _PT_PER_INCH = 72.0
 
-_RENDER_LOCK = threading.Lock()
 
 
 def _limit(call, name: str, default):
@@ -132,11 +131,22 @@ def _check_pixels(checked, dpi: int, cap: int) -> None:
 
 
 def _render(spec: dict, dpi: int, fmt: str) -> bytes:
+    try:
+        return _render_in_turn(spec, dpi, fmt)
+    except HostBusy as exc:
+        raise ApiProblem(
+            exc.status, "api.unavailable", str(exc), retryable=True
+        ) from None
+    except HostTookTooLong as exc:
+        raise ApiProblem(422, "figrecipe.took_too_long", str(exc)) from None
+
+
+def _render_in_turn(spec: dict, dpi: int, fmt: str) -> bytes:
     import matplotlib
 
     from .._render import render_spec_to_bytes
 
-    with _RENDER_LOCK:
+    with drawing():
         if matplotlib.get_backend().lower() != "agg":
             import matplotlib.pyplot as plt
 

@@ -4,9 +4,8 @@ name: release
 # pool. An unconfirmed self-hosted admission uses the hosted fail-loud path;
 # the owning SIF wrappers still refuse missing runtimes or image digests.
 # Frontend, full native tests and artifact validation precede the existing
-# PyPI OIDC publisher and GitHub release. A pushed `v*` tag whose commit is on
-# main and whose version matches pyproject.toml is qualified and published with
-# no further dispatch. workflow_dispatch from main re-runs an existing tag.
+# PyPI OIDC publisher and GitHub release. Tag pushes qualify the source and
+# build artifacts. To publish a qualified existing tag, dispatch from main.
 # Promote source through a separate PR before tagging.
 
 on:
@@ -102,8 +101,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: scitex-ai/scitex-sdk
-          # Immutable library source genuinely published as scitex-sdk 0.5.30.
-          ref: 4324bc01f7e7ad255bd7374d072802da47c58006  # scitex-sdk 0.5.30 release merge
+          # Immutable library source genuinely published as scitex-sdk 0.5.35.
+          ref: e615d7c8816914e9e2126d7b34fe8d069fa15949  # scitex-sdk 0.5.35 release commit
           path: scitex-sdk
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -185,6 +184,8 @@ jobs:
       # run-in-sif.sh layers THIS (tagged) checkout + [all,dev] into a writable
       # target, then runs pytest. fail-loud on a missing SIF/shim.
       - name: Run tests in the reused CI SIF (apptainer exec — deps layered, not on the bare runner)
+        env:
+          CI_XDIST_WORKERS: ${{ vars.CI_XDIST_WORKERS }}
         run: bash .github/ci/exec-in-sif.sh run-in-sif.sh ${{ matrix.python-version }}
 
   build:
@@ -227,8 +228,17 @@ jobs:
           name: dist
           path: dist/
 
+  authorize-publication:
+    needs: resolve
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Confirm manual publication from main
+        run: test "$GITHUB_EVENT_NAME" = workflow_dispatch && test "$GITHUB_REF" = refs/heads/main
+
   publish:
-    needs: [build, runner-admission]
+    needs: [build, runner-admission, authorize-publication]
     runs-on: >-
       ${{ needs.runner-admission.outputs.native_authorized == 'true'
           && fromJSON('{"group":"Organization","labels":["self-hosted","Linux","X64","scitex-org-cpu"]}')

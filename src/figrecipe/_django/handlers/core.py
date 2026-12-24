@@ -44,23 +44,35 @@ def _persist_recipe_snapshot(editor, img_b64=None):
     the canvas. The PNG beside the YAML is the same render the editor
     previews, so it stops going stale too. Guarded: persistence must never
     fail the mutation itself. Returns True when the YAML write succeeded.
+
+    A link beside the recipe is not written through: nothing is saved then.
     """
     import base64
     from pathlib import Path
+
+    from ..._host._project_files import refuse_links, replace_file
+    from ..services import recipe_digest
 
     if not getattr(editor, "recipe_path", None):
         return False
     if not hasattr(getattr(editor, "fig", None), "save_recipe"):
         return False
+    recipe = Path(editor.recipe_path)
     try:
+        refuse_links(
+            recipe,
+            recipe.with_suffix(".png"),
+            recipe.with_suffix(".tex"),
+            recipe.with_name(f"{recipe.stem}_data"),
+        )
         editor.fig.save_recipe(editor.recipe_path)
+        editor._recipe_digest = recipe_digest(editor.recipe_path)
     except Exception as save_err:
         logger.warning("[FigRecipe] recipe auto-save failed: %s", save_err)
         return False
     if img_b64:
         try:
-            png_path = Path(str(editor.recipe_path)).with_suffix(".png")
-            png_path.write_bytes(base64.b64decode(img_b64))
+            replace_file(recipe.with_suffix(".png"), base64.b64decode(img_b64))
         except Exception as png_err:
             logger.warning("[FigRecipe] recipe PNG refresh failed: %s", png_err)
     return True

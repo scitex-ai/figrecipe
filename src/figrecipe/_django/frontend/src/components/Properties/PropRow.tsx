@@ -1,5 +1,8 @@
 /** Single property row — label + editable input, color picker, checkbox, select. */
 
+import { ColorInput } from "./ColorInput";
+import { DebouncedInput } from "./DebouncedInput";
+
 export function PropRow({
   label,
   value,
@@ -48,22 +51,11 @@ export function PropRow({
 
   if (type === "color") {
     return (
-      <div className="property-row">
-        <div className="property-group">
-          <span className="property-label">{label}</span>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <input
-              className="property-color"
-              type="color"
-              value={String(value)}
-              onChange={(e) => onChange?.(e.target.value)}
-            />
-            <span style={{ fontSize: 11, color: "var(--vis-text-muted)" }}>
-              {String(value)}
-            </span>
-          </div>
-        </div>
-      </div>
+      <ColorInput
+        label={label}
+        value={String(value)}
+        onCommit={(v) => onChange?.(v)}
+      />
     );
   }
 
@@ -89,20 +81,12 @@ export function PropRow({
   }
 
   return (
-    <div className="property-row">
-      <div className="property-group">
-        <span className="property-label">{label}</span>
-        <input
-          className="property-input"
-          type={type}
-          value={String(value)}
-          onChange={(e) =>
-            onChange?.(
-              type === "number" ? Number(e.target.value) : e.target.value,
-            )
-          }
-        />
-      </div>
-    </div>
+    <DebouncedInput
+      label={label}
+      value={String(value)}
+      type={type === "number" ? "number" : "text"}
+      required
+      onCommit={(v) => onChange?.(type === "number" ? Number(v) : v)}
+    />
   );
 }

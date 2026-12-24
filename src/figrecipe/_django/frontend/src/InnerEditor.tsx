@@ -92,6 +92,9 @@ export function InnerEditor({ embedded = false, appVersion, initialRecipe }: Inn
     }
   })();
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
+    // A link that names a figure opens on it (see the loading effect below). Known
+    // from the first render on, as the panes are mounted with this value.
+    if (initialRecipe || new URLSearchParams(window.location.search).get("recipe")) return "canvas";
     try {
       const stored = localStorage.getItem("figrecipe-app-tab") as AppTab;
       if (stored === "plot") return "plot";

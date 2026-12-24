@@ -29,6 +29,8 @@ rendered visually on top, matching the way the layout reads on the page.
 from pathlib import Path
 from typing import Any, Dict, List, Tuple, Union
 
+from .._host._pictures import open_picture
+
 # Aspect ratio (w / h) used only when a source carries neither a content size,
 # a figsize, nor a readable PNG -- a last-resort square so layout never crashes.
 _FALLBACK_ASPECT = 1.0
@@ -206,9 +208,7 @@ def _png_size_px(path):
     if not p.exists():
         return None
     try:
-        from PIL import Image
-
-        with Image.open(p) as img:
+        with open_picture(p) as img:
             return (img.width, img.height)
     except Exception:
         return None

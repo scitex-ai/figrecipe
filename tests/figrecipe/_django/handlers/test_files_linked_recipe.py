@@ -8,6 +8,7 @@ through the link, and never return a server path when something is missing.
 
 import os
 
+from figrecipe._host._project_files import project_files
 from tests.integration.test_project_capability import (  # noqa: F401 - fixture registration
     ProjectProvider,
     hosted,
@@ -22,9 +23,10 @@ def _linked_recipe(project):
     out.mkdir(parents=True)
     fig, ax = fr.subplots()
     ax.plot([0, 1, 2], [0, 1, 4], id="line")
-    fr.save(  # stx-allow: STX-FM019
-        fig, out / "sample_plot.png", validate=False, verbose=False
-    )
+    with project_files(project):
+        fr.save(  # stx-allow: STX-FM019
+            fig, out / "sample_plot.png", validate=False, verbose=False
+        )
     figures = project / "figures"
     figures.mkdir()
     (figures / "sample_plot.yaml").symlink_to(

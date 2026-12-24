@@ -129,10 +129,11 @@ def test_qualification_uses_the_commit_resolved_by_the_main_ancestry_gate(job):
     )
 
 
-def test_publisher_is_bound_to_the_build_source_and_runs_on_tag_push():
+def test_publisher_is_bound_to_the_build_source_and_manual_main_dispatch():
     # Arrange
     jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
     publish = jobs["publish"]
+    gate = jobs["authorize-publication"]
 
     # Act
     checkout = next(step for step in publish["steps"] if step.get("uses") == "actions/checkout@v4")
@@ -144,16 +145,14 @@ def test_publisher_is_bound_to_the_build_source_and_runs_on_tag_push():
         publish["needs"],
         publish["permissions"],
         publish["environment"]["name"],
-        "if" in publish,
-        "authorize-publication" in jobs,
+        gate["if"],
         "sync-main" in jobs,
     ) == (
         "${{ needs.build.outputs.source_sha }}",
         ["resolve", "test", "frontend", "runner-admission"],
-        ["build", "runner-admission"],
+        ["build", "runner-admission", "authorize-publication"],
         {"id-token": "write", "contents": "read"},
         "pypi",
-        False,
-        False,
+        "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
         False,
     )

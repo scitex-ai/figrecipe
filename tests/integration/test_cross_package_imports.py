@@ -53,6 +53,7 @@ CROSS_PACKAGE_IMPORTS = [
     'scitex_dev.linter._rules._base',
     'scitex_dev.linter.checker',
     'scitex_logging',
+    'scitex_os',
     'scitex_pd',
     'scitex_sdk',
     'scitex_sdk.app',
