@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   SCITEX style had added them to every pie.
 - Running figrecipe's own tests no longer writes a file into the site-packages of the
   environment. Coverage of subprocesses is set in `pyproject.toml`.
+- **A pushed version tag publishes.** Pushing a `v*` tag whose commit is on `main` and
+  whose version matches `pyproject.toml` runs the tests, builds, publishes to PyPI and
+  creates the GitHub release, with no manual dispatch. `workflow_dispatch` from `main`
+  stays as a way to run it again for an existing tag.
 
 ### Fixed
 
