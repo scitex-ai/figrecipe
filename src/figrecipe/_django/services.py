@@ -168,7 +168,7 @@ def _create_editor(
     fig, resolved_path = _resolve_source(recipe_path)
     logger.debug("[FigRecipe] Read %s", recipe_path)
     # A figure from a file keeps the look its recipe gives it. The style loaded in
-    # this process may come from somebody else's figure; it is for new ones.
+    # this process may be left from other code in it; it is for new ones.
     style_dict = None if recipe_path and style is None else _resolve_style(style)
 
     mpl_fig = fig._fig if hasattr(fig, "_fig") else fig
