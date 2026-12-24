@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Needs `scitex-sdk` 0.5.36, the first version with `scitex_sdk.origins`.
 - A panel with a caption keeps its size in a composed figure: the space below it
   is no longer reserved for a caption that compose does not draw there. The
   recipe records it as `figure.panel_bbox`.
