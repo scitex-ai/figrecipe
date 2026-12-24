@@ -68,6 +68,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`save_html` shows the right values for a figure that was not drawn before.** The page read the
+  axes before matplotlib had set their limits, so the pointer showed values between 0 and 1
+  without a warning. Pages written right after `savefig` or `fr.save` were right. Pages written with
+  0.57.0 without one of these should be written again.
 - A figure opened in the editor stands as it was made. A style that other code
   had loaded in the same process moved its axes over the whole picture, and its
   title and labels lay outside.
