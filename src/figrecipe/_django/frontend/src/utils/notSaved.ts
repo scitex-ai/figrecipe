@@ -1,8 +1,7 @@
 /** What the person reads when a change is on the screen but not in the recipe. */
 
 /** Translated where it is shown; the entry is in locale/ja/djangojs.po. */
-export const NOT_SAVED =
-  "The change is shown but not saved. A file beside this recipe may be a link or read-only.";
+export const NOT_SAVED = "The change is shown but could not be saved.";
 
 /** Translated where it is shown, as above. */
 export const NOT_KEPT =

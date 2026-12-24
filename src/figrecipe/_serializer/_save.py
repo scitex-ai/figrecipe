@@ -64,6 +64,16 @@ def _panel_prefix(ax_key: str, nrows, ncols) -> str:
 _assert_tick_call_faithful = assert_tick_call_faithful
 
 
+def _kept_in_recipe(arg: Dict[str, Any]) -> bool:
+    """Whether an argument was loaded from a recipe that carries its own data.
+
+    The recorder holds an array; a recipe saved with ``data_format="inline"``
+    comes back with a list. Saving such a figure again leaves its data where it
+    is, so the recipe stays one file.
+    """
+    return isinstance(arg.get("_array"), list)
+
+
 def save_recipe(
     record: FigureRecord,
     path: Union[str, Path],
@@ -286,6 +296,8 @@ def _process_arrays_for_save(
             safe_call_id = _sanitize_filename(f"{id_prefix}{call_id}")
 
             for i, arg in enumerate(call.get("args", [])):
+                if _kept_in_recipe(arg):
+                    continue
                 arr = arg.pop("_array", None)
                 source_file_path = arg.pop("_source_file", None)
                 loaded_array = arg.pop("_loaded_array", None)
@@ -403,6 +415,8 @@ def _process_arrays_with_symlinks(
             assert_tick_call_faithful(call)
 
             for i, arg in enumerate(call.get("args", [])):
+                if _kept_in_recipe(arg):
+                    continue
                 source_file_path = arg.pop("_source_file", None)
                 arr = arg.pop("_array", None)
                 arg.pop("_loaded_array", None)

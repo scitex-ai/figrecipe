@@ -159,7 +159,8 @@ def register(mcp) -> None:  # noqa: ANN001
         -------
         dict — {"image_path", "recipe_path", "success", "warnings"}
         """
-        ps: Dict[str, Any] = {"type": "barh", "y": y, "x": width}
+        # A spec names the labels x and the lengths y, for bars in either direction.
+        ps: Dict[str, Any] = {"type": "barh", "x": y, "y": width}
         if data_file is not None:
             ps["data_file"] = data_file
         if xerr is not None:
