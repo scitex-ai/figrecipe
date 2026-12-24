@@ -96,6 +96,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # uv with a Python of its own: not every runner has python3-venv.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
       - name: Job-owned Python and Chromium
         run: |
           set -euo pipefail
@@ -103,11 +107,12 @@ jobs:
           mkdir -p "$owned/cache" "$owned/scitex" "$owned/mpl"
           # The runner's own temporary folder: Chromium keeps a socket below TMPDIR, and
           # the path of a socket may have about 100 characters.
-          for pair in "OWNED=$owned" "TMPDIR=$RUNNER_TEMP" "XDG_CACHE_HOME=$owned/cache" "PIP_CACHE_DIR=$owned/cache/pip" "SCITEX_DIR=$owned/scitex" "MPLCONFIGDIR=$owned/mpl" "MPLBACKEND=Agg" "PLAYWRIGHT_BROWSERS_PATH=$owned/browsers" "FIGRECIPE_BROWSER_REQUIRED=1"; do
+          for pair in "OWNED=$owned" "TMPDIR=$RUNNER_TEMP" "XDG_CACHE_HOME=$owned/cache" "UV_CACHE_DIR=$owned/cache/uv" "UV_PYTHON_INSTALL_DIR=$owned/python" "SCITEX_DIR=$owned/scitex" "MPLCONFIGDIR=$owned/mpl" "MPLBACKEND=Agg" "PLAYWRIGHT_BROWSERS_PATH=$owned/browsers" "FIGRECIPE_BROWSER_REQUIRED=1"; do
             printf '%s\n' "$pair" >> "${GITHUB_ENV:?}"
           done
-          python3 -m venv "$owned/venv"
-          "$owned/venv/bin/python" -m pip install -q -e . pytest playwright
+          export UV_CACHE_DIR="$owned/cache/uv" UV_PYTHON_INSTALL_DIR="$owned/python"
+          uv venv --managed-python --python 3.12 "$owned/venv"
+          uv pip install --python "$owned/venv/bin/python" -e . pytest playwright
           PLAYWRIGHT_BROWSERS_PATH="$owned/browsers" "$owned/venv/bin/python" -m playwright install chromium
       - name: The editor in Chromium
         run: |
