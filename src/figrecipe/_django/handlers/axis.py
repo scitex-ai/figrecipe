@@ -22,12 +22,27 @@ from ._panels import panel_axes, panel_index, panel_key, panel_wrapper
 logger = slogging.getLogger(__name__)
 
 
+def _recorded_settings(fig, ax_index, method):
+    """The settings of the last recorded call that set this label, without its text."""
+    ax_record = fig.record.axes.get(panel_key(fig, ax_index))
+    before = [c for c in getattr(ax_record, "decorations", ()) if c.function == method]
+    return {k: v for k, v in before[-1].kwargs.items() if k != "label"} if before else {}
+
+
+def _title(fig, ax, ax_index):
+    """The title a change would replace. Axes have three: matplotlib's get_title() reads the one in the center."""
+    recorded = _recorded_settings(fig, ax_index, "set_title").get("loc")
+    places = dict.fromkeys(filter(None, (recorded, "center", "left", "right")))
+    return next(filter(None, (ax.get_title(loc=place) for place in places)), "")
+
+
 def handle_get_labels(request, editor):
     fig = editor.fig
-    ax = panel_axes(fig, panel_index(request))
+    ax_index = panel_index(request)
+    ax = panel_axes(fig, ax_index)
     labels = {"title": "", "xlabel": "", "ylabel": "", "suptitle": ""}
     if ax is not None:
-        labels["title"] = ax.get_title()
+        labels["title"] = _title(fig, ax, ax_index)
         labels["xlabel"] = ax.get_xlabel()
         labels["ylabel"] = ax.get_ylabel()
     if fig._suptitle:
@@ -42,9 +57,7 @@ def _set_label(fig, ax, ax_index, method, text):
 
     from figrecipe.styles._rcparams import apply_recorded_rcparams
 
-    ax_record = fig.record.axes.get(panel_key(fig, ax_index))
-    before = [c for c in getattr(ax_record, "decorations", ()) if c.function == method]
-    kwargs = {k: v for k, v in before[-1].kwargs.items() if k != "label"} if before else {}
+    kwargs = _recorded_settings(fig, ax_index, method)
     with mpl.rc_context():
         apply_recorded_rcparams(fig.record.rcparams or {})
         getattr(ax, method)(text, **kwargs)

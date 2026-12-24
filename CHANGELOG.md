@@ -19,7 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Needs `scitex-sdk>=0.5.35`.
 - A panel with a caption keeps its size in a composed figure: the space below it
   is no longer reserved for a caption that compose does not draw there. The
   recipe records it as `figure.panel_bbox`.
@@ -29,6 +28,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `caption` of a declarative spec is kept in the recipe. It was missing from
   the figure drawn again.
 - `plt_compose` draws its `caption`, which it had ignored.
+
+## [0.56.4] - 2026-12-24
+
+### Changed
+
+- When a change in the editor cannot be saved, the message says so without guessing at
+  the reason, and it can be read inside a host: it lay behind the host's header.
+- Needs `scitex-sdk` 0.5.35.
+
+### Fixed
+
+- The editor's title field shows a title that stands at the left or the right.
+  It was empty for such a chart, as if the chart had no title.
+- `plt_barh` draws the labels as labels and the widths as lengths. It had them the
+  wrong way round: a table of months and counts became bars as long as "4月".
+- Bars whose length is text are refused, with what to do. The names of two columns
+  without `data_file` were drawn as one bar of height 1, without a warning.
+- A figure whose recipe carries its own data (`data_format="inline"`) can be changed
+  and saved again. Writing the recipe failed, and the editor said so only in the
+  server's log: the change was visible until the server started anew, then it was gone.
+- `extract_data` returns the numbers of every kind of plot. Horizontal bars and all
+  plots outside a short list gave an empty result without a word, and a recipe that
+  carries its own data gave the placeholder `__FILE__` in place of its numbers.
+- `loglog` and `semilogx` with names or dates as x say that a logarithmic axis needs
+  numbers. They saved an empty chart without a word. Numbers written as text are read.
+- The editor notices when its recipe was written by somebody else (another session, an
+  app, the AI) and reads it anew. It kept its own copy for up to an hour and put the old
+  figure back with the next change.
+- Adding a template a second time no longer writes over the figure made from the first
+  one: a changed figure stays, and the new copy gets a name of its own.
+- A link that names a figure opens the editor on that figure, also on the first visit.
+  It opened on the data table.
 
 ## [0.56.3] - 2026-12-24
 
