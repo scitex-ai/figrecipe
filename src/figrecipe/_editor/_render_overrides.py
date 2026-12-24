@@ -14,7 +14,8 @@ from ._call_overrides import names_setting
 #: beside them the figure keeps the look its recipe gives it.
 _OF_ONE_ELEMENT = re.compile(
     r"(call_overrides|theme|label_(title|[xy]label|suptitle)|axis_[xy]_(type|labels)"
-    r"|legend_(visible|loc|x|y)|axes_position_\d+|annotation_.*|caption_.*)$"
+    r"|legend_(visible|loc|x|y)|axes_position_\d+|annotation_.*|caption_.*"
+    r"|layout_set_by_user)$"
 )
 
 

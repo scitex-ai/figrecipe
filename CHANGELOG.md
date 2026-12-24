@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A figure opened in the editor stands as it was made. The style loaded last in the
+  same process, on a server perhaps for somebody else's figure, moved its axes over
+  the whole picture, and its title and labels lay outside.
+- Choosing a theme in the editor no longer moves the axes of the figure.
+
 ## [0.56.4] - 2026-12-24
 
 ### Changed

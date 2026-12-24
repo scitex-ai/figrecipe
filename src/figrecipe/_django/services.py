@@ -85,9 +85,7 @@ class EditorState:
 
     def get_effective_style(self) -> Dict[str, Any]:
         """Get the effective style with overrides."""
-        if self._overrides is not None:
-            return self._overrides.get_effective_style(dark_mode=self.dark_mode)
-        return self.style or {}
+        return self.overrides.get_effective_style(dark_mode=self.dark_mode)
 
 
 def recipe_digest(recipe_path: Optional[Path]) -> Optional[str]:
@@ -169,7 +167,9 @@ def _create_editor(
             before[path.resolve()] = recipe_digest(path)
     fig, resolved_path = _resolve_source(recipe_path)
     logger.debug("[FigRecipe] Read %s", recipe_path)
-    style_dict = _resolve_style(style)
+    # A figure from a file keeps the look its recipe gives it. The style loaded in
+    # this process may come from somebody else's figure; it is for new ones.
+    style_dict = None if recipe_path and style is None else _resolve_style(style)
 
     mpl_fig = fig._fig if hasattr(fig, "_fig") else fig
     saved_facecolors = []

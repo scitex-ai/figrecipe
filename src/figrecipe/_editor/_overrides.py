@@ -22,6 +22,7 @@ from typing import Any, Dict, Optional
 
 from .._host._project_files import open_named, refuse_links, replace_file
 from .._host._tex import check_offered
+from ._figure_layout import LAYOUT_KEYS, SET_BY_USER
 
 
 @dataclass
@@ -73,6 +74,11 @@ class StyleOverrides:
         result.update(self.base_style)
         result.update(self.programmatic_style)
         result.update(self.manual_overrides)
+        result[SET_BY_USER] = {
+            key: self.manual_overrides[key]
+            for key in LAYOUT_KEYS
+            if key in self.manual_overrides
+        }
         # Include call_overrides for apply_overrides to use
         if self.call_overrides:
             result["call_overrides"] = self.call_overrides
