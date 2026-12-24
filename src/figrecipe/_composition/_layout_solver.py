@@ -38,6 +38,7 @@ def solve_layout_to_mm(
     layout: str = "horizontal",
     gap_mm: float = 5.0,
     cols: Optional[int] = None,
+    recorded_sizes: bool = False,
 ) -> Dict[str, Dict[str, Any]]:
     """Convert list of sources to mm-based positioning dict.
 
@@ -51,6 +52,9 @@ def solve_layout_to_mm(
         Gap between panels in mm.
     cols : int, optional
         Columns of a 'grid'. By default as many as make it about square.
+    recorded_sizes : bool
+        Place a recipe at the size it was saved with. Otherwise it gets
+        60 x 45 mm, as ever; this becomes the rule in 0.58.0.
 
     Returns
     -------
@@ -68,8 +72,8 @@ def solve_layout_to_mm(
                 h_mm = img.height / 300 * 25.4
                 sizes.append(_placed_size_mm(path) or (w_mm, h_mm))
         else:
-            # The size the panel was saved with, as for its picture above.
-            sizes.append(_recorded_size_mm(path) or (60.0, 45.0))
+            recorded = _recorded_size_mm(path) if recorded_sizes else None
+            sizes.append(recorded or (60.0, 45.0))
 
     # Calculate positions based on layout
     sources_mm = {}

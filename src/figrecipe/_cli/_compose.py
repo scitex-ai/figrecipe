@@ -65,7 +65,9 @@ def compose(
     try:
         paths = [Path(s) for s in sources]
         paths = [p / "recipe.yaml" if p.is_dir() else p for p in paths]
-        panels = solve_layout_to_mm([str(p) for p in paths], layout, cols=cols)
+        panels = solve_layout_to_mm(
+            [str(p) for p in paths], layout, cols=cols, recorded_sizes=True
+        )
         fig, _ = fr_compose(sources=panels, dpi=dpi)
         save(fig, output_path, dpi=dpi)
 

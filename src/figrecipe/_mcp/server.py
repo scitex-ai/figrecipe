@@ -177,8 +177,8 @@ def plt_compose(
     """Combine multiple figures or panels into a single publication-figure with automatic A/B/C/D labels, precise mm-based placement, and an editable recipe. Drop-in replacement for manual `matplotlib.gridspec.GridSpec`, `subplot2grid`, Inkscape / Illustrator panel-assembly, and ImageMagick `montage`. Use whenever the user asks to "combine these figures", "make a multi-panel figure", "panels A, B, C side by side", "lay out subfigures", "arrange panels at exact mm positions", "add panel labels", or is assembling a final manuscript figure from individual plots.
 
     Supports two modes:
-    1. List of sources: arranged by the layout parameter, every panel at the size it
-       was saved with
+    1. List of sources: arranged by the layout parameter. An image keeps its size,
+       a recipe is placed at 60 x 45 mm (give a dict to choose the size)
     2. Free-form positioning (dict sources): precise mm-based positioning
 
     All layouts are internally converted to mm-based positioning, enabling:

@@ -263,7 +263,7 @@ class TestPanelSizes:
 
         recipe, picture = str(panel.with_suffix(".yaml")), str(panel)
         # Act
-        placed = solve_layout_to_mm([recipe, picture])
+        placed = solve_layout_to_mm([recipe, picture], recorded_sizes=True)
         # Assert: the picture has a white rim of 1 mm on each side.
         assert placed[recipe]["size_mm"] == pytest.approx(
             [side - 2 for side in placed[picture]["size_mm"]], abs=0.2
@@ -286,9 +286,19 @@ class TestPanelSizes:
         text = "\n".join(kept)
         recipe.write_text(text, encoding="utf-8")
         # Act
-        placed = solve_layout_to_mm([str(recipe)])
+        placed = solve_layout_to_mm([str(recipe)], recorded_sizes=True)
         # Assert
         assert placed[str(recipe)]["size_mm"] == (60.0, 45.0)
+
+    def test_a_recipe_in_a_list_keeps_the_size_of_0_57_0(self, panel):
+        # Arrange
+        from figrecipe._composition._layout_solver import solve_layout_to_mm
+
+        recipe = str(panel.with_suffix(".yaml"))
+        # Act
+        placed = solve_layout_to_mm([recipe])
+        # Assert
+        assert placed[recipe]["size_mm"] == (60.0, 45.0)
 
     def test_a_grid_takes_the_number_of_columns(self, panel):
         # Arrange

@@ -98,7 +98,7 @@ If `canvas_size_mm` is omitted, it is auto-calculated from the source extents + 
 ## MCP tool: plt_compose
 
 ```python
-# A list: every panel at the size it was saved with
+# A list: images keep their size, recipes get 60 x 45 mm (0.58.0: their own)
 result = plt_compose(
     sources=["panel_a.png", "panel_b.png", "panel_c.png"],
     output_path="figure.png",
@@ -122,8 +122,8 @@ result = plt_compose(
 )
 ```
 
-`figrecipe compose a.yaml b.yaml -o out.png` does the same as the list. A recipe
-that holds no size is placed at 60 x 45 mm.
+`figrecipe compose a.yaml b.yaml -o out.png` places every panel at the size it was
+saved with. A recipe that holds no size is placed at 60 x 45 mm.
 
 ## Alignment helpers
 

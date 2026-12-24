@@ -61,7 +61,7 @@ export function DataRowItems({
               onShowData();
             }}
           >
-            {grouped ? <span className="inner-editor__tabdot" aria-hidden="true" style={{ background: color }} /> : null}
+            {grouped && canvasKeys.length > 1 ? <span className="inner-editor__tabdot" aria-hidden="true" style={{ background: color }} /> : null}
             {t.label}
           </NavigationTab>
         );

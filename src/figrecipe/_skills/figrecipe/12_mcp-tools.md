@@ -93,7 +93,7 @@ result = plt_reproduce(
 Compose multiple figures into one panel figure.
 
 ```python
-# A list: every panel at the size it was saved with
+# A list: images keep their size, recipes get 60 x 45 mm (0.58.0: their own)
 result = plt_compose(
     sources=["panel_a.png", "panel_b.png", "panel_c.png"],
     output_path="figure.png",

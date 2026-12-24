@@ -64,3 +64,18 @@ def test_documented_scitex_value_is_the_preset_value(dotted, documented):
     actual = _preset_value(dotted)
     # Assert
     assert actual == expected
+
+
+def test_a_style_file_with_an_unknown_section_names_the_version(tmp_path):
+    # Arrange
+    from figrecipe.styles._style_loader import _PRESETS_DIR, load_style, unload_style
+
+    text = (_PRESETS_DIR / "SCITEX.yaml").read_text(encoding="utf-8")
+    mine = tmp_path / "mine.yaml"
+    mine.write_text(text + "\nfonst:\n  title_pt: 9\n", encoding="utf-8")
+    # Act
+    # Assert
+    with pytest.warns(FutureWarning, match=r"fonst.*0\.58\.0"):
+        load_style(str(mine))
+    unload_style()
+

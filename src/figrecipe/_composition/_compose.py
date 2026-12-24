@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 
 from .._utils._grid import grid_id, parse_grid_id
 from .._wrappers import RecordingAxes, RecordingFigure
+from ._announce import announce_grid_changes
 from ._compose_builders import _compose_grid_based, _compose_mm_based
 
 # Compatibility re-exports: these were reachable via ._compose before the
@@ -209,6 +210,7 @@ def compose(
             **kwargs,
         )
     else:
+        announce_grid_changes(kwargs, canvas_size_mm, width_mm, gap_mm)
         fig, axes = _compose_grid_based(
             sources,
             layout,

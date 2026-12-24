@@ -97,6 +97,27 @@ def write_figure_png(editor):
     return target
 
 
+def keep_grown_page(editor):
+    """Save the recipe too when its page grew for the names of the axes.
+
+    A figure of an older version has a page that cuts them. Its picture is drawn
+    on the larger page, and the recipe has to give the same one.
+    """
+    from figrecipe._serializer import load_recipe
+
+    record = getattr(editor.fig, "record", None)
+    if record is None or not getattr(record, "figsize", None):
+        return
+    try:
+        saved = load_recipe(editor.recipe_path).figsize
+    except Exception as error:
+        logger.warning("[FigRecipe] recipe not read again: %s", error)
+        return
+    grown = [now - was for now, was in zip(record.figsize, saved or ())]
+    if any(more > 1e-6 for more in grown):
+        _persist_recipe_snapshot(editor)
+
+
 def _persist_recipe_snapshot(editor, img_b64=None):
     """Write the live record back to the recipe file (YAML + PNG).
 
