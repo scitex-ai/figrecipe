@@ -68,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the folder for the name of an app and asked the cloud for its files.
 - `fr.reproduce` draws a recipe with the font sizes and the font chosen in the editor.
   A size recorded with a title or a label had won over them.
+- A figure that grew in the editor by further plots keeps its size and the places of
+  its panels when it is opened again. They had been squeezed into the first size.
 
 ## [0.56.4] - 2026-12-24
 

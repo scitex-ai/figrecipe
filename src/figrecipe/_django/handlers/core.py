@@ -36,6 +36,30 @@ def _dpi_from_request(request):
         return None
 
 
+def _note_live_geometry(fig):
+    """Bring the record up to the figure's size and panels before it is written.
+
+    A plot added in the editor can widen the figure and give it another panel.
+    ``save_recipe`` writes the record as it is, which still had the first size.
+    """
+    from figrecipe._api._save_helpers import (
+        _capture_axes_bboxes,
+        _capture_content_layout,
+    )
+    from figrecipe._reproducer._mm_compose import is_mm_composed
+
+    record = fig.record
+    if is_mm_composed(record):
+        return  # its panels carry their places themselves
+    record.figsize = tuple(float(v) for v in fig.get_size_inches())
+    positions = [ax._position for ax in fig.flat]
+    if positions:
+        record.nrows = max(row for row, _ in positions) + 1
+        record.ncols = max(column for _, column in positions) + 1
+    _capture_axes_bboxes(fig)
+    _capture_content_layout(fig)
+
+
 def _persist_recipe_snapshot(editor, img_b64=None):
     """Write the live record back to the recipe file (YAML + PNG).
 
@@ -65,6 +89,7 @@ def _persist_recipe_snapshot(editor, img_b64=None):
             recipe.with_suffix(".tex"),
             recipe.with_name(f"{recipe.stem}_data"),
         )
+        _note_live_geometry(editor.fig)
         editor.fig.save_recipe(editor.recipe_path)
         editor._recipe_digest = recipe_digest(editor.recipe_path)
     except Exception as save_err:

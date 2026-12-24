@@ -158,3 +158,37 @@ def test_datatable_data_links_ui_plotted_line_to_its_table_columns(
         "columns": ["time", "signal"],
         "row_indices": [0, 1, 2],
     }
+
+
+@pytest.fixture
+def _three_plots(_django_ready, tmp_path):
+    """A figure that grew to three panels in the editor, and its recipe drawn again."""
+    from figrecipe._django.handlers.datatable import handle_datatable_plot
+
+    fig, _ = fr.subplots()
+    editor = EditorState(fig=fig, recipe_path=tmp_path / "many.yaml")
+    _imported(editor)
+    for _ in range(3):
+        handle_datatable_plot(_PostRequest(_LINE_REQUEST), editor)
+    return fig, fr.reproduce(tmp_path / "many.yaml")[0]
+
+
+def test_a_grown_figure_opens_again_in_its_size(_three_plots):
+    # Arrange
+    live, again = _three_plots
+    # Act
+    sizes = [tuple(fig.get_size_inches()) for fig in (live, again)]
+    # Assert
+    assert sizes[1] == pytest.approx(sizes[0])
+
+
+def test_a_grown_figure_opens_again_with_its_panels_in_place(_three_plots):
+    # Arrange
+    live, again = _three_plots
+    # Act
+    places = [
+        [v for ax in fig.get_axes() for v in ax.get_position().bounds]
+        for fig in (live, again)
+    ]
+    # Assert
+    assert places[1] == pytest.approx(places[0])
