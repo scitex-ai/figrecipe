@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `extract_data` returns the numbers of every kind of plot. Horizontal bars and all
   plots outside a short list gave an empty result without a word, and a recipe that
   carries its own data gave the placeholder `__FILE__` in place of its numbers.
+- `loglog` and `semilogx` with names or dates as x say that a logarithmic axis needs
+  numbers. They saved an empty chart without a word. Numbers written as text are read.
 
 ## [0.56.3] - 2026-12-24
 

@@ -45,9 +45,14 @@ _X_KEY = {
         "fill_between",
         "stackplot",
         "semilogy",
+        "semilogx",
+        "loglog",
         "bar",
     )
 }
+
+#: Plot types whose x axis is logarithmic: names and dates have no place on it.
+_LOG_X = ("semilogx", "loglog")
 
 
 def register_x_types(types, key: str) -> None:
@@ -219,6 +224,12 @@ class TextAxis:
             self._has_numbers = True
         else:
             data[key] = self._convert(plot_type, texts)
+            if plot_type in _LOG_X and self.kind != "number":
+                raise ValueError(
+                    f"{plot_type}: a logarithmic x axis needs numbers, but x holds "
+                    f"{self.kind}s ({texts[0]!r}). Use a line plot, or semilogy for a "
+                    "logarithmic y axis."
+                )
             if self.kind != "number" and data.get("xerr") is not None:
                 raise ValueError(f"xerr needs a numeric x, but x holds {self.kind}s.")
         if self._has_numbers and self.kind == "date":
