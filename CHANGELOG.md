@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   carries its own data gave the placeholder `__FILE__` in place of its numbers.
 - `loglog` and `semilogx` with names or dates as x say that a logarithmic axis needs
   numbers. They saved an empty chart without a word. Numbers written as text are read.
+- The editor notices when its recipe was written by somebody else (another session, an
+  app, the AI) and reads it anew. It kept its own copy for up to an hour and put the old
+  figure back with the next change.
 
 ## [0.56.3] - 2026-12-24
 

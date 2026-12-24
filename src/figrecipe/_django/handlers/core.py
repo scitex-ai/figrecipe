@@ -51,6 +51,7 @@ def _persist_recipe_snapshot(editor, img_b64=None):
     from pathlib import Path
 
     from ..._host._project_files import refuse_links, replace_file
+    from ..services import recipe_digest
 
     if not getattr(editor, "recipe_path", None):
         return False
@@ -65,6 +66,7 @@ def _persist_recipe_snapshot(editor, img_b64=None):
             recipe.with_name(f"{recipe.stem}_data"),
         )
         editor.fig.save_recipe(editor.recipe_path)
+        editor._recipe_digest = recipe_digest(editor.recipe_path)
     except Exception as save_err:
         logger.warning("[FigRecipe] recipe auto-save failed: %s", save_err)
         return False
