@@ -95,6 +95,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Diagram.save` reports a layout that failed its rules for SVG and PDF too, gives a path
   without a suffix the one of the file it writes, and writes the hitmap as PNG beside
   any format.
+- Opening a figure that already stands on the canvas selects it instead of placing the
+  same file a second time.
 
 ## [0.56.4] - 2026-12-24
 
