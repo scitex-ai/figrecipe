@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.2] - 2026-12-25
+
+### Fixed
+
+- **`save_html` shows the right values at the pointer.** For a figure that had not been
+  drawn before, the page read the axes before matplotlib had set their limits, and showed
+  values between 0 and 1 without a warning. **Please write again every page that
+  `save_html` or `html_fragment` made with 0.57.0 or 0.57.1 from a figure that was not
+  saved or drawn before in the same script.** Pages written after `savefig` or `fr.save`
+  were right.
+
 ## [0.57.1] - 2026-12-25
 
 No picture changes in this version. 0.58.0 will change composed figures; the warnings
