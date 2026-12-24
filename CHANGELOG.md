@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runtime folder of an older version that is no longer read.
 - Graph and diagram SVGs are made without painting the whole canvas first, which took
   about half of the time for large graphs. The result is the same.
+- `ax.pie` writes percentages only when you pass `autopct`, as matplotlib does. The
+  SCITEX style had added them to every pie.
 
 ### Fixed
 
@@ -72,6 +74,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its panels when it is opened again. They had been squeezed into the first size.
 - The lint rule STX-P009 no longer flags `lw="signal"`, which asks the style for its
   width instead of overriding it.
+- A function given as `autopct` is kept in the recipe as the labels it wrote, and the
+  figure drawn again shows the same ones.
+- A long or Japanese caption is broken into lines that fit the figure. It had been
+  wrapped by a number of letters and could make the image several times too wide.
+- `fr.save` takes `caption=`, as the lint message STX-FM019 has said.
 
 ## [0.56.4] - 2026-12-24
 
