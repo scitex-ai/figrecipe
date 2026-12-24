@@ -98,3 +98,27 @@ def test_no_word_brings_tex_into_a_host(tmp_path, in_a_host):  # noqa: F811
         pytest.raises(HostRefusal, match="not available here"),
     ):
         fr.reproduce(path, allow_tex=True)
+
+
+def test_numbers_of_a_figure_are_no_answer_to_the_question():
+    # Arrange
+    import numpy as np
+
+    from figrecipe._host._tex_choice import check_recipe_tex
+
+    record = {"args": [{"data": np.arange(3)}, [1, 2, {"usetex": False}]], "usetex": None}
+    # Act
+    answer = check_recipe_tex(record)
+    # Assert
+    assert answer is None
+
+
+def test_the_choice_is_asked_for_deep_in_a_list():
+    # Arrange
+    from figrecipe._host._tex_choice import check_recipe_tex
+
+    record = {"args": [1, "x", {"fontdict": {"usetex": 1}}]}
+    # Act
+    # Assert
+    with pytest.raises(HostRefusal, match="allow_tex"):
+        check_recipe_tex(record)

@@ -57,12 +57,11 @@ def _asks_for_tex(given: Any) -> bool:
         seen.add(id(node))
         if isinstance(node, dict):
             for key, value in node.items():
-                on = value and not isinstance(value, (dict, list, tuple))
-                if on and str(key).casefold().rsplit(".", 1)[-1] == "usetex":
+                if str(key).casefold().rsplit(".", 1)[-1] == "usetex" and value:
                     return True
             todo.extend(node.values())
-        elif node and not isinstance(node[0], (int, float, str)):
-            todo.extend(node)
+        else:
+            todo.extend(v for v in node if not isinstance(v, (int, float, str)))
     return False
 
 
