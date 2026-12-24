@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.56.4] - 2026-12-24
+
 ### Changed
 
 - When a change in the editor cannot be saved, the message says so without guessing at
-  the reason.
+  the reason, and it can be read inside a host: it lay behind the host's header.
+- Needs `scitex-sdk` 0.5.35.
 
 ### Fixed
 
