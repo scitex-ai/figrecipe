@@ -1,8 +1,9 @@
 """STX-I001 / STX-I009 — raw ``matplotlib.pyplot`` / ``seaborn`` imports.
 
 Both say "plot through ``stx.plt`` (figrecipe's wrapper)", so they belong to
-figrecipe. Moved from the scitex-dev engine with no behaviour change: engine
-metadata verbatim, the engine's exact matching, emission through
+figrecipe. Moved from the scitex-dev engine: the engine's exact matching and
+severity, texts that name figrecipe, and the need of figrecipe rather than of the
+umbrella package, without which the rules were skipped. Emission through
 ``spi.add_issue`` (the engine's gate — so research projects' ``error`` pins for
 I001/I009 still apply).
 
@@ -22,23 +23,33 @@ I001_SPEC = dict(
     id="STX-I001",
     severity="warning",
     category="import",
-    message="Use `stx.plt` instead of importing matplotlib.pyplot directly",
-    suggestion="Replace with `stx.plt` (or `plt` injected by @stx.session).",
-    requires="scitex",
+    message=(
+        "Use figrecipe (`import figrecipe.pyplot as plt`, or `stx.plt`) instead of "
+        "importing matplotlib.pyplot directly"
+    ),
+    suggestion=(
+        "Replace with `import figrecipe.pyplot as plt`, `stx.plt`, or the `plt` "
+        "injected by @stx.session."
+    ),
+    requires="figrecipe",
 )
 
 I009_SPEC = dict(
     id="STX-I009",
     severity="warning",
     category="import",
-    message="Avoid `import seaborn` — use `stx.plt` (figrecipe wrapper) instead",
+    message=(
+        "Avoid `import seaborn` — use figrecipe (`fr.sns`, or `stx.plt`) instead, "
+        "which records the plot"
+    ),
     suggestion=(
-        "Replace seaborn usage with `stx.plt` / figrecipe equivalents "
+        "Replace `sns.<plot>(...)` with `fr.sns.<plot>(...)` (`import figrecipe as "
+        "fr`), or with the figrecipe / `stx.plt` equivalents "
         "(get_styled_axes, set_xyt, hide_spines, etc.). If you genuinely "
         "need seaborn — e.g. interop with a legacy notebook — add "
         "`# stx-allow: STX-I009` on the import line."
     ),
-    requires="scitex",
+    requires="figrecipe",
 )
 
 

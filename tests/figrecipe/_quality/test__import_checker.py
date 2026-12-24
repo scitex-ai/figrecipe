@@ -25,8 +25,8 @@ _RULES = (spi.Rule(**I001_SPEC), spi.Rule(**I009_SPEC))
 
 
 class _Checker(bind_raw_import_checker(*_RULES, spi)):
-    # The rules' `requires` (umbrella scitex) may be absent here.
-    available = {"scitex": True}
+    # Without the umbrella package, as in a plain install of figrecipe.
+    available = {"scitex": False, "figrecipe": True}
 
 
 def _findings(source, config=None):
@@ -35,14 +35,16 @@ def _findings(source, config=None):
     return [(i.rule.id, i.line, i.rule.severity) for i in checker.issues]
 
 
-def test_metadata_matches_engine_compatibility_copy():
+def test_severity_and_category_match_the_engine_compatibility_copy():
     # Arrange
     from scitex_dev.linter.rules import ALL_RULES
 
     # Act
-    ours = {r.id: r for r in _RULES}
+    ours = {r.id: (r.severity, r.category) for r in _RULES}
     # Assert — delete together with the engine copy once the handover ends.
-    assert ours == {rid: ALL_RULES[rid] for rid in ours}
+    assert ours == {
+        rid: (ALL_RULES[rid].severity, ALL_RULES[rid].category) for rid in ours
+    }
 
 
 def test_pyplot_and_seaborn_imports_are_reported_like_the_engine():

@@ -145,7 +145,7 @@ def make_fm_rules(Rule: Any) -> Dict[str, Any]:
     # sets xlabel/ylabel/title in one call and records the metadata in
     # the recipe (used by `figrecipe.save()` provenance). Separate
     # set_xlabel/set_ylabel/set_title calls do not flow through the
-    # recipe wrapper. Per neurovista 2026-06-14 — gated `requires="scitex"`.
+    # recipe wrapper. Per neurovista 2026-06-14.
     FM010 = Rule(
         id="STX-FM010",
         severity="warning",
@@ -159,7 +159,7 @@ def make_fm_rules(Rule: Any) -> Dict[str, Any]:
             "with `ax.set_xyt('X', 'Y', 'T')` so the labels are tracked by the "
             "recipe and stay consistent with figrecipe's panel-metadata model."
         ),
-        requires="scitex",
+        requires="figrecipe",
     )
 
     # FM011 — direct `ax.spines[...].set_visible(False)` defeats the
@@ -179,7 +179,7 @@ def make_fm_rules(Rule: Any) -> Dict[str, Any]:
             "`ax.hide_spines(top=True, right=True)` — the wrapper also handles "
             "tick/label cleanup and stays consistent with the SciTeX style."
         ),
-        requires="scitex",
+        requires="figrecipe",
     )
 
     # FM016 — raw matplotlib figure creation (`plt.subplots`/`plt.figure`/

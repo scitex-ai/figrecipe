@@ -64,7 +64,7 @@ def make_plot_rules(Rule: Any) -> Dict[str, Any]:
         category="plot",
         message="`ax.plot()` — consider `ax.stx_line()` for automatic CSV data export",
         suggestion="Replace `ax.plot(x, y)` with `ax.stx_line(x, y)` for tracked plotting.",
-        requires="scitex",
+        requires="figrecipe",
     )
 
     P002 = Rule(
@@ -73,7 +73,7 @@ def make_plot_rules(Rule: Any) -> Dict[str, Any]:
         category="plot",
         message="`ax.scatter()` — consider `ax.stx_scatter()` for automatic CSV data export",
         suggestion="Replace `ax.scatter(x, y)` with `ax.stx_scatter(x, y)` for tracked plotting.",
-        requires="scitex",
+        requires="figrecipe",
     )
 
     P003 = Rule(
@@ -82,7 +82,7 @@ def make_plot_rules(Rule: Any) -> Dict[str, Any]:
         category="plot",
         message="`ax.bar()` — consider `ax.stx_bar()` for automatic sample size annotation",
         suggestion="Replace `ax.bar(x, y)` with `ax.stx_bar(x, y)` for tracked plotting.",
-        requires="scitex",
+        requires="figrecipe",
     )
 
     P004 = Rule(
@@ -99,7 +99,7 @@ def make_plot_rules(Rule: Any) -> Dict[str, Any]:
         category="plot",
         message="`print()` inside @stx.session — use `logger` for tracked logging",
         suggestion="Replace `print(msg)` with `logger.info(msg)` (injected by @stx.session).",
-        requires="scitex",
+        requires="figrecipe",
     )
 
     # ------------------------------------------------------------------

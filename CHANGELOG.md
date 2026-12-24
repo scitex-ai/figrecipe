@@ -112,6 +112,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   look". In Japanese it had the same words as Undo.
 - The API refuses a figure spec that draws nothing, and says what a spec needs. An empty
   `{}` came back as an empty picture and a success.
+- The lint rules STX-I001, I009, P001, P002, P003 and P005 were skipped without a word where
+  the umbrella package `scitex` is not installed. They need figrecipe only, and so do FM010
+  and FM011, which said otherwise. I001 and I009 name figrecipe besides `stx.plt`.
 
 ## [0.56.4] - 2026-12-24
 
