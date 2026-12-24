@@ -13,6 +13,11 @@ export function exportTarget(figures: PlacedFigure[], selectedId: string | null)
   };
 }
 
+/** The file of a figure of several panels: one for each figure on the page. */
+export function composedName(figureNumber: number) {
+  return figureNumber > 1 ? `composed_${figureNumber}` : "composed";
+}
+
 export function exportFilename(project: string | null, figureNumber: number, now = new Date()) {
   const slug = (project?.split("/").filter(Boolean).pop() || "project")
     .replace(/[^\p{L}\p{N}._-]+/gu, "-");

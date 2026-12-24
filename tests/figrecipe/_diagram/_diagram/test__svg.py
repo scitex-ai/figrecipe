@@ -115,3 +115,27 @@ def test_to_svg_draws_one_diagram_mm_as_one_physical_mm():
     width_pt = diagram.to_svg(validate=False).boxes["a"][2]
     # Assert
     assert abs(width_pt - 40 * 72 / 25.4) < 1.0
+
+
+def test_to_svg_never_paints_the_canvas():
+    """The SVG needs positions and text sizes, not a picture (issue 599)."""
+    # Arrange
+    import sys
+
+    diagram = _chain()
+    painted = []
+
+    def watch(frame, event, _arg):
+        code = frame.f_code
+        if event == "call" and code.co_name in ("draw_path", "draw_text"):
+            if code.co_filename.endswith("backend_agg.py"):
+                painted.append(code.co_name)
+
+    # Act
+    sys.setprofile(watch)
+    try:
+        diagram.to_svg()
+    finally:
+        sys.setprofile(None)
+    # Assert
+    assert painted == []

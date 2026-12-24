@@ -244,7 +244,9 @@ def register_diagram_tools(mcp):
         format : str
             Output format: 'png', 'svg', or 'pdf'.
         backend : str
-            Rendering backend: 'mermaid-cli', 'graphviz', 'mermaid.ink', or 'auto'.
+            Rendering backend: 'auto' (an installed program), 'mermaid-cli',
+            'graphviz', or 'mermaid.ink'. The last one is a website that gets the
+            text of the diagram: name it only when the user has asked for it.
         scale : float
             Scale factor for output (default: 2.0).
 

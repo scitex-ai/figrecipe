@@ -1,6 +1,6 @@
 {
-  "_mobile-Dyl3bEX8.js": {
-    "file": "assets/mobile-Dyl3bEX8.js",
+  "_mobile-DesyNq_s.js": {
+    "file": "assets/mobile-DesyNq_s.js",
     "name": "mobile"
   },
   "index.html": {
@@ -9,7 +9,7 @@
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_mobile-Dyl3bEX8.js"
+      "_mobile-DesyNq_s.js"
     ],
     "dynamicImports": [
       "src/workspace.ts"
@@ -29,7 +29,7 @@
     "isEntry": true,
     "isDynamicEntry": true,
     "imports": [
-      "_mobile-Dyl3bEX8.js"
+      "_mobile-DesyNq_s.js"
     ],
     "assets": [
       "assets/scitex-icon-navy-inverted.svg"

@@ -9,37 +9,351 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Plot tools return `warnings`.** `plt_plot`, every per-type plot tool and
-  `create_figure_from_spec` list what is wrong with the finished figure as
-  `{"code", "message"}`, empty when all is well. The codes are stable:
-  `marks_outside_axes`, `tick_labels_overlap`, `bar_axis_not_zero` (a bar
-  chart whose axis leaves out zero) and `missing_glyphs`.
-- **Reproducible recipes with `SOURCE_DATE_EPOCH`.** When the standard
-  reproducible-builds variable is set, a saved recipe's `created` and every
-  call's `timestamp` are that time (UTC), and an auto-generated figure `id`
-  is derived from the recipe content, its file name and its data files. The
-  same script now writes a byte-identical recipe on every run, so a
-  committed recipe no longer shows drift after an unchanged redraw; different
-  figures still get different ids. An id you set, or one loaded from a
-  recipe, is never replaced. Unset, nothing changes. Diagram recipes and
-  bundle specs use the same time stamp.
+- **The program writes where the numbers come from.** The MCP plot tools look up
+  the origin recorded beside a project file (`scitex_sdk.origins`) and write it
+  under the figure: for `data_file` without being asked, for inline numbers when
+  the new `source_files` names the files. The result's `sources` says what was
+  written, or that a file has no recorded origin; nothing is made up. The recipe
+  keeps the files and the line, and `plt_compose` writes the sources of all its
+  panels once.
+- **Your own editor themes.** A YAML file under `<project>/.scitex/figrecipe/styles/`
+  is offered in the editor's **Theme** menu and needs only the settings that differ
+  from the SCITEX preset. The standalone editor also lists the styles under
+  `$SCITEX_DIR/figrecipe/styles/`. In a host a theme file follows the same rules as
+  every other file of a project.
+- **`figrecipe.io.save_html(fig, path)`** writes one interactive page that needs no
+  network: values at the pointer, a box to zoom, a double click to go back.
+  `figrecipe.io.html_fragment(path)` gives the part to put into another page.
+
+### Changed
+
+- Needs `scitex-sdk` 0.5.36, the first version with `scitex_sdk.origins`.
+- A panel with a caption keeps its size in a composed figure: the space below it
+  is no longer reserved for a caption that compose does not draw there. The
+  recipe records it as `figure.panel_bbox`.
+- Require `scitex-config>=0.4.2`. In 0.4.2, `get_scitex_dir()` no longer
+  falls back to `SCITEX_DIR` from a `.env` file, so no part of the stack reads
+  `.env`.
+- The command line says that it ignores `FIGRECIPE_CONFIG`, and a warning names a
+  runtime folder of an older version that is no longer read.
+- Graph and diagram SVGs are made without painting the whole canvas first, which took
+  about half of the time for large graphs. The result is the same.
+- `ax.pie` writes percentages only when you pass `autopct`, as matplotlib does. The
+  SCITEX style had added them to every pie.
+- Running figrecipe's own tests no longer writes a file into the site-packages of the
+  environment. Coverage of subprocesses is set in `pyproject.toml`.
+- **A pushed version tag publishes.** Pushing a `v*` tag whose commit is on `main` and
+  whose version matches `pyproject.toml` runs the tests, builds, publishes to PyPI and
+  creates the GitHub release, with no manual dispatch. `workflow_dispatch` from `main`
+  stays as a way to run it again for an existing tag.
+- **A figure from the API has the size it was asked for.** `figure.width_mm` and
+  `height_mm` were the size of the axes, so 80 x 60 mm came back as 93 x 76 mm. Now they
+  are the size of the image, and the axes get what the names, ticks and caption leave.
+  Nothing is scaled. The answer also names the size of the axes. A size with no room for
+  the axes is refused. `render_spec_to_bytes` does the same with `whole_page=True`, and
+  the plot tools keep the size of the axes.
+- The description of the API names `xlabel`, `ylabel` and `title` instead of "labels".
+- **A replayed recipe keeps to the look of the figure.** It sets fonts, sizes, colours,
+  lines, ticks, grid, legend and layout. A recipe that draws its text with LaTeX is opened
+  with `fr.reproduce(..., allow_tex=True)` or inside `with fr.allow_tex():`
+  (`figrecipe reproduce --allow-tex`, or `FIGRECIPE_ALLOW_TEX=1` for the editor). Scripts
+  that use LaTeX themselves work as before.
+- A host draws with figrecipe and matplotlib alone. Graphs are laid out by figrecipe there.
+  `FIGRECIPE_PROGRAMS=dot` lets a host use Graphviz.
+- **A diagram is sent to a website only when you name it.** Without an installed Mermaid or
+  Graphviz, `backend="auto"` sent the text of the diagram to mermaid.ink. It says now what
+  to install. `backend="mermaid.ink"` still uses the website.
 
 ### Fixed
 
+- A figure opened in the editor stands as it was made. A style that other code
+  had loaded in the same process moved its axes over the whole picture, and its
+  title and labels lay outside.
+- Choosing a theme in the editor no longer moves the axes of the figure.
+- The `caption` of a declarative spec is kept in the recipe. It was missing from
+  the figure drawn again.
+- `plt_compose` draws its `caption`, which it had ignored.
 - **A composed figure keeps shared scales.** Axes made with `sharex` or
   `sharey` were each scaled to their own data once `compose` placed them by
   millimetres. With the inner tick labels hidden, two different scales then
   stood under one set of numbers, without a warning. `compose` now links such
   axes again, and the saved recipe records the link (`compose_share`).
-- **A caption is in the saved image again.** `caption` is drawn below the
-  figure's canvas. The save grew the canvas for such content on `main`, but the
-  change had never reached `develop`, where the caption was cut off and only
-  its blank space stayed. Outside legends were cut in the same way.
+- **A title at the left or the right takes the font, size and colour of the style.**
+  Only the centred title did, so Japanese text in the others could be drawn as
+  empty boxes.
+- R10 reported an icon placed in a box title's intentional blank line (a title like `"\nTitle"` with an icon above it via `add_icon`) as overlapping the text. The icon-overlap test now uses the extent of the title's non-blank lines; text lines are never trimmed, so a real overlap is still reported.
+- Figures that differed from the figure their recipe gives, so that `fr.save` refused
+  them, are kept in full: `ax.set(...)` with ticks, labels or limits, `violinplot` with
+  `positions` or `showmeans`, the baseline colour of `stem`, `sns.stripplot` with its
+  random jitter, error bars that seaborn resamples (they use seed 0 unless you give one),
+  and the "1e6" beside an axis in the first figure of a process.
+- `sns.heatmap` and other seaborn plots of a whole table keep the table in the recipe.
+  Only a note that there had been one was kept, so the figure could not be drawn again.
+- **A panel's own colorbar keeps its place in a composed figure.** The colorbar that
+  `stx_conf_mat` or `sns.heatmap` draws stood elsewhere, with other ticks, when the
+  composed figure was drawn again, and `fr.save` refused the figure.
+- The editor works in its folder also where `SCITEX_API_TOKEN` is set. The SDK then took
+  the folder for the name of an app and asked the cloud for its files.
+- `fr.reproduce` draws a recipe with the font sizes and the font chosen in the editor.
+  A size recorded with a title or a label had won over them.
+- A figure that grew in the editor by further plots keeps its size and the places of
+  its panels when it is opened again. They had been squeezed into the first size.
+- The lint rule STX-P009 no longer flags `lw="signal"`, which asks the style for its
+  width instead of overriding it.
+- A function given as `autopct` is kept in the recipe as the labels it wrote, and the
+  figure drawn again shows the same ones.
+- A long or Japanese caption is broken into lines that fit the figure. It had been
+  wrapped by a number of letters and could make the image several times too wide.
+- `fr.save` takes `caption=`, as the lint message STX-FM019 has said.
+- `figrecipe --json <command>` answers with JSON for every command that has a `--json`
+  option. Several, `diff` among them, printed text.
+- `figrecipe crop` with a bad margin and `gui` with a port outside 1-65535 say so
+  instead of failing with a traceback, and an unknown style name is an error.
+- `Diagram.save` reports a layout that failed its rules for SVG and PDF too, gives a path
+  without a suffix the one of the file it writes, and writes the hitmap as PNG beside
+  any format.
+- Opening a figure that already stands on the canvas selects it instead of placing the
+  same file a second time.
+- **The names of both axes are on the page of a figure made in the editor.** The page was
+  made for the empty axes, so a name that came with the first plot was cut. The page grows
+  by what is missing. The axes keep their size.
+- A new figure has no title until somebody writes one. It carried "New Figure".
+- Save writes one picture for a figure of one panel. It also wrote `composed.png`, so the
+  figure stood twice in the list of a paper. Several panels are still composed, and a
+  second figure no longer writes over the first one.
+- The picture beside a recipe has a white page. Its black text was lost on a dark one.
+- The button that takes back the changes of the look works again, and is called "Reset
+  look". In Japanese it had the same words as Undo.
+- The API refuses a figure spec that draws nothing, and says what a spec needs. An empty
+  `{}` came back as an empty picture and a success.
+- The lint rules STX-I001, I009, P001, P002, P003 and P005 were skipped without a word where
+  the umbrella package `scitex` is not installed. They need figrecipe only, and so do FM010
+  and FM011, which said otherwise. I001 and I009 name figrecipe besides `stx.plt`.
+
+## [0.56.4] - 2026-12-24
+
+### Changed
+
+- When a change in the editor cannot be saved, the message says so without guessing at
+  the reason, and it can be read inside a host: it lay behind the host's header.
+- Needs `scitex-sdk` 0.5.35.
+
+### Fixed
+
+- The editor's title field shows a title that stands at the left or the right.
+  It was empty for such a chart, as if the chart had no title.
+- `plt_barh` draws the labels as labels and the widths as lengths. It had them the
+  wrong way round: a table of months and counts became bars as long as "4月".
+- Bars whose length is text are refused, with what to do. The names of two columns
+  without `data_file` were drawn as one bar of height 1, without a warning.
+- A figure whose recipe carries its own data (`data_format="inline"`) can be changed
+  and saved again. Writing the recipe failed, and the editor said so only in the
+  server's log: the change was visible until the server started anew, then it was gone.
+- `extract_data` returns the numbers of every kind of plot. Horizontal bars and all
+  plots outside a short list gave an empty result without a word, and a recipe that
+  carries its own data gave the placeholder `__FILE__` in place of its numbers.
+- `loglog` and `semilogx` with names or dates as x say that a logarithmic axis needs
+  numbers. They saved an empty chart without a word. Numbers written as text are read.
+- The editor notices when its recipe was written by somebody else (another session, an
+  app, the AI) and reads it anew. It kept its own copy for up to an hour and put the old
+  figure back with the next change.
+- Adding a template a second time no longer writes over the figure made from the first
+  one: a changed figure stays, and the new copy gets a name of its own.
+- A link that names a figure opens the editor on that figure, also on the first visit.
+  It opened on the data table.
+
+## [0.56.3] - 2026-12-24
+
+### Fixed
+
+- On Python 3.13 a figure whose working time ends at the very moment it is finished
+  no longer keeps the turn: the watch does the clean-up that was passed by, so the
+  next figure is drawn within a moment. Python 3.11 and 3.12 were not affected.
+
+### Changed
+
+- The release tests use the organization's number of workers instead of every core
+  of the machine.
+
+## [0.56.2] - 2026-12-24 [not published]
+
+Please do not use 0.56.1: it loses the data of figures saved with
+`data_format="inline"`.
+
+### Fixed
+
+- A figure saved with `data_format="inline"` keeps its data. 0.56.1 dropped it when
+  the recipe was opened, so the figure came back empty and `fr.save` failed.
+- A program of a host (a Django site) saves its own figures again without naming a
+  project first; the save reaches the folder it writes to and nothing else.
+
+## [0.56.1] - 2026-12-24
+
+The first published version of 0.56.
+
+### Fixed
+
+- A figure whose working time ends at the very moment it is finished can no longer
+  keep the turn: the stop waits while a `with` block is entered or left.
+
+## [0.56.0] - 2026-12-24 [not published]
+
+A host is a Django site that mounts the editor or the REST API for several
+people. The local editor you start yourself is not one.
+
+### Changed for hosts
+
+- **Text is drawn with mathtext.** A recipe, style, override, spec or bundle
+  that sets `text.usetex`, `text.latex.*`, `pgf.*` or `usetex` is answered with
+  a message that says which setting to remove. `$x^2$` and other mathtext work
+  as before. Fonts are named by family, not by file.
+- **A project's figures use that project's files.** Data files, icon images,
+  overrides, styles and bundles are opened, and figures are saved, inside the
+  project of the request. Host code that opens or saves figures itself, also in
+  a thread it starts, names the folder with
+  `figrecipe._host._project_files.project_files(folder)`; a worker process
+  without Django settings sets `FIGRECIPE_HOSTED=1`. See
+  `docs/SCITEX_APP_INTEGRATION.md`.
+- **Figures are drawn one after the other**, in the order of the requests, and
+  matplotlib's settings return to what they were after each one. Lists, tables
+  and files do not wait. A request that waits longer than a minute is answered
+  with 503.
+- **Pictures have a size limit.** A drawing has up to 75 million pixels and a
+  composed canvas up to 40 million (A3 at 300 dpi has 17 million). Larger ones
+  are answered with a message; SVG and PDF downloads are not limited by the
+  page size.
+- **One figure works for up to 30 seconds** (`FIGRECIPE_MAX_DRAW_SECONDS`, a
+  Django setting or an environment variable). A figure that takes longer is
+  stopped with a message, and the next person draws. One long call into compiled
+  code ends first; the limits below keep such calls short.
+- **A figure has a size limit in other ways too**: 400 panels, 20,000 plotting
+  calls, 20 million values, 1 MB for a recipe and 100 MB for one data file. The
+  settings that decide how long a drawing takes, such as bins, contour levels,
+  image filters, fonts, markers and line widths, have a range each. Data,
+  positions, axis limits and dates have none. A number written as a text counts as
+  that number. A format writes a number at most 100 signs wide, and one text has
+  up to 20,000 letters. The message names the setting, its value and the range.
+- **Linear algebra uses one core while a host draws**, when `threadpoolctl` is
+  installed. Otherwise set `OPENBLAS_NUM_THREADS=1` for the process.
+- **Chat history is a local feature.** The session endpoints answer 501.
+
+### Changed everywhere
+
+- **A recipe sets how its figure looks.** Of the matplotlib settings stored in a
+  recipe, those about appearance are applied: fonts, sizes, colours, lines,
+  ticks, axes, legend, layout and the look of the saved image. Settings of the
+  author's machine are left out. Any other setting is answered with a message
+  that names it, and saving no longer records it.
+- **The editor saves beside a recipe in one step.** A recipe opened by a link is
+  edited where it really is. When the image, caption or data folder beside it is
+  a link, the change is not saved, and the editor says so. A linked data file is
+  replaced by the new file, and the file it led to stays as it was.
+- **Project files open as pictures or download.** `api/file-content` shows PNG,
+  JPEG, WebP and GIF in the browser; every other type is a download. The
+  editor's own viewers show SVG, PDF, audio and video as before.
+- **Images by web address come from public addresses**: PNG, JPEG, WebP and GIF,
+  up to 20 MB, within 20 seconds. Drop the file on the canvas when it is on your
+  own network.
+- **LaTeX text on your own computer runs with TeX's own limits**
+  (`openin_any=p`, `openout_any=p`, `shell_escape=f`). A preamble that reads a
+  file by its full path has to name it another way.
+- **The local editor and its terminal answer their own page.** Programs without
+  browser headers are served as before.
+- **The editor is built with scitex-sdk 0.5.34.** File names in the chat and
+  names in the element inspector are always shown as text.
+- **MCP tools without a function say so.** `align_panels`, `align_smart`,
+  `distribute_panels`, `save_bundle` and `reproduce_bundle` answer with an error
+  that names the Python call; they reported success before without doing
+  anything.
+
+### Removed
+
+- `figrecipe._serializer.recipe_to_dict`, which nothing used.
+
+### Fixed
+
+- A lifted legend, a hitmap and a picture used in `fr.compose` are written and
+  read inside the project like every other file of a figure. In a host, an SVG
+  shows the pictures that are embedded in it.
+- The REST API answers 503 with `retryable` when other figures are being drawn.
+- A figure with several panels and a figure caption passes its own check when it
+  is saved.
+- `ax.scatter(..., c="red")` with exactly three points draws them red.
+- `fr.sns` functions draw on a figrecipe axes without `hue` or `color`, and
+  their legends too. `size_norm` and `hue_norm` survive in the recipe.
+- **The Details panel changes the plot you click.** The Style section with the
+  colour picker, line width, marker and name appears for the selected line, bars,
+  points or area, and a change reaches that plot only, also next to a reference
+  line and in composed figures whose panels repeat an id. A colour is saved once,
+  when the picker closes. A value matplotlib does not accept is answered with a
+  message and the figure stays as it was. A setting that cannot be changed there
+  is refused; it was reported as saved before.
+- **Title, axis labels and legend are those of the selected panel**, and a change
+  is saved in the recipe. Moving a panel by numbers and hiding a legend show on
+  the canvas only; the editor says so.
+- A thin line can be clicked again after an edit, and a line width or point size
+  that the recipe names is the one the canvas shows.
+- `fr.save` and `fig.savefig` check the saved recipe, and `fr.reproduce` opens a
+  ZIP bundle, inside `project_files` too.
+- A recipe whose single data table lies in a subfolder is read from the path it
+  names.
+
+## [0.55.2] - 2026-12-23
+
+The first published release of the 0.55.1 changes below; 0.55.1 was tagged but
+not published, because an ignore rule left one icon of the editor out of the
+package.
+
+## [0.55.1] - 2026-12-23
+
+### Changed
+
+- **The editor is built with scitex-sdk 0.5.30** (was 0.3.18). Tables show every cell
+  exactly as the file says, file names, diagrams and Markdown are always shown as text,
+  and the chat panel shows only the status that applies.
+
+## [0.55.0] - 2026-12-22
+
+### Added
+
+- **Plot tools return `warnings`.** `plt_plot`, every per-type plot tool and
+  `create_figure_from_spec` list what is wrong with the finished figure as
+  `{"code", "message"}`, empty when all is well. The codes are stable:
+  `marks_outside_axes`, `tick_labels_overlap`, `bar_axis_not_zero` (a bar
+  chart whose axis leaves out zero) and `missing_glyphs`.
+
+### Changed
+
+- **The bars of one series share one color** in declarative specs and
+  `plt_bar`. Each bar used to get the next palette color, which reads as
+  different groups. Give `colors: [...]` for one color per bar.
+
+### Fixed
+
 - **A limit that cuts the data now clips it.** The SCITEX style draws without
   clipping so that marks lying on a limit stay whole; with
   `ylim=[1.0, 1.15]`, bars ran from the axes down over the tick labels and
   made the image very tall. Each call is now clipped when a limit cuts its
   data, and the recipe records it. A `clip_on` you set yourself is kept.
+
+## [0.54.1] - 2026-12-22
+
+The first published release of the 0.54 changes below; 0.54.0 was tagged but
+not published. One test expected a fixed number of month labels, which depends
+on the fonts of the machine; the package itself is unchanged.
+
+## [0.54.0] - 2026-12-22
+
+### Changed
+
+- **A repeated label on x is an error in line and bar charts.** Two points
+  that are both called `10月` cannot be told apart. Give each its own name, for
+  example `2025年10月` and `2026年10月`.
+- **ISO dates in `plt_plot` use a true date axis**, so a numeric `xlim` is
+  refused there; give dates instead.
+
+### Fixed
+
 - **Plot tools accept dates and labels as x.** `plt_line` rejected
   `x=["2025-10", "2025-11", ...]`, so a monthly series ended up drawn over
   1, 2, 3. `plt_line`, `plt_scatter`, `plt_errorbar`, `plt_step`, `plt_stem`,
@@ -56,6 +370,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Recipes keep what a spec adds.** Custom ticks, significance brackets and
   text notes given in a declarative spec were drawn but not recorded, so a
   reproduced figure lacked them.
+- **MCP `skills_get` returns the page.** It always failed with
+  `structured_content must be a dict or None`. It now returns the page as
+  text, and an unknown page name lists the pages there are.
+- **Diagram tools create the output folder.** `diagram_render` and the
+  Mermaid, Graphviz and YAML exports failed when the folder in the output
+  path did not exist yet.
+
+## [0.53.2] - 2026-12-15
+
+### Fixed
+
 - **A recipe opened through a symlink finds its data.** A pipeline may save a
   figure in a run's output folder and link a stable name to it
   (`figures/x.yaml` -> `../run_out/figures/x.yaml`). The loader looked for
@@ -68,6 +393,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inside the project becomes project-relative
   (`Data file missing: figures/x_data/a.csv ...`), any other becomes
   `[server path]`. The full text stays in the server log.
+
+## [0.53.1] - 2026-12-15
+
+### Fixed
+
 - **Recipes no longer depend on the host's installed fonts.** The CJK face
   that figrecipe appends to the font chain (so Japanese, Chinese and Korean
   text never renders as empty boxes) used to be saved by name. Two hosts with
@@ -80,27 +410,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`figrecipe_fonts`), never into the recipe. A font list you set yourself is
   still recorded verbatim.
 
-- R10 reported an icon placed in a box title's intentional blank line (a title like `"\nTitle"` with an icon above it via `add_icon`) as overlapping the text. The icon-overlap test now uses the extent of the title's non-blank lines; text lines are never trimmed, so a real overlap is still reported.
+## [0.53.0] - 2026-12-15
 
-### Changed
+### Added
 
-- **The editor is built with scitex-sdk 0.5.30** (was 0.3.18). Tables show every cell
-  exactly as the file says, file names, diagrams and Markdown are always shown as text,
-  and the chat panel shows only the status that applies.
-- **The bars of one series share one color** in declarative specs and
-  `plt_bar`. Each bar used to get the next palette color, which reads as
-  different groups. Give `colors: [...]` for one color per bar.
-- **A pushed version tag publishes.** Pushing a `v*` tag whose commit is on
-  `main` and whose version matches `pyproject.toml` now runs the tests, builds
-  and publishes to PyPI (trusted publishing) and creates the GitHub release,
-  with no manual dispatch. `workflow_dispatch` from `main` stays as an
-  optional re-run path for an existing tag.
+- **Reproducible recipes with `SOURCE_DATE_EPOCH`.** When the standard
+  reproducible-builds variable is set, a saved recipe's `created` and every
+  call's `timestamp` are that time (UTC), and an auto-generated figure `id`
+  is derived from the recipe content, its file name and its data files. The
+  same script now writes a byte-identical recipe on every run, so a
+  committed recipe no longer shows drift after an unchanged redraw; different
+  figures still get different ids. An id you set, or one loaded from a
+  recipe, is never replaced. Unset, nothing changes. Diagram recipes and
+  bundle specs use the same time stamp.
 
-- **Faster save, compose and diagram export; same output.** Three general
+## [0.52.0] - 2026-12-13
+
+- **Faster save, compose and diagram export; same output.** General
   changes, each behaviour-preserving:
   - `load_recipe` parses identical recipe text once per process (cache keyed
     by the SHA-256 of the text, never by path or mtime, so an edited file is
-    re-read at once; bounded to 32 documents; every caller gets its own deep
+    re-read at once; bounded to 32 documents; every caller gets its own
     copy). `compose` reads each source recipe several times, so it gains the
     most.
   - The reproducibility check still re-renders the figure and its replay on
@@ -115,6 +445,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     instead of int16 copies of the whole image (same mask, about 10x faster on
     a full-page raster).
 
+  Measured on one machine against 0.51.0: `compose` of two panels -17%,
+  `reproduce` -48%, diagram export -14%, PDF save with the check -14%.
+
+## [0.51.0] - 2026-12-12
+
 - **Stacking also groups siblings by file name and suffix.** Nodes left
   over after stacking by label, with the same role, state, shape and edge
   signature, are grouped by one file name across directories
@@ -123,17 +458,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prefix. A provenance graph of 794 nodes (791 archived inputs, each in its
   own run directory) now draws as 12 boxes instead of 754.
 
+## [0.50.0] - 2026-12-12
+
 - **Graph drawings stack sibling nodes into one box.** The rule is general:
   it knows nothing about file types or directory names. `render_graph`
   draws nodes that share all of the following as ONE box: a caller-given
   `stack` label (a parent directory or a file-name pattern), the same
   `kind`, state and shape, and an identical edge signature (same producers,
   same consumers). The box is titled with the pattern and a count
-  (`data/raw/*.csv (12)`, `figures/*.png (5)`) and lists the first members. `stack_min` (default
-  2; below 2 disables) sets the smallest group; the result's `stacks` maps
-  each stacked box to its members. Nodes connected differently, or in a
-  different state (a failing file), are never merged. With Graphviz each
-  box gets its own height, so one tall stack does not make every box tall.
+  (`data/raw/*.csv (12)`, `figures/*.png (5)`) and lists the first members.
+  `stack_min` (default 2; below 2 disables) sets the smallest group; the
+  result's `stacks` maps each stacked box to its members. Nodes connected
+  differently, or in a different state (a failing file), are never merged.
+  With Graphviz each box gets its own height, so one tall stack does not
+  make every box tall.
 
 - **Graph drawings write real SVG text.** `render_graph` now emits SVG
   `<text>` (`text_as="text"`, its new default) instead of one outline path
@@ -141,13 +479,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   become selectable and searchable. `Diagram.to_svg(text_as=...)` and
   `diagram_to_svg` take the same option (default unchanged: `"path"`).
 
-- **Fix: graph drawings with many long labels took minutes each.** The
-  graph renderer cut an over-wide label by dropping one leading character at
-  a time and measuring the text after each drop. A claim graph with hundreds
-  of long input paths needed tens of thousands of font measurements, which
-  made Clew's evidence export take about half an hour for one paper. The
-  cut point is now bisected, keeping the same longest tail that fits, and
-  repeated measurements are cached.
+## [0.49.4] - 2026-12-12
+
+- Fix: graph drawings with many long labels took minutes each. The graph
+  renderer cut an over-wide label by dropping one leading character at a
+  time and measuring the text after each drop, so a claim graph with
+  hundreds of long input paths made Clew's evidence export take about half
+  an hour for one paper. The cut point is now bisected, keeping the same
+  longest tail that fits, and repeated measurements are cached.
+
+## [0.49.3] - 2026-12-09
+
+- Keep file and recipe references within the selected project in the hosted
+  editor so bookmarked links and API requests can use relative paths.
+
+## [0.49.2] - 2026-12-09
+
+- Declare `.recipe.yaml` and `.recipe.yml` files for the Hub Open with
+  menu so collaborators can open an existing project recipe in FigRecipe.
+
+## [0.49.1] - 2026-12-09
+
+- The standalone editor follows the operating system theme unless the user
+  chooses a theme, and uses the shared SciTeX icon in its header.
+- Set `FIGRECIPE_AI=0` to hide the Console and Chat pane in standalone mode.
+- On Windows, the GUI launcher uses the platform process check to determine
+  whether an existing editor is still running.
+
+## [0.49.0] - 2026-12-07
+
+- The Figure editor fits the page to the available width on first arrival
+  and preserves pan and zoom when a panel is selected.
+- Zoom shortcuts apply to the Figure or Viewer pane under the pointer.
+- Japanese text retains its fallback fonts when a specific font is chosen.
+- The Details sections fill the pane width and support keyboard toggling.
 
 - **Change: SCITEX data line width is 0.32 mm (supersedes 0.48.1's
   0.25 mm).** Ordinary data lines (`ax.plot`, KDE curves, single traces)
@@ -226,6 +591,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   outside the project and copied in once, and validation replays a scratch
   copy of the recipe written without recording. Nothing the save writes is
   read back.
+
+## [0.48.1] - 2026-12-07
+
 - **Fix: text running out of the side of its own box passed validation.**
   The text-margin rules skipped the box a text belongs to, and the box-fit
   check estimated height only. A new rule (R10) measures each rendered text
@@ -247,6 +615,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   0.25 mm (about 0.7 pt); dense signal traces stay 0.12 mm (`lw="signal"`);
   axes and ticks stay 0.2 mm. The preset and the styles skill now state the
   same values.
+
+## [0.48.0] - 2026-12-07
+
 - **New: Font Awesome Free icons in diagrams, as vectors.**
   `use_fontawesome()` downloads a pinned release once (SHA-256 verified;
   unpinned versions and mismatched archives are refused), caches its SVGs
@@ -293,6 +664,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sized from the icon's height in mm read as points (4.8 pt for an 8 mm
   icon), and a style with smaller fonts shrank diagram text with it.
   Diagram text now has a 6 pt floor at final size.
+
+## [0.47.9] - 2026-12-07
+
+### Fixed
+
 - **Fix: composed panel labels sat on tick labels and at uneven heights.**
   `fr.compose(..., panel_labels=True)` placed each label at a fixed offset
   from the axes box, so a label could cover a y tick label ("1.00"), and an
@@ -316,6 +692,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Call ids repeat across composed panels (each has an `imshow_000`), so a
   colorbar's mappable is now looked up in its own axes' replay results.
 
+## [0.47.8] - 2026-12-06
+
+### Fixed
+
+- **Fix: explicit mm sizes were ignored under the SCITEX style.**
+  `fr.subplots(axes_width_mm=60, axes_height_mm=40)` drew the axes at about
+  78 x 58 mm, because the style's `constrained_layout` re-solved the layout.
+  Any explicit `axes_*_mm`, `margin_*_mm` or `space_*_mm` now switches the
+  style's `constrained_layout` off, and the axes render at exactly the size
+  you asked for. Figures without mm arguments keep the style's layout. An
+  explicit `constrained_layout=True` still wins, with a warning that the mm
+  request is discarded. Panel labels now clear the axes title under exact-mm
+  layouts.
+- **Fix: SCITEX legends had a frame.** The SCITEX legend is frameless, as
+  the docs always said. `ax.legend(frameon=True)` still draws a box. The
+  style docs now also describe the line widths (0.8 mm by default, 0.12 mm
+  with `lw="signal"`) and the 7 pt suptitle the preset actually uses.
+- **Fix: `fr.compose` mixed up panels' data.** Two source panels with
+  data files of the same name (for example two `barh` panels, each with
+  `barh_000_width.csv`) ended up sharing one file. The composed figure then
+  replayed the wrong data and failed its reproducibility check. Each panel
+  now keeps its own file: the first keeps its name, and a later one gets its
+  panel label as a prefix.
+- **Fix: `set_yticklabels` was dropped on replay.** If you labelled bars
+  with `set_[xy]ticklabels` and no `set_[xy]ticks`, the labels were lost
+  when the recipe was reproduced. Ticks outside the visible range were being
+  counted against the labels. Now only the ticks in view count, so the labels
+  come back and the check passes.
+
+## [0.47.7] - 2026-12-06
+
+### Fixed
+
 - **Fix: new figures landed at the project root.** In a project with a
   top-level `figures/` folder (the SciTeX templates have one), a New Figure,
   a gallery copy and a composed canvas now go into `figures/` together with
@@ -327,11 +736,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   coloured dots on the Figure, Panel and Data tabs are group colours, not
   unsaved markers. The Data pane's note on typed-in values no longer uses
   the internal word "clew".
+
+## [0.47.6] - 2026-12-06
+
+### Fixed
+
 - **Fix: reopening a figure re-clipped its first plot.** Fitting the blank
   panel fixed the live view, but the record kept the empty panel's saved
   `final_xlim`/`final_ylim` (0..1). The editor's snapshot save wrote those
   back, so the next replay clipped the data again. The record's frozen view
   is now dropped when a blank panel receives its first data.
+
+## [0.47.5] - 2026-12-06
+
+### Fixed
+
 - **Fix: the first plot into a new figure ran off its axes.** A blank recipe
   replays its saved view, matplotlib's empty 0..1 default, through
   `set_xlim`/`set_ylim`, and that switches autoscaling off. Plotting
@@ -343,6 +762,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/app/data/users/<user>/proj/<project>/...`). It now holds the path
   relative to the working directory, which the server already resolves, so
   a reloaded or shared URL opens the same recipe.
+
+## [0.47.4] - 2026-12-05
+
+### Fixed
+
 - **Fix: a source checkout served an editor older than its source.** The
   built editor under `_django/static/figrecipe` is tracked, but frontend
   changes landed without rebuilding it; only the release job rebuilt it for
@@ -350,6 +774,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   yet" for a project's own recipes. The bundle is rebuilt, `npm run build`
   now stamps the SHA-256 of the frontend source next to it, and a test
   refuses a bundle whose source has moved on.
+
+## [0.47.3] - 2026-12-04
+
+### Fixed
+
+- **Fix: a project's own figures were unreachable from an empty editor.**
+  A Hub project created from a template ships `figures/sample_plot.yaml`,
+  yet FigRecipe opened on "No figures yet" and pointed at a file tree the
+  host page need not show. The Figures row, the empty Figure canvas and the
+  empty Panel viewer now offer the recipes `api/files` lists; a click opens
+  one through the same path a tree click takes.
+- **Fix: recipe detection read only the first 2 KB.** A saved recipe puts
+  its style block under `figure:`, so its top-level `axes:` sits ~5 KB in
+  and was found only by accident inside `pie_show_axes:`. The check now
+  scans the text it already reads (bounded).
+
+## [0.47.2] - 2026-12-04
+
+### Fixed
+
 - **Fix: a steep arrow left from the wrong place.** An arrow end kept its
   clearance by stepping along the arrow (`clearance / |cos|`, up to a quarter
   of its length), so in a column fanning into one box each tail slid toward
@@ -363,42 +807,85 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the measured text width, cutting a too-long line to "…tail".
   Edges sharing a box side meet it at spaced points, ordered by the far end.
 
-- Require `scitex-config>=0.4.2`. In 0.4.2, `get_scitex_dir()` no longer
-  falls back to `SCITEX_DIR` from a `.env` file, so no part of the stack reads
-  `.env`.
+## [0.47.1] - 2026-12-03
 
-- **Breaking: figrecipe no longer reads `.env` files.** The first public-API
-  call used to walk `.env` files from cwd up to `$HOME` and copy every entry
-  into `os.environ`, credentials included, and its subprocesses inherited
-  them. SciTeX packages do not read `.env`. figrecipe settings
-  (`FIGRECIPE_*`, `SCITEX_PLT_*`, `SCITEX_DIR`, `SCITEX_ALLOWED_HOSTS`) come
-  from the process environment, and figrecipe files live under
-  `{~,<project-root>}/.scitex/figrecipe/` (scitex-config `local_state`). If
-  you kept these settings in a `.env`, export them in your shell instead.
-  Requires `scitex-config>=0.4.1`, which no longer loads `.env` implicitly
-  either.
+### Changed (breaking)
 
-- **New: `figrecipe.diagram.render_graph(nodes, edges, layout="auto")`,
-  figrecipe's graph-rendering engine.** It takes graph data (nodes with
-  title, subtitle, extra lines, shape and a `GRAPH_STATES` state; edges with
-  optional labels) and returns a `DiagramSVG` with every node's box. Layout:
-  Graphviz `dot` when that system binary is on PATH (`layout="dot"`), else
-  figrecipe's own layered left-to-right layout, with the canvas sized to the
-  layers so a tall fan-in is not stretched. Graphviz stays an optional
-  system dependency of figrecipe; callers (scitex-clew claim graphs) need
-  neither Graphviz nor drawing code. The double-column (185 mm) warning now
-  fires on `save()`, not on every diagram built for the web.
+- **figrecipe no longer reads `.env` files.** Since 0.45.2 the first
+  public-API call walked `.env` files from cwd up to `$HOME` and exported
+  their `FIGRECIPE_*` entries. SciTeX packages do not read `.env`. figrecipe
+  settings (`FIGRECIPE_*`, `SCITEX_PLT_*`, `SCITEX_DIR`,
+  `SCITEX_ALLOWED_HOSTS`) come from the process environment, and figrecipe
+  files live under `{~,<project-root>}/.scitex/figrecipe/` (scitex-config
+  `local_state`). If you kept these settings in a `.env`, export them in your
+  shell instead. Requires `scitex-config>=0.4.1`, which no longer loads
+  `.env` implicitly either.
 
-- **New: `Diagram.to_svg()`, a fast in-memory SVG path for web pages.** It
-  returns `DiagramSVG(svg, width, height, boxes)`, where `boxes` maps each box
-  id to its `(x, y, w, h)` rectangle in SVG user units (top-left origin), so a
-  page can lay clickable regions over the image. It crops from matplotlib's
-  tight bounding box instead of the pixel scan that `save("x.svg")` uses,
-  writes no files and is byte-stable. Measured on a 46-box layered graph:
-  0.4 s instead of 4.3 s (render, validation and pixel-cropped SVG write).
-  `Diagram.render(validate=False)` and `to_svg(validate=False)` skip the
-  layout rules for programmatic diagrams placed by `auto_layout`.
-  `save()` is unchanged.
+## [0.47.0] - 2026-12-03
+
+### Added
+
+- **`figrecipe.diagram.render_graph(nodes, edges, layout="auto")`: figrecipe's
+  graph-rendering engine.** It takes graph data (nodes with title, subtitle,
+  extra lines, shape and a `GRAPH_STATES` state; edges with optional labels)
+  and returns a `DiagramSVG` with every node's box. The layout uses Graphviz
+  `dot` when that system binary is on PATH (`layout="dot"`), or figrecipe's
+  own layered left-to-right layout on a canvas sized to the layers. Graphviz
+  is an optional system dependency of figrecipe; callers such as scitex-clew
+  claim graphs need neither Graphviz nor drawing code.
+- **`Diagram.to_svg()`: fast in-memory SVG for web pages.** It returns
+  `DiagramSVG(svg, width, height, boxes)`. It crops to the drawn artists
+  instead of scanning pixels, draws on a pyplot-free Agg figure (no GUI
+  backend start-up), writes no files and is byte-stable. Measured on a
+  46-box layered graph: 0.4 s instead of 4.3 s. `render(validate=False)` and
+  `to_svg(validate=False)` skip the layout rules.
+
+### Changed
+
+- The double-column (185 mm) width warning fires on `save()`, not every time
+  a diagram is built.
+
+## [0.46.2] - 2026-11-29
+
+The first published release of the 0.46 line. The v0.46.0 and v0.46.1 tags'
+release runs stopped in their test steps, so neither was published; 0.46.2
+carries the same features plus the fixes listed here and under 0.46.1.
+
+### Fixed
+
+- `tests/figrecipe/_rest`: requests run with the package's own `ALLOWED_HOSTS`
+  and no middleware, whatever another test module configured first, so the
+  SDK contract suite no longer gets Django's HTML 400 for its test host (the
+  v0.46.1 release run).
+
+## [0.46.1] - 2026-11-29 (tagged, not published)
+
+### Fixed
+
+- `tests/figrecipe/_rest`: the Django app registry is made ready even when
+  another test module configured settings first, so the API tests no longer
+  fail with `AppRegistryNotReady` depending on test order (the v0.46.0
+  release run).
+- `tests/develop/test_release_controls.py`: the subprocess stall guard waits
+  60 s instead of 5 s, so a loaded runner no longer fails it.
+
+## [0.46.0] - 2026-11-29
+
+### Added
+
+- **REST API / MCP: `figrecipe.figures.render`** (`POST /api/v1/figrecipe/figures/render`),
+  declared on the scitex-sdk operation contract and published under the
+  `scitex.apis` entry point. It renders a declarative spec with inline data to
+  PNG, SVG or PDF and returns the image inline (base64, with its size in mm
+  and a sha256 of the checked spec); nothing is stored. Exposure
+  `public_eligible`, cost `standard`, synchronous. The spec is validated
+  strictly before rendering: unknown keys, `data_file`, strings where data is
+  expected, style paths, plot types outside `PLOT_TYPES` and matplotlib
+  keywords outside an allow-list are refused (400 `figrecipe.invalid_spec`);
+  value, panel, size, pixel and output caps answer 413. Requires
+  `scitex-sdk>=0.5.0`.
+
+### Fixed
 
 - **Fix: the figure check no longer records its temporary images with
   scitex-clew.** `fr.save(..., validate=True)` (and `validate_recipe`) render
@@ -408,6 +895,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `missing` as soon as the check finished. The check now runs inside
   `figrecipe._serializer._clew.not_recording()`; the files the user asked for
   are still recorded.
+
+- Figure skills teach direct labels and target-adjacent information (#536).
+
+## [0.45.2] - 2026-11-28
+
+### Security
+
+- On first API use figrecipe now exports only `FIGRECIPE_*` variables from
+  the `.env` files it finds between cwd and `$HOME`. It used to copy every
+  variable, including unrelated credentials, into `os.environ`, where every
+  subprocess inherited them (scitex-config#47). Process env still wins, and
+  the closest `.env` still wins. Requires `scitex-config>=0.4.0`.
+
+## [0.45.1] - 2026-11-19
+
+- Report failed `fr.Diagram` SVG exports with the validation reason and
+  offending identifiers, retaining diagnostic output without a success log.
+- Preserve explicit zero and partial background alpha during PNG export while
+  retaining opaque/`auto` compatibility and patch-state restoration. Existing
+  artist layers and save-time recipe behavior are unchanged. See
+  [explicit background alpha](docs/sphinx/explicit-background-alpha.md).
+- Render content beyond the original canvas before deterministic raster
+  content crops, including output-DPI text extents and requested margins.
+  Keep replay/hitmap extents aligned without changing validation thresholds
+  or pixel budgets. Fixed-canvas exports without a requested content crop and
+  vector output retain their existing behavior. See
+  [outside-canvas content crops](docs/sphinx/overflow-content-crop.md).
+- Include both guides, their Markdown source links and current-version HTML
+  in the installed leaf documentation provider's navigation and search index.
 
 ## [0.45.0] - 2026-11-19
 

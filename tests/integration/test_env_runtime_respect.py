@@ -89,7 +89,7 @@ def test_import_in_subprocess_with_no_dotenv_succeeds(tmp_path):
     import figrecipe as _fr_local
 
     pkg_src_dir = str(Path(_fr_local.__file__).resolve().parent.parent)
-    child_env = {**os.environ, "HOME": str(work)}  # stop walk_up at fake HOME
+    child_env = {**os.environ, "HOME": str(work)}  # isolate HOME
     child_env["PYTHONPATH"] = (
         pkg_src_dir + os.pathsep + child_env.get("PYTHONPATH", "")
     ).rstrip(os.pathsep)

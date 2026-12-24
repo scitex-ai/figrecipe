@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://scitex.ai">
-    <img src="docs/scitex-logo-blue-cropped.png" alt="SciTeX" width="400">
+    <img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="80">
   </a>
 </p>
 
@@ -68,6 +68,17 @@ figure id.
 <p align="center"><sub><b>Figure 1.</b> FigRecipe keeps recipe, data and style as attributes of every figure (drawn with <code>figrecipe.Diagram</code>).</sub></p>
 
 ## Installation
+
+Requires Python >= 3.10.
+
+The core package and its extras require `scitex-sdk>=0.5.36`. The frontend build
+uses the immutable SDK 0.5.35 source and lock. Production main-bundle source
+maps retain paths and mappings without embedded sources; debugging requires the
+matching source checkout or sdist and the pinned SDK source.
+
+Exact content output requires `scitex-logging>=0.2.3`. The developer extra also
+requires `scitex-dev>=0.62.4.dev0` to activate the package-owned logging auditor.
+Install the extras below to resolve their declared dependencies together.
 
 ```bash
 uv pip install "figrecipe[all]"
@@ -249,9 +260,9 @@ flowchart LR
 
 `figrecipe` is part of [**SciTeX**](https://scitex.ai).
 
-The SciTeX system follows the Four Freedoms for Research below, inspired by [the Free Software Definition](https://www.gnu.org/philosophy/free-sw.en.html):
+The SciTeX system follows the Four Freedoms for Scientific Research below, inspired by [the Free Software Definition](https://www.gnu.org/philosophy/free-sw.en.html):
 
->Four Freedoms for Research
+>Four Freedoms for Scientific Research
 >
 >0. The freedom to **run** your research anywhere — your machine, your terms.
 >1. The freedom to **study** how every step works — from raw data to final manuscript.

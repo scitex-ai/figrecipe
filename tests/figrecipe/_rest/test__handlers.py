@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import threading
 import urllib.request
 from wsgiref.simple_server import WSGIRequestHandler, make_server
@@ -170,7 +171,8 @@ def test_a_member_may_render_more_panels(served):
     # Arrange
     figure = {"nrows": 4, "ncols": 4, "width_mm": 200, "height_mm": 200}
     # Act
-    response = _post({"spec": {"figure": figure}, "dpi": 50}, token=_host.MEMBER_TOKEN)
+    spec = {"figure": figure, "axes": [{"row": 3, "col": 3, "plots": SPEC["plots"]}]}
+    response = _post({"spec": spec, "dpi": 50}, token=_host.MEMBER_TOKEN)
     # Assert
     assert response.status_code == 200
 
@@ -252,3 +254,77 @@ def test_an_anonymous_render_over_real_http(served):
         PNG_MAGIC,
         "public",
     )
+
+
+def test_a_busy_host_answers_503_and_says_try_again():
+    from types import SimpleNamespace
+
+    from figrecipe._host import _turn
+    from figrecipe._rest._handlers import render_figure
+    from scitex_sdk.app.api_exec import ApiProblem
+
+    # Arrange
+    release, held = threading.Event(), threading.Event()
+
+    def someone_draws():
+        with _turn.drawing():
+            held.set()
+            release.wait(30)
+
+    other = threading.Thread(target=someone_draws)
+    other.start()
+    held.wait(30)
+    wait, _turn.MAX_WAIT_SECONDS = _turn.MAX_WAIT_SECONDS, 0.05
+    hosted = os.environ.get("FIGRECIPE_HOSTED")
+    os.environ["FIGRECIPE_HOSTED"] = "1"  # whatever settings were loaded before
+    # Act
+    try:
+        render_figure(SimpleNamespace(params={"spec": SPEC}, limits=None))
+        answer = "drawn"
+    except ApiProblem as problem:
+        answer = (problem.status, problem.retryable)
+    finally:
+        _turn.MAX_WAIT_SECONDS = wait
+        os.environ.pop("FIGRECIPE_HOSTED")
+        os.environ.update({} if hosted is None else {"FIGRECIPE_HOSTED": hosted})
+        release.set()
+        other.join()
+    # Assert
+    assert answer == (503, True)
+
+
+@pytest.mark.parametrize("fmt", ["png", "svg", "pdf"])
+def test_the_image_has_the_size_the_spec_asks_for(served, fmt):
+    # Arrange
+    spec = {**SPEC, "figure": {"width_mm": 80, "height_mm": 60}}
+    # Act
+    data = _post({"spec": spec, "format": fmt}).json()["data"]
+    # Assert
+    assert (data["width_mm"], data["height_mm"]) == pytest.approx((80, 60), abs=0.2)
+
+
+def test_the_answer_tells_the_axes_from_the_whole_image(served):
+    # Arrange
+    spec = {**SPEC, "figure": {"width_mm": 80, "height_mm": 60}}
+    # Act
+    data = _post({"spec": spec, "dpi": 100}).json()["data"]
+    # Assert
+    assert 40 < data["axes_width_mm"] < 78 and 30 < data["axes_height_mm"] < 58
+
+
+def test_a_size_without_room_for_the_axes_is_refused(served):
+    # Arrange
+    spec = {**SPEC, "figure": {"width_mm": 80, "height_mm": 10}}
+    # Act
+    response = _post({"spec": spec})
+    # Assert
+    assert (response.status_code, "Ask for a larger size" in response.content.decode()) == (422, True)
+
+
+def test_an_empty_spec_is_a_400_that_says_what_is_needed(served):
+    # Arrange
+    body = {"spec": {}}
+    # Act
+    response = _post(body)
+    # Assert
+    assert (response.status_code, "at least one plot" in response.content.decode()) == (400, True)

@@ -391,6 +391,10 @@ def _render_to_file(
     import matplotlib.pyplot as plt
 
     path = Path(path)
+    if not path.suffix:
+        # The suffix matplotlib would add, so that every name below has it.
+        kind = plt.rcParams["savefig.format"]
+        path = path.with_name(f"{path.name.rstrip('.')}.{kind}")
     path.parent.mkdir(parents=True, exist_ok=True)
     if copy_icons:
         from ._icon_local import localize_icons
@@ -418,7 +422,9 @@ def _render_to_file(
     if save_hitmap:
         from ._hitmap import save_diagram_hitmap
 
-        save_diagram_hitmap(diagram, path.with_stem(path.stem + "_hitmap"), dpi=dpi)
+        # Colours that name the elements: only pixels can carry them.
+        hitmap = path.with_name(f"{path.stem}_hitmap.png")
+        save_diagram_hitmap(diagram, hitmap, dpi=dpi)
     if save_debug:
         from ._debug import generate_debug_image
 
@@ -430,22 +436,19 @@ def _render_to_file(
             debug_fig.savefig(debug_path, dpi=dpi, facecolor="white")
         plt.close(debug_fig)
     plt.close(fig)
-    try:
-        if size_px is None:
-            raise ValueError("size known only for raster output")
-        w, h = size_px
-        w_mm, h_mm = w / dpi * 25.4, h / dpi * 25.4
-        if fig._figrecipe_diagram_failed:
-            logger.error(
-                "diagram validation failed; diagnostic saved: %s; %s",
-                path.name,
-                "; ".join(fig._figrecipe_validation_errors),
-            )
-        else:
-            _log = getattr(logger, "success", logger.info)
-            _log("diagram saved: %s [W: %.1fmm, H: %.1fmm]", path.name, w_mm, h_mm)
-    except Exception:
-        pass
+    if fig._figrecipe_diagram_failed:
+        logger.error(
+            "diagram validation failed; diagnostic saved: %s; %s",
+            path.name,
+            "; ".join(fig._figrecipe_validation_errors),
+        )
+        return path
+    _log = getattr(logger, "success", logger.info)
+    if size_px is None:  # a vector file has no pixels to count
+        _log("diagram saved: %s", path.name)
+    else:
+        w_mm, h_mm = (n / dpi * 25.4 for n in size_px)
+        _log("diagram saved: %s [W: %.1fmm, H: %.1fmm]", path.name, w_mm, h_mm)
     return path
 
 

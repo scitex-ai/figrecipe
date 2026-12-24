@@ -15,6 +15,7 @@ try:
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
+from .._utils._colorbar import own_colorbars
 from .._utils._grid import grid_id
 
 console = slogging.getConsole(f"{__name__}.console")
@@ -587,6 +588,28 @@ def _live_artist_count(mpl_ax) -> int:
     return total
 
 
+#: Marks (``gid``) of the texts below a figure that a composed figure writes itself.
+CAPTION_GID, SOURCE_GID = "figrecipe-caption", "figrecipe-source"
+
+
+def _tight_without_notes(mpl_fig, renderer):
+    """The ink box without caption and source line, or None when there are none."""
+    notes = [
+        text
+        for text in mpl_fig.texts
+        if text.get_gid() in (CAPTION_GID, SOURCE_GID) and text.get_visible()
+    ]
+    if not notes:
+        return None
+    try:
+        for text in notes:
+            text.set_visible(False)
+        return mpl_fig.get_tightbbox(renderer)
+    finally:
+        for text in notes:
+            text.set_visible(True)
+
+
 def _capture_content_layout(fig) -> None:
     """Record the tight content layout for crop-aware composition.
 
@@ -595,7 +618,9 @@ def _capture_content_layout(fig) -> None:
         *uncropped* figure fraction (from ``get_tightbbox``); includes axis
         labels, ticks, titles, legends and make_axes_locatable marginals, and
         may exceed [0, 1] when content overflows the canvas.
-      * ``content_size_mm`` -- that bbox's [w, h] in millimetres.
+      * ``panel_bbox`` -- the same without the notes below the figure (caption,
+        source line), only when there are any.
+      * ``content_size_mm`` -- [w, h] of what compose places, in millimetres.
       * per-axes ``bbox_uncropped`` -- each axes' ``get_position()`` in the
         uncropped fraction.
 
@@ -624,6 +649,15 @@ def _capture_content_layout(fig) -> None:
                 tight.height / fh_in,
             ]
             fig.record.content_bbox = cb
+            fig.record.panel_bbox = None
+            panel = _tight_without_notes(mpl_fig, renderer)
+            if panel is not None:
+                cb = fig.record.panel_bbox = [
+                    panel.x0 / fw_in,
+                    panel.y0 / fh_in,
+                    panel.width / fw_in,
+                    panel.height / fh_in,
+                ]
             fig.record.content_size_mm = [cb[2] * fw_in * 25.4, cb[3] * fh_in * 25.4]
 
         recorded_ids = set()
@@ -639,6 +673,11 @@ def _capture_content_layout(fig) -> None:
                     continue
                 pos = mpl_ax.get_position()
                 ax_record.bbox_uncropped = [pos.x0, pos.y0, pos.width, pos.height]
+                live = getattr(fig.record, "live_colorbars", None) or ()
+                ax_record.colorbar_bboxes = [
+                    [float(v) for v in cax.get_position().bounds]
+                    for cax in own_colorbars(mpl_ax, live)
+                ] or None
                 recorded_ids.add(id(mpl_ax))
                 if any(c.function in _DIVIDER_PLOTTERS for c in ax_record.calls):
                     divider_axes.append(
@@ -689,6 +728,8 @@ def save_hitmap(
     Path or None
     """
     try:
+        from .._utils._write_image import write_image
+
         hitmap_path = image_path.with_stem(image_path.stem + "_hitmap")
         mpl_fig = fig.fig if hasattr(fig, "fig") else fig
         diagram = getattr(mpl_fig, "_figrecipe_diagram", None)
@@ -706,7 +747,7 @@ def save_hitmap(
                 bbox_inches=bbox_inches,
                 pad_inches=pad_inches,
             )
-            hitmap_img.save(hitmap_path)
+            write_image(hitmap_img, hitmap_path)
 
         if verbose:
             console.info(f"  Hitmap: {hitmap_path}")

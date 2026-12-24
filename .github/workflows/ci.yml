@@ -44,6 +44,7 @@ jobs:
   pytest-matrix:
     uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@main
     with:
+      timeout_minutes: 45  # the suite takes 26 to 30 minutes on two cores
       pre_test_command: |
         owned=$(mktemp -d "${RUNNER_TEMP:?}/figrecipe-matrix-context.XXXXXXXX")
         mkdir -p "$owned/tmp" "$owned/cache" "$owned/config" "$owned/scitex" "$owned/mpl"
@@ -65,3 +66,59 @@ jobs:
   rtd-sphinx-build:
     uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@main
     secrets: inherit
+
+  # The editor in a real browser. pytest-matrix runs in an image without one and
+  # skips these tests; 23 of them were outdated on main before anybody saw it.
+  runner-admission:
+    uses: scitex-ai/.github/.github/workflows/runner-admission.yml@d7d96c34d68cdfbb5503a933591f7748b5aa30ee
+    permissions: {}
+    with:
+      runs_on: '["self-hosted","Linux","X64","scitex-org-cpu"]'
+
+  editor-browser:
+    name: editor-browser
+    needs: runner-admission
+    runs-on: >-
+      ${{ needs.runner-admission.outputs.native_authorized == 'true'
+          && fromJSON('{"group":"Organization","labels":["self-hosted","Linux","X64","scitex-org-cpu"]}')
+          || fromJSON('["ubuntu-latest"]') }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Refuse to run fork-authored code on self-hosted infrastructure
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::Fork-authored code is not run on self-hosted infrastructure."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # uv with a Python of its own: not every runner has python3-venv.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: Job-owned Python and Chromium
+        run: |
+          set -euo pipefail
+          owned=$(mktemp -d "${RUNNER_TEMP:?}/figrecipe-browser.XXXXXXXX")
+          mkdir -p "$owned/cache" "$owned/scitex" "$owned/mpl"
+          # The runner's own temporary folder: Chromium keeps a socket below TMPDIR, and
+          # the path of a socket may have about 100 characters.
+          for pair in "OWNED=$owned" "TMPDIR=$RUNNER_TEMP" "XDG_CACHE_HOME=$owned/cache" "UV_CACHE_DIR=$owned/cache/uv" "UV_PYTHON_INSTALL_DIR=$owned/python" "SCITEX_DIR=$owned/scitex" "MPLCONFIGDIR=$owned/mpl" "MPLBACKEND=Agg" "PLAYWRIGHT_BROWSERS_PATH=$owned/browsers" "FIGRECIPE_BROWSER_REQUIRED=1"; do
+            printf '%s\n' "$pair" >> "${GITHUB_ENV:?}"
+          done
+          export UV_CACHE_DIR="$owned/cache/uv" UV_PYTHON_INSTALL_DIR="$owned/python"
+          uv venv --managed-python --python 3.12 "$owned/venv"
+          uv pip install --python "$owned/venv/bin/python" -e . pytest playwright
+          PLAYWRIGHT_BROWSERS_PATH="$owned/browsers" "$owned/venv/bin/python" -m playwright install chromium
+      - name: The editor in Chromium
+        run: |
+          "$OWNED/venv/bin/python" -m pytest -q -p no:cacheprovider \
+            tests/figrecipe/_django/test_views_chooser_keyboard.py \
+            tests/figrecipe/_django/test_views_mobile_workflow.py
+      - name: Remove what this job made
+        if: always()
+        run: rm -rf "${OWNED:-${RUNNER_TEMP:?}/figrecipe-browser.none}"

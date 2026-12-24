@@ -38,6 +38,18 @@ result = plt_plot(
 #          "success": True, "warnings": []}
 ```
 
+### Where the numbers come from
+
+Do not write a source line yourself, and do not put one into `caption`: the tool
+writes it from the origin recorded beside the project file.
+
+- Numbers in a CSV file of the project: pass `data_file`. Nothing else to do.
+- Inline numbers taken from project files: name them in `source_files`.
+- Read `sources` in the result and tell the user what it says. If no origin is
+  recorded, say so; never invent one. Numbers the user typed have no source file.
+
+### Warnings
+
 `warnings` is in the result of `plt_plot` and of every per-type plot tool. It
 lists what is wrong with the finished figure, as
 `{"code": ..., "message": ...}`, and is empty when all is well. Pass each

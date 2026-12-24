@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { useEditorStore } from "../../store/useEditorStore";
+import { notSavedMessage, type SaveAnswer } from "../../utils/notSaved";
 import { PropSection } from "./PropSection";
 import { gettext, interpolate } from "@scitex/sdk/ui/ts/_base/gettext.ts";
 
@@ -33,11 +34,13 @@ export function AxesPositionSection({ axIndex }: { axIndex: number }) {
       const updated = { ...pos, [field]: value };
       setPos(updated);
       try {
-        await api.post("update_axes_position", {
+        const answer = await api.post<SaveAnswer>("update_axes_position", {
           ax_index: axIndex,
           ...updated,
         });
         loadPreview();
+        const message = notSavedMessage(answer);
+        if (message) showToast(gettext(message), "error");
       } catch (e) {
         showToast(interpolate(gettext("Position update failed: %s"), [e]), "error");
       }

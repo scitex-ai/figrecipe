@@ -14,6 +14,7 @@ from typing import List, Optional
 import numpy as np
 
 from .._recorder import FigureRecord
+from .._utils._colorbar import own_colorbars
 from .._utils._grid import parse_grid_id
 
 
@@ -143,7 +144,11 @@ def pin_constrained_layout_axes(axes_2d: np.ndarray, record: FigureRecord) -> No
     it is left on the re-solve path with a one-time ``UserWarning`` (no silent
     fallback) -- such a recipe must be re-saved to capture the geometry.
     """
-    if not getattr(record, "constrained_layout", False):
+    constrained = getattr(record, "constrained_layout", False)
+    # A figure caption takes the layout engine away and leaves each panel where
+    # the engine had put it; one set of margins and gaps cannot say that.
+    captioned = bool(getattr(record, "caption", None) and record.layout)
+    if not constrained and not captioned:
         return
 
     # A collapsed layout is saved via the content-aware re-measure fallback on
@@ -171,12 +176,17 @@ def pin_constrained_layout_axes(axes_2d: np.ndarray, record: FigureRecord) -> No
             missing_geometry = True
             continue
         ax.set_position(bbox)
+        # The same for a colorbar that a call of this panel drew itself.
+        for cax, box in zip(own_colorbars(ax), ax_record.colorbar_bboxes or ()):
+            cax.set_box_aspect(None)
+            cax.set_position(box)
+            cax.set_in_layout(False)
         try:
             ax.set_in_layout(False)
         except Exception:
             pass  # very old matplotlib: position is still pinned above
 
-    if missing_geometry:
+    if missing_geometry and constrained:
         import warnings
 
         warnings.warn(

@@ -3,11 +3,15 @@
 """NumPy array I/O utilities for figrecipe."""
 
 import csv
+import io
+import locale
 from pathlib import Path
 from typing import Literal, Union
 
 import numpy as np
 
+from .._host._limits import check_letters, check_text_type, check_unpacked
+from .._host._project_files import make_folder, open_named, write_beside
 from ._grid import grid_id, parse_grid_id
 
 # Threshold for inline vs file storage (in elements)
@@ -61,7 +65,7 @@ def save_array(
         Path to saved file.
     """
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    make_folder(path.parent)
 
     # 3D+ arrays (like RGBA images) must use NPZ since CSV can't handle them
     if data.ndim > 2 and data_format == "csv":
@@ -72,10 +76,14 @@ def save_array(
         save_array_csv(data, path)
     elif data_format == "npz":
         path = path.with_suffix(".npz")
-        np.savez_compressed(path, data=data)
+        buffer = io.BytesIO()
+        np.savez_compressed(buffer, data=data)
+        write_beside(path, buffer.getvalue())
     else:
         path = path.with_suffix(".npy")
-        np.save(path, data)
+        buffer = io.BytesIO()
+        np.save(buffer, data)
+        write_beside(path, buffer.getvalue())
 
     return path
 
@@ -201,29 +209,28 @@ def save_array_csv(data: np.ndarray, path: Union[str, Path]) -> Path:
     untouched.
     """
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    make_folder(path.parent)
+    f = io.StringIO(newline="")
+    writer = csv.writer(f)
 
     # Plain path -- byte-identical to the historical writer.
     if not isinstance(data, np.ma.MaskedArray) and data.dtype.kind not in ("b", "m"):
-        with open(path, "w", newline="") as f:
-            writer = csv.writer(f)
-            # Write data only (dtype stored in YAML)
-            if data.ndim == 1:
-                for val in data:
-                    writer.writerow([val])
-            else:
-                for row in data:
-                    writer.writerow(row if hasattr(row, "__iter__") else [row])
-        return path
-
-    # Typed v2 path (bool / timedelta64 / masked).
-    rows, tokens = _v2_rows(data)
-    with open(path, "w", newline="") as f:
+        # Write data only (dtype stored in YAML)
+        if data.ndim == 1:
+            for val in data:
+                writer.writerow([val])
+        else:
+            for row in data:
+                writer.writerow(row if hasattr(row, "__iter__") else [row])
+    else:
+        # Typed v2 path (bool / timedelta64 / masked).
+        rows, tokens = _v2_rows(data)
         f.write("# " + "; ".join(tokens) + "\n")
-        writer = csv.writer(f)
         for row in rows:
             writer.writerow(row)
-    return path
+    # The encoding ``load_array_csv`` opens the file with.
+    encoding = locale.getpreferredencoding(False)
+    return write_beside(path, f.getvalue().encode(encoding))
 
 
 def load_array_csv(path: Union[str, Path], dtype=None) -> np.ndarray:
@@ -253,7 +260,7 @@ def load_array_csv(path: Union[str, Path], dtype=None) -> np.ndarray:
     v2_masked = False
     v2_unit = None
 
-    with open(path, "r", newline="") as f:
+    with open_named(path, "r", newline="") as f:
         reader = csv.reader(f)
         for row in reader:
             if not row:
@@ -290,6 +297,10 @@ def load_array_csv(path: Union[str, Path], dtype=None) -> np.ndarray:
     else:
         data = data_rows
 
+    if dtype is not None and np.dtype(dtype).kind in "SU":
+        check_text_type(str(dtype), data)
+        check_letters([cell for row in data_rows for cell in row])
+
     # Infer dtype if not provided
     if dtype is None:
         # Try to convert to float, fall back to object for non-numeric data
@@ -320,16 +331,20 @@ def load_array(path: Union[str, Path], dtype=None) -> np.ndarray:
     path = Path(path)
 
     if path.suffix == ".npz":
-        with np.load(path) as f:
+        with open_named(path) as stream, np.load(stream) as f:
+            check_unpacked(f, path)
             arr = f["data"]
             if dtype is not None:
+                check_text_type(str(dtype), arr)
                 arr = arr.astype(dtype)
             return arr
     elif path.suffix == ".csv":
         return load_array_csv(path, dtype=dtype)
     else:
-        arr = np.load(path)
+        with open_named(path) as stream:
+            arr = np.load(stream)
         if dtype is not None:
+            check_text_type(str(dtype), arr)
             arr = arr.astype(dtype)
         return arr
 
@@ -471,7 +486,7 @@ def save_arrays_single_csv(
         ) from e
 
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    make_folder(path.parent)
 
     # Collect all columns
     columns = {}
@@ -504,7 +519,7 @@ def save_arrays_single_csv(
 
     # Create DataFrame and save
     df = pd.DataFrame(columns)
-    df.to_csv(path, index=False)
+    write_beside(path, df.to_csv(index=False).encode("utf-8"))
 
     return path
 
@@ -542,7 +557,8 @@ def load_single_csv(path: Union[str, Path]) -> dict:
         ) from e
 
     path = Path(path)
-    df = pd.read_csv(path)
+    with open_named(path) as stream:
+        df = pd.read_csv(stream)
 
     result = {}
 

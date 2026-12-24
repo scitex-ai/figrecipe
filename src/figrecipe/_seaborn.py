@@ -2,12 +2,15 @@
 # -*- coding: utf-8 -*-
 """Seaborn wrapper for figrecipe recording."""
 
+import inspect
 from functools import wraps
 from typing import TYPE_CHECKING, Any, Callable, Dict, Optional
 
 import numpy as np
 import pandas as pd
 from scitex_dev import try_import_optional
+
+from ._utils._random_state import state_if_used
 
 sns = try_import_optional("seaborn", extra="seaborn", pkg="figrecipe")
 HAS_SEABORN = sns is not None
@@ -112,6 +115,56 @@ def _extract_data_from_dataframe(
     return extracted
 
 
+def _names(index: "pd.Index") -> list:
+    """The names of rows or columns as seaborn writes them, in plain types."""
+    if index.nlevels > 1:
+        return ["-".join(map(str, entry)) for entry in index]
+    return [e if isinstance(e, (int, float, str)) else str(e) for e in index.tolist()]
+
+
+def _label(index: "pd.Index") -> Optional[str]:
+    names = [str(name) for name in index.names if name is not None]
+    return "-".join(names) or None
+
+
+def _record_table(data: Any) -> Optional[Dict[str, Any]]:
+    """A whole table as one recorded argument: its values, row and column names.
+
+    For calls that name no columns, as every heatmap. seaborn reads the
+    numbers of such a table only, so other columns are left out.
+    """
+    names = {}
+    if isinstance(data, pd.DataFrame):
+        data = data.select_dtypes(include=["number", "bool"])
+        names = {
+            "index": _names(data.index),
+            "columns": _names(data.columns),
+            "index_name": _label(data.index),
+            "columns_name": _label(data.columns),
+        }
+    values = np.asarray(data)
+    if values.dtype == object:
+        values = values.astype(float)
+    return {
+        "name": "table",
+        "param": "data",
+        "data": "__FILE__",
+        "dtype": str(values.dtype),
+        "shape": list(values.shape),
+        **{key: value for key, value in names.items() if value is not None},
+        "_array": values,
+    }
+
+
+def _plain(data: Any) -> Any:
+    """Lists and mappings of vectors in types that a recipe can hold."""
+    if isinstance(data, dict):
+        return {str(key): _plain(value) for key, value in data.items()}
+    if isinstance(data, (list, tuple)):
+        return [_plain(value) for value in data]
+    return data.tolist() if hasattr(data, "tolist") else data
+
+
 def _serialize_seaborn_args(
     func_name: str,
     args: tuple,
@@ -153,9 +206,15 @@ def _serialize_seaborn_args(
             weights=kwargs.get("weights"),
         )
         data_arrays.update(extracted)
+        if all(kwargs.get(name) is None for name in ("x", "y", "hue")):
+            data_arrays["_table"] = _record_table(data)
 
         # Store column names (not the DataFrame itself)
         processed_kwargs["_has_dataframe"] = True
+    elif isinstance(data, np.ndarray):
+        data_arrays["_table"] = _record_table(data)
+    elif data is not None:
+        processed_kwargs["data"] = _plain(data)
 
     # Process other kwargs
     for key, value in kwargs.items():
@@ -262,6 +321,7 @@ class SeabornRecorder:
 
         # Extract custom ID if provided
         call_id = kwargs.pop("id", None)
+        parameters = inspect.signature(func).parameters
 
         # Get the axes
         ax = kwargs.get("ax")
@@ -270,13 +330,23 @@ class SeabornRecorder:
         # to prevent recording the underlying matplotlib calls (e.g., scatter)
         # that seaborn makes internally. We only want to record the seaborn call.
         if isinstance(ax, RecordingAxes):
+            # seaborn asks the axes what it is and its methods for their names, so
+            # it gets the matplotlib axes itself, as when the recipe is replayed.
+            if "seed" in parameters and kwargs.get("seed") is None:
+                # Without a seed seaborn resamples anew for every drawing, so the
+                # error bars of the figure drawn again would be others.
+                kwargs = {**kwargs, "seed": 0}
+            before = np.random.get_state()
             with ax._no_record():
-                result = func(*args, **kwargs)
+                result = func(*args, **{**kwargs, "ax": ax.ax})
+            random_state = state_if_used(before)
 
-            # Serialize arguments
+            # Serialize arguments, each under its name
             proc_args, proc_kwargs, data_arrays = _serialize_seaborn_args(
-                func_name, args, kwargs
+                func_name, (), {**dict(zip(parameters, args)), **kwargs}
             )
+            if random_state is not None:
+                proc_kwargs["_random_state"] = random_state
 
             # Record as a seaborn call (outside _no_record context)
             ax._record_seaborn_call(

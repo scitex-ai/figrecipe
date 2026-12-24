@@ -2,8 +2,6 @@
 # -*- coding: utf-8 -*-
 """Save function helpers for the public API."""
 
-import shutil
-import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -14,6 +12,7 @@ from typing import Optional
 # the same try-import policy as the scitex-clew integration; falls back to
 # print() when scitex-logging is absent.
 from .._logging import get_logger
+from .._host._project_files import copy_result
 from .._serializer._clew import record_output
 
 # Import helpers from separate module
@@ -44,6 +43,7 @@ from ._save_helpers import (
 from ._save_prepare import prepare_figure_for_save, save_bundle_if_requested
 from ._save_recipe_stage import (  # noqa: F401  (re-export for tests)
     _roll_back_image_side_on_recipe_failure,
+    one_save,
     scratch_recipe,
     validate_and_report,
 )
@@ -51,6 +51,7 @@ from ._save_recipe_stage import (  # noqa: F401  (re-export for tests)
 _log = get_logger("figrecipe")
 
 
+@one_save
 def save_figure(
     fig,
     path,
@@ -69,6 +70,7 @@ def save_figure(
     crop_margin_mm: Optional[float] = None,
     facecolor: Optional[str] = None,
     save_hitmap: bool = False,
+    _work_dir: Path = Path(),
 ):
     """Core save implementation.
 
@@ -233,8 +235,7 @@ def save_figure(
     # Render and crop in a scratch file outside the project, then copy the
     # result in once: reading the output back (crop, validation) inside a
     # Clew session would record it as an input of the run that wrote it.
-    _work = tempfile.TemporaryDirectory(prefix="figrecipe-save-")
-    work_path = Path(_work.name) / image_path.name
+    work_path = _work_dir / image_path.name
 
     # Handle facecolor override - make patches opaque if needed
     restore_patches = None
@@ -364,7 +365,7 @@ def save_figure(
             dpi=dpi,
         )
 
-    shutil.copyfile(work_path, image_path)  # the one write of the output
+    copy_result(work_path, image_path)  # the one write of the output
 
     # Capture axes bounding boxes (adjusted for crop if cropping occurred)
     _capture_axes_bboxes(fig, crop_offset)
@@ -486,7 +487,7 @@ def save_figure(
         return validate_and_report(
             fig,
             scratch_recipe(
-                fig, Path(_work.name), yaml_path, include_data, data_format, csv_format
+                fig, _work_dir, yaml_path, include_data, data_format, csv_format
             ),
             image_path,
             yaml_path,

@@ -7,12 +7,19 @@ from typing import TYPE_CHECKING, Any, Dict, List, Literal, Optional, Tuple, Uni
 
 from matplotlib.figure import Figure
 
+from .._host._fonts import guard_fonts
+from .._host._size import guard_canvas
+from .._host._tex import guard_tex
 from ._axes import RecordingAxes
 from ._figure_registry import register_recording_figure
 from ._figure_text import FigureTextMixin
 
 if TYPE_CHECKING:
     from .._recorder import FigureRecord, Recorder
+
+guard_fonts()
+guard_canvas()
+guard_tex()
 
 
 class RecordingFigure(FigureTextMixin):
@@ -501,14 +508,17 @@ class RecordingFigure(FigureTextMixin):
         csv_format : str
             CSV structure: 'separate' (default) or 'single' (scitex-compatible).
         """
+        from .._host._project_files import output_files
         from .._serializer import save_recipe
         from .._serializer._derived_sources import declares_figure_sources as _decl
 
-        return _decl(
-            lambda fig: save_recipe(
-                fig.record, path, include_data, data_format, csv_format
-            )
-        )(self)
+        with output_files(path) as place:
+            saved = _decl(
+                lambda fig: save_recipe(
+                    fig.record, place, include_data, data_format, csv_format
+                )
+            )(self)
+        return saved if place is path else Path(path).with_name(saved.name)
 
 
 # Backward compat: create_recording_subplots moved to _subplots.py

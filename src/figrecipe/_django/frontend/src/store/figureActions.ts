@@ -4,7 +4,7 @@ import { api, ApiSessionExpired, apiSessionId, isApiSessionCurrent, setRecipe } 
 import { DPI, getPanelBboxes } from "../hooks/useSnap";
 import { prepareUndoState, pushUndoState } from "../hooks/useUndoRedo";
 import { newId } from "../utils/newId";
-import { setRecipeInUrl } from "./recipeUrl";
+import { relativeToWorkingDir, setRecipeInUrl } from "./recipeUrl";
 import type {
   BBox,
   PlacedFigure,
@@ -30,6 +30,7 @@ type Get = () => {
   loadDatatable: () => Promise<void>;
   loadPanelPositions: () => Promise<void>;
   loadHitmap: () => Promise<void>;
+  selectFigure: (id: string | null) => void;
 };
 type Set = (
   partial:
@@ -41,13 +42,25 @@ export function createFigureActions(set: Set, get: Get) {
   return {
     addFigure: async (path: string, canvasKey?: string) => {
       const { placedFigures } = get();
-      if (placedFigures.some((f) => f.path === path)) {
-        const existing = placedFigures.find((f) => f.path === path);
-        if (existing) {
-          setRecipe(path);
-          set({ selectedFigureId: existing.id, currentFile: path });
-        }
+      // The tree and the gallery name a recipe relative to the working
+      // directory, a placed panel carries the server's full path: compare
+      // both in one form. A panel of ANOTHER figure does not count when a
+      // canvas is asked for, so a figure can still be composed into it.
+      const findPlaced = (name: string) => {
+        const { placedFigures: placed, workingDir } = get();
+        const file = relativeToWorkingDir(name, workingDir);
+        return placed.find((f) =>
+          relativeToWorkingDir(f.path, workingDir) === file &&
+          (!canvasKey || canvasOf(f) === canvasKey));
+      };
+      const showPlaced = (figure: PlacedFigure) => {
+        get().selectFigure(figure.id);
         get().showToast(interpolate(gettext("Already on canvas: %s"), [path]), "info");
+      };
+      // The very same name counts on every canvas, as it always did.
+      const existing = placedFigures.find((f) => f.path === path) ?? findPlaced(path);
+      if (existing) {
+        showPlaced(existing);
         return;
       }
       // 1 Figure = 1 Canvas: a new placement lands on the explicitly
@@ -69,6 +82,19 @@ export function createFigureActions(set: Set, get: Get) {
         if (data.working_dir) set({ workingDir: data.working_dir });
         const wd = data.working_dir || get().workingDir;
         const fullPath = data.recipe_path || (path.startsWith("/") || !wd ? path : `${wd}/${path}`);
+
+        // Only the server knows where a linked file or folder really is.
+        const same = findPlaced(fullPath);
+        if (same) {
+          set((s) => ({
+            placedFigures: s.placedFigures.map((f) => f.id === same.id
+              ? { ...f, previewImage: data.image, bboxes: data.bboxes, imgSize: data.img_size }
+              : f),
+          }));
+          showPlaced(same);
+          session = apiSessionId();
+          return;
+        }
 
         let nextY = 0;
         const siblings = placedFigures.filter((f) => canvasOf(f) === canvas);

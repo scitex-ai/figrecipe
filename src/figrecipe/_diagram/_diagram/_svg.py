@@ -106,7 +106,9 @@ def diagram_to_svg(
             validate_all(diagram, fig=fig, ax=ax)
         except ValueError as exc:
             logger.warning(str(exc))
-    fig.canvas.draw()  # resolves the equal-aspect axes position
+    # Resolves the equal-aspect axes position and the extents of the texts
+    # without painting the canvas, which took most of the time.
+    fig.draw_without_rendering()
     crop = _drawing_bbox(fig, ax, margin_mm / _MM_PER_INCH)
     boxes = {
         box_id: _box_in_svg_units(fig, ax, diagram._positions[box_id], crop)

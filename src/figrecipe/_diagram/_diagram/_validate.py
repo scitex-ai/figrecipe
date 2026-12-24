@@ -132,7 +132,7 @@ def validate_text_margins(fig, ax, diagram, min_margin_mm=MIN_MARGIN_MM) -> None
     """
     from itertools import combinations
 
-    fig.canvas.draw()
+    fig.draw_without_rendering()
     renderer = fig.canvas.get_renderer()
 
     texts = [
@@ -245,7 +245,7 @@ def validate_text_arrow_no_overlap(fig, ax, diagram=None, min_visible=MIN_VISIBL
 
     from matplotlib.patches import FancyArrowPatch
 
-    fig.canvas.draw()
+    fig.draw_without_rendering()
     renderer = fig.canvas.get_renderer()
     inv = ax.transData.inverted()
 

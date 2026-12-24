@@ -28,6 +28,7 @@ def register(mcp) -> None:  # noqa: ANN001
         ylabel: Optional[str] = None,
         title: Optional[str] = None,
         caption: Optional[str] = None,
+        source_files: Optional[List[str]] = None,
         legend: bool = False,
         xlim: Optional[List[float]] = None,
         ylim: Optional[List[float]] = None,
@@ -55,6 +56,8 @@ def register(mcp) -> None:  # noqa: ANN001
             Per-box fill colors (one per group). Overrides color if both given.
         width_mm, height_mm, style, dpi, xlabel, ylabel, title, caption : ...
         legend, xlim, ylim, stat_annotations, stats_results : ...
+        source_files : list of str, optional  — Project files that inline numbers
+            came from; their recorded origin is written under the figure.
 
         Returns
         -------
@@ -84,6 +87,7 @@ def register(mcp) -> None:  # noqa: ANN001
             ylabel=ylabel,
             title=title,
             caption=caption,
+            source_files=source_files,
             legend=legend,
             xlim=xlim,
             ylim=ylim,
@@ -109,6 +113,7 @@ def register(mcp) -> None:  # noqa: ANN001
         ylabel: Optional[str] = None,
         title: Optional[str] = None,
         caption: Optional[str] = None,
+        source_files: Optional[List[str]] = None,
         legend: bool = False,
         xlim: Optional[List[float]] = None,
         ylim: Optional[List[float]] = None,
@@ -135,6 +140,8 @@ def register(mcp) -> None:  # noqa: ANN001
         color : str, optional
         width_mm, height_mm, style, dpi, xlabel, ylabel, title, caption : ...
         legend, xlim, ylim, stat_annotations, stats_results : ...
+        source_files : list of str, optional  — Project files that inline numbers
+            came from; their recorded origin is written under the figure.
 
         Returns
         -------
@@ -161,6 +168,7 @@ def register(mcp) -> None:  # noqa: ANN001
             ylabel=ylabel,
             title=title,
             caption=caption,
+            source_files=source_files,
             legend=legend,
             xlim=xlim,
             ylim=ylim,

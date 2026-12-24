@@ -4,6 +4,7 @@
 
 import time
 
+from ..._host._hosting import HostRefusal
 from ..._utils._optional import missing_extra
 
 try:
@@ -38,8 +39,7 @@ def handle_api_new(request, editor):
     from figrecipe._editor._helpers import render_with_overrides
 
     try:
-        fig, ax = subplots()
-        ax.set_title("New Figure")
+        fig, _ = subplots()
 
         working_dir, files = _get_working_dir_and_backend(request, editor)
 
@@ -55,6 +55,7 @@ def handle_api_new(request, editor):
             counter += 1
         file_path = working_dir / rel_path
 
+        from ..._host._project_files import refuse_links
         from .._project_access import check_output
 
         for output in (
@@ -65,6 +66,7 @@ def handle_api_new(request, editor):
             file_path.with_name(f"{file_path.stem}_data"),
         ):
             check_output(request, output)
+            refuse_links(output)
 
         save(fig, file_path.with_suffix(".png"), validate=False, verbose=False)
         reproduced_fig, _ = reproduce(file_path)
@@ -113,7 +115,7 @@ def handle_api_new(request, editor):
     except Exception as e:
         from scitex_sdk.host import AccessError
 
-        if isinstance(e, AccessError):
+        if isinstance(e, (AccessError, HostRefusal)):
             raise
         logger.exception("[FigRecipe] api_new failed")
         return JsonResponse({"error": str(e)}, status=500)

@@ -21,6 +21,7 @@ import matplotlib
 import numpy as np
 from matplotlib.colors import to_hex
 
+from .._host._project_files import replace_file
 from ._overlay_js import OVERLAY_JS
 
 AXES_GID = "fr-ax-{}"
@@ -58,12 +59,15 @@ def _axis_table(ax, which: str) -> list:
 def _lines(ax) -> list:
     out = []
     for k, ln in enumerate(ax.get_lines()):
-        x = np.asarray(ln.get_xdata(), dtype=float)
-        y = np.asarray(ln.get_ydata(), dtype=float)
+        if ln.get_transform() != ax.transData:
+            continue  # axhline, axvline: one of their coordinates is no value
+        # As drawn: dates and names are numbers here.
+        x = np.asarray(ln.get_xdata(orig=False), dtype=float)
+        y = np.asarray(ln.get_ydata(orig=False), dtype=float)
         ok = np.isfinite(x) & np.isfinite(y)
         x, y = x[ok], y[ok]
         if len(x) < 2 or not ln.get_visible():
-            continue  # axhline / markers-only and empty lines carry no series to read
+            continue  # nothing to read between points
         order = np.argsort(x, kind="stable")
         x, y = _thin(x[order], y[order])
         label = ln.get_label()
@@ -144,7 +148,7 @@ def save_html(
         f'<svg class="fr-ov" viewBox="{vb}" preserveAspectRatio="none" data-fr="{data}"></svg></div>'
         f"<script>{OVERLAY_JS}</script></body></html>\n"
     )
-    path.write_text(page, encoding="utf-8")
+    replace_file(path, page.encode("utf-8"))
     return path
 
 

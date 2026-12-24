@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "figrecipe"
-version = "0.45.0"
+version = "0.56.4"
 description = "Reproducible matplotlib wrapper with mm-precision layouts"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -47,8 +47,9 @@ dependencies = [
     "scipy>=1.7.0",
     "click>=8.0.0",
     "rich>=13.0.0",
-    "scitex-sdk>=0.5.30",
+    "scitex-sdk>=0.5.36",
     "scitex-config>=0.4.2",
+    "scitex-os>=0.1.10",
     # >=0.60.1: src/figrecipe/_cli/_skills.py imports scitex-dev's shared
     # skills_click_group federation primitive (PS-217). The floor moves in
     # the SAME commit as the call — a lean install resolving an older
@@ -59,9 +60,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "scitex-sdk>=0.5.30",
+    "scitex-sdk>=0.5.36",
     "pytest>=7.0.0",
-    "pytest-cov>=4.0.0",
+    # patch = ["subprocess"] below
+    "coverage[toml]>=7.13.0",
+    "pytest-cov>=7.0.0",
     # The owning wheel exclusion control imports the actual build backend.
     "hatchling",
     # Gallery artifact controls need a PEP 517 frontend in fresh dev installs.
@@ -107,24 +110,24 @@ seaborn = [
     # `pip install figrecipe` always provides it.
 ]
 scitex = [
-    "scitex-sdk>=0.5.30",
+    "scitex-sdk>=0.5.36",
     "scitex-logging>=0.2.3",
     "scitex-pd",
     "scitex-stats",
     "scitex-types",
 ]
 editor = [
-    "scitex-sdk>=0.5.30",
+    "scitex-sdk>=0.5.36",
     "django>=4.2.0",
     "Pillow>=9.0.0",
 ]
 app = [
-    "scitex-sdk>=0.5.30",
+    "scitex-sdk>=0.5.36",
     "django>=4.2.0",
     "Pillow>=9.0.0",
 ]
 desktop = [
-    "scitex-sdk>=0.5.30",
+    "scitex-sdk>=0.5.36",
     "django>=4.2.0",
     "Pillow>=9.0.0",
     "pywebview>=4.0.0",
@@ -265,6 +268,7 @@ addopts = "-v --tb=short"
 [tool.coverage.run]
 source = ["figrecipe"]
 parallel = true
+patch = ["subprocess"]
 concurrency = ["multiprocessing", "thread"]
 omit = [
     "*/tests/*",

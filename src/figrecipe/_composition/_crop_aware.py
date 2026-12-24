@@ -17,6 +17,13 @@ figrecipe versions still compose without error.
 from typing import Tuple
 
 
+def placed_bbox(source_record):
+    """The box of a saved figure that compose places: without the notes below it."""
+    return getattr(source_record, "panel_bbox", None) or getattr(
+        source_record, "content_bbox", None
+    )
+
+
 def panel_rel_bbox(source_record, ax_record) -> Tuple[float, float, float, float]:
     """Return an axes' (left, bottom, width, height) within its panel rectangle.
 
@@ -33,7 +40,7 @@ def panel_rel_bbox(source_record, ax_record) -> Tuple[float, float, float, float
     Values are normally in [0, 1]; they may slightly exceed it when the source
     content overflowed its canvas (the panel is sized to include the overflow).
     """
-    content_bbox = getattr(source_record, "content_bbox", None)
+    content_bbox = placed_bbox(source_record)
     ub = getattr(ax_record, "bbox_uncropped", None)
     if (
         content_bbox is not None
@@ -111,6 +118,11 @@ def replay_panel_suptitle(mpl_fig, source_record, left, bottom, width, height) -
         pass
 
 
-__all__ = ["panel_rel_bbox", "_apply_source_style", "replay_panel_suptitle"]
+__all__ = [
+    "panel_rel_bbox",
+    "placed_bbox",
+    "_apply_source_style",
+    "replay_panel_suptitle",
+]
 
 # EOF

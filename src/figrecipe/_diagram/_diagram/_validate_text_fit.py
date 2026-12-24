@@ -79,7 +79,7 @@ def validate_text_within_own_box(fig, ax, diagram: "Diagram") -> None:
     Must be called after render. Codeblock internals are skipped (they are
     laid out on a character grid by the codeblock renderer).
     """
-    fig.canvas.draw()
+    fig.draw_without_rendering()
     renderer = fig.canvas.get_renderer()
     to_data = ax.transData.inverted()
     rects = {

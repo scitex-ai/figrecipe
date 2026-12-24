@@ -35,12 +35,18 @@ import click
     is_flag=True,
     help="Display the figure interactively.",
 )
+@click.option(
+    "--allow-tex",
+    is_flag=True,
+    help="Draw a recipe that uses LaTeX text with the LaTeX of this machine.",
+)
 def reproduce(
     source: str,
     output: Optional[str],
     fmt: str,
     dpi: int,
     show: bool,
+    allow_tex: bool,
 ) -> None:
     """Reproduce a figure from a YAML recipe.
 
@@ -60,7 +66,7 @@ def reproduce(
 
     # Reproduce the figure
     try:
-        fig, axes = fr_reproduce(source_path)
+        fig, axes = fr_reproduce(source_path, allow_tex=allow_tex)
     except Exception as e:
         raise click.ClickException(f"Failed to reproduce: {e}") from e
 

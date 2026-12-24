@@ -2,13 +2,23 @@
 # -*- coding: utf-8 -*-
 """Style override application for preview rendering."""
 
+import re
 from typing import Any, Dict, List, Optional
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from .._utils._axes_titles import axes_title_texts
+from ..styles._font_overrides import apply_font_overrides
 from ._dark_mode import apply_dark_mode  # re-exported
+from ._call_overrides import names_setting
+
+#: What an edit of one element leaves among the overrides. Without a style
+#: beside them the figure keeps the look its recipe gives it.
+_OF_ONE_ELEMENT = re.compile(
+    r"(call_overrides|theme|label_(title|[xy]label|suptitle)|axis_[xy]_(type|labels)"
+    r"|legend_(visible|loc|x|y)|axes_position_\d+|annotation_.*|caption_.*"
+    r"|layout_set_by_user)$"
+)
 
 
 def apply_overrides(
@@ -33,6 +43,24 @@ def apply_overrides(
     record : FigureRecord, optional
         Recording record to access call IDs for grouping elements.
     """
+    from .._host._tex import check_offered
+
+    check_offered(overrides)
+
+    if any(not _OF_ONE_ELEMENT.match(key) for key in overrides):
+        _apply_style(fig, overrides, record)
+
+    # Apply call-specific overrides (from Element tab edits)
+    # Single source of truth - same function for initial and re-render
+    call_overrides = overrides.get("call_overrides", {})
+    if call_overrides and record:
+        from ._call_overrides import apply_call_overrides
+
+        apply_call_overrides(fig, call_overrides, record)
+
+
+def _apply_style(fig: Figure, overrides: Dict[str, Any], record: Any) -> None:
+    """Apply the settings that are about the whole figure."""
     from ..styles._style_applier import apply_style_mm
     from ._figure_layout import apply_figure_layout_overrides
 
@@ -46,7 +74,7 @@ def apply_overrides(
         apply_style_mm(ax, overrides)
 
         # Apply specific overrides that aren't handled by apply_style_mm
-        _apply_font_overrides(ax, overrides)
+        apply_font_overrides(ax, overrides)
         _apply_tick_overrides(ax, overrides)
         _apply_behavior_overrides(ax, overrides)
         _apply_legend_overrides(ax, overrides)
@@ -58,50 +86,6 @@ def apply_overrides(
         if color_palette is not None:
             ax_record = _find_ax_record(ax, axes_list, record)
             apply_color_palette(ax, color_palette, ax_record)
-
-    # Apply call-specific overrides (from Element tab edits)
-    # Single source of truth - same function for initial and re-render
-    call_overrides = overrides.get("call_overrides", {})
-    if call_overrides and record:
-        from ._call_overrides import apply_call_overrides
-
-        apply_call_overrides(fig, call_overrides, record)
-
-
-def _apply_font_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
-    """Apply font-related overrides to axes."""
-    # Font sizes (YAML: fonts_axis_label_pt, legacy: axis_font_size_pt)
-    axis_fs = overrides.get("fonts_axis_label_pt", overrides.get("axis_font_size_pt"))
-    if axis_fs is not None:
-        ax.xaxis.label.set_fontsize(axis_fs)
-        ax.yaxis.label.set_fontsize(axis_fs)
-
-    tick_fs = overrides.get("fonts_tick_label_pt", overrides.get("tick_font_size_pt"))
-    if tick_fs is not None:
-        ax.tick_params(labelsize=tick_fs)
-
-    title_fs = overrides.get("fonts_title_pt", overrides.get("title_font_size_pt"))
-    # loc="left"/"right" titles are separate artists ax.title does not reach.
-    titles = axes_title_texts(ax)
-    if title_fs is not None:
-        for title in titles:
-            title.set_fontsize(title_fs)
-
-    family = overrides.get("fonts_family", overrides.get("font_family"))
-    if family is not None:
-        from ..styles._fonts import font_family_chain
-
-        family = font_family_chain(family)
-        ax.xaxis.label.set_fontfamily(family)
-        ax.yaxis.label.set_fontfamily(family)
-        for title in titles:
-            title.set_fontfamily(family)
-        for label in ax.get_xticklabels() + ax.get_yticklabels():
-            label.set_fontfamily(family)
-        legend = ax.get_legend()
-        if legend is not None:
-            for t in legend.get_texts():
-                t.set_fontfamily(family)
 
 
 def _apply_tick_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
@@ -160,7 +144,8 @@ def _apply_line_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
 
         lw = mm_to_pt(trace_mm)
         for line in ax.get_lines():
-            line.set_linewidth(lw)
+            if not names_setting(line, "linewidth"):
+                line.set_linewidth(lw)
 
 
 def _apply_marker_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
@@ -179,7 +164,7 @@ def _apply_marker_overrides(ax: Axes, overrides: Dict[str, Any]) -> None:
         size = mm_to_scatter_size(scatter_mm)
         for coll in ax.collections:
             # Only apply to scatter plots (PathCollection), not violin/fill (PolyCollection)
-            if isinstance(coll, PathCollection):
+            if isinstance(coll, PathCollection) and not names_setting(coll, "s"):
                 try:
                     coll.set_sizes([size])
                 except Exception:

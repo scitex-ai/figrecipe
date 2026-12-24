@@ -52,3 +52,24 @@ def test_apply_style_mm_gives_a_left_title_the_cjk_fallback():
     axes.set_title("賃金改定の予定", loc="left")
     # Assert
     assert cjk in axes._left_title.get_fontfamily()
+
+
+def test_apply_style_mm_sizes_the_offset_text():
+    """"1e6" beside an axis kept the size of the moment its axes was made.
+
+    For the first figure of a process that was matplotlib's 10 pt, for every
+    later one the style's 7 pt, so the first one differed from its recipe.
+    """
+    # Arrange
+    import matplotlib
+    from matplotlib.figure import Figure
+
+    from figrecipe.styles._style_applier import apply_style_mm
+
+    with matplotlib.rc_context({"xtick.labelsize": 10, "ytick.labelsize": 10}):
+        axes = Figure().subplots()
+        # Act
+        apply_style_mm(axes, {"tick_font_size_pt": 7})
+    # Assert
+    sizes = [a.get_offset_text().get_fontsize() for a in (axes.xaxis, axes.yaxis)]
+    assert sizes == [7, 7]

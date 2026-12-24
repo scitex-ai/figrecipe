@@ -7,8 +7,8 @@
 Nothing is stored: the image travels back inline as base64. matplotlib's
 state (pyplot's figure registry, rcParams, figrecipe's loaded style) is
 process-global and :func:`figrecipe.render_spec_to_bytes` ends with
-``plt.close("all")``, so renders are serialized by one module-level lock,
-run on the Agg backend, and inside an ``rc_context`` that pins
+``plt.close("all")``, so renders take turns with every other drawing of the
+process, run on the Agg backend, and inside an ``rc_context`` that pins
 ``text.usetex`` off (no TeX subprocess, whatever the host's rc says) and
 restores every rcParam afterwards.
 """
@@ -20,10 +20,10 @@ import hashlib
 import json
 import re
 import struct
-import threading
 
 from scitex_sdk.app.api_exec import ApiProblem
 
+from .._host._turn import HostBusy, HostTookTooLong, drawing
 from ._spec_validate import SpecRefused, render_form, validate_spec
 
 FORMATS = {"png": "image/png", "svg": "image/svg+xml", "pdf": "application/pdf"}
@@ -37,7 +37,6 @@ MEMBER_MAX_PIXELS = 60_000_000
 _MM_PER_INCH = 25.4
 _PT_PER_INCH = 72.0
 
-_RENDER_LOCK = threading.Lock()
 
 
 def _limit(call, name: str, default):
@@ -51,7 +50,8 @@ def _refusal(exc: SpecRefused) -> ApiProblem:
         return ApiProblem(
             400,
             "figrecipe.invalid_spec",
-            f"the spec is not valid ({len(exc.errors)} problem(s))",
+            f"the spec is not valid ({len(exc.errors)} problem(s)): "
+            f"{exc.errors[0]['message']}",
             errors=exc.errors,
         )
     return ApiProblem(
@@ -92,7 +92,7 @@ def render_figure(call) -> dict:
         raise _refusal(exc) from None
     # Vector formats embed image-like plots as rasters at this dpi too.
     _check_pixels(checked, dpi, PUBLIC_MAX_PIXELS if public else MEMBER_MAX_PIXELS)
-    image = _render(render_form(checked.spec), dpi, fmt)
+    image, axes_mm = _render(render_form(checked.spec), dpi, fmt)
     max_bytes = _limit(call, "max_output_bytes", MEMBER_MAX_OUTPUT_BYTES)
     if len(image) > max_bytes:
         raise ApiProblem(
@@ -108,6 +108,8 @@ def render_figure(call) -> dict:
         "bytes": len(image),
         "width_mm": width_mm,
         "height_mm": height_mm,
+        "axes_width_mm": axes_mm[0],
+        "axes_height_mm": axes_mm[1],
         "spec_digest": spec_digest(checked.spec),
     }
 
@@ -131,19 +133,35 @@ def _check_pixels(checked, dpi: int, cap: int) -> None:
         )
 
 
-def _render(spec: dict, dpi: int, fmt: str) -> bytes:
+def _render(spec: dict, dpi: int, fmt: str) -> tuple:
+    try:
+        return _render_in_turn(spec, dpi, fmt)
+    except HostBusy as exc:
+        raise ApiProblem(
+            exc.status, "api.unavailable", str(exc), retryable=True
+        ) from None
+    except HostTookTooLong as exc:
+        raise ApiProblem(422, "figrecipe.took_too_long", str(exc)) from None
+
+
+def _render_in_turn(spec: dict, dpi: int, fmt: str) -> tuple:
+    """The image, and width and height of one panel's axes in mm."""
     import matplotlib
 
     from .._render import render_spec_to_bytes
 
-    with _RENDER_LOCK:
+    with drawing():
         if matplotlib.get_backend().lower() != "agg":
             import matplotlib.pyplot as plt
 
             plt.switch_backend("Agg")
         with matplotlib.rc_context({"text.usetex": False}):
             try:
-                return render_spec_to_bytes(spec, dpi=dpi, fmt=fmt)
+                axes_mm = []
+                image = render_spec_to_bytes(
+                    spec, dpi=dpi, fmt=fmt, axes_mm=axes_mm, whole_page=True
+                )
+                return image, axes_mm[0]
             except Exception as exc:  # noqa: BLE001 - the renderer's own refusal
                 import matplotlib.pyplot as plt
 

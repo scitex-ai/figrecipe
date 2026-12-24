@@ -15,6 +15,7 @@ import {
 } from "./columnPlotSelection";
 import { cloneSelection } from "./dataTableEdit";
 import { selectionAfterColumnClick } from "./dataColumnHighlight";
+import { NOT_SAVED, type SaveAnswer, wasNotSaved } from "../../utils/notSaved";
 import { gettext, interpolate } from "@scitex/sdk/ui/ts/_base/gettext.ts";
 
 function kindLabel(id: string): string {
@@ -119,11 +120,12 @@ export function PlotFromColumns({
     if (!request) return;
     setBusy(true);
     try {
-      await api.post("datatable/plot", request);
+      const answer = await api.post<SaveAnswer>("datatable/plot", request);
       await refreshAfterMutation();
       loadDatatable();
       showEditorPane("figure");
-      showToast(interpolate(gettext("Plotted %s — see it on the Panels tab"), [request.columns.join(", ")]), "success");
+      if (wasNotSaved(answer)) showToast(gettext(NOT_SAVED), "error");
+      else showToast(interpolate(gettext("Plotted %s — see it on the Panels tab"), [request.columns.join(", ")]), "success");
     } catch (e) {
       showToast(interpolate(gettext("Plot failed: %s"), [e]), "error");
     } finally {

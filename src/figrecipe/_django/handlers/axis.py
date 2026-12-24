@@ -17,24 +17,56 @@ try:
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
+from ._panels import panel_axes, panel_index, panel_key, panel_wrapper
+
 logger = slogging.getLogger(__name__)
+
+
+def _recorded_settings(fig, ax_index, method):
+    """The settings of the last recorded call that set this label, without its text."""
+    ax_record = fig.record.axes.get(panel_key(fig, ax_index))
+    before = [c for c in getattr(ax_record, "decorations", ()) if c.function == method]
+    return {k: v for k, v in before[-1].kwargs.items() if k != "label"} if before else {}
+
+
+def _title(fig, ax, ax_index):
+    """The title a change would replace. Axes have three: matplotlib's get_title() reads the one in the center."""
+    recorded = _recorded_settings(fig, ax_index, "set_title").get("loc")
+    places = dict.fromkeys(filter(None, (recorded, "center", "left", "right")))
+    return next(filter(None, (ax.get_title(loc=place) for place in places)), "")
 
 
 def handle_get_labels(request, editor):
     fig = editor.fig
-    axes = fig.get_axes()
+    ax_index = panel_index(request)
+    ax = panel_axes(fig, ax_index)
     labels = {"title": "", "xlabel": "", "ylabel": "", "suptitle": ""}
-    if axes:
-        labels["title"] = axes[0].get_title()
-        labels["xlabel"] = axes[0].get_xlabel()
-        labels["ylabel"] = axes[0].get_ylabel()
+    if ax is not None:
+        labels["title"] = _title(fig, ax, ax_index)
+        labels["xlabel"] = ax.get_xlabel()
+        labels["ylabel"] = ax.get_ylabel()
     if fig._suptitle:
         labels["suptitle"] = fig._suptitle.get_text()
     return JsonResponse(labels)
 
 
+def _set_label(fig, ax, ax_index, method, text):
+    """Set a label as the recipe draws it: its settings, and those of the call
+    that set the label before."""
+    import matplotlib as mpl
+
+    from figrecipe.styles._rcparams import apply_recorded_rcparams
+
+    kwargs = _recorded_settings(fig, ax_index, method)
+    with mpl.rc_context():
+        apply_recorded_rcparams(fig.record.rcparams or {})
+        getattr(ax, method)(text, **kwargs)
+
+
 def handle_update_label(request, editor):
     from figrecipe._editor._helpers import render_with_overrides
+
+    from .core import _persist_recipe_snapshot
 
     data = json.loads(request.body) if request.body else {}
     label_type = data.get("label_type")
@@ -45,23 +77,15 @@ def handle_update_label(request, editor):
         return JsonResponse({"error": "Missing label_type"}, status=400)
 
     fig = editor.fig
-    rec_axes = fig.flat
-    if not rec_axes:
-        return JsonResponse({"error": "No axes found"}, status=400)
+    ax = panel_wrapper(fig, ax_index)
+    if ax is None:
+        return JsonResponse({"error": f"Unknown panel: {ax_index}"}, status=400)
 
-    ax = rec_axes[min(ax_index, len(rec_axes) - 1)]
-
-    if label_type == "title":
-        ax.set_title(text)
-    elif label_type == "xlabel":
-        ax.set_xlabel(text)
-    elif label_type == "ylabel":
-        ax.set_ylabel(text)
+    if label_type in ("title", "xlabel", "ylabel"):
+        _set_label(fig, ax, ax_index, f"set_{label_type}", text)
     elif label_type == "suptitle":
-        if text:
+        if text or fig._suptitle:
             fig.suptitle(text)
-        elif fig._suptitle:
-            fig._suptitle.set_text("")
     else:
         return JsonResponse({"error": f"Unknown label_type: {label_type}"}, status=400)
 
@@ -75,6 +99,7 @@ def handle_update_label(request, editor):
             "image": img,
             "bboxes": bboxes,
             "img_size": {"width": size[0], "height": size[1]},
+            "saved": _persist_recipe_snapshot(editor, img),
         }
     )
 
@@ -138,125 +163,22 @@ def handle_update_axis_type(request, editor):
 
 def handle_get_axis_info(request, editor):
     fig = editor.fig
-    axes = fig.get_axes()
+    ax = panel_axes(fig, panel_index(request))
     info = {
         "x_type": "numerical",
         "y_type": "numerical",
         "x_labels": [],
         "y_labels": [],
     }
-    if axes:
-        x_labels = [t.get_text() for t in axes[0].get_xticklabels()]
+    if ax is not None:
+        x_labels = [t.get_text() for t in ax.get_xticklabels()]
         if x_labels and any(t for t in x_labels):
             info["x_type"] = "categorical"
             info["x_labels"] = x_labels
-        y_labels = [t.get_text() for t in axes[0].get_yticklabels()]
+        y_labels = [t.get_text() for t in ax.get_yticklabels()]
         if y_labels and any(t for t in y_labels):
             info["y_type"] = "categorical"
             info["y_labels"] = y_labels
-    return JsonResponse(info)
-
-
-def handle_update_legend_position(request, editor):
-    from figrecipe._editor._helpers import render_with_overrides
-
-    data = json.loads(request.body) if request.body else {}
-    loc = data.get("loc")
-    x = data.get("x")
-    y = data.get("y")
-    visible = data.get("visible")
-    ax_index = data.get("ax_index", 0)
-
-    fig = editor.fig
-    rec_axes = fig.flat
-    if not rec_axes:
-        return JsonResponse({"error": "No axes found"}, status=400)
-
-    ax = rec_axes[min(ax_index, len(rec_axes) - 1)]
-    legend = ax.get_legend()
-    if legend is None:
-        return JsonResponse({"error": "No legend found on this axes"}, status=400)
-
-    try:
-        if visible is not None:
-            legend.set_visible(visible)
-            editor.style_overrides.manual_overrides["legend_visible"] = visible
-
-        if loc is not None:
-            if loc == "custom" and x is not None and y is not None:
-                legend.set_bbox_to_anchor((float(x), float(y)))
-                legend._loc = 2
-            else:
-                loc_map = {
-                    "best": 0,
-                    "upper right": 1,
-                    "upper left": 2,
-                    "lower left": 3,
-                    "lower right": 4,
-                    "right": 5,
-                    "center left": 6,
-                    "center right": 7,
-                    "lower center": 8,
-                    "upper center": 9,
-                    "center": 10,
-                }
-                legend._loc = loc_map.get(loc, 0)
-                legend.set_bbox_to_anchor(None)
-
-            editor.style_overrides.manual_overrides["legend_loc"] = loc
-            if loc == "custom":
-                editor.style_overrides.manual_overrides["legend_x"] = x
-                editor.style_overrides.manual_overrides["legend_y"] = y
-
-        img, bboxes, size = render_with_overrides(
-            editor.fig, editor.get_effective_style(), editor.dark_mode
-        )
-        return JsonResponse(
-            {
-                "success": True,
-                "image": img,
-                "bboxes": bboxes,
-                "img_size": {"width": size[0], "height": size[1]},
-            }
-        )
-    except Exception as e:
-        logger.exception("[FigRecipe] update_legend_position failed")
-        return JsonResponse({"error": str(e)}, status=500)
-
-
-def handle_get_legend_info(request, editor):
-    fig = editor.fig
-    axes = fig.get_axes()
-    info = {"has_legend": False, "visible": True, "loc": "best", "x": None, "y": None}
-    if axes:
-        legend = axes[0].get_legend()
-        if legend is not None:
-            info["has_legend"] = True
-            info["visible"] = legend.get_visible()
-            loc_names = {
-                0: "best",
-                1: "upper right",
-                2: "upper left",
-                3: "lower left",
-                4: "lower right",
-                5: "right",
-                6: "center left",
-                7: "center right",
-                8: "lower center",
-                9: "upper center",
-                10: "center",
-            }
-            info["loc"] = loc_names.get(legend._loc, "best")
-            bbox = legend.get_bbox_to_anchor()
-            if bbox is not None:
-                try:
-                    bounds = bbox.bounds
-                    if bounds[0] != 0 or bounds[1] != 0:
-                        info["loc"] = "custom"
-                        info["x"] = bounds[0]
-                        info["y"] = bounds[1]
-                except Exception:
-                    pass
     return JsonResponse(info)
 
 
@@ -372,6 +294,9 @@ def handle_update_axes_position(request, editor):
                 "image": img,
                 "bboxes": bboxes,
                 "img_size": {"width": size[0], "height": size[1]},
+                # The recipe format has no place for a moved panel.
+                "saved": False,
+                "kept": False,
             }
         )
     except Exception as e:

@@ -118,6 +118,10 @@ class AxesRecord:
     # Same, but in the *uncropped* figure fraction (mpl ax.get_position()).
     # Paired with FigureRecord.content_bbox it lets compose tile crop-aware.
     bbox_uncropped: Optional[List[float]] = None
+    # Colorbars that a call of this axes drew itself (``stx_conf_mat``,
+    # ``sns.heatmap``), same frame: no record of their own says where the
+    # layout engine put them.
+    colorbar_bboxes: Optional[List[List[float]]] = None
     # The exact ``add_axes([l, b, w, h])`` input ``plt.compose`` used to place
     # this panel (uncropped figure fraction, PRE-replay). Unlike ``bbox`` (the
     # POST-replay, cropped position) this lets the reproducer rebuild the panel
@@ -162,6 +166,8 @@ class AxesRecord:
             result["final_spines"] = dict(self.final_spines)
         if self.bbox_uncropped is not None:
             result["bbox_uncropped"] = self.bbox_uncropped
+        if self.colorbar_bboxes:
+            result["colorbar_bboxes"] = self.colorbar_bboxes
         if self.compose_bbox is not None:
             result["compose_bbox"] = self.compose_bbox
         if self.compose_share:
@@ -221,6 +227,7 @@ def _axes_record_from_dict(
         final_ylim=tuple(final_ylim) if final_ylim is not None else None,
         final_spines=ax_data.get("final_spines"),
         bbox_uncropped=ax_data.get("bbox_uncropped"),
+        colorbar_bboxes=ax_data.get("colorbar_bboxes"),
         compose_bbox=ax_data.get("compose_bbox"),
         compose_share=ax_data.get("compose_share"),
     )
@@ -307,7 +314,10 @@ class FigureRecord:
     # Tight content bbox [l, b, w, h] in *uncropped* figure fraction (from
     # get_tightbbox): real ink extent; may exceed [0,1]. Crop-aware compose.
     content_bbox: Optional[List[float]] = None
-    # Tight content size [w_mm, h_mm] (content_bbox x figsize). dpi-independent.
+    # The same box without the notes below the figure (caption, source line):
+    # what a composed figure places, as it writes one caption and one source line
+    # for all panels. Only recorded when there are such notes.
+    # Tight content size [w_mm, h_mm] of what compose places. dpi-independent.
     content_size_mm: Optional[List[float]] = None
     # mm_layout for auto-cropping during save (enables consistent cropping on reproduce)
     mm_layout: Optional[Dict[str, Any]] = None
@@ -332,6 +342,11 @@ class FigureRecord:
     # Append fields to retain the positional constructor order of older callers.
     sharex: Union[bool, str] = False
     sharey: Union[bool, str] = False
+    # See ``content_bbox``: the box compose places when notes stand below.
+    panel_bbox: Optional[List[float]] = None
+    # Project files behind the figure whose recorded origin stands under it:
+    # {"file", "text"} each. The drawn line itself is one of ``figure_texts``.
+    sources: Optional[List[Dict[str, Any]]] = None
     # The id figrecipe generated for this record, if it did (else None).
     auto_id: Optional[str] = field(default=None, init=False, repr=False, compare=False)
 
@@ -420,6 +435,8 @@ class FigureRecord:
             metadata["caption"] = self.caption
         if self.stats is not None:
             metadata["stats"] = self.stats
+        if self.sources:
+            metadata["sources"] = self.sources
         if metadata:
             result["metadata"] = metadata
         # Add crop_info if set (for bbox recalculation after cropping)
@@ -428,6 +445,8 @@ class FigureRecord:
         # Add tight-content layout if captured (for crop-aware composition)
         if self.content_bbox is not None:
             result["figure"]["content_bbox"] = self.content_bbox
+        if self.panel_bbox is not None:
+            result["figure"]["panel_bbox"] = self.panel_bbox
         if self.content_size_mm is not None:
             result["figure"]["content_size_mm"] = self.content_size_mm
         # Add mm_layout if set (for consistent cropping on reproduce)
@@ -476,6 +495,8 @@ class FigureRecord:
             mm_layout=fig_data.get("mm_layout"),
             colorbars=fig_data.get("colorbars", []),
             figure_panel_captions=fig_data.get("panel_captions"),
+            panel_bbox=fig_data.get("panel_bbox"),
+            sources=metadata.get("sources"),
         )
 
         # Reconstruct axes

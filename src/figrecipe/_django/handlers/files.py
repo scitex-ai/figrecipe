@@ -5,6 +5,7 @@
 import json
 from pathlib import Path
 
+from ..._host._hosting import HostRefusal
 from ..._utils._optional import missing_extra
 from .._project_access import client_path
 
@@ -184,6 +185,9 @@ def handle_api_switch(request, editor):
     if not full_path.exists():
         return JsonResponse({"error": f"File not found: {file_path}"}, status=404)
 
+    # A linked recipe is edited where it really is, with its data and image.
+    full_path = full_path.resolve()
+
     # Each recipe owns its cache entry. Mutating the previous recipe's editor
     # would leave the old cache key pointing at this different figure.
     from .._project_access import bind_editor, editor_key
@@ -235,6 +239,8 @@ def handle_api_switch(request, editor):
                 ),
             }
         )
+    except HostRefusal:
+        raise
     except Exception as e:
         logger.exception("[FigRecipe] api_switch failed")
         return JsonResponse({"error": str(e)}, status=500)
@@ -432,25 +438,27 @@ def handle_api_file_content(request, editor, file_path):
     """Serve raw file content for Viewer pane (image, text, etc.)."""
     import mimetypes
 
+    from ..._host._project_files import open_named
+    from .._file_response import file_response
+
     working_dir = resolve_working_dir(request, editor)
     full_path = (working_dir / file_path).resolve()
     # Path traversal protection
     if not full_path.is_relative_to(working_dir.resolve()):
         return JsonResponse({"error": "Access denied"}, status=403)
-    if not full_path.exists():
+    if not full_path.is_file():
         return JsonResponse({"error": "File not found"}, status=404)
 
     raw = request.GET.get("raw") == "true"
     mime, _ = mimetypes.guess_type(str(full_path))
 
     if raw or (mime and mime.startswith("image")):
-        return FileResponse(
-            open(full_path, "rb"), content_type=mime or "application/octet-stream"
-        )
+        return file_response(open_named(full_path), full_path.name)
 
     # Text content as JSON
     try:
-        text = full_path.read_text(errors="replace")[:1_000_000]
+        with open_named(full_path, "r", errors="replace") as stream:
+            text = stream.read(1_000_000)
         return JsonResponse({"content": text})
-    except Exception as e:
+    except OSError as e:
         return JsonResponse({"error": str(e)}, status=500)

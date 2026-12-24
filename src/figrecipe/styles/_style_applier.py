@@ -277,6 +277,12 @@ def apply_style_mm(ax: Axes, style: Dict[str, Any]) -> float:
         label.set_fontsize(tick_fs)
         label.set_fontfamily(font_family)
 
+    # The offset text ("1e6") too: it keeps the size of the moment the axes
+    # was made, which for the first figure of a process is matplotlib's.
+    for axis in (ax.xaxis, ax.yaxis):
+        axis.get_offset_text().set_fontsize(tick_fs)
+        axis.get_offset_text().set_fontfamily(font_family)
+
     # Set title font, size, and padding. All three title artists: a title set
     # with loc="left"/"right" lives in _left_title/_right_title, which
     # ax.title does not reach (it kept a CJK-less face -> tofu).

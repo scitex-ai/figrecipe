@@ -4,7 +4,6 @@
 
 import json
 import warnings
-import zipfile
 from io import StringIO
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
@@ -12,6 +11,10 @@ from typing import Any, Dict, Optional, Tuple, Union
 import pandas as pd
 
 from ._paths import DATA_FILENAME, SPEC_FILENAME, STYLE_FILENAME
+from .._host._hosting import HostRefusal
+from .._host._project_files import named_path, open_named, recipe_files
+from .._host._tex import check_offered
+from .._host._zip import read_zip
 from .._reproducer._warnings import ReplayFailureWarning
 
 
@@ -30,16 +33,15 @@ def load_bundle(
     tuple
         (spec, style, data) where data is DataFrame or None.
     """
-    path = Path(path)
+    with recipe_files(path):
+        path = named_path(path)
+        if not path.exists():
+            raise FileNotFoundError(f"Bundle not found: {path}")
 
-    if not path.exists():
-        raise FileNotFoundError(f"Bundle not found: {path}")
-
-    # Handle both ZIP and directory formats
-    if path.is_dir():
-        return _load_from_directory(path)
-    else:
-        return _load_from_zip(path)
+        # Handle both ZIP and directory formats
+        loaded = _load_from_directory(path) if path.is_dir() else _load_from_zip(path)
+    check_offered(loaded[0], loaded[1])
+    return loaded
 
 
 def _load_from_zip(path: Path) -> Tuple[Dict, Dict, Optional[pd.DataFrame]]:
@@ -49,7 +51,7 @@ def _load_from_zip(path: Path) -> Tuple[Dict, Dict, Optional[pd.DataFrame]]:
     - New format: files inside root directory (e.g., figure/spec.json)
     - Legacy format: files at root (e.g., spec.json)
     """
-    with zipfile.ZipFile(path, "r") as zf:
+    with read_zip(path) as zf:
         # Determine prefix (new format uses zip stem as root directory)
         namelist = zf.namelist()
         root_dir = path.stem
@@ -99,19 +101,20 @@ def _load_from_directory(path: Path) -> Tuple[Dict, Dict, Optional[pd.DataFrame]
     if not spec_path.exists():
         raise FileNotFoundError(f"spec.json not found in bundle: {path}")
 
-    with open(spec_path) as f:
+    with open_named(spec_path, "r") as f:
         spec = json.load(f)
 
     style = {}
     style_path = path / STYLE_FILENAME
     if style_path.exists():
-        with open(style_path) as f:
+        with open_named(style_path, "r") as f:
             style = json.load(f)
 
     data = None
     data_path = path / DATA_FILENAME
     if data_path.exists():
-        data = pd.read_csv(data_path)
+        with open_named(data_path) as f:
+            data = pd.read_csv(f)
 
     return spec, style, data
 
@@ -182,7 +185,7 @@ def _replay_traces(spec, style, data, axes, apply_style):
 
         for trace in ax_spec.get("traces", []):
             func_name = trace["function"]
-            func = getattr(ax, func_name, None)
+            func = None if func_name.startswith("_") else getattr(ax, func_name, None)
 
             if func is None:
                 warnings.warn(f"Unknown function: {func_name}")
@@ -214,6 +217,8 @@ def _replay_traces(spec, style, data, axes, apply_style):
 
             try:
                 func(*args, **kwargs)
+            except HostRefusal:
+                raise
             except Exception as e:
                 warnings.warn(
                     f"Failed to replay {func_name}: {e}", ReplayFailureWarning
@@ -222,7 +227,7 @@ def _replay_traces(spec, style, data, axes, apply_style):
         # Replay decorations
         for dec in ax_spec.get("decorations", []):
             func_name = dec["function"]
-            func = getattr(ax, func_name, None)
+            func = None if func_name.startswith("_") else getattr(ax, func_name, None)
 
             if func is None:
                 continue
@@ -237,5 +242,7 @@ def _replay_traces(spec, style, data, axes, apply_style):
 
             try:
                 func(*args, **kwargs)
+            except HostRefusal:
+                raise
             except Exception:
                 pass

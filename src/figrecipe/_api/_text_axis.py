@@ -45,9 +45,14 @@ _X_KEY = {
         "fill_between",
         "stackplot",
         "semilogy",
+        "semilogx",
+        "loglog",
         "bar",
     )
 }
+
+#: Plot types whose x axis is logarithmic: names and dates have no place on it.
+_LOG_X = ("semilogx", "loglog")
 
 
 def register_x_types(types, key: str) -> None:
@@ -146,6 +151,27 @@ def _check_lengths(
                 )
 
 
+def _check_bars(plot_type: str, labels: Any, lengths: Any) -> None:
+    """A bar needs a number as its length. matplotlib would draw text as 0, 1, 2, ..."""
+    also = "To plot a column of a file, also give data_file."
+    if isinstance(lengths, str):
+        raise ValueError(
+            f"{plot_type}: {lengths!r} is text where the lengths of the bars belong. {also}"
+        )
+    if not _is_sequence(lengths):
+        return
+    if isinstance(labels, str):
+        raise ValueError(
+            f"{plot_type}: {labels!r} is one piece of text, not a list of labels. {also}"
+        )
+    text = next((v for v in lengths if isinstance(v, str)), None)
+    if text is not None:
+        raise ValueError(
+            f"{plot_type}: the lengths of the bars must be numbers, not text "
+            f"({str(text)!r}). Are labels and lengths the wrong way round?"
+        )
+
+
 class TextAxis:
     """The x axis of one axes, read from all of its plots."""
 
@@ -161,6 +187,16 @@ class TextAxis:
         ``raw`` holds the spec entries as given, ``data`` the resolved arrays;
         both are keyed by spec key (``x``, ``y``, ``y2``, ``xerr``, ...).
         """
+        if plot_type in ("bar", "barh"):
+            _check_bars(plot_type, data.get("x"), data.get("y"))
+        if plot_type == "barh" and _is_sequence(data.get("x")):
+            # Its labels stand on the y axis, so they are not this axis's to place;
+            # a column of a file must still arrive as text, one label per bar.
+            labels = _texts(raw.get("x"), data["x"])
+            if labels is not None:
+                if len(set(labels)) < len(labels):
+                    raise ValueError(f"barh: {_repeats(labels)}")
+                data["x"] = np.array(labels)
         key = _X_KEY.get(plot_type)
         x = data.get(key) if key else None
         if x is None:
@@ -188,6 +224,12 @@ class TextAxis:
             self._has_numbers = True
         else:
             data[key] = self._convert(plot_type, texts)
+            if plot_type in _LOG_X and self.kind != "number":
+                raise ValueError(
+                    f"{plot_type}: a logarithmic x axis needs numbers, but x holds "
+                    f"{self.kind}s ({texts[0]!r}). Use a line plot, or semilogy for a "
+                    "logarithmic y axis."
+                )
             if self.kind != "number" and data.get("xerr") is not None:
                 raise ValueError(f"xerr needs a numeric x, but x holds {self.kind}s.")
         if self._has_numbers and self.kind == "date":

@@ -49,6 +49,8 @@ def record_seaborn_call(
 
     # Process DataFrame column data
     _add_column_data_to_args(processed_args, data_arrays)
+    if "_table" in data_arrays:
+        processed_args.append(data_arrays["_table"])
 
     # Process kwarg arrays
     processed_kwargs = _process_seaborn_kwargs(kwargs, data_arrays)
@@ -135,19 +137,17 @@ def _process_seaborn_kwargs(
     kwargs: Dict[str, Any], data_arrays: Dict[str, np.ndarray]
 ) -> Dict[str, Any]:
     """Process seaborn keyword arguments."""
-    from .._utils._numpy_io import should_store_inline, to_serializable
-
     processed_kwargs = dict(kwargs)
+    arrays = []
     for key, value in kwargs.items():
-        if value == "__ARRAY__":
+        if isinstance(value, str) and value == "__ARRAY__":
             arr_key = f"_kwarg_{key}"
             if arr_key in data_arrays:
-                arr = data_arrays[arr_key]
-                if should_store_inline(arr):
-                    processed_kwargs[key] = to_serializable(arr)
-                else:
-                    processed_kwargs[key] = "__FILE__"
-                    processed_kwargs[f"_array_{key}"] = arr
+                # In the recipe itself: only arguments get files of their own.
+                processed_kwargs[key] = data_arrays[arr_key].tolist()
+                arrays.append(key)
+    if arrays:
+        processed_kwargs["_arrays"] = arrays
 
     return processed_kwargs
 

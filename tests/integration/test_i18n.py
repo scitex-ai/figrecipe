@@ -125,3 +125,19 @@ def test_gallery_labels_follow_the_active_language(django_ready):
         payload = json.loads(handle_gallery_available(request, None).content)
     # Assert
     assert payload["categories"]["line"][0]["label"] == "折れ線"
+
+
+def test_two_buttons_of_the_toolbar_never_have_the_same_words():
+    """Undo and the reset of the look both read 元に戻す."""
+    # Arrange
+    from collections import Counter
+
+    from babel.messages.pofile import read_po
+
+    with (JA_MESSAGES / "djangojs.po").open("rb") as stream:
+        catalog = read_po(stream)
+    buttons = ["Undo", "Redo", "Reset look", "Save", "Export", "Snap", "Regions"]
+    # Act
+    words = Counter(catalog[name].string for name in buttons if name in catalog)
+    # Assert
+    assert [word for word, times in words.items() if times > 1] == []

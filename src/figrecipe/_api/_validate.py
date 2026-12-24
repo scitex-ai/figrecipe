@@ -2,12 +2,12 @@
 # -*- coding: utf-8 -*-
 """Standalone validation implementation."""
 
-import tempfile
 from pathlib import Path
 from typing import Union
 
 import numpy as np
 
+from .._host._project_files import recipe_files, scratch_folder
 from .._quality._validator import ValidationResult
 from .._reproducer import reproduce
 from .._serializer._clew import not_recording
@@ -37,8 +37,7 @@ def validate_recipe(
     """
     path = Path(path)
 
-    with not_recording(), tempfile.TemporaryDirectory() as tmpdir:
-        tmpdir = Path(tmpdir)
+    with not_recording(), recipe_files(path), scratch_folder() as tmpdir:
 
         # Reproduce twice
         fig1, _ = reproduce(path)

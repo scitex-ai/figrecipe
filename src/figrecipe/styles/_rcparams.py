@@ -22,6 +22,8 @@ from typing import Any, Dict
 
 import matplotlib as mpl
 
+from .._host._settings import may_set, refuse_setting
+
 # rcParams that route OUTPUT or describe the ENVIRONMENT rather than the figure's
 # appearance: replaying them would hijack the reproduce environment, and figure
 # size / dpi are already captured as record.figsize / record.dpi. Excluded by
@@ -56,6 +58,11 @@ def _excluded(key: str) -> bool:
     if key in _EXCLUDE_EXACT:
         return True
     return any(key.startswith(p) for p in _EXCLUDE_PREFIXES)
+
+
+def _records(key: str) -> bool:
+    """A saved recipe holds the settings that opening it may apply."""
+    return not _excluded(key) and (may_set(key) or key.startswith(("pgf.", "text.")))
 
 
 def _to_primitive(value: Any) -> Any:
@@ -96,7 +103,7 @@ def capture_rcparams_delta() -> Dict[str, Any]:
     default = mpl.rcParamsDefault
     delta: Dict[str, Any] = {}
     for key in mpl.rcParams:
-        if _excluded(key):
+        if not _records(key):
             continue
         cur = mpl.rcParams[key]
         dft = default.get(key)
@@ -135,11 +142,27 @@ def apply_recorded_rcparams(rcparams: Dict[str, Any]) -> None:
     rather than masked. Call inside ``matplotlib.rc_context()`` so it never leaks
     to the global state.
     """
+    from .._host._hosting import is_hosted
+    from .._host._tex import check_offered
+    from .._host._tex_choice import check_recipe_tex
+
+    # A recipe someone else wrote is opened here too, so this holds everywhere.
+    for key, value in (rcparams or {}).items():
+        refuse_setting(str(key), value)
+    check_recipe_tex(rcparams or {})
+    if is_hosted():
+        check_offered({"rcparams": rcparams or {}})
+        # Whatever this machine's own matplotlibrc says.
+        mpl.rcParams["text.usetex"] = False
     if not rcparams:
         return
     from ._font_request import resolve_requested
 
     for key, value in rcparams.items():
+        if not may_set(str(key)):
+            continue  # of the machine, or empty (see ``_host/_settings``)
+        if key == "axes.prop_cycle" and not isinstance(value, dict):
+            continue  # recorded as a mapping; a string would be evaluated
         try:
             mpl.rcParams[key] = resolve_requested(_from_primitive(value))
         except (KeyError, ValueError) as exc:

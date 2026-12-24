@@ -2,12 +2,30 @@
 # -*- coding: utf-8 -*-
 """Seaborn plot replay for figure reproduction."""
 
+import inspect
 from typing import Any
 
+import numpy as np
 from matplotlib.axes import Axes
 
+from .._host._hosting import HostRefusal
 from .._recorder import CallRecord
+from .._utils._random_state import drawn_from
 from ._warnings import ReplayFailureWarning
+
+
+def _table(pd: Any, values: Any, arg_data: dict) -> Any:
+    """The table that ``_seaborn._record_table`` kept: values, names, labels."""
+    values = np.asarray(values).reshape(arg_data["shape"])
+    if "columns" not in arg_data:
+        return values
+    return pd.DataFrame(
+        values,
+        index=pd.Index(list(arg_data["index"]), name=arg_data.get("index_name")),
+        columns=pd.Index(
+            list(arg_data["columns"]), name=arg_data.get("columns_name")
+        ),
+    )
 
 
 def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
@@ -38,7 +56,8 @@ def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
     func_name = call.function[4:]  # Remove "sns."
     func = getattr(sns, func_name, None)
 
-    if func is None:
+    # Only functions that draw on an axes are recorded; every one takes ``ax``.
+    if not callable(func) or "ax" not in inspect.signature(func).parameters:
         import warnings
 
         warnings.warn(f"Seaborn function {func_name} not found")
@@ -48,6 +67,7 @@ def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
     # Args contain column data with "param" field indicating the parameter name
     data_dict = {}
     param_mapping = {}  # Maps param name to column name
+    table = None  # the whole table, for calls that name no columns
 
     from ._reconstruct import reconstruct_value
 
@@ -56,7 +76,9 @@ def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
         name = arg_data.get("name")
         value = reconstruct_value(arg_data)
 
-        if param is not None:
+        if param == "data":
+            table = _table(pd, value, arg_data)
+        elif param is not None:
             # This is a DataFrame column
             col_name = name if name else param
             data_dict[col_name] = value
@@ -65,10 +87,17 @@ def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
     # Build kwargs
     kwargs = call.kwargs.copy()
 
+    random_state = kwargs.get("_random_state")
+    for key in kwargs.get("_arrays", ()):
+        kwargs[key] = np.array(kwargs[key])
+
     # Remove internal keys
     internal_keys = [k for k in kwargs.keys() if k.startswith("_")]
     for key in internal_keys:
         kwargs.pop(key, None)
+
+    if table is not None:
+        kwargs["data"] = table
 
     # If we have data columns, create a DataFrame
     if data_dict:
@@ -84,13 +113,17 @@ def replay_seaborn_call(ax: Axes, call: CallRecord) -> Any:
     kwargs["ax"] = ax
 
     # Convert certain list parameters back to tuples (YAML serializes tuples as lists)
-    # 'sizes' in seaborn expects a tuple (min, max) for range, not a list
-    if "sizes" in kwargs and isinstance(kwargs["sizes"], list):
-        kwargs["sizes"] = tuple(kwargs["sizes"])
+    # seaborn expects a tuple (min, max) for a range, not a list
+    for name in ("sizes", "size_norm", "hue_norm"):
+        if isinstance(kwargs.get(name), list):
+            kwargs[name] = tuple(kwargs[name])
 
     # Call the seaborn function
     try:
-        return func(**kwargs)
+        with drawn_from(random_state):
+            return func(**kwargs)
+    except HostRefusal:
+        raise
     except Exception as e:
         import warnings
 

@@ -522,4 +522,24 @@ def test_seaborn_style_figure_writes_a_recipe(tmp_path):
     assert Path(yaml_path).exists()
 
 
-# EOF
+@pytest.mark.parametrize("location", ["center", "left", "right"])
+def test_reproduce_applies_the_fonts_chosen_in_the_editor(tmp_path, location):
+    from figrecipe._editor._overrides import StyleOverrides, save_overrides
+
+    # Arrange
+    figure, axes = fr.subplots()
+    axes.plot([1, 2], [2, 3])
+    axes.set_title("Reviewed responses", loc=location, fontsize=8)
+    axes.set_xlabel("time", fontsize=8)
+    recipe = tmp_path / "edited.yaml"
+    figure.save_recipe(recipe)
+    chosen = {"fonts_title_pt": 16, "fonts_axis_label_pt": 12}
+    save_overrides(StyleOverrides(manual_overrides=chosen), recipe)
+    # Act
+    reproduced, again = fr.reproduce(recipe)
+    titles = {"center": again.title, "left": again._left_title, "right": again._right_title}
+    sizes = (titles[location].get_fontsize(), again.xaxis.label.get_fontsize())
+    plt.close(figure._fig)
+    plt.close(reproduced._fig)
+    # Assert
+    assert sizes == (16, 12)

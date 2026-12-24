@@ -70,7 +70,7 @@ provisions described therein.
 
 ## Frontend owner and builds
 
-The editor requires public `scitex-sdk==0.5.30`. Its Python wheel carries the
+The editor requires public `scitex-sdk==0.5.35`. Its Python wheel carries the
 frontend package exposed by `scitex_sdk.get_frontend_package_dir()`. For a local
 frontend build with that installed owner:
 

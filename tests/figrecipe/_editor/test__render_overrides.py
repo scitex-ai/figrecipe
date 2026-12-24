@@ -173,9 +173,7 @@ class TestEditorJSErrors:
         assert True  # TQ001-placeholder: body exercises code under test
 
 
-@pytest.mark.skipif(
-    cjk_font() is None, reason="A Japanese-capable system font is required"
-)
+@pytest.mark.skipif(cjk_font() is None, reason="A Japanese-capable system font is required")
 def test_font_override_preserves_japanese_legend_glyphs():
     # Arrange
     import warnings
@@ -263,3 +261,31 @@ def test_font_override_renders_a_japanese_left_title_without_missing_glyphs():
 
     # Assert
     assert missing == []
+
+
+def test_an_edit_of_one_element_leaves_the_look_of_the_figure():
+    import figrecipe as fr
+    from figrecipe._editor._render_overrides import apply_overrides
+
+    # Arrange
+    fig, ax = fr.subplots()
+    ax.plot([0, 1], [0, 1], id="line")
+    ax.axhline(0.5)
+    ax.set_title("Title")
+
+    def look():
+        return (
+            ax.title.get_fontsize(),
+            ax.xaxis.label.get_fontsize(),
+            [(line.get_color(), line.get_linewidth()) for line in ax.lines[1:]],
+        )
+
+    before = look()
+    edits = {"call_overrides": {"line": {"color": "#cc3399"}}, "label_title": "Title"}
+    # Act
+    apply_overrides(fig, edits, fig.record)
+    # Assert
+    assert (look(), ax.lines[0].get_color()) == (before, "#cc3399")
+
+
+# EOF

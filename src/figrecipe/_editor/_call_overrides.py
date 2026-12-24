@@ -11,6 +11,8 @@ from typing import Any, Dict
 
 from matplotlib.figure import Figure
 
+from .._recorder._call_artists import call_of, named_calls
+
 
 def apply_call_overrides(
     fig: Figure, call_overrides: Dict[str, Dict[str, Any]], record: Any
@@ -26,58 +28,24 @@ def apply_call_overrides(
     record : FigureRecord
         Recording record to find call metadata.
     """
-    from matplotlib.patches import Wedge
-
     axes_list = fig.get_axes()
-
-    # Build mapping from ax_key to axes index
-    # ax_keys are in format "r{row}c{col}" (legacy "ax_{row}_{col}" also loads);
-    # map them to actual axes indices via sorted key order
-    ax_keys_sorted = sorted(record.axes.keys())
-    ax_key_to_index = {key: idx for idx, key in enumerate(ax_keys_sorted)}
-
-    for call_id, params in call_overrides.items():
-        # Find the call in record to get function type, ax_index, and call position
-        call_function = None
-        ax_index = None
-        ax_record_found = None
-        for ax_key, ax_record in record.axes.items():
-            for call in ax_record.calls:
-                if call.id == call_id:
-                    call_function = call.function
-                    ax_record_found = ax_record
-                    # Use sorted key order to get correct axes index
-                    ax_index = ax_key_to_index.get(ax_key, 0)
-                    break
-            if call_function:
-                break
-
-        if call_function is None or ax_index is None or ax_index >= len(axes_list):
+    names = {name: call for name, (_, call) in named_calls(record).items()}
+    for name, params in call_overrides.items():
+        call = names.get(name)
+        if call is None:
             continue
-
-        ax = axes_list[ax_index]
-
-        # Apply overrides based on plot type
-        for param, value in params.items():
-            if call_function in ("bar", "barh", "hist"):
-                # Bar/hist creates multiple patches per call - apply to ALL
-                _apply_bar_override(ax, ax_record_found, call_id, param, value)
-            elif call_function == "plot":
-                _apply_line_override(ax, ax_record_found, call_id, param, value)
-            elif call_function == "scatter":
-                _apply_scatter_override(ax, ax_record_found, call_id, param, value)
-            elif call_function == "pie":
-                # Pie wedges - apply to all wedges for this call
-                wedges = [p for p in ax.patches if isinstance(p, Wedge)]
-                for wedge in wedges:
-                    _apply_patch_param(wedge, param, value)
-            elif call_function in ("fill_between", "fill_betweenx"):
-                _apply_fill_override(ax, ax_record_found, call_id, param, value)
-            elif call_function in ("diagram", "schematic"):
-                _apply_diagram_override(ax_record_found, call_id, param, value)
+        if call.function in ("diagram", "schematic"):
+            for param, value in params.items():
+                _apply_diagram_override(call, param, value)
+            continue
+        for ax in axes_list:
+            for artist in (*ax.lines, *ax.patches, *ax.collections):
+                if call_of(artist) is call:
+                    for param, value in params.items():
+                        apply_to_artist(artist, param, value)
 
 
-def _apply_diagram_override(ax_record, call_id, param, value):
+def _apply_diagram_override(call, param, value):
     """Apply override to diagram element by modifying diagram_data in-place.
 
     Diagram overrides use dotted path params that target specific elements:
@@ -89,11 +57,6 @@ def _apply_diagram_override(ax_record, call_id, param, value):
     The modified diagram_data is picked up on next render when
     Diagram.from_dict(diagram_data) reconstructs the diagram.
     """
-    # Find the diagram call
-    call = next((c for c in ax_record.calls if c.id == call_id), None)
-    if call is None:
-        return
-
     diagram_data = call.kwargs.get("diagram_data") or call.kwargs.get("schematic_data")
     if diagram_data is None:
         return
@@ -134,110 +97,128 @@ def _apply_diagram_override(ax_record, call_id, param, value):
                 return
 
 
-def _apply_bar_override(ax, ax_record, call_id, param, value):
-    """Apply override to bar/hist patches for a specific call."""
-    from matplotlib.patches import Rectangle
+#: Other spellings a recipe may use for a setting.
+_SAME = {
+    "c": "color",
+    "lw": "linewidth",
+    "linewidths": "linewidth",
+    "ls": "linestyle",
+    "linestyles": "linestyle",
+    "fc": "facecolor",
+    "facecolors": "facecolor",
+    "ec": "edgecolor",
+    "edgecolors": "edgecolor",
+    "ms": "markersize",
+    "mfc": "markerfacecolor",
+    "mec": "markeredgecolor",
+    "mew": "markeredgewidth",
+}
 
-    rectangles = [p for p in ax.patches if isinstance(p, Rectangle)]
-    if not rectangles:
+_ANY = {"color", "linewidth", "linestyle", "alpha", "label", "zorder", "clip_on"}
+_LINE = _ANY | {
+    "marker",
+    "markersize",
+    "markerfacecolor",
+    "markeredgecolor",
+    "markeredgewidth",
+    "drawstyle",
+    "fillstyle",
+}
+_PATCH = _ANY | {"facecolor", "edgecolor", "hatch"}
+_FILL = _ANY | {"facecolor", "edgecolor", "hatch"}
+_SCATTER = _ANY | {"facecolor", "edgecolor", "s"}
+
+#: Plot functions whose settings can be edited, with the settings that change
+#: both the drawing on the canvas and the recipe in the same way.
+EDITABLE = {
+    "plot": _LINE,
+    "step": _LINE,
+    "ecdf": _LINE,
+    "bar": _PATCH,
+    "barh": _PATCH,
+    "hist": _PATCH,
+    "scatter": _SCATTER,
+    "fill_between": _FILL,
+    "fill_betweenx": _FILL,
+}
+
+
+def is_editable(function: str, param: str) -> bool:
+    """True when a changed ``param`` of ``function`` shows on the canvas."""
+    return _SAME.get(param, param) in EDITABLE.get(function, ())
+
+
+def names_setting(artist: Any, name: str) -> bool:
+    """True when the recorded call of ``artist`` gives this setting itself.
+
+    A style is for everything the author left open.
+    """
+    call = call_of(artist)
+    return call is not None and any(_SAME.get(k, k) == name for k in call.kwargs)
+
+
+def apply_to_artist(artist: Any, param: str, value: Any) -> None:
+    """Set one plot setting on an artist and on its sample in the legend."""
+    _set(artist, param, value)
+    if _SAME.get(param, param) not in ("label", "s", "zorder", "clip_on"):
+        for sample, _ in _legend_entries(artist):
+            if sample is not None:
+                _set(sample, param, value)
+
+
+def _set(artist: Any, param: str, value: Any) -> None:
+    """Set one plot setting on one artist; other settings are left alone."""
+    from matplotlib.collections import Collection
+    from matplotlib.lines import Line2D
+
+    name = _SAME.get(param, param)
+    if value is None:
         return
-
-    # Find all bar/hist calls to determine grouping
-    bar_calls = [c for c in ax_record.calls if c.function in ("bar", "barh", "hist")]
-    if not bar_calls:
-        return
-
-    # Find which call index this is
-    call_idx = next((i for i, c in enumerate(bar_calls) if c.id == call_id), None)
-    if call_idx is None:
-        return
-
-    # Distribute patches among calls
-    patches_per_call = len(rectangles) // len(bar_calls) if bar_calls else 1
-    start_idx = call_idx * patches_per_call
-    end_idx = start_idx + patches_per_call
-
-    # Apply to all patches for this call
-    for patch in rectangles[start_idx:end_idx]:
-        _apply_patch_param(patch, param, value)
+    if name == "label":
+        _rename(artist, str(value))
+    elif name == "s":
+        artist.set_sizes(value if hasattr(value, "__len__") else [value])
+    elif name == "color" and isinstance(artist, Line2D):
+        artist.set_color(value)
+    elif name == "color" and isinstance(artist, Collection):
+        artist.set_facecolors(value)
+    elif name == "color":
+        artist.set_facecolor(value)
+    elif name in (_LINE if isinstance(artist, Line2D) else _PATCH):
+        getattr(artist, f"set_{name}")(value)
 
 
-def _apply_line_override(ax, ax_record, call_id, param, value):
-    """Apply override to line for a specific call."""
-    lines = [line for line in ax.get_lines() if not line.get_label().startswith("_")]
-    line_calls = [c for c in ax_record.calls if c.function == "plot"]
-
-    call_idx = next((i for i, c in enumerate(line_calls) if c.id == call_id), None)
-    if call_idx is not None and call_idx < len(lines):
-        _apply_line_param(lines[call_idx], param, value)
+def _holder(artist: Any) -> Any:
+    """What carries the label: the group of a bar, else the artist."""
+    groups = getattr(artist.axes, "containers", ())
+    return next((g for g in groups if any(a is artist for a in g)), artist)
 
 
-def _apply_scatter_override(ax, ax_record, call_id, param, value):
-    """Apply override to scatter collection for a specific call."""
-    from matplotlib.collections import PathCollection
-
-    collections = [c for c in ax.collections if isinstance(c, PathCollection)]
-    scatter_calls = [c for c in ax_record.calls if c.function == "scatter"]
-
-    call_idx = next((i for i, c in enumerate(scatter_calls) if c.id == call_id), None)
-    if call_idx is not None and call_idx < len(collections):
-        _apply_collection_param(collections[call_idx], param, value)
-
-
-def _apply_fill_override(ax, ax_record, call_id, param, value):
-    """Apply override to fill_between for a specific call."""
-    from matplotlib.collections import PolyCollection
-
-    fills = [c for c in ax.collections if isinstance(c, PolyCollection)]
-    fill_calls = [
-        c for c in ax_record.calls if c.function in ("fill_between", "fill_betweenx")
+def _legend_entries(artist: Any) -> list:
+    """``(sample, text)`` of an artist in the legend that is already drawn."""
+    legend = artist.axes.get_legend()
+    if legend is None:
+        return []
+    label = _holder(artist).get_label()
+    return [
+        (sample, text)
+        for sample, text in zip(legend.legend_handles, legend.get_texts())
+        if text.get_text() == label
     ]
 
-    call_idx = next((i for i, c in enumerate(fill_calls) if c.id == call_id), None)
-    if call_idx is not None and call_idx < len(fills):
-        _apply_collection_param(fills[call_idx], param, value)
+
+def _rename(artist: Any, label: str) -> None:
+    for _, text in _legend_entries(artist):
+        text.set_text(label)
+    _holder(artist).set_label(label)
 
 
-def _apply_patch_param(patch: Any, param: str, value: Any) -> None:
-    """Apply parameter to a patch (bar, wedge, etc.)."""
-    if param == "color":
-        patch.set_facecolor(value)
-    elif param == "edgecolor":
-        patch.set_edgecolor(value)
-    elif param == "linewidth":
-        patch.set_linewidth(value)
-    elif param == "alpha":
-        patch.set_alpha(value)
-
-
-def _apply_line_param(line: Any, param: str, value: Any) -> None:
-    """Apply parameter to a line."""
-    if param == "color":
-        line.set_color(value)
-    elif param == "linewidth":
-        line.set_linewidth(value)
-    elif param == "linestyle":
-        line.set_linestyle(value)
-    elif param == "alpha":
-        line.set_alpha(value)
-    elif param == "marker":
-        line.set_marker(value)
-    elif param == "markersize":
-        line.set_markersize(value)
-
-
-def _apply_collection_param(coll: Any, param: str, value: Any) -> None:
-    """Apply parameter to a collection (scatter, fill)."""
-    if param in ("color", "c"):
-        coll.set_facecolors(value)
-    elif param == "edgecolor":
-        coll.set_edgecolors(value)
-    elif param == "s":
-        coll.set_sizes([value] if not hasattr(value, "__len__") else value)
-    elif param == "alpha":
-        coll.set_alpha(value)
-
-
-__all__ = ["apply_call_overrides"]
+__all__ = [
+    "EDITABLE",
+    "apply_call_overrides",
+    "apply_to_artist",
+    "is_editable",
+    "names_setting",
+]
 
 # EOF

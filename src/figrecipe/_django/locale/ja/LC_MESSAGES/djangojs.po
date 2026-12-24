@@ -30,6 +30,10 @@ msgstr "キャンバス"
 msgid "Figure"
 msgstr "図"
 
+#: src/components/Canvas/Canvas.tsx
+msgid "Figure canvas"
+msgstr "図のキャンバス"
+
 #: frontend/src/InnerEditor.tsx
 msgid "Viewer"
 msgstr "ビューワー"
@@ -175,8 +179,8 @@ msgstr "保存 (Ctrl+S)"
 
 #: frontend/src/components/CanvasPane/CanvasPane.tsx
 #: frontend/src/components/Ribbon/Ribbon.tsx
-msgid "Restore original"
-msgstr "元の状態に戻す"
+msgid "Discard the changes of the look since the recipe was made"
+msgstr "レシピを作ったあとの見た目の変更をすべて取り消します"
 
 #: frontend/src/components/CanvasPane/CanvasPane.tsx
 msgid "Export (PNG/SVG/PDF)"
@@ -951,8 +955,8 @@ msgstr "キャンバスの図を合成して保存 (Ctrl+S)"
 
 #: frontend/src/components/Ribbon/Ribbon.tsx
 #: frontend/src/components/Toolbar/Toolbar.tsx
-msgid "Restore"
-msgstr "元に戻す"
+msgid "Reset look"
+msgstr "見た目をリセット"
 
 #: frontend/src/components/Ribbon/Ribbon.tsx
 msgid "Compose and export as PNG/SVG/PDF"
@@ -1071,10 +1075,6 @@ msgstr "ヒットマップ領域を表示（デバッグ）"
 #: frontend/src/components/Toolbar/Toolbar.tsx
 msgid "Save overrides (Ctrl+S)"
 msgstr "変更を保存 (Ctrl+S)"
-
-#: frontend/src/components/Toolbar/Toolbar.tsx
-msgid "Restore original (Ctrl+Z)"
-msgstr "元の状態に戻す (Ctrl+Z)"
 
 #: frontend/src/components/Toolbar/Toolbar.tsx
 msgid "Download"
@@ -1826,3 +1826,15 @@ msgstr "%s を開く"
 
 msgid "Figure canvas"
 msgstr "図のキャンバス"
+
+#: frontend/utils/notSaved.ts
+msgid "The change is shown but could not be saved."
+msgstr "変更は表示されていますが、保存できませんでした。"
+
+#: frontend/src/components/Properties/LegendSection.tsx
+msgid "Moved by hand"
+msgstr "手動で移動"
+
+#: frontend/src/utils/notSaved.ts
+msgid "The change is shown now, but a recipe does not keep it."
+msgstr "変更は表示されていますが、レシピには保存されません。"

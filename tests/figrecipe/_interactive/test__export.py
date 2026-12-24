@@ -217,3 +217,31 @@ def test_page_runs_without_errors(page):
     _drag(page, (0.2, 0.5), (0.4, 0.5))
     # Assert
     assert page.errors == []
+
+
+def _embedded_lines(fig, path):
+    return _data(save_html(fig, path).read_text(encoding="utf-8"))["axes"][0]["lines"]
+
+
+def test_a_line_over_dates_is_embedded(tmp_path):
+    # Arrange
+    import datetime
+
+    fig, ax = fr.subplots()
+    days = [datetime.date(2026, 12, day) for day in (1, 2, 3)]
+    ax.plot(days, [1, 2, 3])
+    # Act
+    lines = _embedded_lines(fig, tmp_path / "f.html")
+    # Assert
+    assert [b - a for a, b in zip(lines[0]["x"], lines[0]["x"][1:])] == [1.0, 1.0]
+
+
+def test_a_reference_line_is_no_series(tmp_path):
+    # Arrange
+    fig, ax = fr.subplots()
+    ax.plot([0, 5, 10], [1, 2, 3])
+    ax.axhline(2)
+    # Act
+    lines = _embedded_lines(fig, tmp_path / "f.html")
+    # Assert
+    assert [line["y"] for line in lines] == [[1.0, 2.0, 3.0]]

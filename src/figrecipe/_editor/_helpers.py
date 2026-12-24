@@ -6,6 +6,7 @@ Helper functions for the figure editor.
 
 from typing import Any, Dict, Optional
 
+from .._host._size import fitting_dpi
 from .._utils._optional import missing_extra
 
 try:
@@ -181,6 +182,7 @@ def render_with_overrides(
         mpl_fig._editor_preview_dpi = dpi
 
     fig_width, fig_height = fig.get_size_inches()
+    dpi = max(1, int(fitting_dpi((fig_width, fig_height), dpi)))
     pixel_width = fig_width * dpi
     pixel_height = fig_height * dpi
 
@@ -229,6 +231,10 @@ def render_with_overrides(
             apply_dark_mode(fig)
         else:
             _reset_to_light_mode(fig)
+
+        from ._label_room import keep_names_on_page
+
+        keep_names_on_page(fig)
 
     # Validate axes bounds before rendering (prevent infinite/invalid extents)
     for ax in fig.get_axes():

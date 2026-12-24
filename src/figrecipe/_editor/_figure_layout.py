@@ -12,6 +12,19 @@ from matplotlib.figure import Figure
 from .._utils._grid import parse_grid_id
 
 
+#: What moves the axes of a figure.
+LAYOUT_KEYS = (
+    "spacing_horizontal_mm",
+    "spacing_vertical_mm",
+    "margins_left_mm",
+    "margins_right_mm",
+    "margins_bottom_mm",
+    "margins_top_mm",
+)
+#: In a merged style: the layout values the user set in the editor.
+SET_BY_USER = "layout_set_by_user"
+
+
 def apply_figure_layout_overrides(
     fig: Figure, overrides: Dict[str, Any], record: Optional[Any] = None
 ) -> None:
@@ -29,6 +42,10 @@ def apply_figure_layout_overrides(
     record : FigureRecord, optional
         Recording record to get original layout and axes dimensions.
     """
+    # The margins of a style are for making a figure. One that is there keeps the
+    # place of its axes, unless the user changes a margin in the editor.
+    overrides = overrides.get(SET_BY_USER, overrides)
+
     # Check if any layout overrides are present
     spacing_h = overrides.get("spacing_horizontal_mm")
     spacing_v = overrides.get("spacing_vertical_mm")

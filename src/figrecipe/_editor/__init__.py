@@ -43,8 +43,7 @@ def _resolve_source(source):
     if source is None:
         from .. import subplots
 
-        fig, ax = subplots()
-        ax.set_title("New Figure")
+        fig, _ = subplots()
         return fig, None
 
     if isinstance(source, RecordingFigure):
