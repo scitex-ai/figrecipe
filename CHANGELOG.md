@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A figure whose recipe carries its own data (`data_format="inline"`) can be changed
   and saved again. Writing the recipe failed, and the editor said so only in the
   server's log: the change was visible until the server started anew, then it was gone.
+- `extract_data` returns the numbers of every kind of plot. Horizontal bars and all
+  plots outside a short list gave an empty result without a word, and a recipe that
+  carries its own data gave the placeholder `__FILE__` in place of its numbers.
 
 ## [0.56.3] - 2026-12-24
 
