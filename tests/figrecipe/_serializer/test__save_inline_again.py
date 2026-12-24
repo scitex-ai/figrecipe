@@ -49,17 +49,21 @@ def test_a_change_is_in_the_file(changed):
 
 
 def test_the_data_is_unchanged(changed):
+    # Arrange
+    recipe = changed
     # Act
-    values = _drawn(changed)
+    values = _drawn(recipe)
     # Assert
     assert values == [4, 0, 7]
 
 
 def test_the_recipe_stays_one_file(changed):
-    # Act
+    # Arrange
     folder = changed.with_name("chart_data")
+    # Act
+    left = folder.exists()
     # Assert
-    assert not folder.exists()
+    assert left is False
 
 
 def test_a_second_change_is_saved_as_well(changed):
