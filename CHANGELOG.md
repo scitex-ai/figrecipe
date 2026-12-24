@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.env`.
 - The command line says that it ignores `FIGRECIPE_CONFIG`, and a warning names a
   runtime folder of an older version that is no longer read.
+- Graph and diagram SVGs are made without painting the whole canvas first, which took
+  about half of the time for large graphs. The result is the same.
 
 ### Fixed
 
