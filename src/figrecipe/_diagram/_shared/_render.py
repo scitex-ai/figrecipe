@@ -28,7 +28,8 @@ def render_diagram(
     format : str
         Output format: png, svg, pdf.
     backend : str
-        Rendering backend: 'mermaid-cli', 'graphviz', 'mermaid.ink', 'auto'.
+        Rendering backend: 'auto' (an installed program), 'mermaid-cli',
+        'graphviz', or 'mermaid.ink', a website that gets the text of the diagram.
     scale : float
         Scale factor for output.
 
@@ -56,7 +57,13 @@ def render_diagram(
         elif _check_graphviz():
             backend = "graphviz"
         else:
-            backend = "mermaid.ink"
+            # The website is used when it is named, never by itself.
+            raise RuntimeError(
+                "No program to draw this diagram is installed. Install mermaid-cli "
+                "(npm install -g @mermaid-js/mermaid-cli) or Graphviz. "
+                "backend='mermaid.ink' uses that website instead, and sends it "
+                "the text of the diagram."
+            )
 
     # Render based on backend
     if backend == "mermaid-cli":
@@ -89,6 +96,7 @@ def get_available_backends() -> dict:
     """Get available rendering backends and their status."""
     from .._graphviz._render import _check_graphviz
     from .._mermaid._render import _check_mermaid_cli
+    from ..._host._programs import offers
 
     return {
         "mermaid-cli": {
@@ -102,8 +110,8 @@ def get_available_backends() -> dict:
             "formats": ["png", "svg", "pdf"],
         },
         "mermaid.ink": {
-            "available": True,  # Always available (online)
-            "install": "No installation needed (online API)",
+            "available": offers("mermaid.ink"),
+            "install": "None. A website: it gets the text of the diagram, so name it yourself",
             "formats": ["png", "svg"],
         },
     }

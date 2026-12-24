@@ -283,7 +283,7 @@ def split(input: str, max_nodes: int, strategy: str, output_dir: Optional[str]):
     "-b",
     type=click.Choice(["auto", "mermaid-cli", "graphviz", "mermaid.ink"]),
     default="auto",
-    help="Rendering backend",
+    help="Rendering backend. mermaid.ink is a website that gets the text of the diagram.",
 )
 @click.option("--scale", "-s", default=2.0, help="Scale factor (default: 2.0)")
 def render(

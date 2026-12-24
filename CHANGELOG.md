@@ -60,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that use LaTeX themselves work as before.
 - A host draws with figrecipe and matplotlib alone. Graphs are laid out by figrecipe there.
   `FIGRECIPE_PROGRAMS=dot` lets a host use Graphviz.
+- **A diagram is sent to a website only when you name it.** Without an installed Mermaid or
+  Graphviz, `backend="auto"` sent the text of the diagram to mermaid.ink. It says now what
+  to install. `backend="mermaid.ink"` still uses the website.
 
 ### Fixed
 

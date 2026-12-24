@@ -192,3 +192,48 @@ def test_a_setting_nobody_knows_is_named_in_the_answer(tmp_path, in_a_host):  # 
     # Assert
     with pytest.raises(HostRefusal, match="figure.hooks"):
         fr.reproduce(path)
+
+
+@pytest.fixture
+def nothing_installed(tmp_path):
+    """No diagram program on ``PATH``; the outside is a closed port of this machine."""
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    closed = "http://127.0.0.1:9"
+    with _environment(PATH=str(empty), https_proxy=closed, http_proxy=closed, no_proxy=""):
+        yield
+
+
+def _specified(folder):
+    from figrecipe.diagram import GraphDiagram
+
+    diagram = GraphDiagram()
+    diagram.add_node("a", "A")
+    diagram.render(folder / "d.png")
+
+
+def _pure_mermaid(folder):
+    from figrecipe._diagram._mermaid.mermaid import Mermaid
+
+    Mermaid("graph TD; A-->B;").render(folder / "m.png")
+
+
+@pytest.mark.parametrize("draw", [_specified, _pure_mermaid])
+def test_a_diagram_is_never_sent_to_a_website_by_itself(tmp_path, nothing_installed, draw):
+    # Arrange
+    # Act
+    # Assert
+    with pytest.raises(RuntimeError, match="No program to draw this diagram"):
+        draw(tmp_path)
+
+
+def test_the_website_is_used_when_it_is_named(tmp_path, nothing_installed):
+    # Arrange
+    from urllib.error import URLError
+
+    from figrecipe._diagram._mermaid.mermaid import Mermaid
+
+    # Act
+    # Assert
+    with pytest.raises(URLError):  # it tried, and met the closed port
+        Mermaid("graph TD; A-->B;").render(tmp_path / "m.png", backend="mermaid.ink")
