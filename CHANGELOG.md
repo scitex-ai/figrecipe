@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `loglog` and `semilogx` with names or dates as x say that a logarithmic axis needs
+  numbers. They saved an empty chart without a word. Numbers written as text are read.
+
 ## [0.56.3] - 2026-12-24
 
 ### Fixed

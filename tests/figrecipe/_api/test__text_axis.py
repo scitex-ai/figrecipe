@@ -166,3 +166,37 @@ def test_brackets_notes_and_ticks_survive_the_recipe(tmp_path):
     # Assert
     drawn = {t.get_text() for t in [*ax._ax.texts, *ax._ax.get_xticklabels()]}
     assert drawn == {"n.s.", "note", "Nov"}
+
+
+def logarithmic(kind, x):
+    return {"plots": [{"type": kind, "x": x, "y": [10, 100, 1000]}]}
+
+
+@pytest.mark.parametrize("kind", ["semilogx", "loglog"])
+@pytest.mark.parametrize("x", [["4月", "5月", "6月"], ["2025-10", "2025-11", "2025-12"]])
+def test_names_and_dates_have_no_place_on_a_logarithmic_x(kind, x):
+    # Arrange
+    spec = logarithmic(kind, x)
+    # Act / Assert
+    with pytest.raises(ValueError, match="logarithmic x axis needs numbers"):
+        draw(spec)
+
+
+@pytest.mark.parametrize("kind", ["semilogx", "loglog"])
+@pytest.mark.parametrize("x", [["1", "10", "100"], [1, 10, 100]])
+def test_numbers_are_drawn_on_a_logarithmic_x(kind, x):
+    # Arrange
+    spec = logarithmic(kind, x)
+    # Act
+    ax = draw(spec)
+    # Assert
+    assert list(ax.lines[0].get_xdata()) == [1, 10, 100]
+
+
+def test_names_go_with_a_logarithmic_y():
+    # Arrange
+    spec = logarithmic("semilogy", ["4月", "5月", "6月"])
+    # Act
+    ax = draw(spec)
+    # Assert
+    assert list(ax.lines[0].get_xdata(orig=False)) == [0, 1, 2]
