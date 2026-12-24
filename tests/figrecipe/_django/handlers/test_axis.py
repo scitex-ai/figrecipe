@@ -158,6 +158,47 @@ def test_a_changed_title_keeps_its_size_on_the_canvas(retitled):
     assert size == before[0]
 
 
+@pytest.fixture(params=["left", "right"])
+def beside(request, tmp_path):
+    """A chart whose title stands at one side."""
+    fig, ax = fr.subplots()
+    ax.plot([0, 1], [0, 1], id="line")
+    ax.set_title("At the side", loc=request.param)
+    fr.save(fig, tmp_path / "p.png", validate=False, verbose=False)  # stx-allow: STX-FM019
+    yield tmp_path / "p.yaml", request.param
+    plt.close("all")
+
+
+def test_a_title_at_the_side_is_in_the_title_field(beside):
+    # Arrange
+    recipe, _ = beside
+    # Act
+    labels = get(recipe, "get_labels")
+    # Assert
+    assert labels["title"] == "At the side"
+
+
+def test_changing_a_title_at_the_side_leaves_one_title(beside):
+    # Arrange
+    recipe, side = beside
+    post(recipe, "update_label", ax_index=0, label_type="title", text="New")
+    # Act
+    ax = fr.reproduce(recipe)[0].get_axes()[0]
+    # Assert
+    assert {p: ax.get_title(loc=p) for p in ("left", "center", "right") if ax.get_title(loc=p)} == {side: "New"}
+
+
+def test_a_chart_without_a_title_has_an_empty_title_field(tmp_path):
+    # Arrange
+    fig, ax = fr.subplots()
+    ax.plot([0, 1], [0, 1], id="line")
+    fr.save(fig, tmp_path / "p.png", validate=False, verbose=False)  # stx-allow: STX-FM019
+    # Act
+    labels = get(tmp_path / "p.yaml", "get_labels")
+    # Assert
+    assert labels["title"] == ""
+
+
 def test_a_moved_legend_is_in_the_recipe(recipe):
     # Arrange
     # Act

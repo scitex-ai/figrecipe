@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The editor's title field shows a title that stands at the left or the right.
+  It was empty for such a chart, as if the chart had no title.
+
 ## [0.56.3] - 2026-12-24
 
 ### Fixed
