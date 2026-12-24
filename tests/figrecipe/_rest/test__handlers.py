@@ -171,7 +171,8 @@ def test_a_member_may_render_more_panels(served):
     # Arrange
     figure = {"nrows": 4, "ncols": 4, "width_mm": 200, "height_mm": 200}
     # Act
-    response = _post({"spec": {"figure": figure}, "dpi": 50}, token=_host.MEMBER_TOKEN)
+    spec = {"figure": figure, "axes": [{"row": 3, "col": 3, "plots": SPEC["plots"]}]}
+    response = _post({"spec": spec, "dpi": 50}, token=_host.MEMBER_TOKEN)
     # Assert
     assert response.status_code == 200
 

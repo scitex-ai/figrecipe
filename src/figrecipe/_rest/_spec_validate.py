@@ -123,7 +123,6 @@ def _top(p, spec, counter, max_panels) -> dict:
     if has_axes:
         key = "axes" if "axes" in spec else "subplots"
         out["axes"] = _axes_list(p, key, spec[key], counter, budget, nrows, ncols)
-    _something_to_draw(p, spec)
     out.update(_decorations(p, "", spec, counter))
     if "caption" in spec:
         out["caption"] = v.text(p, "caption", spec["caption"], v.MAX_CAPTION)
@@ -131,6 +130,8 @@ def _top(p, spec, counter, max_panels) -> dict:
         out["caption_fontsize"] = v.number(
             p, "caption_fontsize", spec["caption_fontsize"], 1, 72
         )
+    if not (p.errors or p.limits):
+        _something_to_draw(p, spec)
     return out, size
 
 

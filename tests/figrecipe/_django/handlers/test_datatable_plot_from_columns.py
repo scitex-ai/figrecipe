@@ -246,7 +246,9 @@ def test_room_for_the_names_leaves_the_size_of_the_axes(_django_ready, tmp_path)
     # Arrange
     from figrecipe._editor._label_room import keep_names_on_page
 
-    fig, ax = fr.subplots(axes_width_mm=40, axes_height_mm=30, constrained_layout=False)
+    fig, ax = fr.subplots(
+        axes_width_mm=40, axes_height_mm=30, margin_bottom_mm=1, constrained_layout=False
+    )
     ax.set_xlabel("temperature")
     before = ax.get_window_extent().size / fig.fig.dpi
     # Act
