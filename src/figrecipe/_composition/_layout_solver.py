@@ -8,6 +8,23 @@ from typing import Any, Dict, List
 from .._host._pictures import open_picture
 
 
+def _placed_size_mm(image: Path):
+    """The size of a picture's panel when notes stand below it, from its recipe."""
+    import yaml
+
+    recipe = image.with_suffix(".yaml")
+    if not recipe.is_file():
+        return None
+    try:
+        figure = (yaml.safe_load(recipe.read_text(encoding="utf-8")) or {})["figure"]
+        if "panel_bbox" not in figure:
+            return None
+        width, height = figure["content_size_mm"]
+        return float(width), float(height)
+    except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError):
+        return None
+
+
 def solve_layout_to_mm(
     sources: List[str], layout: str = "horizontal", gap_mm: float = 5.0
 ) -> Dict[str, Dict[str, Any]]:
@@ -36,7 +53,7 @@ def solve_layout_to_mm(
                 # Assume 300 dpi, convert to mm
                 w_mm = img.width / 300 * 25.4
                 h_mm = img.height / 300 * 25.4
-                sizes.append((w_mm, h_mm))
+                sizes.append(_placed_size_mm(path) or (w_mm, h_mm))
         else:
             # Recipe file - use default size
             sizes.append((60.0, 45.0))

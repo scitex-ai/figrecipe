@@ -37,6 +37,7 @@ _SAVE_TIME_FIGURE_FIELDS = frozenset(
         "constrained_layout",
         "crop_info",
         "content_bbox",
+        "panel_bbox",
         "content_size_mm",
         "mm_layout",
         "layout_collapsed",

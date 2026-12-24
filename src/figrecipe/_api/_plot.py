@@ -162,6 +162,9 @@ for _s in (
         PLOT_TYPES[f"{_BRAND_ALIAS}_{_s}"] = f"{_BRAND_ALIAS}_{_s}"
 del _s, _BRAND_ALIAS
 
+#: The source line, in points: that of the legend in the SCITEX style.
+SOURCE_FONTSIZE = 6
+
 # Keys that are not matplotlib kwargs
 RESERVED_KEYS = {
     "type",
@@ -189,6 +192,7 @@ def create_figure_from_spec(
     dpi: int = 300,
     save_recipe: bool = False,
     show: bool = False,
+    sources=None,
 ) -> Dict[str, Any]:
     """Create a matplotlib figure from a declarative spec.
 
@@ -204,6 +208,9 @@ def create_figure_from_spec(
         If True, also save as figrecipe recipe.
     show : bool
         If True, display the figure.
+    sources : figrecipe._api._sources.Sources, optional
+        Looked-up origins, written under the figure. Never read from *spec*:
+        whoever writes the spec does not get to write the source.
 
     Returns
     -------
@@ -265,6 +272,8 @@ def create_figure_from_spec(
     caption = spec.get("caption")
     if caption:
         _add_caption(fig, caption, spec.get("caption_fontsize", 8))
+    if sources is not None and sources.found:
+        _add_source_line(fig, sources, caption, spec.get("caption_fontsize", 8))
 
     result = {
         "figure": fig,
@@ -347,9 +356,10 @@ def _parse_axes_position(ax_spec: Dict) -> tuple:
 
 
 def _add_caption(fig, caption: str, fontsize: int) -> None:
-    """Add caption text below figure."""
-    underlying_fig = fig._fig if hasattr(fig, "_fig") else fig
-    underlying_fig.text(
+    """Add caption text below figure, recorded so that the recipe draws it again."""
+    from ._save_helpers import CAPTION_GID
+
+    fig.text(
         0.5,
         -0.02,
         caption,
@@ -357,8 +367,48 @@ def _add_caption(fig, caption: str, fontsize: int) -> None:
         va="top",
         fontsize=fontsize,
         wrap=True,
-        transform=underlying_fig.transFigure,
+        gid=CAPTION_GID,
     )
+
+
+def add_source_line_below(fig, sources) -> None:
+    """The source line below everything that is drawn on a composed figure."""
+    if not sources.found:
+        return
+    underlying_fig = fig._fig if hasattr(fig, "_fig") else fig
+    underlying_fig.canvas.draw()
+    lowest = min(0.0, underlying_fig.get_tightbbox().y0)
+    _write_source_line(fig, sources, lowest / underlying_fig.get_size_inches()[1])
+
+
+def _add_source_line(fig, sources, caption: Optional[str], fontsize: int) -> None:
+    """Write where the numbers come from below the figure and its caption."""
+    underlying_fig = fig._fig if hasattr(fig, "_fig") else fig
+    above = 0.0
+    if caption:
+        lines = caption.count("\n") + 1
+        above = lines * fontsize * 1.4 / 72 / underlying_fig.get_size_inches()[1]
+    _write_source_line(fig, sources, -above)
+
+
+def _write_source_line(fig, sources, below: float) -> None:
+    from ._save_helpers import SOURCE_GID
+    from ._sources import wrap_to_width
+
+    underlying_fig = fig._fig if hasattr(fig, "_fig") else fig
+    width_in = underlying_fig.get_size_inches()[0]
+    line = wrap_to_width(sources.line, width_in * 72, SOURCE_FONTSIZE)
+    fig.text(
+        0.0,
+        below - 0.02,
+        line.replace("$", r"\$"),  # plain text, never a formula
+        ha="left",
+        va="top",
+        fontsize=SOURCE_FONTSIZE,
+        gid=SOURCE_GID,
+    )
+    if hasattr(fig, "record"):
+        fig.record.sources = list(sources.found)
 
 
 def _save_figure(

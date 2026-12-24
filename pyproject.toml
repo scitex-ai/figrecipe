@@ -47,7 +47,7 @@ dependencies = [
     "scipy>=1.7.0",
     "click>=8.0.0",
     "rich>=13.0.0",
-    "scitex-sdk>=0.5.35",
+    "scitex-sdk>=0.5.36",
     "scitex-config>=0.4.1",
     "scitex-os>=0.1.10",
     # >=0.60.1: src/figrecipe/_cli/_skills.py imports scitex-dev's shared
@@ -60,7 +60,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "scitex-sdk>=0.5.35",
+    "scitex-sdk>=0.5.36",
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     # The owning wheel exclusion control imports the actual build backend.
@@ -108,24 +108,24 @@ seaborn = [
     # `pip install figrecipe` always provides it.
 ]
 scitex = [
-    "scitex-sdk>=0.5.35",
+    "scitex-sdk>=0.5.36",
     "scitex-logging>=0.2.3",
     "scitex-pd",
     "scitex-stats",
     "scitex-types",
 ]
 editor = [
-    "scitex-sdk>=0.5.35",
+    "scitex-sdk>=0.5.36",
     "django>=4.2.0",
     "Pillow>=9.0.0",
 ]
 app = [
-    "scitex-sdk>=0.5.35",
+    "scitex-sdk>=0.5.36",
     "django>=4.2.0",
     "Pillow>=9.0.0",
 ]
 desktop = [
-    "scitex-sdk>=0.5.35",
+    "scitex-sdk>=0.5.36",
     "django>=4.2.0",
     "Pillow>=9.0.0",
     "pywebview>=4.0.0",
