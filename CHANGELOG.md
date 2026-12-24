@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   composed figure was drawn again, and `fr.save` refused the figure.
 - The editor works in its folder also where `SCITEX_API_TOKEN` is set. The SDK then took
   the folder for the name of an app and asked the cloud for its files.
+- `fr.reproduce` draws a recipe with the font sizes and the font chosen in the editor.
+  A size recorded with a title or a label had won over them.
 
 ## [0.56.4] - 2026-12-24
 

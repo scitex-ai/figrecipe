@@ -86,6 +86,7 @@ def reproduce(
 def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
     """Load the recipe at ``path`` (+ overrides) and rebuild the figure."""
     record = load_recipe(path)
+    manual_overrides = {}
 
     # Check for override file and merge if exists
     if apply_overrides:
@@ -113,7 +114,17 @@ def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
                         if call.id in call_overrides:
                             call.kwargs.update(call_overrides[call.id])
 
-    return reproduce_from_record(record, calls=calls, skip_decorations=skip_decorations)
+    figure, axes = reproduce_from_record(
+        record, calls=calls, skip_decorations=skip_decorations
+    )
+    if manual_overrides:
+        # The recorded calls drew the labels with the sizes they name. The
+        # person chose these later, so they win.
+        from ..styles._font_overrides import apply_font_overrides
+
+        for axis in figure.get_axes():
+            apply_font_overrides(axis, manual_overrides)
+    return figure, axes
 
 
 def reproduce_from_record(
