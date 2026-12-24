@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A figure opened in the editor stands as it was made. A style that other code
+  had loaded in the same process moved its axes over the whole picture, and its
+  title and labels lay outside.
+- Choosing a theme in the editor no longer moves the axes of the figure.
 - The `caption` of a declarative spec is kept in the recipe. It was missing from
   the figure drawn again.
 - `plt_compose` draws its `caption`, which it had ignored.
