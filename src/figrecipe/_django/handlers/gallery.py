@@ -37,6 +37,7 @@ Both are fixed by routing every workspace read/write through ONE resolver,
 
 import base64
 import json
+import os
 from pathlib import Path
 
 from .._project_access import client_path
@@ -294,11 +295,51 @@ def handle_gallery_thumbnail(request, editor, name: str):
     return JsonResponse({"image": f"data:image/png;base64,{b64}"})
 
 
+def _template_files(template_name: str, name: str) -> dict:
+    """What a copy of the template called ``name`` consists of: path -> bytes.
+
+    A recipe names its data by the folder beside it, so a copy under another
+    name names its own folder.
+    """
+    recipe = (TEMPLATES_DIR / f"{template_name}.yaml").read_bytes()
+    data_dir = f"{template_name}_data"
+    if name != template_name:
+        recipe = recipe.replace(data_dir.encode(), f"{name}_data".encode())
+    files = {f"{name}.yaml": recipe}
+    source_dir = TEMPLATES_DIR / data_dir
+    for source in sorted(source_dir.rglob("*")) if source_dir.is_dir() else ():
+        if source.is_file():
+            relative = source.relative_to(source_dir).as_posix()
+            files[f"{name}_data/{relative}"] = source.read_bytes()
+    return files
+
+
+def _is_untouched(folder: Path, files: dict) -> bool:
+    """Whether every file of a copy still holds what the template has."""
+    try:
+        return all((folder / p).read_bytes() == data for p, data in files.items())
+    except OSError:
+        return False
+
+
+def _free_name(template_name: str, folder: Path) -> str:
+    """The first of ``name``, ``name_2``, ... that nothing in the folder has."""
+    name, number = template_name, 1
+    while any(
+        os.path.lexists(folder / f"{name}{end}") for end in (".yaml", ".png", "_data")
+    ):
+        number += 1
+        name = f"{template_name}_{number}"
+    return name
+
+
 def copy_template_into(template_name: str, working_dir) -> str:
     """Copy ``<template>.yaml`` + ``<template>_data/`` into ``working_dir``.
 
     Returns the recipe's filename, relative to ``working_dir`` — which is
-    exactly what ``api/switch`` expects as its ``path``.
+    exactly what ``api/switch`` expects as its ``path``. A figure that is there
+    already is never written over: an untouched copy is used again, and beside
+    a changed one the new copy gets a name of its own (``<template>_2.yaml``).
 
     Raises ``FileNotFoundError`` when the template does not ship. Copying the
     data directory is NOT optional: a recipe names its data by a path
@@ -313,21 +354,17 @@ def copy_template_into(template_name: str, working_dir) -> str:
 
     from figrecipe._host._project_files import make_folder, refuse_links, replace_file
 
-    def copy(source, target):
-        make_folder(target.parent)
-        replace_file(target, source.read_bytes())
+    files = _template_files(template_name, template_name)
+    if _is_untouched(working_dir, files):
+        return yaml_src.name
 
-    copy(yaml_src, working_dir / yaml_src.name)
-
-    data_dir_name = f"{template_name}_data"
-    data_dir_src = TEMPLATES_DIR / data_dir_name
-    if data_dir_src.is_dir():
-        refuse_links(working_dir / data_dir_name)
-        for source in sorted(data_dir_src.rglob("*")):
-            if source.is_file():
-                target = working_dir / data_dir_name / source.relative_to(data_dir_src)
-                copy(source, target)
-    return yaml_src.name
+    name = _free_name(template_name, working_dir)
+    refuse_links(working_dir / f"{name}_data")
+    # The data first: a recipe that can be seen can be drawn.
+    for path, content in reversed(_template_files(template_name, name).items()):
+        make_folder((working_dir / path).parent)
+        replace_file(working_dir / path, content)
+    return f"{name}.yaml"
 
 
 def handle_gallery_add(request, editor):

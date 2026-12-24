@@ -200,9 +200,12 @@ def test_desktop_table_routes_show_data_then_figure(browser, editor_server, data
         observed = {
             "loaded_table": ("GET", "/datatable/data") in requests,
             "initial_tab": editor.get_attribute("data-editor-tab"),
-            "initial_plot_visible": page.locator(".editor-panel-page").is_visible(),
+            "initial_figure_visible": page.locator(".editor-figure-page").is_visible(),
         }
 
+        page.locator(".inner-editor__tabs").get_by_role(
+            "tab", name="Panels", exact=True
+        ).click()
         page.locator(".editor-panel-page .plot-type-nav").get_by_role(
             "button", name="Line", exact=True
         ).click()
@@ -236,8 +239,8 @@ def test_desktop_table_routes_show_data_then_figure(browser, editor_server, data
         # Assert
         assert observed == {
             "loaded_table": True,
-            "initial_tab": "plot",
-            "initial_plot_visible": True,
+            "initial_tab": "canvas",
+            "initial_figure_visible": True,
             "data_tab": "data",
             "plot_visible_after_data": False,
             "plot_enabled": True,

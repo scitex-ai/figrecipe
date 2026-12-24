@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- When a change in the editor cannot be saved, the message says so without guessing at
+  the reason.
+
 ### Fixed
 
 - The editor's title field shows a title that stands at the left or the right.
@@ -26,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The editor notices when its recipe was written by somebody else (another session, an
   app, the AI) and reads it anew. It kept its own copy for up to an hour and put the old
   figure back with the next change.
+- Adding a template a second time no longer writes over the figure made from the first
+  one: a changed figure stays, and the new copy gets a name of its own.
+- A link that names a figure opens the editor on that figure, also on the first visit.
+  It opened on the data table.
 
 ## [0.56.3] - 2026-12-24
 
