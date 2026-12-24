@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wrong way round: a table of months and counts became bars as long as "4月".
 - Bars whose length is text are refused, with what to do. The names of two columns
   without `data_file` were drawn as one bar of height 1, without a warning.
+- A figure whose recipe carries its own data (`data_format="inline"`) can be changed
+  and saved again. Writing the recipe failed, and the editor said so only in the
+  server's log: the change was visible until the server started anew, then it was gone.
 
 ## [0.56.3] - 2026-12-24
 
