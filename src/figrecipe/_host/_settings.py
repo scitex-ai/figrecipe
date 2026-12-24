@@ -11,7 +11,7 @@ matplotlib adds.
 
 from typing import Any
 
-from ._hosting import HostRefusal, is_hosted
+from ._hosting import HostRefusal
 
 #: Groups in which every setting is about appearance.
 _GROUPS = (
@@ -56,7 +56,7 @@ _SINGLE = frozenset(
     """.split()
 )
 _LAYOUT = ("figure.constrained_layout.", "figure.subplot.")
-#: LaTeX text, on a researcher's own machine (see ``_tex``).
+#: LaTeX text, when the person who draws chose it (see ``_tex_choice``).
 _TEX = ("text.usetex", "text.latex.", "pgf.")
 #: Settings of the machine or the session. A recipe may hold them because the
 #: author's own configuration did; they are left out without a word.
@@ -75,7 +75,9 @@ _MACHINE_GROUPS = ("animation.", "keymap.", "macosx.", "tk.", "webagg.")
 def may_set(name: str) -> bool:
     """True for a setting that a recipe may carry and that is applied."""
     if name.startswith(_TEX):
-        return not is_hosted()
+        from ._tex_choice import tex_is_chosen
+
+        return tex_is_chosen()  # never in a host
     return name in _SINGLE or name.startswith(_GROUPS + _LAYOUT)
 
 

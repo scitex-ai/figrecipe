@@ -57,7 +57,10 @@ def import_axes(
     """
     # Load source if path
     if isinstance(source, (str, Path)):
+        from .._host._tex_choice import check_recipe_tex
+
         source_record = load_recipe(source)
+        check_recipe_tex(source_record)
     elif isinstance(source, FigureRecord):
         source_record = source
     else:

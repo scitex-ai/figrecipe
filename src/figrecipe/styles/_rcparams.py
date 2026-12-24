@@ -144,10 +144,12 @@ def apply_recorded_rcparams(rcparams: Dict[str, Any]) -> None:
     """
     from .._host._hosting import is_hosted
     from .._host._tex import check_offered
+    from .._host._tex_choice import check_recipe_tex
 
     # A recipe someone else wrote is opened here too, so this holds everywhere.
     for key, value in (rcparams or {}).items():
         refuse_setting(str(key), value)
+    check_recipe_tex(rcparams or {})
     if is_hosted():
         check_offered({"rcparams": rcparams or {}})
         # Whatever this machine's own matplotlibrc says.

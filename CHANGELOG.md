@@ -53,6 +53,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the axes is refused. `render_spec_to_bytes` does the same with `whole_page=True`, and
   the plot tools keep the size of the axes.
 - The description of the API names `xlabel`, `ylabel` and `title` instead of "labels".
+- **A replayed recipe keeps to the look of the figure.** It sets fonts, sizes, colours,
+  lines, ticks, grid, legend and layout. A recipe that draws its text with LaTeX is opened
+  with `fr.reproduce(..., allow_tex=True)` or inside `with fr.allow_tex():`
+  (`figrecipe reproduce --allow-tex`, or `FIGRECIPE_ALLOW_TEX=1` for the editor). Scripts
+  that use LaTeX themselves work as before.
+- A host draws with figrecipe and matplotlib alone. Graphs are laid out by figrecipe there.
+  `FIGRECIPE_PROGRAMS=dot` lets a host use Graphviz.
 
 ### Fixed
 

@@ -20,6 +20,7 @@ import termios
 import threading
 
 from .._utils._optional import missing_extra
+from .._host._programs import check_program
 from ._own_page import is_local_origin
 
 try:
@@ -32,6 +33,7 @@ logger = slogging.getLogger(__name__)
 
 async def terminal_ws_handler(websocket, path=None):
     """Handle a single terminal WebSocket connection."""
+    check_program("bash")
     pid, master_fd = pty.fork()
 
     if pid == 0:
@@ -152,6 +154,7 @@ def _process_request(connection, request):
 
 def start_terminal_server(port: int = 5051):
     """Start standalone WebSocket terminal server."""
+    check_program("bash")
     try:
         import websockets
     except ImportError:

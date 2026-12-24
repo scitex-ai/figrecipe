@@ -10,10 +10,12 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from ..._host._programs import check_program, offers
+
 
 def _check_mermaid_cli() -> bool:
     """Check if mermaid-cli (mmdc) is available."""
-    return shutil.which("mmdc") is not None
+    return offers("mmdc") and shutil.which("mmdc") is not None
 
 
 def _render_with_mermaid_cli(
@@ -23,6 +25,7 @@ def _render_with_mermaid_cli(
     scale: float,
 ) -> Path:
     """Render using mermaid-cli (mmdc)."""
+    check_program("mmdc")
     with tempfile.NamedTemporaryFile(mode="w", suffix=".mmd", delete=False) as f:
         f.write(mermaid_content)
         mmd_path = f.name
@@ -54,6 +57,7 @@ def _render_with_mermaid_ink(
     format: str,
 ) -> Path:
     """Render using mermaid.ink online API."""
+    check_program("mermaid.ink")
     # Encode the Mermaid content
     encoded = base64.urlsafe_b64encode(mermaid_content.encode()).decode()
 

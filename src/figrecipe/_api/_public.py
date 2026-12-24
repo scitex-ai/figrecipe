@@ -216,6 +216,7 @@ def reproduce(
     calls: Optional[List[str]] = None,
     skip_decorations: bool = False,
     apply_style: bool = True,
+    allow_tex: bool = False,
 ) -> Tuple[Figure, Union[Axes, List[Axes]]]:
     """Reproduce a figure from a recipe file or bundle.
 
@@ -233,6 +234,9 @@ def reproduce(
         If True, skip decoration calls.
     apply_style : bool
         If True (default), apply saved style.
+    allow_tex : bool
+        Draw a recipe that uses LaTeX text with the LaTeX of this machine.
+        Without it such a recipe is not drawn. Not available in a host.
 
     Returns
     -------
@@ -241,6 +245,12 @@ def reproduce(
     axes : Axes or list of Axes
         Reproduced axes.
     """
+    if allow_tex:
+        from .._host import _tex_choice
+
+        with _tex_choice.allow_tex():
+            return reproduce(path, calls, skip_decorations, apply_style)
+
     from .._host._project_files import recipe_files
     from .._host._zip import is_zip, read_zip
 
