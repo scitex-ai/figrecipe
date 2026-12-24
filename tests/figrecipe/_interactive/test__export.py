@@ -8,6 +8,7 @@ import json
 import re
 from html import unescape
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
@@ -245,3 +246,29 @@ def test_a_reference_line_is_no_series(tmp_path):
     lines = _embedded_lines(fig, tmp_path / "f.html")
     # Assert
     assert [line["y"] for line in lines] == [[1.0, 2.0, 3.0]]
+
+
+def _embedded_ends(fig, path, which):
+    """Data values at both ends of the first axis, as the page's pointer reads them."""
+    table = _data(save_html(fig, path).read_text(encoding="utf-8"))["axes"][0][which]
+    return table[0][1], table[-1][1]
+
+
+@pytest.mark.parametrize(("which", "limits"), [("xt", "get_xlim"), ("yt", "get_ylim")])
+@pytest.mark.parametrize(
+    "settings",
+    [{}, {"aspect": "equal", "adjustable": "datalim"}],
+    ids=["plain", "equal_aspect"],
+)
+def test_a_figure_never_drawn_before_gets_the_values_of_its_axes(
+    tmp_path, which, limits, settings
+):
+    """The limits exist only once matplotlib has drawn; before, every axis reads 0 to 1."""
+    # Arrange
+    fig, ax = plt.subplots()
+    ax.plot([0, 10, 20, 30], [5, 7, 6, 9])
+    ax.set(**settings)
+    # Act
+    ends = _embedded_ends(fig, tmp_path / "f.html", which)
+    # Assert
+    assert ends == pytest.approx(getattr(ax, limits)())
