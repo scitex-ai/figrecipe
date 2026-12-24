@@ -1,0 +1,162 @@
+"""Save a figure as one self-contained, interactive HTML page.
+
+The figure is drawn by matplotlib exactly as :func:`figrecipe.save` would draw it
+(inline SVG, text kept as text). The line data of every axes, and tables that map each
+axis between data and position, are embedded for the overlay script in
+:mod:`._overlay_js` (hover read-out, drag-to-zoom, double-click reset).
+
+No network access and no third-party JavaScript: the page opens from a file.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+from html import escape
+from pathlib import Path
+from typing import Optional, Union
+
+import matplotlib
+import numpy as np
+from matplotlib.colors import to_hex
+
+from .._host._project_files import replace_file
+from ._overlay_js import OVERLAY_JS
+
+AXES_GID = "fr-ax-{}"
+N_TABLE = 401  # samples per axis table (data <-> position)
+MAX_POINTS = 4000  # per line, after thinning
+
+FORMATS = ("number", "date", "ja_man")
+
+
+def _thin(x: np.ndarray, y: np.ndarray, max_points: int = MAX_POINTS):
+    """Fewer points for long lines; keep both sides of every jump so steps stay sharp."""
+    n = len(x)
+    if n <= max_points:
+        return x, y
+    dy = np.abs(np.diff(y))
+    usual = np.median(dy) if len(dy) else 0.0
+    keep = np.zeros(n, dtype=bool)
+    keep[:: n // max_points + 1] = True
+    keep[[0, -1]] = True
+    jumps = np.nonzero(dy > usual * 3 + 1e-12)[0]
+    keep[jumps] = True
+    keep[jumps + 1] = True
+    return x[keep], y[keep]
+
+
+def _axis_table(ax, which: str) -> list:
+    """[[fraction, data], ...] for the x or y axis, sampled evenly in position."""
+    f = np.linspace(0.0, 1.0, N_TABLE)
+    pts = np.column_stack([f, np.zeros_like(f)] if which == "x" else [np.zeros_like(f), f])
+    data = ax.transData.inverted().transform(ax.transAxes.transform(pts))
+    col = data[:, 0] if which == "x" else data[:, 1]
+    return [[round(float(a), 6), float(b)] for a, b in zip(f, col)]
+
+
+def _lines(ax) -> list:
+    out = []
+    for k, ln in enumerate(ax.get_lines()):
+        if ln.get_transform() != ax.transData:
+            continue  # axhline, axvline: one of their coordinates is no value
+        # As drawn: dates and names are numbers here.
+        x = np.asarray(ln.get_xdata(orig=False), dtype=float)
+        y = np.asarray(ln.get_ydata(orig=False), dtype=float)
+        ok = np.isfinite(x) & np.isfinite(y)
+        x, y = x[ok], y[ok]
+        if len(x) < 2 or not ln.get_visible():
+            continue  # nothing to read between points
+        order = np.argsort(x, kind="stable")
+        x, y = _thin(x[order], y[order])
+        label = ln.get_label()
+        ls = ln.get_linestyle()
+        out.append({
+            "x": [float(v) for v in x],
+            "y": [float(v) for v in y],
+            "c": to_hex(ln.get_color()),
+            "w": float(ln.get_linewidth()),
+            "dash": ls not in ("-", "solid", "None", "none", ""),
+            "label": "" if label.startswith("_") else label,
+        })
+    return out
+
+
+def save_html(
+    fig,
+    path: Union[str, Path],
+    *,
+    title: Optional[str] = None,
+    x_format: str = "number",
+    y_format: str = "number",
+    x_origin: Optional[str] = None,
+) -> Path:
+    """Write ``fig`` as an interactive HTML page and return its path.
+
+    Parameters
+    ----------
+    fig : figrecipe or matplotlib figure
+    path : output ``.html`` file
+    title : browser tab title (default: the file name)
+    x_format, y_format : how the hover box and the zoomed axes show values:
+        ``"number"``, ``"date"`` (x = days since ``x_origin``) or ``"ja_man"`` (万 units)
+    x_origin : ``"YYYY-MM-DD"``, required with ``x_format="date"``
+    """
+    for name, v in (("x_format", x_format), ("y_format", y_format)):
+        if v not in FORMATS:
+            raise ValueError(f"{name} must be one of {FORMATS}, not {v!r}")
+    if x_format == "date" and not x_origin:
+        raise ValueError('x_format="date" needs x_origin="YYYY-MM-DD"')
+    mfig = getattr(fig, "fig", fig)
+    path = Path(path)
+    axes, saved = [], []
+    for i, ax in enumerate(mfig.get_axes()):
+        saved.append((ax, ax.patch.get_gid()))
+        ax.patch.set_gid(AXES_GID.format(i))
+        axes.append({
+            "id": AXES_GID.format(i),
+            "xt": _axis_table(ax, "x"),
+            "yt": _axis_table(ax, "y"),
+            "lines": _lines(ax),
+            "xfmt": x_format,
+            "yfmt": y_format,
+            "xorigin": x_origin,
+            "yorigin": None,
+        })
+    buf = io.StringIO()
+    try:
+        with matplotlib.rc_context({"svg.fonttype": "none"}):
+            mfig.savefig(buf, format="svg", bbox_inches="tight", pad_inches=0.05)
+    finally:
+        for ax, gid in saved:
+            ax.patch.set_gid(gid)
+    svg = buf.getvalue()
+    svg = svg[svg.index("<svg"):]
+    svg = re.sub(r'<svg([^>]*?) width="[^"]+" height="[^"]+"', r'<svg\1 class="fr-base"', svg, count=1)
+    vb = re.search(r'viewBox="([^"]+)"', svg).group(1)
+    data = escape(json.dumps({"axes": axes}, separators=(",", ":"), ensure_ascii=False), quote=True)
+    page = (
+        "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">"
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{escape(title or path.stem)}</title><style>"
+        ".fr-wrap{position:relative;max-width:100%}"
+        ".fr-wrap svg{display:block;width:100%;height:auto}"
+        ".fr-wrap svg.fr-ov{position:absolute;left:0;top:0;height:100%;cursor:crosshair}"
+        "</style></head><body>"
+        f'<div class="fr-wrap">{svg}'
+        f'<svg class="fr-ov" viewBox="{vb}" preserveAspectRatio="none" data-fr="{data}"></svg></div>'
+        f"<script>{OVERLAY_JS}</script></body></html>\n"
+    )
+    replace_file(path, page.encode("utf-8"))
+    return path
+
+
+def html_fragment(path: Union[str, Path]) -> str:
+    """The ``<div class="fr-wrap">…</div><script>…</script>`` part of a saved page,
+    for embedding the interactive figure in another HTML page."""
+    t = Path(path).read_text(encoding="utf-8")
+    i = t.index('<div class="fr-wrap">')
+    j = t.index("</body>")
+    style = re.search(r"<style>(.*?)</style>", t, re.S).group(1)
+    return f"<style>{style}</style>{t[i:j]}"

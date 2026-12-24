@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the SCITEX preset. The standalone editor also lists the styles under
   `$SCITEX_DIR/figrecipe/styles/`. In a host a theme file follows the same rules as
   every other file of a project.
+- **`figrecipe.io.save_html(fig, path)`** writes one interactive page that needs no
+  network: values at the pointer, a box to zoom, a double click to go back.
+  `figrecipe.io.html_fragment(path)` gives the part to put into another page.
 
 ### Changed
 
