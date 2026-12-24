@@ -82,6 +82,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A long or Japanese caption is broken into lines that fit the figure. It had been
   wrapped by a number of letters and could make the image several times too wide.
 - `fr.save` takes `caption=`, as the lint message STX-FM019 has said.
+- `figrecipe --json <command>` answers with JSON for every command that has a `--json`
+  option. Several, `diff` among them, printed text.
+- `figrecipe crop` with a bad margin and `gui` with a port outside 1-65535 say so
+  instead of failing with a traceback, and an unknown style name is an error.
+- `Diagram.save` reports a layout that failed its rules for SVG and PDF too, gives a path
+  without a suffix the one of the file it writes, and writes the hitmap as PNG beside
+  any format.
 
 ## [0.56.4] - 2026-12-24
 
