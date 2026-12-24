@@ -265,7 +265,6 @@ def test_chooser_utility_close_preserves_hidden_figures(chooser, activation):
 
 
 @pytest.mark.parametrize("view", VIEWS, ids=VIEW_IDS)
-@pytest.mark.parametrize("view", VIEWS, ids=VIEW_IDS)
 @pytest.mark.parametrize("activation", ["Enter", "Space"])
 def test_keyboard_line_data_route_replaces_selected_special_family(chooser, activation):
     # Arrange
