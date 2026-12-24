@@ -114,7 +114,7 @@ MCP Server:
     # Start MCP server for AI agent integration
     figrecipe mcp start
 
-Four Freedoms for Research
+Four Freedoms for Scientific Research
 --------------------------
 
 0. The freedom to **run** your research anywhere -- your machine, your terms.
