@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- When a change in the editor cannot be saved, the message says so without guessing at
+  the reason.
+
 ## [0.56.3] - 2026-12-24
 
 ### Fixed
