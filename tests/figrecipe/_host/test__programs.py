@@ -197,11 +197,15 @@ def test_a_setting_nobody_knows_is_named_in_the_answer(tmp_path, in_a_host):  # 
 @pytest.fixture
 def nothing_installed(tmp_path):
     """No diagram program on ``PATH``; the outside is a closed port of this machine."""
+    from urllib.request import install_opener
+
     empty = tmp_path / "empty"
     empty.mkdir()
     closed = "http://127.0.0.1:9"
+    install_opener(None)  # urllib keeps the proxies of the first call of a process
     with _environment(PATH=str(empty), https_proxy=closed, http_proxy=closed, no_proxy=""):
         yield
+    install_opener(None)
 
 
 def _specified(folder):
