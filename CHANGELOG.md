@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `plt_barh` draws the labels as labels and the widths as lengths. It had them the
+  wrong way round: a table of months and counts became bars as long as "4月".
+- Bars whose length is text are refused, with what to do. The names of two columns
+  without `data_file` were drawn as one bar of height 1, without a warning.
+
 ## [0.56.3] - 2026-12-24
 
 ### Fixed

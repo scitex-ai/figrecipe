@@ -108,3 +108,79 @@ def test_listed_colors_go_to_the_bars_in_order(tmp_path):
     _, ax = fr.reproduce(result["recipe_path"])
     # Assert
     assert [to_hex(bar.get_facecolor()) for bar in ax._ax.patches] == colors
+
+
+@pytest.fixture
+def table(tmp_path):
+    path = tmp_path / "monthly.csv"
+    path.write_text("month,count\nApr,12\nMay,18\nJun,15\n", encoding="utf-8")
+    return str(path)
+
+
+def drawn(result, horizontal):
+    """{label: length} as somebody reads it off the chart."""
+    import figrecipe as fr
+
+    fig, _ = fr.reproduce(result["recipe_path"])
+    ax = fig.get_axes()[0]
+    axis = ax.yaxis if horizontal else ax.xaxis
+    names = {round(at): t.get_text() for at, t in zip(axis.get_ticklocs(), axis.get_ticklabels())}
+    if horizontal:
+        return {names.get(round(p.get_y() + p.get_height() / 2)): p.get_width() for p in ax.patches}
+    return {names.get(round(p.get_x() + p.get_width() / 2)): p.get_height() for p in ax.patches}
+
+
+@pytest.mark.parametrize("tool, labels, lengths", [("plt_bar", "x", "height"), ("plt_barh", "y", "width")])
+def test_a_table_is_drawn_with_a_bar_as_long_as_its_number(tmp_path, table, tool, labels, lengths):
+    # Arrange
+    columns = {labels: "month", lengths: "count", "data_file": table}
+    # Act
+    result = call(tool, tmp_path, **columns)
+    # Assert
+    assert drawn(result, tool == "plt_barh") == {"Apr": 12, "May": 18, "Jun": 15}
+
+
+def test_lists_are_drawn_like_the_table(tmp_path):
+    # Arrange
+    bars = {"y": ["Apr", "May", "Jun"], "width": [12, 18, 15]}
+    # Act
+    result = call("plt_barh", tmp_path, **bars)
+    # Assert
+    assert drawn(result, True) == {"Apr": 12, "May": 18, "Jun": 15}
+
+
+@pytest.mark.parametrize("tool, labels, lengths", [("plt_bar", "x", "height"), ("plt_barh", "y", "width")])
+def test_column_names_without_a_file_are_refused(tmp_path, tool, labels, lengths):
+    # Arrange
+    from fastmcp.exceptions import ToolError
+
+    # Act
+    drawing = pytest.raises(ToolError, match="also give data_file")
+    # Assert
+    with drawing:
+        call(tool, tmp_path, **{labels: "month", lengths: "count"})
+
+
+def test_a_refused_chart_leaves_the_one_before(tmp_path):
+    # Arrange
+    from fastmcp.exceptions import ToolError
+
+    before = open(call("plt_bar", tmp_path, x=["a", "b"], height=[1, 2])["image_path"], "rb").read()
+    # Act
+    try:
+        call("plt_bar", tmp_path, x="month", height="count")
+    except ToolError:
+        pass
+    # Assert
+    assert (tmp_path / "f.png").read_bytes() == before
+
+
+def test_labels_given_as_lengths_are_refused(tmp_path, table):
+    # Arrange
+    from fastmcp.exceptions import ToolError
+
+    # Act
+    drawing = pytest.raises(ToolError, match="wrong way round")
+    # Assert
+    with drawing:
+        call("plt_barh", tmp_path, y="count", width="month", data_file=table)
