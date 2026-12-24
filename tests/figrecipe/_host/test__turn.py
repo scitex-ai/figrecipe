@@ -260,6 +260,60 @@ def test_a_figure_that_ends_at_the_limit_never_blocks_the_turn(short_turns):
     assert (_turn.LOCK._owner, answers <= {"finish", "This f"}) == (None, True)
 
 
+#: Blocks that were left hard; an error report keeps them alive just like this.
+_KEPT = []
+
+
+def _left_hard(block):
+    """Work that is over while the stop is on its way, so ``__exit__`` never runs."""
+
+    def work():
+        _KEPT.append(block())
+        _KEPT[-1].__enter__()
+        fr.subplots()
+        mpl.rcParams["lines.linewidth"] = 77.0
+
+    return work
+
+
+@pytest.mark.parametrize("block", [turn, drawing])
+def test_a_turn_that_was_left_hard_is_free_again(short_turns, block):
+    # Arrange
+    _in_threads(_left_hard(block))
+    # Act
+    told = _told(_draw_a_little)
+    # Assert
+    assert told == "finished"
+
+
+@pytest.mark.parametrize("block", [turn, drawing])
+def test_a_turn_that_was_left_hard_leaves_nothing_behind(short_turns, block):
+    # Arrange
+    before = (mpl.rcParams["lines.linewidth"], plt.get_fignums())
+    _in_threads(_left_hard(block))
+    # Act
+    _told(_draw_a_little)
+    # Assert
+    assert (mpl.rcParams["lines.linewidth"], plt.get_fignums()) == before
+
+
+def test_a_turn_inside_a_helper_is_not_taken_for_left(short_turns):
+    # Arrange
+    @contextlib.contextmanager
+    def helper():
+        with drawing():
+            yield
+
+    def work():
+        with helper():
+            _busy(1.0)
+
+    # Act
+    told = _told(work)
+    # Assert
+    assert "longer than 0.25 seconds" in told
+
+
 def _runs_in(filename):
     """Whether a thread whose present line is in ``filename`` may be stopped."""
     names = {"on": True}

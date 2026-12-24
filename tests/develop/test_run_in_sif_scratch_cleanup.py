@@ -126,6 +126,24 @@ class TestScratchCleanup:
         assert record.is_file() and "tests/" in record.read_text(encoding="utf-8")
 
 
+class TestWorkerCount:
+    def test_the_limit_of_the_organization_is_used(self, sif_harness):
+        # Arrange
+        limits = {"FIGRECIPE_CI_WORKERS": "", "CI_XDIST_WORKERS": "2"}
+        # Act
+        result = _run(sif_harness, **limits)
+        # Assert
+        assert "xdist workers=2\n" in result.stdout
+
+    def test_the_setting_of_this_package_comes_first(self, sif_harness):
+        # Arrange
+        limits = {"FIGRECIPE_CI_WORKERS": "4", "CI_XDIST_WORKERS": "2"}
+        # Act
+        result = _run(sif_harness, **limits)
+        # Assert
+        assert "xdist workers=4\n" in result.stdout
+
+
 class TestStatusPropagation:
     def test_a_failing_suite_fails_the_step(self, sif_harness):
         # Arrange -- a suite that fails must still hand its status up through
