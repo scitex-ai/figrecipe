@@ -66,3 +66,52 @@ jobs:
   rtd-sphinx-build:
     uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@main
     secrets: inherit
+
+  # The editor in a real browser. pytest-matrix runs in an image without one and
+  # skips these tests; 23 of them were outdated on main before anybody saw it.
+  runner-admission:
+    uses: scitex-ai/.github/.github/workflows/runner-admission.yml@d7d96c34d68cdfbb5503a933591f7748b5aa30ee
+    permissions: {}
+    with:
+      runs_on: '["self-hosted","Linux","X64","scitex-org-cpu"]'
+
+  editor-browser:
+    name: editor-browser
+    needs: runner-admission
+    runs-on: >-
+      ${{ needs.runner-admission.outputs.native_authorized == 'true'
+          && fromJSON('{"group":"Organization","labels":["self-hosted","Linux","X64","scitex-org-cpu"]}')
+          || fromJSON('["ubuntu-latest"]') }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Refuse to run fork-authored code on self-hosted infrastructure
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::Fork-authored code is not run on self-hosted infrastructure."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Job-owned Python and Chromium
+        run: |
+          set -euo pipefail
+          owned=$(mktemp -d "${RUNNER_TEMP:?}/figrecipe-browser.XXXXXXXX")
+          mkdir -p "$owned/tmp" "$owned/cache" "$owned/scitex" "$owned/mpl"
+          for pair in "OWNED=$owned" "TMPDIR=$owned/tmp" "XDG_CACHE_HOME=$owned/cache" "PIP_CACHE_DIR=$owned/cache/pip" "SCITEX_DIR=$owned/scitex" "MPLCONFIGDIR=$owned/mpl" "MPLBACKEND=Agg" "PLAYWRIGHT_BROWSERS_PATH=$owned/browsers" "FIGRECIPE_BROWSER_REQUIRED=1"; do
+            printf '%s\n' "$pair" >> "${GITHUB_ENV:?}"
+          done
+          python3 -m venv "$owned/venv"
+          "$owned/venv/bin/python" -m pip install -q -e . pytest playwright
+          PLAYWRIGHT_BROWSERS_PATH="$owned/browsers" "$owned/venv/bin/python" -m playwright install chromium
+      - name: The editor in Chromium
+        run: |
+          "$OWNED/venv/bin/python" -m pytest -q -p no:cacheprovider \
+            tests/figrecipe/_django/test_views_chooser_keyboard.py \
+            tests/figrecipe/_django/test_views_mobile_workflow.py
+      - name: Remove what this job made
+        if: always()
+        run: rm -rf "${OWNED:-${RUNNER_TEMP:?}/figrecipe-browser.none}"

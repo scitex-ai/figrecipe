@@ -110,7 +110,9 @@ def browser():
     with playwright.sync_playwright() as runtime:
         executable = Path(os.environ.get("FIGRECIPE_TEST_CHROMIUM", runtime.chromium.executable_path))
         if not executable.is_file():
-            pytest.skip("Chromium is not installed")
+            # The CI job that exists for these tests must not pass without running them.
+            missing = pytest.fail if os.environ.get("FIGRECIPE_BROWSER_REQUIRED") else pytest.skip
+            missing(f"Chromium is not installed: {executable}")
         instance = runtime.chromium.launch(executable_path=str(executable), headless=True, args=["--no-sandbox"])
         yield instance
         instance.close()
