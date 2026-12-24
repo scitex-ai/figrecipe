@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The editor notices when its recipe was written by somebody else (another session, an
+  app, the AI) and reads it anew. It kept its own copy for up to an hour and put the old
+  figure back with the next change.
+
 ## [0.56.3] - 2026-12-24
 
 ### Fixed

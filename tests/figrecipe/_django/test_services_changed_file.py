@@ -1,0 +1,87 @@
+"""An open editor notices when its recipe was written by somebody else."""
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import pytest
+
+pytest.importorskip("django")
+
+import figrecipe as fr
+from figrecipe._django import services
+from figrecipe._django.handlers.core import _persist_recipe_snapshot
+
+
+def _write(path, title):
+    fig, ax = fr.subplots()
+    ax.plot([1, 2, 3], [4, 0, 7], id="line")
+    ax.set_title(title)
+    fr.save(fig, path.with_suffix(".png"), validate=False, verbose=False)
+
+
+def _title(editor):
+    return editor.fig.get_axes()[0].get_title()
+
+
+@pytest.fixture
+def recipe(tmp_path):
+    path = tmp_path / "chart.yaml"
+    _write(path, "first")
+    yield path
+    for key in ("one", "two"):
+        services.remove_editor(key)
+
+
+def test_an_unchanged_file_keeps_the_open_editor(recipe):
+    # Arrange
+    opened = services.get_or_create_editor("one", str(recipe))
+    # Act
+    again = services.get_or_create_editor("one", str(recipe))
+    # Assert
+    assert again is opened
+
+
+def test_a_file_written_by_others_is_read_anew(recipe):
+    # Arrange
+    services.get_or_create_editor("one", str(recipe))
+    _write(recipe, "by the AI")
+    # Act
+    editor = services.get_or_create_editor("one", str(recipe))
+    # Assert
+    assert _title(editor) == "by the AI"
+
+
+def test_its_own_saving_keeps_the_open_editor(recipe):
+    # Arrange
+    opened = services.get_or_create_editor("one", str(recipe))
+    opened.fig.get_axes()[0].set_title("mine")
+    _persist_recipe_snapshot(opened)
+    # Act
+    again = services.get_or_create_editor("one", str(recipe))
+    # Assert
+    assert again is opened
+
+
+def test_a_second_session_sees_what_the_first_one_saved(recipe):
+    # Arrange
+    services.get_or_create_editor("two", str(recipe))
+    first = services.get_or_create_editor("one", str(recipe))
+    fig, ax = fr.reproduce(recipe)
+    ax.set_title("by the first")
+    first.fig = fig
+    _persist_recipe_snapshot(first)
+    # Act
+    second = services.get_or_create_editor("two", str(recipe))
+    # Assert
+    assert _title(second) == "by the first"
+
+
+def test_a_deleted_file_leaves_the_open_editor_alone(recipe):
+    # Arrange
+    opened = services.get_or_create_editor("one", str(recipe))
+    recipe.unlink()
+    # Act
+    again = services.get_or_create_editor("one", str(recipe))
+    # Assert
+    assert again is opened
