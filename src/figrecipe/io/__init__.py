@@ -25,6 +25,7 @@ Backward compatibility: the top-level ``figrecipe.save_bundle`` /
 """
 
 from .._api._public import load, reproduce, save  # high-level fr.{save,load,reproduce}
+from .._interactive import html_fragment, save_html  # interactive HTML page
 from .._bundle import (
     Figz,
     Pltz,
@@ -42,6 +43,9 @@ __all__ = [
     "save",
     "load",
     "reproduce",
+    # Interactive HTML (hover, drag-to-zoom)
+    "save_html",
+    "html_fragment",
     # Bundle primitives
     "save_bundle",
     "load_bundle",
