@@ -248,22 +248,33 @@ def test_a_reference_line_is_no_series(tmp_path):
     assert [line["y"] for line in lines] == [[1.0, 2.0, 3.0]]
 
 
-def _embedded_ends(fig, path, which):
-    """Data values at both ends of the first axis, as the page's pointer reads them."""
-    table = _data(save_html(fig, path).read_text(encoding="utf-8"))["axes"][0][which]
-    return table[0][1], table[-1][1]
+def _embedded_ends(ax, path):
+    """Data values at the ends of both axes, as the page's pointer reads them."""
+    axes = _data(save_html(ax.figure, path).read_text(encoding="utf-8"))["axes"][0]
+    return [axes["xt"][0][1], axes["xt"][-1][1], axes["yt"][0][1], axes["yt"][-1][1]]
 
 
-@pytest.mark.parametrize("which", ["xt", "yt"])
-@pytest.mark.parametrize("aspect", [{}, {"aspect": "equal", "adjustable": "datalim"}])
-def test_a_figure_never_drawn_before_gets_the_values_of_its_axes(tmp_path, which, aspect):
-    """The limits exist only once matplotlib has drawn; before, every axis reads 0 to 1."""
-    # Arrange
-    fig, ax = plt.subplots()
+def _undrawn_axes():
+    """matplotlib sets the limits only when it draws; before, every axis reads 0 to 1."""
+    _, ax = plt.subplots()
     ax.plot([0, 10, 20, 30], [5, 7, 6, 9])
-    if aspect:
-        ax.set_aspect(aspect["aspect"], adjustable=aspect["adjustable"])
+    return ax
+
+
+def test_a_figure_never_drawn_before_gets_the_values_of_its_axes(tmp_path):
+    # Arrange
+    ax = _undrawn_axes()
     # Act
-    ends = _embedded_ends(fig, tmp_path / "f.html", which)
+    ends = _embedded_ends(ax, tmp_path / "f.html")
     # Assert
-    assert ends == pytest.approx(ax.get_xlim() if which == "xt" else ax.get_ylim())
+    assert ends == pytest.approx([*ax.get_xlim(), *ax.get_ylim()])
+
+
+def test_limits_that_change_while_drawing_are_the_ones_in_the_page(tmp_path):
+    # Arrange
+    ax = _undrawn_axes()
+    ax.set_aspect("equal", adjustable="datalim")
+    # Act
+    ends = _embedded_ends(ax, tmp_path / "f.html")
+    # Assert
+    assert ends == pytest.approx([*ax.get_xlim(), *ax.get_ylim()])
