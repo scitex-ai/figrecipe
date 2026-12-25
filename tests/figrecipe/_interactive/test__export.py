@@ -136,9 +136,12 @@ def test_fragment_embeds_without_body(tmp_path):
 # ---------------------------------------------------------------- in the browser
 @pytest.fixture
 def page(tmp_path):
-    sync_api = pytest.importorskip("playwright.sync_api")
     fig, _ = _fig()
-    path = save_html(fig, tmp_path / "f.html")
+    yield from _opened(save_html(fig, tmp_path / "f.html"))
+
+
+def _opened(path):
+    sync_api = pytest.importorskip("playwright.sync_api")
     pw = sync_api.sync_playwright().start()
     try:
         browser = pw.chromium.launch()
@@ -272,3 +275,92 @@ def test_a_figure_never_drawn_before_gets_the_values_of_its_axes(
     ends = _embedded_ends(fig, tmp_path / "f.html", which)
     # Assert
     assert ends == pytest.approx(getattr(ax, limits)())
+
+
+SCALES = {
+    "linear": {},
+    "log_y": {"yscale": "log"},
+    "log_x": {"xscale": "log"},
+    "log_both": {"xscale": "log", "yscale": "log"},
+    "symlog_y": {"yscale": "symlog"},
+    "log_y_cut": {"yscale": "log", "ylim": (100, 2000)},
+    "log_x_turned": {"xscale": "log", "xlim": (3.2, 1.9)},
+}
+
+
+@pytest.fixture(params=SCALES.values(), ids=SCALES)
+def steep(request, tmp_path):
+    """A line with two points far apart, opened in the browser."""
+    fig, ax = plt.subplots()
+    ax.plot([2, 3], [10, 10000], label="steep", gid="drawn")
+    ax.set(**request.param)
+    yield from _opened(save_html(fig, tmp_path / "f.html"))
+    plt.close(fig)
+
+
+# The height of the drawn line where the pointer's guide stands, and of the marker.
+HEIGHTS = """() => {
+  const path = document.querySelector('#drawn path'), ov = document.querySelector('svg.fr-ov');
+  const X = +ov.querySelector('line').getAttribute('x1'), n = path.getTotalLength();
+  const at = s => path.getPointAtLength(s), up = at(n).x > at(0).x;
+  let lo = 0, hi = n;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if ((at(m).x < X) === up) lo = m; else hi = m; }
+  return [+ov.querySelector('circle').getAttribute('cy'), at(lo).y]; }"""
+
+
+def test_the_marker_stands_on_the_drawn_line(steep):
+    # Arrange
+    # Act
+    steep.mouse.move(*_at(steep, 0.6, 0.5))
+    marker, line = steep.evaluate(HEIGHTS)
+    # Assert
+    assert marker == pytest.approx(line, abs=0.5)
+
+
+@pytest.mark.parametrize("scale, value", [("log_y", 316.2), ("log_x", 5005)])
+def test_the_value_is_that_of_the_drawn_line(tmp_path, scale, value):
+    # Arrange
+    fig, ax = plt.subplots()
+    ax.plot([2, 3], [10, 10000], label="steep")
+    ax.set(xlim=(2, 3), ylim=(10, 10000), **SCALES[scale])
+    for pg in _opened(save_html(fig, tmp_path / "f.html")):
+        # Act
+        pg.mouse.move(*_at(pg, 0.5, 0.5))
+        shown = pg.locator("svg.fr-ov tspan").last.text_content()
+    # Assert
+    assert float(shown.split()[-1].replace(",", "")) == pytest.approx(value, rel=0.02)
+
+
+def test_no_marker_where_the_line_leaves_the_axes(tmp_path):
+    # Arrange
+    fig, ax = plt.subplots()
+    ax.plot([2, 3], [10, 10000], label="steep")
+    ax.set(yscale="log", xlim=(2, 3), ylim=(100, 2000))
+    for pg in _opened(save_html(fig, tmp_path / "f.html")):
+        # Act
+        pg.mouse.move(*_at(pg, 0.1, 0.5))
+        found = pg.locator("svg.fr-ov circle").count()
+    # Assert
+    assert found == 0
+
+
+def test_a_value_a_log_axis_cannot_show_keeps_the_page_readable(tmp_path):
+    # Arrange
+    fig, ax = plt.subplots()
+    ax.plot([1, 2, 3], [0, 10, 100], label="from zero")
+    ax.set_yscale("log", nonpositive="mask")
+    # Act
+    html = save_html(fig, tmp_path / "f.html").read_text(encoding="utf-8")
+    # Assert
+    assert "NaN" not in re.search(r'data-fr="([^"]*)"', html).group(1)
+
+
+def test_the_box_and_the_zoomed_numbers_are_sans_serif(page):
+    # Arrange
+    _drag(page, (0.2, 0.5), (0.4, 0.5))
+    # Act
+    families = page.locator("svg.fr-ov text").evaluate_all(
+        "all => [...new Set(all.map(t => getComputedStyle(t).fontFamily.split(',').pop().trim()))]"
+    )
+    # Assert
+    assert families == ["sans-serif"]
