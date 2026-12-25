@@ -36,17 +36,41 @@ def _flatten_axes(
     return [axes]
 
 
+def _in_order_of_letters(
+    panel_captions: List[str], numbers: List[Optional[int]]
+) -> List[str]:
+    """The captions as the recipe and the .tex file count them: A, B, C, ..."""
+    pairs = [(n, c) for n, c in zip(numbers, panel_captions) if n is not None]
+    if [n for n, _ in pairs] == list(range(len(panel_captions))):
+        return panel_captions
+    out = [""] * (max((n for n, _ in pairs), default=-1) + 1)
+    for number, caption in pairs:
+        out[number] = caption or ""
+    return out
+
+
 def render_compose_captions(
     fig: RecordingFigure,
     axes: Union[RecordingAxes, np.ndarray, List[RecordingAxes]],
     caption: Optional[str],
     panel_captions: Optional[List[str]],
+    numbers: Optional[List[Optional[int]]] = None,
 ) -> None:
     """Render caption text onto a composed figure.
 
-    Persist caption in fig.record and render as fig.text.
+    Persist caption in fig.record and render as fig.text. ``numbers`` say
+    which letter each axes has (0 is A, None is an empty cell), so a panel
+    caption bears the letter of its panel. Without them the axes are counted.
     """
     flat = _flatten_axes(axes)
+    if numbers is None:
+        numbers = list(range(len(flat)))
+    if panel_captions and len(panel_captions) < len(flat):
+        filled = [i for i, number in enumerate(numbers) if number is not None]
+        if len(panel_captions) == len(filled):
+            # one caption per panel, none for the empty cells
+            flat = [flat[i] for i in filled]
+            numbers = [numbers[i] for i in filled]
     mpl_fig = fig._fig if hasattr(fig, "_fig") else fig
 
     # Fail loud on caption content that breaks downstream LaTeX (FR-CAP-001).
@@ -61,7 +85,9 @@ def render_compose_captions(
     if caption is not None:
         fig.record.caption = caption
     if panel_captions:
-        fig.record.figure_panel_captions = panel_captions
+        fig.record.figure_panel_captions = _in_order_of_letters(
+            panel_captions, numbers
+        )
 
     from .._captions._manuscript_mode import is_manuscript_mode
 
@@ -80,17 +106,13 @@ def render_compose_captions(
     # --- Per-panel captions: render label + text above each panel ---
     # Suppressed in manuscript mode (LaTeX typesets them from the .tex sidecar).
     if panel_captions and not _manuscript:
-        import string
-
-        n = len(flat)
-        labels = list(string.ascii_uppercase[:n])
-
-        for i, (ax, label, cap_text) in enumerate(zip(flat, labels, panel_captions)):
+        for ax, number, cap_text in zip(flat, numbers, panel_captions):
             # Skip panels with no caption text so auto-assembled lists with
             # gaps (some sources carry a caption, some don't) don't draw a
             # bare "(C)" label with nothing after it.
-            if not (cap_text and str(cap_text).strip()):
+            if number is None or not (cap_text and str(cap_text).strip()):
                 continue
+            label = chr(ord("A") + number)
             raw = ax._ax if hasattr(ax, "_ax") else ax
             pos = raw.get_position()
             x_center = pos.x0 + pos.width / 2.0
