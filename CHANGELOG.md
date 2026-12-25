@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   extras `editor`, `app` and `desktop`). The rules are the same: public addresses only, and
   limits for the size and the time.
 
+### Fixed
+
+- **Arrows of a diagram reach their boxes when the gap is small.** An arrow between boxes in
+  neighbouring rows, 1 to 6 mm apart and not above each other (or in neighbouring columns), ran
+  almost level between the two and touched neither; below 4 mm its ends had passed each other.
+  Each end now stays within a quarter of the gap from its box. **Affected are diagrams drawn
+  with 0.47.2 to 0.57.2.** Arrows across a gap of 8 mm or more are drawn as before with the
+  default `margin_mm`; short straight arrows change by up to 1 mm.
+
 ### Removed
 
 - An internal module that could never be imported

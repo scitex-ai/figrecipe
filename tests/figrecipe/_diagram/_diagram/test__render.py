@@ -195,3 +195,104 @@ def test_a_steep_arrow_starts_at_its_source_anchor_height():
     (_x0, y0), _end = arrow._posA_posB
     # Assert
     assert abs(y0 - 140) < 0.5
+
+
+# ── arrows between neighbouring rows and columns ─────────────────────────────
+
+_BOX = {"width_mm": 30, "height_mm": 10}
+_GAPS = [1, 2, 4, 6, 20]
+_SIDEWAYS = [0, 35, -35]
+_ANCHORS = [("top", "bottom"), ("bottom", "top"), ("right", "left"), ("left", "right")]
+_NORMALS = {"top": (0, 1), "bottom": (0, -1), "right": (1, 0), "left": (-1, 0)}
+
+
+def _arrow_ends(anchors, gap, sideways, drawn=True, **arrow):
+    """(start, end), each as (mm along the source's normal, mm sideways).
+
+    0 is the source's side and ``gap`` the target's side. The end of the line and
+    the tip of the head are read from the paths matplotlib draws, so its own
+    shortening is included; ``drawn=False`` gives the ends as figrecipe set them.
+    """
+    from matplotlib.patches import FancyArrowPatch
+
+    nx, ny = _NORMALS[anchors[0]]
+    reach = gap + (_BOX["width_mm"] if nx else _BOX["height_mm"])
+    diagram = Diagram(width_mm=200, height_mm=200)
+    diagram.add_box("a", "A", x_mm=100, y_mm=100, **_BOX)
+    diagram.add_box("b", "B", x_mm=100 + nx * reach + abs(ny) * sideways,
+                    y_mm=100 + ny * reach + abs(nx) * sideways, **_BOX)
+    diagram.add_arrow("a", "b", *anchors, **arrow)
+    fig, ax = diagram.render(validate=False)
+    fig.canvas.draw()
+    patch = next(p for p in ax.patches if isinstance(p, FancyArrowPatch))
+    (shaft, head), _fillable = patch._get_path_in_displaycoord()
+    ends = [shaft.vertices[0], head.vertices[1]]
+    line = ax.transData.inverted().transform(ends) if drawn else patch._posA_posB
+    plt.close(fig)
+    half = _BOX["width_mm"] / 2 if nx else _BOX["height_mm"] / 2
+    return [((x - 100) * nx + (y - 100) * ny - half,
+             (x - 100) * abs(ny) + (y - 100) * abs(nx)) for x, y in line]
+
+
+@pytest.mark.parametrize("sideways", _SIDEWAYS)
+@pytest.mark.parametrize("gap", _GAPS)
+@pytest.mark.parametrize("anchors", _ANCHORS)
+def test_an_arrow_starts_near_its_source_and_ends_near_its_target(anchors, gap, sideways):
+    # Arrange: matplotlib keeps the tip 0.35 mm back, whatever the gap.
+    allowed = min(0.35 * gap + 0.4, 3.1)
+    # Act
+    (start, _), (end, _) = _arrow_ends(anchors, gap, sideways)
+    # Assert
+    assert -1e-6 <= start <= allowed and -1e-6 <= gap - end <= allowed
+
+
+@pytest.mark.parametrize("sideways", _SIDEWAYS)
+@pytest.mark.parametrize("gap", _GAPS)
+@pytest.mark.parametrize("anchors", _ANCHORS)
+def test_an_arrow_runs_from_its_source_towards_its_target(anchors, gap, sideways):
+    # Arrange
+    # Act
+    (start, _), (end, _) = _arrow_ends(anchors, gap, sideways, drawn=False)
+    # Assert
+    assert end - start >= 0.5 * gap - 1e-6
+
+
+@pytest.mark.parametrize("anchors", _ANCHORS)
+def test_an_arrow_with_a_large_gap_keeps_its_full_clearance(anchors):
+    # Arrange: as 0.57.2 drew it. 1 mm clearance, 1 mm pad and 2 pt at each end;
+    # matplotlib takes another 0.35 mm off so that the tip is not too long.
+    expected = [2.71, 16.94]
+    # Act
+    ends = _arrow_ends(anchors, 20, 0)
+    # Assert
+    assert [along for along, _ in ends] == pytest.approx(expected, abs=0.05)
+
+
+def test_the_margin_of_an_arrow_is_kept_where_the_gap_has_room():
+    # Arrange
+    expected = 4 + 2 * 25.4 / 72
+    # Act
+    (start, _), _end = _arrow_ends(("top", "bottom"), 20, 0, margin_mm=3)
+    # Assert
+    assert start == pytest.approx(expected, abs=0.05)
+
+
+def test_facing_corners_keep_the_order_of_a_small_row_gap():
+    # Arrange
+    from figrecipe._diagram._diagram._render import _arrow_end_offsets
+
+    start, end = (0.0, 0.0), (40.0, 2.0)
+    # Act
+    src_off, tgt_off, _ = _arrow_end_offsets(start, end, "top-right", "bottom-left", 2.0)
+    # Assert
+    assert end[1] + tgt_off[1] > start[1] + src_off[1]
+
+
+def test_an_arrow_between_two_centres_steps_along_its_line():
+    # Arrange
+    from figrecipe._diagram._diagram._render import _arrow_end_offsets
+
+    # Act
+    src_off, _, _ = _arrow_end_offsets((0, 0), (30, 40), "center", "center", 2.0)
+    # Assert
+    assert src_off == pytest.approx((1.2, 1.6))
