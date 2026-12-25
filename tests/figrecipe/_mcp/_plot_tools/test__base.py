@@ -210,3 +210,74 @@ def test_the_shared_builder_is_documented():
     text = inspect.getdoc(_base._create)
     # Assert
     assert "source_files" in text
+
+
+# ── statistical results: a bracket stands over the groups that were compared ──
+
+BARS = {"x": ["A", "B", "C"], "height": [1, 1.1, 3]}
+
+
+def bracket_middles(result):
+    import figrecipe as fr
+
+    _, axes = fr.reproduce(result["recipe_path"])
+    return [text.get_position()[0] for text in axes.texts]
+
+
+@pytest.mark.parametrize(
+    "keys", [("group1", "group2"), ("group_i", "group_j"), ("treatment", "control")]
+)
+def test_stats_results_stand_over_the_groups_they_name(project, keys):
+    # Arrange
+    pairs = [("A", "B"), ("A", "C"), ("B", "C")]
+    results = [{**dict(zip(keys, pair)), "p_value": 0.01} for pair in pairs]
+    # Act
+    drawn = call("plt_bar", **BARS, stats_results=results)
+    # Assert
+    assert bracket_middles(drawn) == [0.5, 1.0, 1.5]
+
+
+def test_stats_results_find_the_boxes_by_their_labels(project):
+    # Arrange
+    boxes = {"data": [[1, 2, 3], [2, 3, 4], [7, 8, 9]], "labels": ["A", "B", "C"]}
+    results = [{"name": "A vs C", "p_value": 0.01}]
+    # Act
+    drawn = call("plt_boxplot", **boxes, stats_results=results)
+    # Assert
+    assert bracket_middles(drawn) == [2.0]
+
+
+def test_given_places_of_a_stats_result_are_kept(project):
+    # Arrange
+    results = [{"name": "A vs B", "x1": 1, "x2": 2, "p_value": 0.01}]
+    # Act
+    drawn = call("plt_bar", **BARS, stats_results=results)
+    # Assert
+    assert bracket_middles(drawn) == [1.5]
+
+
+def test_one_stats_result_without_groups_stands_over_the_first_two(project):
+    # Arrange
+    results = [{"p_value": 0.01}]
+    # Act
+    drawn = call("plt_bar", **BARS, stats_results=results)
+    # Assert
+    assert bracket_middles(drawn) == [0.5]
+
+
+def test_several_stats_results_without_groups_are_refused(project):
+    # Arrange
+    results = [{"p_value": 0.01}, {"p_value": 0.02}]
+    # Act
+    # Assert
+    with pytest.raises(Exception, match="does not say which groups"):
+        call("plt_bar", **BARS, stats_results=results)
+
+
+def test_a_stats_result_of_groups_that_are_not_drawn_is_refused(project):
+    # Arrange
+    results = [{"name": "A vs Z", "p_value": 0.01}]
+    # Act
+    # Assert
+    with pytest.raises(Exception, match="not on the x axis"):
+        call("plt_bar", **BARS, stats_results=results)

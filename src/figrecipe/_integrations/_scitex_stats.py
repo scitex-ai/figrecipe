@@ -2,11 +2,20 @@
 # -*- coding: utf-8 -*-
 """Integration with scitex.stats for statistical results."""
 
+import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 # Check if scitex.stats is available
 from scitex_dev import try_import_optional
+
+from ._comparisons import (
+    comparison_label,
+    group_pairs,
+    own_position,
+    pair_position,
+    positions_from_axis,
+)
 
 scitex_stats = try_import_optional("scitex_stats", extra="scitex", pkg="figrecipe")
 SCITEX_STATS_AVAILABLE = scitex_stats is not None
@@ -76,6 +85,16 @@ def _convert_single_result(result: Dict[str, Any]) -> Dict[str, Any]:
     return {}
 
 
+def _copy_places(result: Dict[str, Any], comp: Dict[str, Any]) -> None:
+    """Keep what says where a comparison belongs: its groups or its x values."""
+    pairs = group_pairs({**result, "name": None})
+    if pairs:
+        comp["groups"] = list(pairs[0])
+    for key in ("x1", "x2"):
+        if key in result:
+            comp[key] = result[key]
+
+
 def _convert_flat_format(result: Dict[str, Any]) -> Dict[str, Any]:
     """Convert flat scitex.stats format."""
     p_value = result.get("p_value")
@@ -84,11 +103,13 @@ def _convert_flat_format(result: Dict[str, Any]) -> Dict[str, Any]:
         stars = _p_to_stars(p_value)
 
     comp = {
-        "name": result.get("name", "comparison"),
+        "name": comparison_label(result, "comparison"),
         "p_value": p_value,
         "stars": stars,
         "method": result.get("method", ""),
     }
+
+    _copy_places(result, comp)
 
     # Handle effect size
     es = result.get("effect_size")
@@ -122,11 +143,13 @@ def _convert_nested_format(result: Dict[str, Any]) -> Dict[str, Any]:
     stars = _p_to_stars(p_value) if p_value is not None else ""
 
     comp = {
-        "name": result.get("name", "comparison"),
+        "name": comparison_label(result, "comparison"),
         "p_value": p_value,
         "stars": stars,
         "method": method_name,
     }
+
+    _copy_places(result, comp)
 
     # Handle effect size from results
     es_data = results_data.get("effect_size")
@@ -198,9 +221,17 @@ def annotate_from_stats(
         Stats dict with 'comparisons' list. Each comparison should have:
         - name: "Group A vs Group B" (parsed for group names)
         - p_value: float
-        - Optional: groups: ["Group A", "Group B"]
+        - Optional: groups: ["Group A", "Group B"], or the two groups as
+          scitex-stats names them (group1 and group2, group_i and group_j,
+          treatment and control, var_x and var_y, ...)
+        - Optional: x1, x2: the x positions themselves
     positions : dict, optional
-        Mapping of group names to x positions. If None, uses 0, 1, 2, ...
+        Mapping of group names to x positions. If None, a comparison stands
+        at its own x1 and x2, or else at the tick labels of the x axis that
+        bear the names of its groups. If the axis has none of the names, the
+        groups are taken as 0, 1, 2, ... in the order in which they appear,
+        with a warning. A comparison whose place stays unknown is not drawn,
+        with a warning.
     style : str
         Annotation style: "stars", "p_value", "both".
     **kwargs
@@ -220,13 +251,20 @@ def annotate_from_stats(
     if not comparisons:
         return []
 
+    places = _place_comparisons(ax, comparisons, positions)
+
     artists = []
     y_offset = 0
 
-    for comp in comparisons:
-        # Get positions for this comparison
-        x1, x2 = _get_comparison_positions(comp, positions)
+    for comp, (x1, x2) in zip(comparisons, places):
         if x1 is None or x2 is None:
+            warnings.warn(
+                f"annotate_from_stats: no x position for the comparison "
+                f"{comparison_label(comp)!r}, so its mark is not drawn. Name its "
+                "two groups and pass positions={name: x}, or give x1 and x2.",
+                UserWarning,
+                stacklevel=2,
+            )
             continue
 
         # Calculate y position (stack annotations)
@@ -245,7 +283,7 @@ def annotate_from_stats(
             text=comp.get("stars") if style == "stars" else None,
             y=y,
             style=style,
-            id=comp.get("name", "").replace(" ", "_"),
+            id=comparison_label(comp).replace(" ", "_"),
             **kwargs,
         )
         artists.extend(result if isinstance(result, list) else [result])
@@ -253,38 +291,51 @@ def annotate_from_stats(
     return artists
 
 
-def _get_comparison_positions(
-    comp: Dict[str, Any],
-    positions: Optional[Dict[str, float]],
-) -> tuple:
-    """Extract x positions for a comparison."""
-    # Try explicit groups
-    groups = comp.get("groups", [])
-    if len(groups) >= 2 and positions:
-        x1 = positions.get(groups[0])
-        x2 = positions.get(groups[1])
-        if x1 is not None and x2 is not None:
-            return x1, x2
+def _place_comparisons(
+    ax,
+    comparisons: List[Dict[str, Any]],
+    positions: Optional[Dict[Any, float]],
+) -> List[tuple]:
+    """The (x1, x2) of each comparison, (None, None) where it is unknown."""
+    if positions is not None:
+        given = [pair_position(comp, positions) for comp in comparisons]
+        return [
+            place if None not in place else own_position(comp)
+            for comp, place in zip(comparisons, given)
+        ]
 
-    # Try parsing from name (e.g., "Control vs Treatment")
-    name = comp.get("name", "")
-    if " vs " in name:
-        parts = name.split(" vs ")
-        if len(parts) >= 2 and positions:
-            x1 = positions.get(parts[0].strip())
-            x2 = positions.get(parts[1].strip())
-            if x1 is not None and x2 is not None:
-                return x1, x2
+    places = [own_position(comp) for comp in comparisons]
+    open_ones = [c for c, place in zip(comparisons, places) if None in place]
+    if not open_ones:
+        return places
 
-    # Try x1, x2 directly in comparison
-    if "x1" in comp and "x2" in comp:
-        return comp["x1"], comp["x2"]
+    pairs = [group_pairs(comp) for comp in open_ones]
+    found = positions_from_axis(
+        ax, [name for comp_pairs in pairs for pair in comp_pairs for name in pair]
+    )
+    if not found:
+        names = dict.fromkeys(name for p in pairs if p for name in p[0])
+        found = {name: float(i) for i, name in enumerate(names)}
+        if found:
+            _warn_assumed(", ".join(f"{n}={x:g}" for n, x in found.items()))
+    places = [
+        pair_position(comp, found) if None in place else place
+        for comp, place in zip(comparisons, places)
+    ]
+    if len(comparisons) == 1 and not pairs[0]:
+        _warn_assumed("0 and 1 for its two groups")
+        return [(0, 1)]
+    return places
 
-    # Default to sequential positions
-    if positions is None:
-        return 0, 1
 
-    return None, None
+def _warn_assumed(assumed: str) -> None:
+    warnings.warn(
+        "annotate_from_stats: the tick labels of the x axis do not name the "
+        f"groups, so these positions are assumed: {assumed}. "
+        "Pass positions={name: x} to set them.",
+        UserWarning,
+        stacklevel=4,
+    )
 
 
 __all__ = [

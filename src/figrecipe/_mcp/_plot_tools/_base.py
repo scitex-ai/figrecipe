@@ -38,15 +38,22 @@ def _parse_stats_results(
 
     Each scitex.stats result dict may contain:
         p_value  — float (required)
-        x1, x2  — group positions (optional, inferred from order if absent)
+        x1, x2  — group positions (optional)
+        groups, group1 and group2, name "A vs B", ... — the two groups, whose
+                  places are read off the x axis if x1 and x2 are absent
         style    — "stars", "p_value", "both", "bracket_only" (optional)
         y        — bracket height (optional, auto-positioned if absent)
         text     — override annotation text (optional)
+
+    A result without places and without groups raises ValueError; only a single
+    one is taken to compare the groups at 0 and 1.
 
     Returns None if stats_results is None or empty.
     """
     if not stats_results:
         return None
+
+    from ..._integrations._comparisons import group_pairs, own_position
 
     annotations = []
     for i, res in enumerate(stats_results):
@@ -62,11 +69,20 @@ def _parse_stats_results(
         else:
             continue  # Skip entries with no significance info
 
-        # Group positions — explicit or inferred by order
+        # Group positions — explicit, or found on the axis by the names
         # (text names an x value, e.g. a date; the text axis places it).
-        for key, default in (("x1", i), ("x2", i + 1)):
-            at = res.get(key, default)
-            ann[key] = at if isinstance(at, str) else float(at)
+        if own_position(res) != (None, None):
+            for key in ("x1", "x2"):
+                ann[key] = res[key] if isinstance(res[key], str) else float(res[key])
+        elif group_pairs(res):
+            ann["pairs"] = group_pairs(res)
+        elif len(stats_results) == 1:
+            ann["x1"], ann["x2"] = 0.0, 1.0
+        else:
+            raise ValueError(
+                f"stats_results: result {i + 1} does not say which groups it "
+                "compares. Add groups=[name, name] or x1 and x2 to each result."
+            )
 
         if "y" in res:
             ann["y"] = float(res["y"])

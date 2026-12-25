@@ -27,6 +27,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   confidence interval; an old recipe with one of them is still drawn as it was saved (with 100
   the range of the samples), with a warning and a label that says so. `mean_ci_line` leaves out
   missing values, as `stx_mean_ci` does.
+- **`annotate_from_stats` puts each mark over its own groups: the default places change.**
+  Without `positions` every comparison was drawn between x = 0 and x = 1, so "A vs C" stood over
+  A and B. **Affected is every mark drawn in 0.8.1 to 0.57.2 without `positions` and without
+  `x1` and `x2` in the comparison, except a mark between the groups that stand at 0 and 1. Run
+  the script again: a saved recipe holds the wrong places.** The groups are now found by the tick
+  labels of the x axis; without such labels they are 0, 1, 2, ... in order of appearance, with a
+  warning. A comparison without a known place is not drawn, with a warning (with `positions` it
+  was left out silently). `from_scitex_stats` now keeps `groups`, `x1` and `x2`. The two groups
+  are also read from the post-hoc and two-sample results of scitex-stats (`group1` and `group2`,
+  `group_i` and `group_j`, `treatment` and `control`, ...).
+- **`stats_results` of the MCP plot tools: each mark stands over its own groups.** The results
+  were placed by counting, the second one over the second and third group, whatever it compared.
+  **Affected is every figure made with `stats_results` in 0.26.0 to 0.57.2 without `x1` and
+  `x2`; make it again.** The groups are now found by the x labels. If they are not there, or if
+  one of several results names no groups, the tool refuses with a message.
+
+- `ax.boxplot(..., labels=[...])` and the MCP tool `plt_boxplot` with `labels` work again with
+  matplotlib 3.10 and later. The version was compared as text, where 3.10 comes before 3.9; from
+  matplotlib 3.11 on the call was an error.
 
 ### Removed
 
