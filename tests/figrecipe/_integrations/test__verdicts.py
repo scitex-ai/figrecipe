@@ -85,7 +85,8 @@ def test_no_star_is_drawn_for_a_posthoc_result_that_does_not_reject(method):
     # Act
     texts = _texts(result)
     # Assert
-    assert texts == ["n.s."] * len(result["comparisons"])
+    # scitex-stats writes "ns" into its rows from 1.6.0 on
+    assert [t.replace(".", "") for t in texts] == ["ns"] * len(result["comparisons"])
 
 
 @pytest.mark.parametrize("method", METHODS)

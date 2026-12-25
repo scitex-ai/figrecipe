@@ -7,7 +7,6 @@ single test, and the one adjusted for the family. The adjusted one is shown. If
 it is there but holds no number, nothing is shown: never the other one instead.
 """
 
-import math
 import re
 from typing import Any, Dict, Mapping, Optional
 
@@ -209,9 +208,7 @@ def mark_text(comp: Dict[str, Any], style: str = "stars") -> Optional[str]:
 def _p_text(p_value: Optional[float]) -> Optional[str]:
     if p_value is None:
         return None
-    return (
-        r"$\it{p}$ < 0.001" if p_value < 0.001 else rf"$\it{{p}}$ = {p_value:.3f}"
-    )
+    return r"$\it{p}$ < 0.001" if p_value < 0.001 else rf"$\it{{p}}$ = {p_value:.3f}"
 
 
 # EOF
