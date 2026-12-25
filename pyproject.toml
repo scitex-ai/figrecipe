@@ -60,6 +60,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    # adding an image by its address (_django/_remote_image.py)
+    "scitex-web>=0.3.1",
     "scitex-sdk>=0.5.36",
     "pytest>=7.0.0",
     # patch = ["subprocess"] below
@@ -120,16 +122,19 @@ editor = [
     "scitex-sdk>=0.5.36",
     "django>=4.2.0",
     "Pillow>=9.0.0",
+    "scitex-web>=0.3.1",
 ]
 app = [
     "scitex-sdk>=0.5.36",
     "django>=4.2.0",
     "Pillow>=9.0.0",
+    "scitex-web>=0.3.1",
 ]
 desktop = [
     "scitex-sdk>=0.5.36",
     "django>=4.2.0",
     "Pillow>=9.0.0",
+    "scitex-web>=0.3.1",
     "pywebview>=4.0.0",
     "qtpy>=2.0.0",
     "PyQt6>=6.0.0",
