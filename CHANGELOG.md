@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An internal module that could never be imported
   (`_scitex_compat/_csv_formatters/_export_as_csv.py`).
 
+### Fixed
+
+- `distribute_panels(direction="vertical", spacing_mm=...)` keeps the rows in their order. It
+  stacked them upwards from the top row, so the second and third rows were put above the
+  first, partly outside the figure. Rows are now stacked downwards from the upper edge of
+  the first row, with the asked space between them.
+
 ## [0.57.2] - 2026-12-25
 
 ### Fixed
