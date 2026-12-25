@@ -23,9 +23,15 @@ const lerpTable = (tb, v, from, to) => {  // monotone table [[frac, data], ...]
   if (i <= 0) return tb[Math.max(i, 0)][to];
   const a = tb[i - 1], b = tb[i]; if (b[from] === a[from]) return b[to];
   return a[to] + (b[to] - a[to]) * (v - a[from]) / (b[from] - a[from]); };
-const yAt = (ln, x) => { const xs = ln.x, ys = ln.y; if (!xs.length) return null;
+// y of a line at x. As matplotlib draws it, points are joined by straight lines in POSITION:
+// on an axis that is not linear the points bring theirs (px, py). A zoomed drawing is linear.
+const yAt = (a, ln, x) => { const xs = ln.x, ys = ln.y; if (!xs.length) return null;
   if (x <= xs[0]) return x === xs[0] ? ys[0] : null; if (x >= xs[xs.length - 1]) return x === xs[xs.length - 1] ? ys[ys.length - 1] : null;
   let lo = 0, hi = xs.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+  if (x === xs[lo]) return ys[lo];
+  if (ln.px && !a.zoom) { const p = ln.px, q = ln.py; if ([p[lo], p[hi], q[lo], q[hi]].includes(null)) return null;
+    const s = p[hi] === p[lo] ? 1 : (lerpTable(a.xt, x, 1, 0) - p[lo]) / (p[hi] - p[lo]), f = q[lo] + (q[hi] - q[lo]) * s;
+    return f < 0 || f > 1 ? null : lerpTable(a.yt, f, 0, 1); }
   const t = xs[hi] === xs[lo] ? 1 : (x - xs[lo]) / (xs[hi] - xs[lo]); return ys[lo] + (ys[hi] - ys[lo]) * t; };
 function fmt(kind, v, origin) {
   if (v === null || !isFinite(v)) return "—";
@@ -57,7 +63,7 @@ document.querySelectorAll("svg.fr-ov").forEach(ov => {
     const {x0, x1} = a.zoom;
     if (a.zoom.y0 === undefined) {  // x-only selection: fit y to what is visible
       const vals = [];
-      a.lines.forEach(ln => { [x0, x1].forEach(x => { const v = yAt(ln, x); if (v !== null) vals.push(v); });
+      a.lines.forEach(ln => { [x0, x1].forEach(x => { const v = yAt(a, ln, x); if (v !== null) vals.push(v); });
         ln.x.forEach((x, i) => { if (x > x0 && x < x1) vals.push(ln.y[i]); }); });
       let y0 = Math.min(...vals), y1 = Math.max(...vals); if (!(y1 > y0)) { y0 -= 1; y1 += 1; }
       const pad = (y1 - y0) * 0.06; a.zoom.y0 = y0 - pad; a.zoom.y1 = y1 + pad; }
@@ -85,7 +91,7 @@ document.querySelectorAll("svg.fr-ov").forEach(ov => {
     const x = xOf(a, p.x), X = pxOf(a, x), rows = [fmt(a.xfmt, x, a.xorigin)];
     vline.setAttribute("x1", X); vline.setAttribute("x2", X); vline.setAttribute("y1", a.T); vline.setAttribute("y2", a.B);
     marks.textContent = "";
-    a.lines.forEach(ln => { const v = yAt(ln, x); if (v === null) return;
+    a.lines.forEach(ln => { const v = yAt(a, ln, x); if (v === null) return;
       marks.append(el("circle", {cx: X, cy: pyOf(a, v), r: 2.6, fill: ln.dash ? "#fff" : ln.c, stroke: ln.c, "stroke-width": 1.2}));
       if (ln.label) rows.push(`${ln.label} ${fmt(a.yfmt, v, a.yorigin)}`); });
     txt.textContent = ""; rows.forEach((s, i) => txt.append(el("tspan", {x: 0, dy: i ? 12 : 0}, s)));

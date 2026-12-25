@@ -56,6 +56,23 @@ def _axis_table(ax, which: str) -> list:
     return [[round(float(a), 6), float(b)] for a, b in zip(f, col)]
 
 
+def _drawn_at(ax, x: np.ndarray, y: np.ndarray) -> dict:
+    """Where the points stand in the axes (0 to 1), if an axis is not linear.
+
+    Between two points matplotlib draws a straight line in position, not in value.
+    A point such an axis cannot show has no position (null in the page).
+    """
+    if ax.transScale.is_affine:
+        return {}
+    to_axes = ax.transData - ax.transAxes
+    with np.errstate(all="ignore"):
+        at = to_axes.transform(np.column_stack([x, y]))
+    return {
+        name: [round(float(v), 6) if np.isfinite(v) else None for v in col]
+        for name, col in zip(("px", "py"), at.T)
+    }
+
+
 def _lines(ax) -> list:
     out = []
     for k, ln in enumerate(ax.get_lines()):
@@ -79,6 +96,7 @@ def _lines(ax) -> list:
             "w": float(ln.get_linewidth()),
             "dash": ls not in ("-", "solid", "None", "none", ""),
             "label": "" if label.startswith("_") else label,
+            **_drawn_at(ax, x, y),
         })
     return out
 
@@ -146,7 +164,8 @@ def save_html(
         f"<title>{escape(title or path.stem)}</title><style>"
         ".fr-wrap{position:relative;max-width:100%}"
         ".fr-wrap svg{display:block;width:100%;height:auto}"
-        ".fr-wrap svg.fr-ov{position:absolute;left:0;top:0;height:100%;cursor:crosshair}"
+        ".fr-wrap svg.fr-ov{position:absolute;left:0;top:0;height:100%;cursor:crosshair;"
+        "font-family:Arial,Helvetica,sans-serif}"
         "</style></head><body>"
         f'<div class="fr-wrap">{svg}'
         f'<svg class="fr-ov" viewBox="{vb}" preserveAspectRatio="none" data-fr="{data}"></svg></div>'

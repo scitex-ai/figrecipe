@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`save_html`: the value between two points is that of the drawn line on a log axis too**, and
+  on symlog and function scales. The page joined the values of the points instead of their places:
+  half way between 10 and 10000 on a log axis it showed 5005, where the line stands at 316 (#680).
+  At the points themselves, and on linear axes, the values were right. Where the line has left the
+  axes there is no marker. Save the page again to repair it.
+- `save_html`: the value box and the numbers of a zoomed axis are sans serif, as the figure.
+
 ## [0.58.0] - 2026-12-25
 
 **Stars and p values in existing figures can be wrong: until 0.57.2 they could be drawn from the
