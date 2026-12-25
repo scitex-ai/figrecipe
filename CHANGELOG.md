@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Each end now stays within a quarter of the gap from its box. **Affected are diagrams drawn
   with 0.47.2 to 0.57.2.** Arrows across a gap of 8 mm or more are drawn as before with the
   default `margin_mm`; short straight arrows change by up to 1 mm.
+- `axhspan` and `axvspan` keep their own edge when a figure is saved. With matplotlib 3.9 and
+  later they got the black outline of a bar, also with `lw=0`.
 
 ### Removed
 
