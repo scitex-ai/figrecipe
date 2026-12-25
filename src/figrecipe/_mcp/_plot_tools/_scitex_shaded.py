@@ -284,7 +284,7 @@ def register(mcp) -> None:  # noqa: ANN001
         stat_annotations: Optional[List[Dict[str, Any]]] = None,
         stats_results: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
-        """Plot mean with CI shading (ax.stx_mean_ci).
+        """Plot mean with the CI of the mean, t interval (ax.stx_mean_ci).
 
         Parameters
         ----------
@@ -293,7 +293,7 @@ def register(mcp) -> None:  # noqa: ANN001
             X values: numbers, dates or labels, e.g.
             ["2025-10", "2025-11", "2025-12"]. Or a column name in
             data_file. Default 0, 1, 2, …
-        perc : float — CI percentile (default 95).
+        perc : float — Confidence level in percent (default 95).
         output_path : str
         data_file : str, optional — CSV column lookup.
         color, label, alpha, linewidth : ...

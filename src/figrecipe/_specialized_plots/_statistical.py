@@ -10,6 +10,8 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 from matplotlib.axes import Axes
 
+from .._utils._mean_ci import mean_ci_half_width
+
 
 def ecdf(
     ax: Axes,
@@ -312,7 +314,10 @@ def mean_ci_line(
     ci: float = 95.0,
     **kwargs: Any,
 ) -> Tuple[Axes, Dict[str, np.ndarray]]:
-    """Plot mean with confidence interval bands.
+    """Plot mean with the confidence interval of the mean as a band.
+
+    The interval is ``mean +- t * SD / sqrt(n)``, with the t value for the
+    ``n`` samples of each point.
 
     Parameters
     ----------
@@ -325,7 +330,7 @@ def mean_ci_line(
     axis : int, default 0
         Axis along which to compute statistics.
     ci : float, default 95.0
-        Confidence interval percentage (e.g., 95 for 95% CI).
+        Confidence level in percent (e.g., 95 for a 95% CI).
     **kwargs : dict
         Additional arguments passed to shaded_line().
 
@@ -339,14 +344,11 @@ def mean_ci_line(
     y_samples = np.asarray(y_samples)
     y_mean = np.mean(y_samples, axis=axis)
 
-    # Calculate percentiles for CI
-    lower_pct = (100 - ci) / 2
-    upper_pct = 100 - lower_pct
+    half_width = mean_ci_half_width(y_samples, ci, axis=axis)
 
-    y_lower = np.percentile(y_samples, lower_pct, axis=axis)
-    y_upper = np.percentile(y_samples, upper_pct, axis=axis)
-
-    ax, data = shaded_line(ax, x, y_lower, y_mean, y_upper, **kwargs)
+    ax, data = shaded_line(
+        ax, x, y_mean - half_width, y_mean, y_mean + half_width, **kwargs
+    )
 
     # Add additional stats
     data["ci"] = ci

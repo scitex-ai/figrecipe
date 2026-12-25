@@ -13,6 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   extras `editor`, `app` and `desktop`). The rules are the same: public addresses only, and
   limits for the size and the time.
 
+### Fixed
+
+- **`stx_mean_ci` (`fr_mean_ci`) and `mean_ci_line` draw the confidence interval of the mean:
+  the default picture changes.** The band labelled "CI=95%" was the range of the samples from
+  percentile 2.5 to 97.5; it is now `mean ± t · SD / √n`, and the label says "95% CI of the
+  mean". **Affected is every figure made with `stx_mean_ci` in 0.26.0 to 0.57.2 or with
+  `mean_ci_line` in 0.16.1 to 0.57.2, at any level:** the band was too narrow on average with
+  up to 5 samples (0.4 of the right width with 3) and too wide with more (2 times with 10,
+  5 times with 30, 20 times with 400). The line of the mean was right. `fr.reproduce` of an old
+  `stx_mean_ci` recipe draws the corrected band. A single sample has no band and the label
+  says "no CI".
+
 ### Removed
 
 - An internal module that could never be imported
