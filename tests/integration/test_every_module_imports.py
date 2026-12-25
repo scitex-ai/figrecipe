@@ -16,9 +16,9 @@ aggregator that does not exist) and a dead public export
 This test is the gate those placeholders only appear to be: it FAILS.
 
 THE ALLOWLIST MATCHES ON REASON, NOT JUST MODULE — which is the whole point.
-``_export_as_csv`` fails with "No module named 'scitex_pd'" when that optional
-extra is absent, and its dangling relative import hides behind that. Allowlisting
-the module alone would re-hide the real defect the moment the extra is installed.
+``_export_as_csv`` failed with "No module named 'scitex_pd'" when that optional
+extra was absent, and its dangling relative import hid behind that (the module is
+gone since). Allowlisting a module alone would hide such a defect again.
 So each entry names the dependency it is allowed to be missing, and a DIFFERENT
 failure reason for the same module is still a hard failure.
 
@@ -51,22 +51,6 @@ import figrecipe
 #: The first element is matched against the exception text. A failure whose text
 #: does not contain it is reported even for an allowlisted module.
 ALLOWED_MISSING = {
-    # MOST SPECIFIC FIRST -- _allowance() returns the first matching prefix, and
-    # this module sits under the _csv_formatters entry below.
-    "figrecipe._scitex_compat._csv_formatters._export_as_csv": (
-        ("_export_as_csv_formatters", "scitex_pd"),
-        "KNOWN DEAD MODULE, not an environment gap. It imports 65 formatter names "
-        "from a `._export_as_csv_formatters` aggregator that does not exist; the "
-        "formatters were split into per-formatter sibling modules and 50 of the 65 "
-        "are present, but 15 (_format_plot_conf_mat, _format_plot_ecdf, "
-        "_format_plot_fillv, _format_plot_heatmap, _format_plot_image, "
-        "_format_plot_joyplot, _format_plot_line, _format_plot_mean_ci, +7) exist "
-        "NOWHERE under src/ -- never migrated. So it cannot be repaired by "
-        "repointing the import. Found by THIS gate on its first CI run, 2026-08-09; "
-        "invisible locally because a missing scitex_pd extra fails earlier. "
-        "Exempted per-module with this reason rather than weakening the gate, and "
-        "tracked on figrecipe-dimension-viewer-is-dead-public-api-20260809.",
-    ),
     "figrecipe._scitex_compat._csv_formatters": (
         "scitex_pd",
         "Declared as an OPTIONAL extra in pyproject, not a base dependency. The "
@@ -115,10 +99,7 @@ def _reason_matches(allowed, text: str) -> bool:
     """Whether an actual failure text is one this module is allowed to fail with.
 
     ``allowed`` is a single substring or a tuple of them. A tuple is for a module
-    whose legitimate failure DIFFERS BY ENVIRONMENT -- _export_as_csv fails on the
-    absent scitex_pd extra locally, and on its dead aggregator in CI where the
-    extra is installed. Both are documented; which one you see is not a property
-    of the code.
+    whose legitimate failure DIFFERS BY ENVIRONMENT.
     """
     if isinstance(allowed, str):
         allowed = (allowed,)
