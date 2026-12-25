@@ -432,18 +432,21 @@ def _distribute_vertical(
         spacing = mm_to_inch(spacing_mm) / fig_height
     else:
         total_height = sum(b.height for b in bboxes)
-        available = bboxes[-1].y1 - bboxes[0].y0
+        available = bboxes[0].y1 - bboxes[-1].y0
         spacing = (
             (available - total_height) / (len(panels) - 1) if len(panels) > 1 else 0
         )
 
-    y = bboxes[0].y0
+    # The panels are sorted top row first and the y axis of a figure grows
+    # upwards, so the stack is built downwards from the upper edge of row 0.
+    top = bboxes[0].y1
     for panel, bbox in zip(panels, bboxes):
+        y = top - bbox.height
         ax = _get_mpl_axes(fig, panel)
         if ax is not None:
             new_bbox = Bbox.from_bounds(bbox.x0, y, bbox.width, bbox.height)
             ax.set_position(new_bbox)
-        y += bbox.height + spacing
+        top = y - spacing
 
 
 __all__ = [
