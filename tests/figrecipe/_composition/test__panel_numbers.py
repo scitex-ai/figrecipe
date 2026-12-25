@@ -180,6 +180,17 @@ def test_the_letters_survive_save_and_reproduce(recipes, tmp_path):
     assert letters(again) == {"B": "B", "A": "A"}
 
 
+def test_data_files_skip_an_empty_grid_cell_like_the_letters(recipes, tmp_path):
+    # Arrange
+    sources = {(0, 0): recipes["A"], (0, 2): recipes["B"]}
+    fig = compose(layout=(1, 3), sources=sources)
+    # Act
+    fr.save(fig, tmp_path / "all.png", validate=False, verbose=False)
+    # Assert: only the second file of one name gets the letter in front
+    names = sorted(path.name for path in (tmp_path / "all_data").glob("*_y.csv"))
+    assert names == ["B_plot_000_y.csv", "plot_000_y.csv"]
+
+
 @pytest.mark.parametrize(
     ("places", "order"),
     [

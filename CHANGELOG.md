@@ -18,10 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`fr.compose(..., panel_labels=True)` prints the letters of the layout: some default letters
   change.** A tiled layout prints its own names when they are single letters (`[["B", "A"]]` was
   lettered A, B); panels placed in mm are counted in reading order, not in the order of
-  `sources`; an empty grid cell no longer uses up a letter. The "(A)" of panel captions, in the
-  figure and in the `.tex` file, follows the same letters. **Affected are composed figures made
-  with 0.19.0 to 0.57.2 where the names, the order of `sources` or an empty cell differ from
-  A, B, C in reading order: compare their letters with the text.** An old recipe keeps its old
+  `sources`; an empty grid cell no longer uses up a letter. The same letters stand in front of
+  the panel captions, in the figure and in the `.tex` file, and of the data files of a grid
+  (`B_plot_000_x.csv`). Captions given by hand stay with their panel and take its new letter.
+  **Affected are composed figures made with 0.19.0 to 0.57.2 where the names, the order of
+  `sources` or an empty cell differ from A, B, C in reading order: compare their letters with
+  the text.** An old recipe keeps its old
   letters; run the script again.
 
 ### Removed
