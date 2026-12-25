@@ -11,6 +11,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 
+from .._utils._mean_ci import mean_ci_half_width
+
 
 def _format_sample_size(values_2d: np.ndarray) -> str:
     """Format sample size, showing range if variable due to NaN."""
@@ -184,7 +186,11 @@ def stx_mean_std(ax: Axes, values_2d, xx=None, sd=1, **kwargs):
 
 
 def stx_mean_ci(ax: Axes, values_2d, xx=None, perc=95, **kwargs):
-    """Plot mean line with confidence interval shading.
+    """Plot mean line with the confidence interval of the mean as shading.
+
+    The interval is ``mean +- t * SD / sqrt(n)``, with the t value for the
+    ``n`` samples of each point. A point with one sample has no interval, and
+    no shading is drawn there.
 
     Parameters
     ----------
@@ -192,7 +198,7 @@ def stx_mean_ci(ax: Axes, values_2d, xx=None, perc=95, **kwargs):
     values_2d : array-like, shape (n_samples, n_points) or (n_points,)
     xx : array-like, optional
     perc : float
-        Confidence interval percentage (0-100). Default 95.
+        Confidence level in percent (0-100, both excluded). Default 95.
 
     Returns
     -------
@@ -206,18 +212,18 @@ def stx_mean_ci(ax: Axes, values_2d, xx=None, perc=95, **kwargs):
         xx = np.asarray(xx)
 
     if values_2d.ndim == 1:
-        central, y_lower, y_upper = values_2d, values_2d, values_2d
+        central = values_2d
+        error = mean_ci_half_width(values_2d[np.newaxis, :], perc, axis=0)
     else:
         central = np.nanmean(values_2d, axis=0)
-        alpha = 1 - perc / 100
-        y_lower = np.nanpercentile(values_2d, alpha / 2 * 100, axis=0)
-        y_upper = np.nanpercentile(values_2d, (1 - alpha / 2) * 100, axis=0)
+        error = mean_ci_half_width(values_2d, perc, axis=0)
 
     if "label" in kwargs and kwargs["label"]:
         n_str = _format_sample_size(values_2d)
-        kwargs["label"] = f"{kwargs['label']} ($n$={n_str}, CI={perc}%)"
+        band = "no CI" if np.isnan(error).all() else f"{perc:.12g}% CI of the mean"
+        kwargs["label"] = f"{kwargs['label']} ($n$={n_str}, {band})"
 
-    return stx_shaded_line(ax, xx, y_lower, central, y_upper, **kwargs)
+    return stx_shaded_line(ax, xx, central - error, central, central + error, **kwargs)
 
 
 def stx_median_iqr(ax: Axes, values_2d, xx=None, **kwargs):

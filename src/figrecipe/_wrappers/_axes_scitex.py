@@ -91,7 +91,7 @@ class SciTexMixin:
     def stx_mean_ci(
         self, values_2d, xx=None, perc=95, *, id=None, track=True, **kwargs
     ):
-        """Plot mean line with confidence interval shading."""
+        """Plot mean line with the confidence interval of the mean (t interval)."""
         from .._scitex_compat._shaded_lines import stx_mean_ci
 
         with self._no_record():

@@ -1,21 +1,22 @@
 """An image address is fetched from the public web only, within limits.
 
-A real HTTP server on this machine plays the web. ``allowed`` names it as the
-one public address; every other address keeps its real standing.
+A real HTTP server on this machine plays the web, under the name ``web.example``;
+every other host is looked up and checked as always.
 """
 
 import io
+import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from scitex_web.public_fetch import public_addresses
 
 from figrecipe._django import _remote_image
 from figrecipe._django._remote_image import (
     ImageUnavailable,
     fetch_public,
-    is_public,
     read_image,
 )
 
@@ -88,13 +89,15 @@ def web():
         server.server_close()
 
 
-def _allowed(address):
-    return address == "127.0.0.1" or is_public(address)
+def _look_up(host, port):
+    if host == "web.example":
+        return [(socket.AF_INET, "127.0.0.1")]
+    return public_addresses(host, port)
 
 
 def _get(web, path, **options):
     return fetch_public(
-        f"http://127.0.0.1:{web.server_port}{path}", allowed=_allowed, **options
+        f"http://web.example:{web.server_port}{path}", _resolver=_look_up, **options
     )
 
 
@@ -178,39 +181,6 @@ def test_the_answer_is_the_same_text_for_every_reason(url):
     # Assert
     with pytest.raises(ImageUnavailable, match=text[:40]):
         fetch_public(url)
-
-
-@pytest.mark.parametrize(
-    "address, public",
-    [
-        ("93.184.216.34", True),
-        ("2606:2800:220:1:248:1893:25c8:1946", True),
-        ("127.0.0.1", False),
-        ("192.168.1.4", False),
-        ("100.64.0.1", False),
-        ("169.254.169.254", False),
-        ("0.0.0.0", False),
-        ("224.0.0.1", False),
-        ("::1", False),
-        ("fe80::1", False),
-        ("fd00::1", False),
-        ("::ffff:127.0.0.1", False),
-        ("64:ff9b::7f00:1", False),
-        ("2002:7f00:1::", False),
-        ("fec0::1", False),
-        ("::127.0.0.1", False),
-        ("64:ff9b:1::7f00:1", False),
-        ("::ffff:0:7f00:1", False),
-        ("5f00::1", False),
-    ],
-)
-def test_which_addresses_are_public(address, public):
-    # Arrange
-    given = address
-    # Act
-    answer = is_public(given)
-    # Assert
-    assert answer is public
 
 
 def test_only_the_named_image_types_are_decoded():

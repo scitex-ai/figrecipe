@@ -307,7 +307,9 @@ class TextAxis:
             out["xticks"] = {**ticks, "positions": places}
         if out.get("stat_annotations"):
             out["stat_annotations"] = [
-                {
+                self._place_pair(ann)
+                if "pairs" in ann
+                else {
                     **ann,
                     "x1": self.position(ann.get("x1", 0), "x1"),
                     "x2": self.position(ann.get("x2", 1), "x2"),
@@ -322,6 +324,14 @@ class TextAxis:
                 for ann in out["annotations"]
             ]
         return out
+
+    def _place_pair(self, ann: Dict[str, Any]) -> Dict[str, Any]:
+        """A bracket between two x values that it names, if both are here."""
+        for pair in ann["pairs"]:
+            places = [self._ticks.get(str(name)) for name in pair]
+            if None not in places:
+                return {**ann, "x1": places[0], "x2": places[1]}
+        return ann
 
     # ── ticks ────────────────────────────────────────────────────────────────
 

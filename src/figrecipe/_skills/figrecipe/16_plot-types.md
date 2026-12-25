@@ -136,7 +136,7 @@ These are provided by the scitex/figrecipe scientific plot library. Available as
 | `stx_line` | `fr_line` | Styled line plot |
 | `stx_shaded_line` | `fr_shaded_line` | Line with shaded error band |
 | `stx_mean_std` | `fr_mean_std` | Mean ± standard deviation |
-| `stx_mean_ci` | `fr_mean_ci` | Mean with confidence interval |
+| `stx_mean_ci` | `fr_mean_ci` | Mean with the confidence interval of the mean (t interval) |
 | `stx_median_iqr` | `fr_median_iqr` | Median with IQR |
 | `stx_violin` | `fr_violin` | Violin with individual points |
 | `stx_scatter_hist` | `fr_scatter_hist` | Scatter with marginal histograms |

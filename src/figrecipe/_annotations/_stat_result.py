@@ -81,6 +81,10 @@ def _format_dof(dof: _DofT) -> str:
     return "(" + ", ".join(_format_one_dof(d) for d in dof) + ")"
 
 
+def _is_missing(p_value: Any) -> bool:
+    return p_value is None or p_value != p_value
+
+
 def _format_p(p_value: float, precision: int = 3) -> str:
     """Render a p-value, collapsing to ``< 0.001`` below display precision."""
     floor = 10.0**-precision
@@ -265,10 +269,22 @@ class StatResult:
         Raises
         ------
         KeyError
-            If no p-value key is present — that is not a test result.
+            If no p-value key is present — that is not a test result — or if
+            the adjusted p-value is there and is not a number.
         """
+        from .._integrations._verdicts import (
+            P_KEYS,
+            adjusted_key,
+            shown_p_value,
+            why_no_p_value,
+        )
+
+        adjusted = adjusted_key(mapping)
+        if adjusted is not None and _is_missing(shown_p_value(mapping)):
+            raise KeyError(f"StatResult.from_mapping: it {why_no_p_value(mapping)}.")
+
         aliases = {
-            "p_value": ("p_value", "pval", "p", "pvalue"),
+            "p_value": (*filter(None, [adjusted]), *P_KEYS, "pval", "p"),
             "method": ("method", "test", "test_name", "testname"),
             "statistic": ("statistic", "stat", "test_statistic"),
             "statistic_name": ("statistic_name", "stat_name", "statistic_symbol"),
@@ -286,7 +302,7 @@ class StatResult:
         kwargs = {}
         for target, keys in aliases.items():
             for key in keys:
-                if key in mapping:
+                if key in mapping and not (key in P_KEYS and _is_missing(mapping[key])):
                     kwargs[target] = mapping[key]
                     consumed.add(key)
                     break
@@ -296,6 +312,9 @@ class StatResult:
                 "StatResult.from_mapping requires a p-value; none of "
                 f"{aliases['p_value']} found in keys {sorted(mapping)}."
             )
+
+        if adjusted is not None:
+            kwargs["p_value"] = shown_p_value(mapping)
 
         # A CI split across two scalar keys is the other common producer shape.
         if "ci" not in kwargs and {"ci_lower", "ci_upper"} <= set(mapping):
