@@ -220,7 +220,7 @@ def stx_mean_ci(ax: Axes, values_2d, xx=None, perc=95, **kwargs):
 
     if "label" in kwargs and kwargs["label"]:
         n_str = _format_sample_size(values_2d)
-        band = "no CI" if np.isnan(error).all() else f"{perc:g}% CI of the mean"
+        band = "no CI" if np.isnan(error).all() else f"{perc:.12g}% CI of the mean"
         kwargs["label"] = f"{kwargs['label']} ($n$={n_str}, {band})"
 
     return stx_shaded_line(ax, xx, central - error, central, central + error, **kwargs)

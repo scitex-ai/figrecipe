@@ -23,7 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   up to 5 samples (0.4 of the right width with 3) and too wide with more (2 times with 10,
   5 times with 30, 20 times with 400). The line of the mean was right. `fr.reproduce` of an old
   `stx_mean_ci` recipe draws the corrected band. A single sample has no band and the label
-  says "no CI".
+  says "no CI". **The levels 0 and 100 are now refused**, because they are no levels of a
+  confidence interval; an old recipe with one of them is still drawn as it was saved (with 100
+  the range of the samples), with a warning and a label that says so. `mean_ci_line` leaves out
+  missing values, as `stx_mean_ci` does.
 
 ### Removed
 

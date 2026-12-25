@@ -342,7 +342,7 @@ def mean_ci_line(
         Dictionary with x, y_lower, y_middle, y_upper, ci, n_samples.
     """
     y_samples = np.asarray(y_samples)
-    y_mean = np.mean(y_samples, axis=axis)
+    y_mean = np.nanmean(y_samples, axis=axis)
 
     half_width = mean_ci_half_width(y_samples, ci, axis=axis)
 

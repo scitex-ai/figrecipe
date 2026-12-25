@@ -157,4 +157,23 @@ def test_mean_ci_line_takes_samples_in_columns():
     assert list(data["y_upper"]) == pytest.approx(list(scipy_interval(samples)[1]))
 
 
+def test_mean_ci_line_leaves_out_a_missing_value():
+    # Arrange
+    samples = np.vstack([ONE_TO_FIVE, [[np.nan]]])
+    _, ax = fr.subplots()
+    # Act
+    _, data = mean_ci_line(ax, [0], samples)
+    # Assert
+    assert data["y_middle"][0] == pytest.approx(3.0)
+
+
+def test_the_label_does_not_round_a_level_up_to_100():
+    # Arrange
+    _, ax = fr.subplots()
+    # Act
+    ax.stx_mean_ci(random_samples(10), perc=99.99999, label="A")
+    # Assert
+    assert "99.99999% CI" in ax._ax.lines[0].get_label()
+
+
 # EOF

@@ -38,6 +38,39 @@ def _resolve_stx_function(method_name: str) -> Optional[Callable]:
     return registry.get(method_name)
 
 
+def _replay_mean_ci_without_level(ax: Axes, values_2d, xx=None, perc=100, **kwargs):
+    """Draw an old ``stx_mean_ci`` recipe with ``perc`` 0 or 100 as it was saved.
+
+    Until 0.57.2 the band went from one percentile of the samples to another, so
+    these two levels were accepted. They are no levels of a confidence interval
+    of a mean, and new calls refuse them; an old recipe keeps its line and band.
+    """
+    import warnings
+
+    import numpy as np
+
+    from .._scitex_compat._shaded_lines import _format_sample_size, stx_shaded_line
+
+    warnings.warn(
+        f"stx_mean_ci: perc={perc:g} is no confidence level of a mean. The band of "
+        "this old recipe is drawn as it was saved: "
+        + ("the range of the samples." if perc else "without a width."),
+        UserWarning,
+        stacklevel=2,
+    )
+    values = np.asarray(values_2d, dtype=float)
+    xx = np.arange(values.shape[-1]) if xx is None else np.asarray(xx)
+    middle = lower = upper = values
+    if values.ndim > 1:
+        middle = np.nanmean(values, axis=0)
+        lower, upper = np.nanpercentile(values, (50 - perc / 2, 50 + perc / 2), axis=0)
+    if kwargs.get("label"):
+        band = "range of the samples" if perc else "no CI"
+        sizes = _format_sample_size(values)
+        kwargs["label"] = f"{kwargs['label']} ($n$={sizes}, {band})"
+    return stx_shaded_line(ax, xx, lower, middle, upper, **kwargs)
+
+
 def replay_stx_call(
     ax: Axes, call: CallRecord, result_cache: Optional[Dict[str, Any]] = None
 ) -> Any:
@@ -71,6 +104,8 @@ def replay_stx_call(
     for arg_data in call.args:
         args.append(reconstruct_value(arg_data, result_cache))
     kwargs = reconstruct_kwargs(call.kwargs)
+    if call.function == "stx_mean_ci" and kwargs.get("perc") in (0, 100):
+        func = _replay_mean_ci_without_level
 
     try:
         if bound is not None and func is None:
