@@ -1,10 +1,12 @@
 """Tests for figrecipe.io.save_html (interactive HTML export).
 
 Real figures, real files. The browser tests drive the saved page in Chromium and are
-skipped only when Playwright or its browser is not installed.
+skipped only when Playwright or its browser is not installed; the CI job that has one sets
+FIGRECIPE_BROWSER_REQUIRED, and there it is a failure.
 """
 
 import json
+import os
 import re
 from html import unescape
 
@@ -147,7 +149,8 @@ def _opened(path):
         browser = pw.chromium.launch()
     except Exception as e:  # no browser binary installed
         pw.stop()
-        pytest.skip(f"Chromium for Playwright is not available: {e}")
+        missing = pytest.fail if os.environ.get("FIGRECIPE_BROWSER_REQUIRED") else pytest.skip
+        missing(f"Chromium for Playwright is not available: {e}")
     pg = browser.new_page(viewport={"width": 900, "height": 700})
     pg.errors = []
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
