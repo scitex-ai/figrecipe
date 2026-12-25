@@ -62,6 +62,8 @@ def _apply_tick_customization(ax, spec: Dict[str, Any]) -> None:
 def apply_stat_annotations(ax, annotations: List[Dict[str, Any]]) -> None:
     """Apply statistical significance annotations (recorded in the recipe)."""
     for ann in annotations:
+        if "pairs" in ann and "x1" not in ann:
+            ann = {**ann, **_places_on_axis(ax, ann["pairs"])}
         x1 = ann.get("x1", 0)
         x2 = ann.get("x2", 1)
         y = ann.get("y")
@@ -77,6 +79,21 @@ def apply_stat_annotations(ax, annotations: List[Dict[str, Any]]) -> None:
             p_value=p_value,
             style=style,
         )
+
+
+def _places_on_axis(ax, pairs: List[tuple]) -> Dict[str, float]:
+    """x1 and x2 of a bracket between two groups, from the x tick labels."""
+    from .._integrations._comparisons import positions_from_axis
+
+    for pair in pairs:
+        found = positions_from_axis(ax, list(pair))
+        if len(found) == 2:
+            return {"x1": found[pair[0]], "x2": found[pair[1]]}
+    names = " and ".join(repr(name) for name in pairs[0])
+    raise ValueError(
+        f"The groups {names} of a statistical result are not on the x axis. "
+        "Name the groups like the x labels, or give x1 and x2."
+    )
 
 
 def apply_text_annotations(ax, annotations: List[Dict[str, Any]]) -> None:

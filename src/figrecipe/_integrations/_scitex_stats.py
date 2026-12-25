@@ -9,6 +9,14 @@ from typing import Any, Dict, List, Optional, Union
 # Check if scitex.stats is available
 from scitex_dev import try_import_optional
 
+from ._comparisons import (
+    comparison_label,
+    group_pairs,
+    own_position,
+    pair_position,
+    positions_from_axis,
+)
+
 scitex_stats = try_import_optional("scitex_stats", extra="scitex", pkg="figrecipe")
 SCITEX_STATS_AVAILABLE = scitex_stats is not None
 
@@ -79,7 +87,10 @@ def _convert_single_result(result: Dict[str, Any]) -> Dict[str, Any]:
 
 def _copy_places(result: Dict[str, Any], comp: Dict[str, Any]) -> None:
     """Keep what says where a comparison belongs: its groups or its x values."""
-    for key in ("groups", "x1", "x2"):
+    pairs = group_pairs({**result, "name": None})
+    if pairs:
+        comp["groups"] = list(pairs[0])
+    for key in ("x1", "x2"):
         if key in result:
             comp[key] = result[key]
 
@@ -92,7 +103,7 @@ def _convert_flat_format(result: Dict[str, Any]) -> Dict[str, Any]:
         stars = _p_to_stars(p_value)
 
     comp = {
-        "name": result.get("name", "comparison"),
+        "name": comparison_label(result, "comparison"),
         "p_value": p_value,
         "stars": stars,
         "method": result.get("method", ""),
@@ -132,7 +143,7 @@ def _convert_nested_format(result: Dict[str, Any]) -> Dict[str, Any]:
     stars = _p_to_stars(p_value) if p_value is not None else ""
 
     comp = {
-        "name": result.get("name", "comparison"),
+        "name": comparison_label(result, "comparison"),
         "p_value": p_value,
         "stars": stars,
         "method": method_name,
@@ -210,7 +221,9 @@ def annotate_from_stats(
         Stats dict with 'comparisons' list. Each comparison should have:
         - name: "Group A vs Group B" (parsed for group names)
         - p_value: float
-        - Optional: groups: ["Group A", "Group B"]
+        - Optional: groups: ["Group A", "Group B"], or the two groups as
+          scitex-stats names them (group1 and group2, group_i and group_j,
+          treatment and control, var_x and var_y, ...)
         - Optional: x1, x2: the x positions themselves
     positions : dict, optional
         Mapping of group names to x positions. If None, a comparison stands
@@ -247,7 +260,7 @@ def annotate_from_stats(
         if x1 is None or x2 is None:
             warnings.warn(
                 f"annotate_from_stats: no x position for the comparison "
-                f"{comp.get('name', '')!r}, so its mark is not drawn. Name its "
+                f"{comparison_label(comp)!r}, so its mark is not drawn. Name its "
                 "two groups and pass positions={name: x}, or give x1 and x2.",
                 UserWarning,
                 stacklevel=2,
@@ -270,52 +283,12 @@ def annotate_from_stats(
             text=comp.get("stars") if style == "stars" else None,
             y=y,
             style=style,
-            id=comp.get("name", "").replace(" ", "_"),
+            id=comparison_label(comp).replace(" ", "_"),
             **kwargs,
         )
         artists.extend(result if isinstance(result, list) else [result])
 
     return artists
-
-
-def _group_pairs(comp: Dict[str, Any]) -> List[tuple]:
-    """The two groups of a comparison: from ``groups``, then from its name."""
-    pairs = []
-    groups = comp.get("groups")
-    if groups is not None and len(groups) >= 2:
-        pairs.append((groups[0], groups[1]))
-    parts = comp.get("name", "").split(" vs ")
-    if len(parts) >= 2:
-        pairs.append((parts[0].strip(), parts[1].strip()))
-    return pairs
-
-
-def _pair_position(comp: Dict[str, Any], positions: Dict[Any, float]) -> tuple:
-    """The x positions of the groups of a comparison, or (None, None)."""
-    for first, second in _group_pairs(comp):
-        if positions.get(first) is not None and positions.get(second) is not None:
-            return positions[first], positions[second]
-    return None, None
-
-
-def _own_position(comp: Dict[str, Any]) -> tuple:
-    """The x positions that a comparison itself gives, or (None, None)."""
-    if "x1" in comp and "x2" in comp:
-        return comp["x1"], comp["x2"]
-    return None, None
-
-
-def _positions_from_axis(ax, names: List[Any]) -> Dict[Any, float]:
-    """Groups whose name stands exactly once under the x axis, with its place."""
-    mpl_ax = getattr(ax, "_ax", ax)
-    ticks = mpl_ax.get_xticks()
-    labels = mpl_ax.xaxis.get_major_formatter().format_ticks(ticks)
-    labels = [str(label).strip() for label in labels]
-    return {
-        name: float(ticks[labels.index(str(name))])
-        for name in names
-        if labels.count(str(name)) == 1
-    }
 
 
 def _place_comparisons(
@@ -325,19 +298,19 @@ def _place_comparisons(
 ) -> List[tuple]:
     """The (x1, x2) of each comparison, (None, None) where it is unknown."""
     if positions is not None:
-        given = [_pair_position(comp, positions) for comp in comparisons]
+        given = [pair_position(comp, positions) for comp in comparisons]
         return [
-            place if None not in place else _own_position(comp)
+            place if None not in place else own_position(comp)
             for comp, place in zip(comparisons, given)
         ]
 
-    places = [_own_position(comp) for comp in comparisons]
+    places = [own_position(comp) for comp in comparisons]
     open_ones = [c for c, place in zip(comparisons, places) if None in place]
     if not open_ones:
         return places
 
-    pairs = [_group_pairs(comp) for comp in open_ones]
-    found = _positions_from_axis(
+    pairs = [group_pairs(comp) for comp in open_ones]
+    found = positions_from_axis(
         ax, [name for comp_pairs in pairs for pair in comp_pairs for name in pair]
     )
     if not found:
@@ -346,7 +319,7 @@ def _place_comparisons(
         if found:
             _warn_assumed(", ".join(f"{n}={x:g}" for n, x in found.items()))
     places = [
-        _pair_position(comp, found) if None in place else place
+        pair_position(comp, found) if None in place else place
         for comp, place in zip(comparisons, places)
     ]
     if len(comparisons) == 1 and not pairs[0]:
