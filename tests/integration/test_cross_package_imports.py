@@ -67,6 +67,7 @@ CROSS_PACKAGE_IMPORTS = [
     'scitex_sdk.ui',
     'scitex_sdk.urls',
     'scitex_types',
+    'scitex_web',
 ]
 # ===== END AUTO-GENERATED =====
 

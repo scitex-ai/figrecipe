@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Adding an image by its web address uses `scitex_web.public_fetch` (scitex-web, part of the
+  extras `editor`, `app` and `desktop`). The rules are the same: public addresses only, and
+  limits for the size and the time.
+
 ### Removed
 
 - An internal module that could never be imported
