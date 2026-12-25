@@ -31,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `x2`; make it again.** The groups are now found by the x labels. If they are not there, or if
   one of several results names no groups, the tool refuses with a message.
 
+- `ax.boxplot(..., labels=[...])` and the MCP tool `plt_boxplot` with `labels` work again with
+  matplotlib 3.10 and later. The version was compared as text, where 3.10 comes before 3.9; from
+  matplotlib 3.11 on the call was an error.
+
 ### Removed
 
 - An internal module that could never be imported

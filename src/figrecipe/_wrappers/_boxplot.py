@@ -36,9 +36,9 @@ def boxplot_plot(
     kwargs.setdefault("patch_artist", True)
 
     # matplotlib 3.9+ renamed 'labels' → 'tick_labels'; handle both for compat
-    import matplotlib
+    import inspect
 
-    if matplotlib.__version__ >= "3.9" and "labels" in kwargs:
+    if "labels" in kwargs and "tick_labels" in inspect.signature(ax.boxplot).parameters:
         kwargs["tick_labels"] = kwargs.pop("labels")
 
     # Extract color/colors for box facecolors
