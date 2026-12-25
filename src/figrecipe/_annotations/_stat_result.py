@@ -269,12 +269,22 @@ class StatResult:
         Raises
         ------
         KeyError
-            If no p-value key is present — that is not a test result.
+            If no p-value key is present — that is not a test result — or if
+            the adjusted p-value is there and is not a number.
         """
-        from .._integrations._verdicts import P_KEYS
+        from .._integrations._verdicts import (
+            P_KEYS,
+            adjusted_key,
+            shown_p_value,
+            why_no_p_value,
+        )
+
+        adjusted = adjusted_key(mapping)
+        if adjusted is not None and _is_missing(shown_p_value(mapping)):
+            raise KeyError(f"StatResult.from_mapping: it {why_no_p_value(mapping)}.")
 
         aliases = {
-            "p_value": (*P_KEYS, "pval", "p"),  # the adjusted ones first
+            "p_value": (*filter(None, [adjusted]), *P_KEYS, "pval", "p"),
             "method": ("method", "test", "test_name", "testname"),
             "statistic": ("statistic", "stat", "test_statistic"),
             "statistic_name": ("statistic_name", "stat_name", "statistic_symbol"),
@@ -302,6 +312,9 @@ class StatResult:
                 "StatResult.from_mapping requires a p-value; none of "
                 f"{aliases['p_value']} found in keys {sorted(mapping)}."
             )
+
+        if adjusted is not None:
+            kwargs["p_value"] = shown_p_value(mapping)
 
         # A CI split across two scalar keys is the other common producer shape.
         if "ci" not in kwargs and {"ci_lower", "ci_upper"} <= set(mapping):

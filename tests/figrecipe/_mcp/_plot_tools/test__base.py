@@ -315,3 +315,12 @@ def test_a_stats_result_without_a_p_value_is_refused(project):
     # Assert
     with pytest.raises(Exception, match="has no p value"):
         call("plt_bar", **BARS, stats_results=results)
+
+
+def test_a_stats_result_whose_adjusted_p_value_is_no_number_is_refused(project):
+    # Arrange
+    results = [{"name": "A vs B", "p_value": 0.01, "p_adj": float("nan")}]
+    # Act
+    # Assert
+    with pytest.raises(Exception, match="holds no number as its adjusted p value"):
+        call("plt_bar", **BARS, stats_results=results)

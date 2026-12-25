@@ -17,12 +17,12 @@ from ._comparisons import (
     positions_from_axis,
 )
 from ._verdicts import (
-    P_KEYS,
     _p_to_stars,  # noqa: F401  (re-exported)
     mark_text,
     shown_p_value,
     shown_stars,
     stars_disagree,
+    why_no_p_value,
 )
 
 scitex_stats = try_import_optional("scitex_stats", extra="scitex", pkg="figrecipe")
@@ -49,8 +49,10 @@ def from_scitex_stats(
     -------
     dict
         Figrecipe-compatible stats dict with 'comparisons' list. ``p_value`` is
-        the p value adjusted for the family of tests where there is one. A
-        result without a p value is left out, with a warning.
+        the p value adjusted for the family of tests where there is one, and
+        otherwise the one given: nothing is corrected here. A result without a
+        p value, or whose adjusted p value is not a number, is left out, with a
+        warning.
 
     Examples
     --------
@@ -70,8 +72,8 @@ def from_scitex_stats(
             comparisons.append(comp)
         else:
             warnings.warn(
-                f"from_scitex_stats: the result {comparison_label(result)!r} has no "
-                f"p value (none of {', '.join(P_KEYS)}), so it is left out. "
+                f"from_scitex_stats: the result {comparison_label(result)!r} "
+                f"{why_no_p_value(_values(result))}, so it is left out. "
                 f"Its keys: {', '.join(map(str, result))}.",
                 UserWarning,
                 stacklevel=2,
@@ -97,17 +99,30 @@ def _single_results(stats_result: Any) -> List[Dict[str, Any]]:
     return singles
 
 
+def _values(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The p values, stars and verdict of a result, also of a nested one.
+
+    A correction made afterwards stands beside ``results``, not in it.
+    """
+    if not isinstance(result.get("results"), dict):
+        return result
+    return {**result, **result["results"]}
+
+
 def _convert_single_result(result: Dict[str, Any]) -> Dict[str, Any]:
     """Convert a single scitex.stats result to figrecipe format."""
+    values = _values(result)
+    if shown_p_value(values) is None and not (
+        values.get("stars") and shown_stars(values)
+    ):
+        return {}
+
     # Handle nested format (from test functions)
     if "results" in result:
         return _convert_nested_format(result)
 
     # Handle flat format (legacy, from load_statsz, or a row of a post-hoc test)
-    if shown_p_value(result) is not None or result.get("stars"):
-        return _convert_flat_format(result)
-
-    return {}
+    return _convert_flat_format(result)
 
 
 def _copy_verdict(result: Dict[str, Any], comp: Dict[str, Any]) -> None:
@@ -161,6 +176,7 @@ def _convert_nested_format(result: Dict[str, Any]) -> Dict[str, Any]:
     """Convert nested scitex.stats format."""
     method_data = result.get("method", {})
     results_data = result.get("results", {})
+    values = _values(result)
 
     method_name = (
         method_data.get("name", "")
@@ -169,13 +185,13 @@ def _convert_nested_format(result: Dict[str, Any]) -> Dict[str, Any]:
     )
     comp = {
         "name": comparison_label(result, "comparison"),
-        "p_value": shown_p_value(results_data),
-        "stars": shown_stars(results_data),
+        "p_value": shown_p_value(values),
+        "stars": shown_stars(values),
         "method": method_name,
     }
 
     _copy_places(result, comp)
-    _copy_verdict(results_data, comp)
+    _copy_verdict(values, comp)
 
     # Handle effect size from results
     es_data = results_data.get("effect_size")
@@ -253,7 +269,10 @@ def annotate_from_stats(
         Stats dict with 'comparisons' list. Each comparison should have:
         - name: "Group A vs Group B" (parsed for group names)
         - p_value: float. An adjusted one (pvalue_adjusted, p_adjusted, p_adj)
-          goes before it, so a result of posthoc_test can be given as it is
+          goes before it, so a result of posthoc_test can be given as it is.
+          If that one is there but is not a number, no mark is drawn, with a
+          warning. Plain p values are drawn as given: figrecipe corrects
+          nothing for the number of comparisons
         - Optional: stars, drawn if they agree with that p value
         - Optional: rejected, reject or significant: what the test decided; no
           star is drawn against it
@@ -334,12 +353,10 @@ def _has_something_to_show(comp: Dict[str, Any]) -> bool:
     """Say it aloud where a comparison has no p value, or stars that are wrong."""
     said = None
     if shown_p_value(comp) is None and not shown_stars(comp):
-        said = (
-            f"has no p value (none of {', '.join(P_KEYS)}), so its mark is not drawn."
-        )
+        said = f"{why_no_p_value(comp)}, so its mark is not drawn."
     elif stars_disagree(comp):
         said = (
-            f"carries stars that do not agree with its p value ({shown_p_value(comp)}) "
+            f"carries stars or a text that do not agree with its p value ({shown_p_value(comp)}) "
             f"or its verdict; drawn is {shown_stars(comp) or 'the p value'!r}."
         )
     if said:

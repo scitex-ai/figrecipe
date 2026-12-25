@@ -39,7 +39,8 @@ def _parse_stats_results(
     Each scitex.stats result dict may contain:
         p_value  — float (required). An adjusted one (pvalue_adjusted,
                   p_adjusted, p_adj) goes before it, and no star is drawn
-                  against rejected, reject or significant
+                  against rejected, reject or significant. An adjusted one
+                  that is not a number raises ValueError
         x1, x2  — group positions (optional)
         groups, group1 and group2, name "A vs B", ... — the two groups, whose
                   places are read off the x axis if x1 and x2 are absent
@@ -56,7 +57,7 @@ def _parse_stats_results(
         return None
 
     from ..._integrations._comparisons import group_pairs, own_position
-    from ..._integrations._verdicts import P_KEYS, mark_text, shown_p_value
+    from ..._integrations._verdicts import mark_text, shown_p_value, why_no_p_value
 
     annotations = []
     for i, res in enumerate(stats_results):
@@ -74,8 +75,8 @@ def _parse_stats_results(
             ann["text"] = str(res["text"])
         else:
             raise ValueError(
-                f"stats_results: result {i + 1} has no p value (none of "
-                f"{', '.join(P_KEYS)}) and no text."
+                f"stats_results: result {i + 1} {why_no_p_value(res)}, and it has "
+                "no text. Leave it out, or give its text."
             )
 
         # Group positions — explicit, or found on the axis by the names

@@ -23,6 +23,7 @@ from figrecipe._wrappers._caption_generator import format_comparison
 posthoc = pytest.importorskip("scitex_stats.posthoc")
 correct = pytest.importorskip("scitex_stats.correct")
 
+NAN = float("nan")
 NAMES = ["A", "B", "C", "D"]
 _MEANS = (0, 0.9, 0.3, 0.1)
 METHODS = ["tukey", "games_howell", "dunn", "dunnett"]
@@ -193,7 +194,12 @@ def test_run_posthoc_is_read_with_its_adjusted_p_values():
         ({"pvalue_adjusted": 0.4, "p_adj": 0.3, "pvalue": 0.2, "p_value": 0.1}, 0.4),
         ({"p_adj": 0.3, "pvalue": 0.2, "p_value": 0.1}, 0.3),
         ({"pvalue": 0.2, "p_value": 0.1}, 0.2),
-        ({"pvalue_adjusted": float("nan"), "pvalue": 0.2}, 0.2),
+        ({"pvalue_adjusted": float("nan"), "pvalue": 0.2}, None),
+        ({"pvalue_adjusted": float("nan"), "p_adj": 0.3, "pvalue": 0.2}, 0.3),
+        ({"p_value": 0.01, "p_adjusted": None}, None),
+        ({"p_value": 0.01, "p_adj": "0.3"}, 0.3),
+        ({"p_value": 0.01, "p_corr": 0.3, "p_adjust": "holm"}, 0.3),
+        ({"p_value": 0.01, "corrected": True, "p_corrected": False}, 0.01),
         ({"p_unadjusted": 0.01, "p_adjusted": None}, None),
     ],
 )
@@ -218,6 +224,10 @@ def test_the_adjusted_p_value_goes_first(row, p_value):
         ({"p_value": 0.07, "reject": True}, ""),
         ({"stars": "**"}, "**"),
         ({"stars": "**", "reject": False}, "ns"),
+        ({"p_value": 0.03, "rejected": 0}, "ns"),
+        ({"p_value": 0.03, "p_adj": 0.2, "formatted": "t = 2.9, p = 0.03, *"}, "ns"),
+        ({"p_value": 0.01, "p_adj": NAN, "stars": "*"}, ""),
+        ({"p_value": NAN, "p_adj": NAN, "stars": "ns", "reject": False}, ""),
     ],
 )
 def test_stars_agree_with_the_p_value_and_the_verdict(row, stars):
@@ -226,6 +236,89 @@ def test_stars_agree_with_the_p_value_and_the_verdict(row, stars):
     shown = shown_stars(row)
     # Assert
     assert shown == stars
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["p_corrected", "pvalue_corrected", "pvals_corrected", "p_value_adjusted"]
+    + ["padj", "p-corr", "p.adjust", "p_holm", "p-tukey", "q_value", "adj.P.Val"],
+)
+def test_an_adjusted_p_value_is_found_under_the_names_of_other_packages(key):
+    # Arrange
+    row = {"p_value": 0.01, key: 0.2}
+    # Act
+    shown = shown_p_value(row)
+    # Assert
+    assert shown == 0.2
+
+
+UNDEFINED = [{"p_adj": NAN}, {"p_adj": None}, {"pvalue_adjusted": NAN, "stars": "*"}]
+
+
+@pytest.mark.parametrize("adjusted", UNDEFINED)
+@pytest.mark.parametrize("style", ["stars", "p_value", "both"])
+def test_nothing_is_drawn_for_an_adjusted_value_without_a_number(adjusted, style):
+    # Arrange
+    row = {"name": "A vs B", "p_value": 0.01, **adjusted}
+    # Act
+    texts = _texts({"comparisons": [row]}, style=style)
+    # Assert
+    assert texts == []
+
+
+@pytest.mark.parametrize("adjusted", UNDEFINED)
+@pytest.mark.parametrize(
+    "call", [from_scitex_stats, lambda row: _texts({"comparisons": [row]})]
+)
+def test_an_adjusted_value_without_a_number_is_said(adjusted, call):
+    # Arrange
+    row = {"name": "A vs B", "p_value": 0.01, **adjusted}
+    # Act
+    said = _heard(call, row)
+    # Assert
+    assert "'A vs B' holds no number as its adjusted p value" in said
+
+
+def test_a_stat_result_refuses_an_adjusted_value_without_a_number():
+    # Arrange
+    row = {"p_value": 0.01, "p_adj": NAN}
+    # Act
+    refusal = pytest.raises(KeyError, match="holds no number as its adjusted")
+    # Assert
+    with refusal:
+        StatResult.from_mapping(row)
+
+
+@pytest.mark.parametrize("adjusted", UNDEFINED)
+def test_a_caption_has_no_p_value_for_an_adjusted_value_without_a_number(adjusted):
+    # Arrange
+    row = {"name": "A vs B", "p_value": 0.01, **adjusted}
+    # Act
+    text = format_comparison(row)
+    # Assert
+    assert text == "A vs B"
+
+
+@pytest.mark.parametrize("correction", ["correct_holm", "correct_fdr"])
+def test_a_test_that_could_not_be_computed_gets_no_mark(correction):
+    # Arrange
+    tests = _t_tests()[:2]
+    tests[0]["pvalue"] = NAN
+    # Act
+    rows = getattr(correct, correction)(tests)
+    # Assert
+    assert len(_texts({"comparisons": rows})) == 1
+
+
+def test_a_correction_beside_a_nested_result_is_read():
+    # Arrange
+    result = {"name": "A vs B", "results": {"p_value": 0.01, "stars": "*"}}
+    # Act
+    converted = from_scitex_stats({**result, "pvalue_adjusted": 0.2})
+    # Assert
+    assert [(c["p_value"], c["stars"]) for c in converted["comparisons"]] == [
+        (0.2, "ns")
+    ]
 
 
 def test_a_rejection_above_0_05_is_drawn_as_its_p_value():

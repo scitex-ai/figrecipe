@@ -3,20 +3,41 @@
 """Which p value of a comparison is shown, and which stars.
 
 A comparison that belongs to a family of tests holds two p values: that of the
-single test, and the one adjusted for the family. The adjusted one is shown.
+single test, and the one adjusted for the family. The adjusted one is shown. If
+it is there but holds no number, nothing is shown: never the other one instead.
 """
 
 import math
-from typing import Any, Dict, Optional
+import re
+from typing import Any, Dict, Mapping, Optional
 
 import numpy as np
 
-__all__ = ["P_KEYS", "mark_text", "shown_p_value", "shown_stars", "stars_disagree"]
+__all__ = [
+    "P_KEYS",
+    "adjusted_key",
+    "mark_text",
+    "shown_p_value",
+    "shown_stars",
+    "stars_disagree",
+    "why_no_p_value",
+]
 
 #: Where the p value is looked up, the adjusted ones first. ``pvalue`` in the
 #: tables of posthoc_tukey, posthoc_games_howell and posthoc_dunnett is adjusted
 #: too. ``p_unadjusted`` is left out on purpose.
 P_KEYS = ("pvalue_adjusted", "p_adjusted", "p_adj", "pvalue", "p_value")
+_ADJUSTED_KEYS, _PLAIN_KEYS = P_KEYS[:3], P_KEYS[3:]
+
+#: The adjusted p value in the tables of other packages, without regard to case
+#: and signs: p-corr, padj, p.adjust, p_holm, pvals_corrected, q_value, ...
+_ADJUSTED_ELSEWHERE = re.compile(
+    r"p(val(ue)?s?)?(adj(ust(ed)?)?|corr(ected)?|holm|bonf(erroni)?|sidak|tukey"
+    r"|fdr(bh|by)?|bh|by)"
+    r"|(adj(usted)?|corr(ected)?)p(val(ue)?s?)?"
+    r"|q(val(ue)?s?)"
+)
+_NO_VALUE = ("", "na", "nan", "none", "null")
 
 #: What the test itself decided, at its own level.
 _VERDICT_KEYS = ("rejected", "reject", "significant")
@@ -24,13 +45,73 @@ _STAR_KEYS = ("stars", "pstars", "formatted")
 _NOT_SIGNIFICANT = ("ns", "n.s.")
 
 
-def shown_p_value(comp: Dict[str, Any]) -> Optional[float]:
-    """The p value to show: the adjusted one if there is one, or None."""
-    for key in P_KEYS:
-        value = comp.get(key)
-        if value is not None and not math.isnan(value):
-            return float(value)
-    return None
+def _number(value: Any) -> Optional[float]:
+    """A p value as a number, or None if it is none."""
+    if value is None or isinstance(value, (bool, np.bool_)):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number >= 0 else None  # also None for NaN
+
+
+def _is_a_setting(value: Any) -> bool:
+    """Whether a column says how it was corrected: p_adjust="holm", or a flag."""
+    if isinstance(value, str):
+        return _number(value) is None and (
+            value.strip().lower() not in _NO_VALUE
+            and re.search("[a-zA-Z]", value) is not None
+        )
+    return isinstance(value, (bool, np.bool_))
+
+
+def adjusted_key(comp: Mapping[str, Any]) -> Optional[str]:
+    """Where a comparison holds its adjusted p value, with or without a number."""
+    keys = [key for key in _ADJUSTED_KEYS if key in comp]
+    for key, value in comp.items():
+        bare = re.sub("[^a-z]", "", str(key).lower())
+        if key not in keys and _ADJUSTED_ELSEWHERE.fullmatch(bare):
+            if not _is_a_setting(value):
+                keys.append(key)
+    with_number = (key for key in keys if _number(comp[key]) is not None)
+    return next(with_number, keys[0] if keys else None)
+
+
+def shown_p_value(comp: Mapping[str, Any]) -> Optional[float]:
+    """The p value to show: the adjusted one if there is one, or None.
+
+    None also where the adjusted one is there without a number (NaN, None): the
+    value before the correction would claim more than the test does.
+    """
+    key = adjusted_key(comp)
+    if key is not None:
+        return _number(comp[key])
+    numbers = (_number(comp.get(key)) for key in _PLAIN_KEYS)
+    return next((number for number in numbers if number is not None), None)
+
+
+def _is_undefined(comp: Mapping[str, Any]) -> bool:
+    """Whether a p value was asked for and could not be had."""
+    if shown_p_value(comp) is not None:
+        return False
+    return adjusted_key(comp) is not None or any(
+        comp.get(key) is not None for key in _PLAIN_KEYS
+    )
+
+
+def why_no_p_value(comp: Mapping[str, Any]) -> str:
+    """The end of a sentence about a comparison without a p value to show."""
+    key = adjusted_key(comp)
+    if key is not None:
+        return (
+            f"holds no number as its adjusted p value ({key}: {comp[key]!r}); the p "
+            "value before the correction is not shown in its place"
+        )
+    key = next((key for key in _PLAIN_KEYS if comp.get(key) is not None), None)
+    if key is not None:
+        return f"holds no number as its p value ({key}: {comp[key]!r})"
+    return f"has no p value (none of {', '.join(P_KEYS)})"
 
 
 def _p_to_stars(p_value: float, ns_symbol: bool = True) -> str:
@@ -45,11 +126,18 @@ def _p_to_stars(p_value: float, ns_symbol: bool = True) -> str:
 
 
 def _verdict(comp: Dict[str, Any]) -> Optional[bool]:
-    """Whether the test found a difference, or None when it does not say."""
+    """Whether the test found a difference, or None when it does not say.
+
+    Where it says both, it did not.
+    """
+    said = []
     for key in _VERDICT_KEYS:
-        if isinstance(comp.get(key), (bool, np.bool_)):
-            return bool(comp[key])
-    return None
+        value = comp.get(key)
+        if isinstance(value, str):
+            value = {"true": True, "false": False}.get(value.strip().lower())
+        if value is not None and value in (0, 1):
+            said.append(bool(value))
+    return all(said) if said else None
 
 
 def _carried_stars(comp: Dict[str, Any]) -> str:
@@ -59,6 +147,8 @@ def _carried_stars(comp: Dict[str, Any]) -> str:
 def _stars_from_p(comp: Dict[str, Any], ns_symbol: str) -> str:
     """The stars of the shown p value, never against the verdict of the test."""
     p_value = shown_p_value(comp)
+    if _is_undefined(comp):
+        return ""  # nothing was found out, which is not the same as "ns"
     if _verdict(comp) is False:
         return ns_symbol
     if p_value is None:
@@ -75,8 +165,15 @@ def stars_disagree(comp: Dict[str, Any]) -> bool:
     until scitex-stats 1.5.2.
     """
     carried = _carried_stars(comp)
+    if not carried:
+        return False
+    if _is_undefined(comp):
+        return True
     if carried not in _NOT_SIGNIFICANT and set(carried) != {"*"}:
-        return False  # none, or a text of its own
+        # A text of its own. It may hold the p value before the correction.
+        return adjusted_key(comp) is not None or (
+            _verdict(comp) is False and "*" in carried
+        )
     if shown_p_value(comp) is None and _verdict(comp) is None:
         return False
     right = _stars_from_p(comp, "ns")
