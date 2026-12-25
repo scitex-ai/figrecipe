@@ -54,7 +54,7 @@ def solve_layout_to_mm(
         Columns of a 'grid'. By default as many as make it about square.
     recorded_sizes : bool
         Place a recipe at the size it was saved with. Otherwise it gets
-        60 x 45 mm, as ever; this becomes the rule in 0.58.0.
+        60 x 45 mm, as ever; this becomes the rule in 0.59.0.
 
     Returns
     -------

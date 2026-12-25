@@ -111,7 +111,7 @@ def _load_yaml(path: Union[str, Path], named: bool = False) -> Dict:
 
 
 def _announce_unknown_sections(style: Dict, name: str) -> None:
-    """Sections SCITEX does not have do nothing; 0.58.0 refuses them."""
+    """Sections SCITEX does not have do nothing; 0.59.0 refuses them."""
     import warnings
 
     known = _load_yaml(_PRESETS_DIR / "SCITEX.yaml")
@@ -119,7 +119,7 @@ def _announce_unknown_sections(style: Dict, name: str) -> None:
     if wrong:
         warnings.warn(
             f"figrecipe: the style file {name} has unknown sections: {wrong}. "
-            "They have no effect, and figrecipe 0.58.0 refuses the file.",
+            "They have no effect, and figrecipe 0.59.0 refuses the file.",
             FutureWarning,
             stacklevel=3,
         )

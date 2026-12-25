@@ -7,14 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-25
+
+**Stars and p values in existing figures can be wrong: until 0.57.2 they could be drawn from the
+p value before the correction for several comparisons, so that a difference looks more significant
+than it is.** Affected are figures made with 0.8.1 to 0.57.2 from post-hoc or corrected results
+(Tukey, Games-Howell, Dunn, Dunnett, Holm, Bonferroni, FDR, Sidak). Run the script of the figure
+again with this version and compare the text: a saved recipe keeps the old stars.
+
 ### Changed
 
 - Adding an image by its web address uses `scitex_web.public_fetch` (scitex-web, part of the
   extras `editor`, `app` and `desktop`). The rules are the same: public addresses only, and
   limits for the size and the time.
+- The changes of composed figures that 0.57.1 announced for 0.58.0 are not in this version. The
+  warnings now name 0.59.0.
 
 ### Fixed
 
+- **Marks of post-hoc and corrected results show the ADJUSTED p value.** `annotate_from_stats`
+  and `from_scitex_stats` read `p_value`, which in a result of `scitex_stats.posthoc_test` is the
+  p value before the correction for several comparisons (for example "*" for 0.016, where the
+  adjusted value is 0.071 and the test does not reject). In a result of `scitex_stats.correct`
+  the stars of the single test were drawn. **Affected is every figure made in 0.8.1 to 0.57.2
+  with one of these functions, or with `scitex_stats.annotate`, from such a result; with
+  `stats_results` of the MCP plot tools in 0.26.0 to 0.57.2; and with `StatResult.from_mapping`
+  in 0.32.0 to 0.57.2.** Results of a single test are not affected. The first value found is now
+  shown of `pvalue_adjusted`, `p_adjusted`, `p_adj`, the names of other packages (`padj`,
+  `p-corr`, `p_holm`, `pvals_corrected`, `q_value`, ...), `pvalue` and `p_value`. No star is drawn
+  where the result says that the test does not reject, and stars in a result are drawn only if
+  they agree.
+- **An adjusted p value that is not a number (NaN, None) gives no mark, with a warning that says
+  so.** The p value before the correction is never shown in its place. `StatResult.from_mapping`
+  and `stats_results` of the MCP plot tools refuse such a result. Plain p values are drawn as they
+  are given: figrecipe corrects nothing for the number of comparisons.
 - **`stx_mean_ci` (`fr_mean_ci`) and `mean_ci_line` draw the confidence interval of the mean:
   the default picture changes.** The band labelled "CI=95%" was the range of the samples from
   percentile 2.5 to 97.5; it is now `mean ± t · SD / √n`, and the label says "95% CI of the
@@ -42,23 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   **Affected is every figure made with `stats_results` in 0.26.0 to 0.57.2 without `x1` and
   `x2`; make it again.** The groups are now found by the x labels. If they are not there, or if
   one of several results names no groups, the tool refuses with a message.
-
 - `ax.boxplot(..., labels=[...])` and the MCP tool `plt_boxplot` with `labels` work again with
   matplotlib 3.10 and later. The version was compared as text, where 3.10 comes before 3.9; from
   matplotlib 3.11 on the call was an error.
-
-- **Marks of post-hoc and corrected results show the ADJUSTED p value. Stars and p values in
-  existing figures can be wrong: they can make a comparison look more significant than it is.**
-  `annotate_from_stats` and `from_scitex_stats` read `p_value`, which in a result of
-  `scitex_stats.posthoc_test` is the p value before the correction for several comparisons (for
-  example "*" for 0.016, where the adjusted value is 0.071 and the test does not reject). In a
-  result of `scitex_stats.correct` the stars of the single test were drawn. **Affected is every
-  figure made in 0.8.1 to 0.57.2 with one of these functions, or with `scitex_stats.annotate`,
-  from such a result; with `stats_results` of the MCP plot tools in 0.26.0 to 0.57.2; and with
-  `StatResult.from_mapping` in 0.32.0 to 0.57.2.
-  Run the script again and compare the text: a saved recipe holds the old stars.** Results of a single test are not affected. The first value found is now shown of
-  `pvalue_adjusted`, `p_adjusted`, `p_adj`, `pvalue`, `p_value`; no star is drawn where the
-  result says that the test does not reject; and stars in a result are drawn only if they agree.
 - `from_scitex_stats` keeps every comparison of a result. It kept only the first, without a
   message. It also takes the tables of `posthoc_tukey`, `posthoc_games_howell` and
   `posthoc_dunnett`, and `pvalue` as well as `p_value`. A result without a p value is named in a
@@ -74,8 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`B_plot_000_x.csv`). Captions given by hand stay with their panel and take its new letter.
   **Affected are composed figures made with 0.19.0 to 0.57.2 where the names, the order of
   `sources` or an empty cell differ from A, B, C in reading order: compare their letters with
-  the text.** An old recipe keeps its old
-  letters; run the script again.
+  the text.** An old recipe keeps its old letters; run the script again.
 - **Arrows of a diagram reach their boxes when the gap is small.** An arrow between boxes in
   neighbouring rows, 1 to 6 mm apart and not above each other (or in neighbouring columns), ran
   almost level between the two and touched neither; below 4 mm its ends had passed each other.
@@ -84,18 +95,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default `margin_mm`; short straight arrows change by up to 1 mm.
 - `axhspan` and `axvspan` keep their own edge when a figure is saved. With matplotlib 3.9 and
   later they got the black outline of a bar, also with `lw=0`.
+- `distribute_panels(direction="vertical", spacing_mm=...)` keeps the rows in their order. It
+  stacked them upwards from the top row, so the second and third rows were put above the
+  first, partly outside the figure. Rows are now stacked downwards from the upper edge of
+  the first row, with the asked space between them.
 
 ### Removed
 
 - An internal module that could never be imported
   (`_scitex_compat/_csv_formatters/_export_as_csv.py`).
-
-### Fixed
-
-- `distribute_panels(direction="vertical", spacing_mm=...)` keeps the rows in their order. It
-  stacked them upwards from the top row, so the second and third rows were put above the
-  first, partly outside the figure. Rows are now stacked downwards from the upper edge of
-  the first row, with the asked space between them.
 
 ## [0.57.2] - 2026-12-25
 

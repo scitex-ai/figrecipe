@@ -98,7 +98,7 @@ If `canvas_size_mm` is omitted, it is auto-calculated from the source extents + 
 ## MCP tool: plt_compose
 
 ```python
-# A list: images keep their size, recipes get 60 x 45 mm (0.58.0: their own)
+# A list: images keep their size, recipes get 60 x 45 mm (0.59.0: their own)
 result = plt_compose(
     sources=["panel_a.png", "panel_b.png", "panel_c.png"],
     output_path="figure.png",

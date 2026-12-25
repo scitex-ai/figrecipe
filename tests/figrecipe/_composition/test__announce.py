@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""0.57.1 names the options of a grid whose meaning changes in 0.58.0."""
+"""0.57.1 names the options of a grid whose meaning changes in 0.59.0."""
 
 import warnings
 
@@ -46,7 +46,7 @@ def test_a_changing_option_names_the_version(panels, options):
     # Act
     messages = _announced(panels, **options)
     # Assert
-    assert [name in m and "0.58.0" in m for m in messages] == [True]
+    assert [name in m and "0.59.0" in m for m in messages] == [True]
 
 
 @pytest.mark.parametrize("options", [{}, {"axes_width_mm": 30}, {"gap_mm": 2.0}], ids=str)
