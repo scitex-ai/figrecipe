@@ -13,6 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   extras `editor`, `app` and `desktop`). The rules are the same: public addresses only, and
   limits for the size and the time.
 
+### Fixed
+
+- **`annotate_from_stats` puts each mark over its own groups: the default places change.**
+  Without `positions` every comparison was drawn between x = 0 and x = 1, so "A vs C" stood over
+  A and B. **Affected is every mark drawn in 0.8.1 to 0.57.2 without `positions` and without
+  `x1` and `x2` in the comparison, except a mark between the groups that stand at 0 and 1. Run
+  the script again: a saved recipe holds the wrong places.** The groups are now found by the tick
+  labels of the x axis; without such labels they are 0, 1, 2, ... in order of appearance, with a
+  warning. A comparison without a known place is not drawn, with a warning (with `positions` it
+  was left out silently). `from_scitex_stats` now keeps `groups`, `x1` and `x2`.
+
 ### Removed
 
 - An internal module that could never be imported
