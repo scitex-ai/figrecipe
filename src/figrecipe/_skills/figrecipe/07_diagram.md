@@ -121,36 +121,36 @@ omitted by an older writer before resaving them.
 from figrecipe._diagram import list_presets, get_preset
 
 presets = list_presets()
-# ["WORKFLOW", "DECISION", "PIPELINE", "SCIENTIFIC"]
+# {name: description}: workflow, decision, pipeline, hierarchy, comparison, scientific
 
-preset = get_preset("WORKFLOW")
+preset = get_preset("workflow")
 ```
 
 ## MCP tools
 
 | Tool | Purpose |
 |------|---------|
-| `plt_diagram_create` | Create diagram from spec dict |
-| `plt_diagram_render` | Render diagram to image |
-| `plt_diagram_compile_mermaid` | Compile Mermaid text to image |
-| `plt_diagram_compile_graphviz` | Compile Graphviz DOT to image |
-| `plt_diagram_list_presets` | List available diagram presets |
-| `plt_diagram_get_preset` | Get preset configuration |
-| `plt_diagram_get_backends` | List available render backends |
-| `plt_diagram_get_paper_modes` | List paper size modes |
-| `plt_diagram_split` | Split diagram across pages |
+| `diagram_create` | Create diagram from spec dict |
+| `diagram_render` | Render diagram to image |
+| `diagram_compile_mermaid` | Turn a spec into Mermaid text |
+| `diagram_compile_graphviz` | Turn a spec into Graphviz DOT text |
+| `diagram_list_presets` | List available diagram presets |
+| `diagram_get_preset` | Get preset configuration |
+| `diagram_get_backends` | List available render backends |
+| `diagram_get_paper_modes` | List paper size modes |
+| `diagram_split` | Split diagram across pages |
 
 ## CLI: figrecipe diagram
 
 ```bash
 # Render a Mermaid file
-figrecipe diagram render flow.mmd -o flow.png
+figrecipe diagram render flow.mmd flow.png
 
-# Create from preset
-figrecipe diagram create --preset WORKFLOW
+# Write a new diagram file
+figrecipe diagram create flow.mmd --type workflow
 
 # List available backends
-figrecipe diagram --help
+figrecipe diagram show-backends
 ```
 
 ## Diagram schema types
@@ -160,9 +160,9 @@ from figrecipe._diagram import (
     DiagramSpec,    # full diagram specification
     NodeSpec,       # node definition
     EdgeSpec,       # edge/arrow definition
-    DiagramType,    # "flowchart", "sequence", etc.
-    PaperMode,      # "A4", "letter", custom
-    SpacingLevel,   # "compact", "normal", "spacious"
+    DiagramType,    # workflow, decision, pipeline, hierarchy, comparison
+    PaperMode,      # draft, publication
+    SpacingLevel,   # tight, compact, medium, large
     ColumnLayout,   # column arrangement hints
     LayoutHints,    # layout algorithm hints
     PaperConstraints,

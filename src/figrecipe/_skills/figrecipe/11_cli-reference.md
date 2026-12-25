@@ -48,7 +48,8 @@ Options: `-o/--output`, `-f/--format [png|pdf|svg]`, `--dpi`, `--show`
 
 ### figrecipe compose
 
-Combine multiple figures into one.
+Combine recipes, images or bundle folders into one figure. Every panel keeps the
+size it was saved with.
 
 ```bash
 figrecipe compose panel_a.yaml panel_b.yaml -o composed.png
@@ -81,9 +82,13 @@ figrecipe gui stop -y                        # stop the running server
 Convert figure between formats.
 
 ```bash
-figrecipe convert figure.eps -o figure.png
-figrecipe convert figure.pdf -o figure.svg
+figrecipe convert figure.yaml -f svg
+figrecipe convert figure.yaml -f pdf -o figure.pdf --dpi 600
+figrecipe convert figure.png -f pdf
 ```
+
+`-f` is required. The source is a recipe or a raster image; PDF and EPS cannot be
+read. Only a recipe gives a vector figure.
 
 ### figrecipe crop
 
@@ -114,12 +119,12 @@ Both forms return the same statistics, including `is_match`; a completed
 comparison exits 0 even for different images. Owning controls:
 `tests/figrecipe/_cli/test__diff.py`.
 
-### figrecipe hitmap
+### figrecipe show-hitmap
 
-Generate hitmap for GUI element selection.
+Draw where two images differ.
 
 ```bash
-figrecipe hitmap recipe.yaml
+figrecipe show-hitmap old.png new.png -o hitmap.png
 ```
 
 ## Data & Validation
@@ -130,12 +135,13 @@ Extract data arrays from a figure.
 
 ```bash
 figrecipe extract recipe.yaml
-figrecipe extract recipe.yaml -o data.csv
+figrecipe extract recipe.yaml -o data/ -f csv   # a folder; csv, npz or json
 ```
 
 ### figrecipe validate
 
-Validate that a recipe can reproduce its original figure.
+Check that two replays of a recipe agree. It does not compare with the original
+figure.
 
 ```bash
 figrecipe validate recipe.yaml

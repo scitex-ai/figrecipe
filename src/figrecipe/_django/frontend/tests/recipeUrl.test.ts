@@ -52,8 +52,8 @@ ok("the save toast names the project file, never the server path", () => {
 ok("the Save button confirms in place", () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const pane = readFileSync(join(here, "../src/components/CanvasPane/CanvasPane.tsx"), "utf8");
-  assert.match(pane, /useSaveFlash\(save\)/);
-  assert.match(pane, /justSaved \? gettext\("Saved"\) : gettext\("Save"\)/);
+  assert.match(pane, /useSavedMark\(save\)/);
+  assert.match(pane, /saved \? gettext\("Saved"\) : gettext\("Save"\)/);
 });
 
 console.log(`recipeUrl: ${passed} passed`);

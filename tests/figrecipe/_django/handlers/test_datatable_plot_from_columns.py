@@ -299,3 +299,37 @@ def test_reset_look_gives_back_the_figure_of_the_recipe(_django_ready, tmp_path)
     answer = handle_restore(_PostRequest({}), editor)
     # Assert
     assert (answer.status_code, editor.fig.flat[0].xaxis.label.get_fontsize()) == (200, before)
+
+
+def test_saving_an_old_figure_repairs_its_recipe_too(_django_ready, tmp_path):
+    # Arrange
+    from figrecipe._django.handlers.style import handle_save
+    from figrecipe._django.services import _create_editor
+
+    fig, ax = fr.subplots(constrained_layout=False)
+    ax.plot([100, 200], [100, 200])
+    ax.set_xlabel("temperature", fontsize=40)
+    ax.set_ylabel("hardness", fontsize=40)
+    recipe = tmp_path / "old.yaml"
+    fig.save_recipe(recipe)
+    before = fr.reproduce(recipe)[0].fig.get_size_inches().tolist()
+    # Act
+    handle_save(_PostRequest({"overrides": {}}), _create_editor(str(recipe), None))
+    again = fr.reproduce(recipe)[0].fig
+    again.canvas.draw()
+    boxes = [a.label.get_window_extent() for a in (again.axes[0].xaxis, again.axes[0].yaxis)]
+    grown = [bool(now > was) for now, was in zip(again.get_size_inches(), before)]
+    # Assert
+    assert (grown, [bool(box.x0 >= 0 and box.y0 >= 0) for box in boxes]) == ([True, True], [True, True])
+
+
+def test_saving_a_figure_with_room_leaves_its_recipe_alone(_django_ready, tmp_path):
+    # Arrange
+    from figrecipe._django.handlers.style import handle_save
+
+    editor = _first_figure(tmp_path, NAMES["plain"])
+    before = editor.recipe_path.read_bytes()
+    # Act
+    handle_save(_PostRequest({"overrides": {}}), editor)
+    # Assert
+    assert editor.recipe_path.read_bytes() == before

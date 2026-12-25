@@ -45,3 +45,22 @@ def test_plt_reproduce_creates_the_output_folder(mcp_call, here):
     mcp_call("plt_reproduce", {"recipe_path": "a.yaml", "output_path": "again/a.png"})
     # Assert
     assert (here / "again" / "a.png").is_file()
+
+
+def test_plt_compose_takes_positions_from_a_client(tmp_path):
+    # Arrange
+    import asyncio
+
+    import figrecipe as fr
+    from figrecipe._mcp.server import mcp
+
+    fig, ax = fr.subplots(axes_width_mm=30, axes_height_mm=20)
+    ax.plot([1, 2, 3], [1, 4, 9])
+    fr.save(fig, tmp_path / "a.png", validate=False, verbose=False)
+    place = {str(tmp_path / "a.yaml"): {"xy_mm": [0, 0], "size_mm": [50, 40]}}
+    request = {"sources": place, "output_path": str(tmp_path / "out.png")}
+    # Act
+    result = asyncio.run(mcp.call_tool("plt_compose", request))
+    # Assert
+    panels = result.structured_content["layout_spec"]["panels"]
+    assert [panel["size_mm"] for panel in panels.values()] == [[50, 40]]

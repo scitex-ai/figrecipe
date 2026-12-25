@@ -16,8 +16,9 @@ DPI) rather than inches/points. It is the house style of the SciTeX ecosystem;
 triggers `figrecipe._brand_style`).
 
 Source of truth: `figrecipe/styles/presets/SCITEX.yaml` (the `load_style("SCITEX")`
-preset) and the flat-kwargs variant `figrecipe/presets/SCITEX_STYLE.yaml`
-(`SCITEX_STYLE`, splatted into `subplots(**SCITEX_STYLE)`).
+preset). Change single values with a dict, `fr.subplots(style={"title_font_size_pt":
+9})`; the names are the keys of `fr.SCITEX_STYLE`. Sizes of the axes go in as arguments
+(`axes_width_mm=`): in this dict they are ignored.
 
 What it sets (from `SCITEX.yaml`):
 
@@ -35,7 +36,7 @@ spacing:
   horizontal_mm: 10   # between columns
   vertical_mm: 15     # between rows (title + xlabel space)
 fonts:
-  family: "Arial"     # DejaVu Sans fallback (Docker)
+  family: "Arial"     # install it: without it one figure mixes other fonts
   axis_label_pt: 7
   tick_label_pt: 7
   title_pt: 8
@@ -70,7 +71,7 @@ Variants: `SCITEX_DARK` (dark background), `MATPLOTLIB` (vanilla defaults).
 
 ```python
 def load_style(
-    style="SCITEX",      # preset name, path to YAML, None/False to unload
+    style="SCITEX",      # preset name or path to YAML; None/False = unload_style()
     dark=False,          # apply dark theme transformation
     background=None,     # override background: "white", "transparent", etc.
 ) -> DotDict | None
@@ -142,20 +143,18 @@ fr.load_style("SCITEX")  # explicit
 fr.load_style("SCITEX_DARK")
 fr.load_style("SCITEX", dark=True)  # equivalent
 
-# Opaque white background (default is transparent)
-fr.load_style("SCITEX", background="white")
+# Transparent background (default is opaque white)
+fr.load_style("SCITEX", background="transparent")
 
-# Vanilla matplotlib
+# Vanilla matplotlib; sizes in mm are ignored, with a warning
 fr.load_style("MATPLOTLIB")
-fr.load_style(None)   # unload (same as MATPLOTLIB)
-fr.load_style(False)  # unload
 ```
 
 ## fr.unload_style() / fr.list_presets()
 
 ```python
-fr.unload_style()            # reset to matplotlib defaults; next subplots() is unstyled
-presets = fr.list_presets()  # list of available preset names
+fr.unload_style()            # resets rcParams, but the next subplots() loads SCITEX again
+presets = fr.list_presets()  # ["MATPLOTLIB", "SCITEX"]; the dark variants are not listed
 ```
 
 ## CLI: figrecipe style
@@ -163,21 +162,21 @@ presets = fr.list_presets()  # list of available preset names
 ```bash
 figrecipe style list              # list all presets
 figrecipe style show SCITEX       # show SCITEX style details
-figrecipe style apply SCITEX      # apply style globally
-figrecipe style reset             # reset to matplotlib defaults
+figrecipe plot spec.yaml --style SCITEX   # use one
+# `style apply` and `style reset` act on their own process only: no lasting effect
 ```
 
 ## MCP: plt_list_styles
 
 ```python
 result = plt_list_styles()
-# result: {"presets": ["SCITEX", "SCITEX_DARK", "MATPLOTLIB", ...], "count": N}
+# result: {"presets": ["MATPLOTLIB", "SCITEX"], "count": 2}
 ```
 
 ## Custom style from YAML
 
 ```python
-fr.load_style("/path/to/my_style.yaml")
+fr.load_style("/path/to/my_style.yaml")   # a full copy of SCITEX.yaml, edited
 ```
 
 ## Accessing style values
@@ -193,7 +192,7 @@ style.fonts.title_pt   # 8 in SCITEX
 
 ```yaml
 figure:
-  width_mm: 80
+  width_mm: 80           # the axes, not the page
   height_mm: 60
   style: SCITEX          # applied before plotting
   facecolor: white       # optional opaque background

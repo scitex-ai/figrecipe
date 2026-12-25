@@ -165,7 +165,7 @@ def handle_switch_theme(request, editor):
 def handle_save(request, editor):
     from figrecipe._editor._overrides import save_overrides
 
-    from .core import write_figure_png
+    from .core import keep_grown_page, write_figure_png
 
     data = json.loads(request.body) if request.body else {}
     editor.style_overrides.update_manual_overrides(data.get("overrides", {}))
@@ -175,6 +175,7 @@ def handle_save(request, editor):
         image = None
         if hasattr(getattr(editor, "fig", None), "save_recipe"):
             image = client_path(request, write_figure_png(editor))
+            keep_grown_page(editor)
         return JsonResponse(
             {
                 "success": True,

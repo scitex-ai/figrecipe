@@ -16,8 +16,7 @@ corner, and the labels sit padded clear of the arms so nothing overlaps.
 
 The helper is shipped as `ax.stx_scalebar(...)` (also reachable on the
 figrecipe-branded surface as `ax.fr_scalebar(...)` when the
-`scitex_dev._branding` alias registry is installed). The figrecipe-level
-shortcut `fr.scale_bar_l()` follows the same call shape.
+`scitex_dev._branding` alias registry is installed).
 
 ## Signature
 
@@ -39,8 +38,9 @@ ax.stx_scalebar(
 the trace data — the helper reads `ax.get_xlim() / ax.get_ylim()` to
 position the bar.
 
-Font sizes follow the active rcParams / SCITEX_STYLE (no hardcoded
-`fontsize=`).
+The labels take matplotlib's `font.size`, 10 pt: the SCITEX style sets no size
+for free text, and the call has no size option. For 6 pt labels draw the two
+arms with `ax.plot` and the labels with `ax.text(..., fontsize=6)`.
 
 ## Example: EEG-style raw trace
 

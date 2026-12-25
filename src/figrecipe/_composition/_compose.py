@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 
 from .._utils._grid import grid_id, parse_grid_id
 from .._wrappers import RecordingAxes, RecordingFigure
+from ._announce import announce_grid_changes
 from ._compose_builders import _compose_grid_based, _compose_mm_based
 
 # Compatibility re-exports: these were reachable via ._compose before the
@@ -68,7 +69,9 @@ def compose(
     Supports three modes automatically detected from sources/layout format:
 
     1. Grid-based: sources={(row, col): path}
-       Uses layout=(nrows, ncols) for subplot grid.
+       Uses layout=(nrows, ncols) for subplot grid. All panels are redrawn at
+       ONE axes size, whatever size they were saved with; set it with
+       axes_width_mm, axes_height_mm, space_w_mm and space_h_mm.
 
     2. Mm-based: sources={path: {"xy_mm": (x, y), "size_mm": (w, h)}}
        Uses canvas_size_mm for precise positioning.
@@ -92,7 +95,8 @@ def compose(
         - list of rows of labels (``[["A","B"],["C"]]``) or a multiline string
           (``"A B\\nC"``) for tiled composition.
     canvas_size_mm : tuple, optional
-        (width_mm, height_mm) for mm-based composition. Required for mm-based mode.
+        (width_mm, height_mm) for mm-based composition. Computed from the
+        panels when omitted. No effect in grid mode.
     width_mm : float, optional
         Overall content width (mm) for TILED composition. When omitted the
         default width is the widest row at its true content size, i.e.
@@ -100,7 +104,8 @@ def compose(
         Ignored by grid/mm modes.
     gap_mm : float
         Gap between panels in mm (gutter; tiled mode uses it as the edge-to-edge
-        spacing, and ``gap_mm=0`` makes panels share edges exactly).
+        spacing, and ``gap_mm=0`` makes panels share edges exactly). No effect in
+        grid and mm mode.
     dpi : int
         DPI for the output figure.
     panel_labels : bool
@@ -205,6 +210,7 @@ def compose(
             **kwargs,
         )
     else:
+        announce_grid_changes(kwargs, canvas_size_mm, width_mm, gap_mm)
         fig, axes = _compose_grid_based(
             sources,
             layout,

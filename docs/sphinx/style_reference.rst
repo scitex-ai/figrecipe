@@ -226,39 +226,34 @@ Python API
    presets = fr.list_presets()
    print(presets)
 
-   # Unload style (return to matplotlib defaults)
-   fr.unload_style()
+   # Plain matplotlib. fr.unload_style() is not enough: the next
+   # fr.subplots() loads SCITEX again.
+   fr.load_style("MATPLOTLIB")
 
 Available Presets
 ^^^^^^^^^^^^^^^^^
 
-- ``default`` - Basic clean style
+- ``MATPLOTLIB`` - Plain matplotlib, without sizes in mm
 - ``SCITEX`` - Publication-ready scientific style (recommended)
 - ``SCITEX_DARK`` - Dark mode variant
 
 Custom Styles
 ^^^^^^^^^^^^^
 
-You can create custom styles by providing a dictionary:
+Change single values for one figure with a dictionary. The names are the keys of
+``fr.SCITEX_STYLE``:
 
 .. code-block:: python
 
-   custom_style = {
-       "figure": {
-           "dpi": 300,
-           "facecolor": "white",
-       },
-       "axes": {
-           "linewidth_mm": 0.3,
-       },
-       "fonts": {
-           "title_pt": 10,
-           "axis_label_pt": 8,
-       },
-       "ticks": {
-           "direction": "in",
-           "length_mm": 1.0,
-       },
-   }
+   fig, ax = fr.subplots(
+       axes_width_mm=60,
+       axes_height_mm=40,
+       style={"title_font_size_pt": 10, "axis_font_size_pt": 8},
+   )
 
-   fr.load_style(custom_style)
+For a style of your own copy ``figrecipe/styles/presets/SCITEX.yaml``, edit the copy
+and load it. ``fr.load_style()`` needs the whole file, not only the changes:
+
+.. code-block:: python
+
+   fr.load_style("./my_style.yaml")

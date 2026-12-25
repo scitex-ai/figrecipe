@@ -1,6 +1,6 @@
 /** Sync actions — element↔data linking, calls/labels, stat brackets. */
 
-import { api, ApiSessionExpired } from "../api/client";
+import { api, ApiError, ApiSessionExpired } from "../api/client";
 import type {
   AxesLabels,
   BBox,
@@ -88,12 +88,15 @@ export function createSyncActions(set: Set, get: Get) {
           if (shape && shape.length === 2) {
             shapes[wanted] = { rows: shape[0], cols: shape[1] };
           }
-          return { elementDetails: data, elementShapes: shapes };
+          return { elementDetails: data, elementDetailsProblem: null, elementShapes: shapes };
         });
       } catch (error) {
         if (error instanceof ApiSessionExpired) return;
         if (get().selectedElement !== wanted) return;
-        set({ elementDetails: null });
+        // 400: a title, an axis name and the like have no values to show.
+        const none = error instanceof ApiError && error.status === 400;
+        const message = none ? null : error instanceof Error ? error.message : String(error);
+        set({ elementDetails: null, elementDetailsProblem: { element: wanted, message } });
       }
     },
 

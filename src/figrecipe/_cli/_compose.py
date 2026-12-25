@@ -25,7 +25,7 @@ import click
 )
 @click.option(
     "--cols",
-    type=int,
+    type=click.IntRange(min=1),
     help="Number of columns for grid layout.",
 )
 @click.option(
@@ -43,7 +43,8 @@ def compose(
 ) -> None:
     """Compose multiple figures into one.
 
-    SOURCES are paths to .yaml recipe files or bundle directories.
+    SOURCES are paths to .yaml recipe files, images or bundle directories.
+    Panels keep the size they were saved with.
 
     \b
     Example:
@@ -52,42 +53,25 @@ def compose(
       $ figrecipe compose top.yaml bot.yaml -o stack.pdf --layout vertical --dpi 600
     """
     from .. import compose as fr_compose
-    from .. import reproduce, save
+    from .. import save
+    from .._composition._layout_solver import solve_layout_to_mm
 
     if len(sources) < 2:
         raise click.ClickException("At least 2 source figures required.")
 
-    source_paths = [Path(s) for s in sources]
     output_path = Path(output)
 
-    # Determine grid dimensions
-    n = len(sources)
-    if layout == "horizontal":
-        nrows, ncols = 1, n
-    elif layout == "vertical":
-        nrows, ncols = n, 1
-    else:  # grid
-        if cols:
-            ncols = cols
-            nrows = (n + cols - 1) // cols
-        else:
-            # Auto-determine roughly square grid
-            import math
-
-            ncols = math.ceil(math.sqrt(n))
-            nrows = math.ceil(n / ncols)
-
-    # Reproduce and compose figures
+    # Every panel keeps the size it was saved with.
     try:
-        figures = []
-        for src in source_paths:
-            fig, _ = reproduce(src)
-            figures.append(fig)
+        paths = [Path(s) for s in sources]
+        paths = [p / "recipe.yaml" if p.is_dir() else p for p in paths]
+        panels = solve_layout_to_mm(
+            [str(p) for p in paths], layout, cols=cols, recorded_sizes=True
+        )
+        fig, _ = fr_compose(sources=panels, dpi=dpi)
+        save(fig, output_path, dpi=dpi)
 
-        composed = fr_compose(*figures, nrows=nrows, ncols=ncols)
-        save(composed, output_path, dpi=dpi)
-
-        click.echo(f"Composed {len(figures)} figures: {output_path}")
+        click.echo(f"Composed {len(panels)} figures: {output_path}")
 
     except Exception as e:
         raise click.ClickException(f"Composition failed: {e}") from e

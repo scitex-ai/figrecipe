@@ -127,7 +127,8 @@
 }
 
 /* Group color dot: the entity's group (figure's color; the active data
-   item carries the selected panel's color). Ungrouped items show none. */
+   item carries the selected panel's color). Ungrouped items show none, and so
+   does a single figure: a lone dot reads as "not saved". */
 .inner-editor__tabdot {
   flex: 0 0 auto;
   width: 8px;

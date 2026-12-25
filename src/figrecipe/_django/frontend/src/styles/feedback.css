@@ -2,7 +2,7 @@
 
 .toast {
   position: fixed;
-  bottom: 24px;
+  bottom: 96px; /* above the app button of a host */
   left: 50%;
   transform: translateX(-50%);
   padding: 10px 24px;

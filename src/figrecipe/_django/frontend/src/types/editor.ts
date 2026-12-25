@@ -160,6 +160,13 @@ export interface ElementDetails {
   y_range?: [number, number] | null;
 }
 
+/** Why there are no details of an element: it has none (`message` null), or
+ * they could not be read. */
+export interface DetailsProblem {
+  element: string;
+  message: string | null;
+}
+
 /** Statistical bracket annotation. */
 export interface StatBracket {
   bracket_id: string;

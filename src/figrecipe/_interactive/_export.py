@@ -110,11 +110,20 @@ def save_html(
         raise ValueError('x_format="date" needs x_origin="YYYY-MM-DD"')
     mfig = getattr(fig, "fig", fig)
     path = Path(path)
-    axes, saved = [], []
-    for i, ax in enumerate(mfig.get_axes()):
-        saved.append((ax, ax.patch.get_gid()))
-        ax.patch.set_gid(AXES_GID.format(i))
-        axes.append({
+    mpl_axes = mfig.get_axes()
+    gids = [ax.patch.get_gid() for ax in mpl_axes]
+    buf = io.StringIO()
+    try:
+        for i, ax in enumerate(mpl_axes):
+            ax.patch.set_gid(AXES_GID.format(i))
+        with matplotlib.rc_context({"svg.fonttype": "none"}):
+            mfig.savefig(buf, format="svg", bbox_inches="tight", pad_inches=0.05)
+    finally:
+        for ax, gid in zip(mpl_axes, gids):
+            ax.patch.set_gid(gid)
+    # Read after drawing: matplotlib settles the limits of an axis only then.
+    axes = [
+        {
             "id": AXES_GID.format(i),
             "xt": _axis_table(ax, "x"),
             "yt": _axis_table(ax, "y"),
@@ -123,14 +132,9 @@ def save_html(
             "yfmt": y_format,
             "xorigin": x_origin,
             "yorigin": None,
-        })
-    buf = io.StringIO()
-    try:
-        with matplotlib.rc_context({"svg.fonttype": "none"}):
-            mfig.savefig(buf, format="svg", bbox_inches="tight", pad_inches=0.05)
-    finally:
-        for ax, gid in saved:
-            ax.patch.set_gid(gid)
+        }
+        for i, ax in enumerate(mpl_axes)
+    ]
     svg = buf.getvalue()
     svg = svg[svg.index("<svg"):]
     svg = re.sub(r'<svg([^>]*?) width="[^"]+" height="[^"]+"', r'<svg\1 class="fr-base"', svg, count=1)

@@ -51,13 +51,14 @@ def convert(
 ) -> None:
     """Convert between figure formats.
 
-    SOURCE is a .yaml recipe or image file.
+    SOURCE is a .yaml recipe or a raster image. A raster image cannot become SVG, and
+    PDF or EPS files cannot be read.
 
     \b
     Example:
       $ figrecipe convert figure.yaml -f png
       $ figrecipe convert figure.yaml -f pdf -o paper/figs/main.pdf --dpi 600
-      $ figrecipe convert figure.png -f svg --dry-run
+      $ figrecipe convert figure.png -f pdf --dry-run
     """
     source_path = Path(source)
 
