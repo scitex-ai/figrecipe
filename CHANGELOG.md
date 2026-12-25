@@ -76,6 +76,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `sources` or an empty cell differ from A, B, C in reading order: compare their letters with
   the text.** An old recipe keeps its old
   letters; run the script again.
+- **Arrows of a diagram reach their boxes when the gap is small.** An arrow between boxes in
+  neighbouring rows, 1 to 6 mm apart and not above each other (or in neighbouring columns), ran
+  almost level between the two and touched neither; below 4 mm its ends had passed each other.
+  Each end now stays within a quarter of the gap from its box. **Affected are diagrams drawn
+  with 0.47.2 to 0.57.2.** Arrows across a gap of 8 mm or more are drawn as before with the
+  default `margin_mm`; short straight arrows change by up to 1 mm.
+- `axhspan` and `axvspan` keep their own edge when a figure is saved. With matplotlib 3.9 and
+  later they got the black outline of a bar, also with `lw=0`.
 
 ### Removed
 

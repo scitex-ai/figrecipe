@@ -138,7 +138,9 @@ def finalize_special_plots(ax: Axes, style: Dict[str, Any] = None) -> None:
     if not has_pie:
         edge_lw = mm_to_pt(style.get("barplot_edge_mm", 0.2))
         for patch in ax.patches:
-            if isinstance(patch, Rectangle):
+            # A bar lies in data coordinates; axhspan and axvspan do not.
+            in_data = patch.get_data_transform() == ax.transData
+            if in_data and isinstance(patch, Rectangle):
                 patch.set_linewidth(edge_lw)
                 patch.set_edgecolor("black")
     if has_pie:
