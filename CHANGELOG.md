@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- An internal module that could never be imported
+  (`_scitex_compat/_csv_formatters/_export_as_csv.py`).
+
 ## [0.57.2] - 2026-12-25
 
 ### Fixed
