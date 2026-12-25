@@ -224,6 +224,13 @@ def bracket_middles(result):
     return [text.get_position()[0] for text in axes.texts]
 
 
+def bracket_texts(result):
+    import figrecipe as fr
+
+    _, axes = fr.reproduce(result["recipe_path"])
+    return [text.get_text() for text in axes.texts]
+
+
 @pytest.mark.parametrize(
     "keys", [("group1", "group2"), ("group_i", "group_j"), ("treatment", "control")]
 )
@@ -280,4 +287,31 @@ def test_a_stats_result_of_groups_that_are_not_drawn_is_refused(project):
     # Act
     # Assert
     with pytest.raises(Exception, match="not on the x axis"):
+        call("plt_bar", **BARS, stats_results=results)
+
+
+def test_stats_results_show_the_adjusted_p_value(project):
+    # Arrange
+    posthoc = {"group1": "A", "group2": "B", "p_value": 0.016, "p_adj": 0.071}
+    # Act
+    drawn = call("plt_bar", **BARS, stats_results=[{**posthoc, "style": "p_value"}])
+    # Assert
+    assert bracket_texts(drawn) == [r"$\it{p}$ = 0.071"]
+
+
+def test_stats_results_draw_no_star_against_the_verdict(project):
+    # Arrange
+    results = [{"name": "A vs B", "p_value": 0.03, "reject": False}]
+    # Act
+    drawn = call("plt_bar", **BARS, stats_results=results)
+    # Assert
+    assert bracket_texts(drawn) == ["n.s."]
+
+
+def test_a_stats_result_without_a_p_value_is_refused(project):
+    # Arrange
+    results = [{"name": "A vs B", "statistic": 2.0}]
+    # Act
+    # Assert
+    with pytest.raises(Exception, match="has no p value"):
         call("plt_bar", **BARS, stats_results=results)
