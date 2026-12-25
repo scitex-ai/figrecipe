@@ -203,7 +203,13 @@ def mark_text(comp: Dict[str, Any], style: str = "stars") -> Optional[str]:
     p_value = shown_p_value(comp)
     if style == "stars":
         if _carried_stars(comp) and not stars_disagree(comp):
-            return in_own_spelling(_carried_stars(comp))
+            from .._wrappers._stat_annotation import p_to_stars
+
+            carried = in_own_spelling(_carried_stars(comp))
+            # The same as from the p value: drawn by it, in the weight of the style.
+            if p_value is not None and carried == p_to_stars(p_value):
+                return None
+            return carried
         stars = _stars_from_p(comp, "n.s.")
         by_p = p_value is not None and (stars == "n.s.") == (p_value >= 0.05)
         if stars and by_p:

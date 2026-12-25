@@ -353,6 +353,21 @@ def test_not_significant_has_one_spelling_in_a_figure(source, convert, style, ex
     assert texts == [expected]
 
 
+@pytest.mark.parametrize("carried", [{}, {"stars": "*"}, {"pstars": "*"}])
+@pytest.mark.parametrize(
+    "convert", [lambda rows: {"comparisons": rows}, from_scitex_stats]
+)
+def test_stars_have_one_weight_in_a_figure(carried, convert):
+    # Arrange
+    _, ax = fr.subplots()
+    ax.bar(NAMES, [1, 2, 3, 4])
+    rows = convert([{"name": "A vs B", "p_value": 0.03, **carried}])
+    # Act
+    annotate_from_stats(ax, rows)
+    # Assert
+    assert [(t.get_text(), t.get_weight()) for t in ax._ax.texts] == [("*", "bold")]
+
+
 def test_a_rejection_above_0_05_is_drawn_as_its_p_value():
     # Arrange
     row = {"p_value": 0.07, "reject": True}
