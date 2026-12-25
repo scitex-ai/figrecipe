@@ -37,6 +37,9 @@ again with this version and compare the text: a saved recipe keeps the old stars
   `p-corr`, `p_holm`, `pvals_corrected`, `q_value`, ...), `pvalue` and `p_value`. No star is drawn
   where the result says that the test does not reject, and stars in a result are drawn only if
   they agree.
+- "Not significant" is written "n.s." over every bracket. A mark took the spelling of the result,
+  so that "ns" (in bold) and "n.s." could stand in two panels of one figure. The `stars` of a
+  converted result still say "ns".
 - **An adjusted p value that is not a number (NaN, None) gives no mark, with a warning that says
   so.** The p value before the correction is never shown in its place. `StatResult.from_mapping`
   and `stats_results` of the MCP plot tools refuse such a result. Plain p values are drawn as they

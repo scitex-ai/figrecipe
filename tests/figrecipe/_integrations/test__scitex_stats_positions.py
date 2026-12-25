@@ -42,7 +42,7 @@ def test_marks_stand_over_the_named_bars():
     # Act
     marks, _ = annotate(ax, A_WITH_B_AND_C)
     # Assert
-    assert marks == [(0, 1, "ns"), (0, 2, "***")]
+    assert marks == [(0, 1, "n.s."), (0, 2, "***")]
 
 
 def test_named_bars_give_no_warning():
@@ -60,7 +60,7 @@ def test_marks_follow_bars_in_another_order():
     # Act
     marks, _ = annotate(ax, A_WITH_B_AND_C)
     # Assert
-    assert marks == [(3, 2, "ns"), (3, 1, "***")]
+    assert marks == [(3, 2, "n.s."), (3, 1, "***")]
 
 
 def test_marks_stand_over_the_boxes_of_a_boxplot():
@@ -70,7 +70,7 @@ def test_marks_stand_over_the_boxes_of_a_boxplot():
     # Act
     marks, _ = annotate(ax, A_WITH_B_AND_C)
     # Assert
-    assert marks == [(1, 2, "ns"), (1, 3, "***")]
+    assert marks == [(1, 2, "n.s."), (1, 3, "***")]
 
 
 def test_groups_without_tick_labels_are_counted_in_order_of_appearance():
@@ -79,7 +79,7 @@ def test_groups_without_tick_labels_are_counted_in_order_of_appearance():
     # Act
     marks, _ = annotate(ax, A_WITH_B_AND_C)
     # Assert
-    assert marks == [(0, 1, "ns"), (0, 2, "***")]
+    assert marks == [(0, 1, "n.s."), (0, 2, "***")]
 
 
 def test_assumed_positions_are_named_in_a_warning():
@@ -115,7 +115,7 @@ def test_a_group_that_is_not_on_the_axis_gets_no_mark():
     # Act
     marks, _ = annotate(ax, A_WITH_B_AND_C)
     # Assert
-    assert marks == [(0, 1, "ns")]
+    assert marks == [(0, 1, "n.s.")]
 
 
 def test_a_group_missing_in_positions_is_named_in_a_warning():
@@ -133,7 +133,7 @@ def test_given_positions_go_before_the_tick_labels():
     # Act
     marks, _ = annotate(ax, A_WITH_B_AND_C, positions={"A": 2, "B": 1, "C": 0})
     # Assert
-    assert marks == [(2, 1, "ns"), (2, 0, "***")]
+    assert marks == [(2, 1, "n.s."), (2, 0, "***")]
 
 
 def test_x_values_of_a_comparison_go_before_the_tick_labels():

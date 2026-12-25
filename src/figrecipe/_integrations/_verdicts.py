@@ -15,6 +15,7 @@ import numpy as np
 __all__ = [
     "P_KEYS",
     "adjusted_key",
+    "in_own_spelling",
     "mark_text",
     "shown_p_value",
     "shown_stars",
@@ -41,7 +42,7 @@ _NO_VALUE = ("", "na", "nan", "none", "null")
 #: What the test itself decided, at its own level.
 _VERDICT_KEYS = ("rejected", "reject", "significant")
 _STAR_KEYS = ("stars", "pstars", "formatted")
-_NOT_SIGNIFICANT = ("ns", "n.s.")
+_NOT_SIGNIFICANT = ("ns", "n.s.", "n.s")
 
 
 def _number(value: Any) -> Optional[float]:
@@ -113,6 +114,14 @@ def why_no_p_value(comp: Mapping[str, Any]) -> str:
     return f"has no p value (none of {', '.join(P_KEYS)})"
 
 
+def in_own_spelling(text: str, ns_symbol: str = "n.s.") -> str:
+    """The text of a mark, with "not significant" written as everywhere here.
+
+    Packages write "ns" or "n.s." or nothing: two panels must not differ by that.
+    """
+    return ns_symbol if text.strip().lower() in _NOT_SIGNIFICANT else text
+
+
 def _p_to_stars(p_value: float, ns_symbol: bool = True) -> str:
     """Convert p-value to significance stars."""
     if p_value < 0.001:
@@ -140,7 +149,8 @@ def _verdict(comp: Dict[str, Any]) -> Optional[bool]:
 
 
 def _carried_stars(comp: Dict[str, Any]) -> str:
-    return next((str(comp[key]) for key in _STAR_KEYS if comp.get(key)), "")
+    carried = next((str(comp[key]) for key in _STAR_KEYS if comp.get(key)), "")
+    return in_own_spelling(carried, "ns")
 
 
 def _stars_from_p(comp: Dict[str, Any], ns_symbol: str) -> str:
@@ -168,7 +178,7 @@ def stars_disagree(comp: Dict[str, Any]) -> bool:
         return False
     if _is_undefined(comp):
         return True
-    if carried not in _NOT_SIGNIFICANT and set(carried) != {"*"}:
+    if carried != "ns" and set(carried) != {"*"}:
         # A text of its own. It may hold the p value before the correction.
         return adjusted_key(comp) is not None or (
             _verdict(comp) is False and "*" in carried
@@ -176,7 +186,7 @@ def stars_disagree(comp: Dict[str, Any]) -> bool:
     if shown_p_value(comp) is None and _verdict(comp) is None:
         return False
     right = _stars_from_p(comp, "ns")
-    if carried in _NOT_SIGNIFICANT:
+    if carried == "ns":
         return right != "ns"
     return min(len(carried), 3) != right.count("*")
 
@@ -184,7 +194,7 @@ def stars_disagree(comp: Dict[str, Any]) -> bool:
 def shown_stars(comp: Dict[str, Any], ns_symbol: str = "ns") -> str:
     """The stars to show: the ones carried if they are right, or the right ones."""
     if _carried_stars(comp) and not stars_disagree(comp):
-        return _carried_stars(comp)
+        return in_own_spelling(_carried_stars(comp), ns_symbol)
     return _stars_from_p(comp, ns_symbol)
 
 
@@ -193,7 +203,7 @@ def mark_text(comp: Dict[str, Any], style: str = "stars") -> Optional[str]:
     p_value = shown_p_value(comp)
     if style == "stars":
         if _carried_stars(comp) and not stars_disagree(comp):
-            return _carried_stars(comp)
+            return in_own_spelling(_carried_stars(comp))
         stars = _stars_from_p(comp, "n.s.")
         by_p = p_value is not None and (stars == "n.s.") == (p_value >= 0.05)
         if stars and by_p:

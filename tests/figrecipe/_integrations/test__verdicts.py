@@ -85,8 +85,7 @@ def test_no_star_is_drawn_for_a_posthoc_result_that_does_not_reject(method):
     # Act
     texts = _texts(result)
     # Assert
-    # scitex-stats writes "ns" into its rows from 1.6.0 on
-    assert [t.replace(".", "") for t in texts] == ["ns"] * len(result["comparisons"])
+    assert texts == ["n.s."] * len(result["comparisons"])
 
 
 @pytest.mark.parametrize("method", METHODS)
@@ -119,7 +118,7 @@ def test_a_converted_result_is_drawn_like_the_result_itself():
     # Act
     texts = _texts(from_scitex_stats(result))
     # Assert
-    assert texts == ["ns"] * 6
+    assert texts == ["n.s."] * 6
 
 
 @pytest.mark.parametrize(
@@ -161,7 +160,7 @@ def test_the_tables_of_single_posthoc_functions_are_read(test, return_as):
     # Act
     texts = _texts(from_scitex_stats(table))
     # Assert
-    assert texts == ["ns"] * 6
+    assert texts == ["n.s."] * 6
 
 
 def test_a_clear_dunnett_difference_gets_its_stars():
@@ -320,6 +319,38 @@ def test_a_correction_beside_a_nested_result_is_read():
     assert [(c["p_value"], c["stars"]) for c in converted["comparisons"]] == [
         (0.2, "ns")
     ]
+
+
+#: One comparison as scitex-stats 1.5.0 and 1.6.0 write it, and without stars.
+_ROW = {"group1": "A", "group2": "B", "p_value": 0.3, "p_adj": 0.5, "reject": False}
+SOURCES = {
+    "scitex-stats 1.5.0": _ROW,
+    "scitex-stats 1.6.0": {
+        **_ROW,
+        "pvalue_adjusted": 0.5,
+        "significant": False,
+        "pstars": "ns",
+    },
+    "no stars, no verdict": {"name": "A vs B", "p_value": 0.5},
+    "stars of a t test": {"name": "A vs B", "pvalue": 0.5, "stars": "ns"},
+    "written NS": {"name": "A vs B", "p_value": 0.5, "stars": "NS"},
+}
+
+
+@pytest.mark.parametrize("source", SOURCES)
+@pytest.mark.parametrize(
+    "convert", [lambda rows: {"comparisons": rows}, from_scitex_stats]
+)
+@pytest.mark.parametrize(
+    ("style", "expected"), [("stars", "n.s."), ("both", r"n.s. ($\it{p}$ = 0.500)")]
+)
+def test_not_significant_has_one_spelling_in_a_figure(source, convert, style, expected):
+    # Arrange
+    rows = [SOURCES[source]]
+    # Act
+    texts = _texts(convert(rows), style=style)
+    # Assert
+    assert texts == [expected]
 
 
 def test_a_rejection_above_0_05_is_drawn_as_its_p_value():
