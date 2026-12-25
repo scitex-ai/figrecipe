@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """Rendering functions for diagram diagrams."""
 
+import math
 from typing import TYPE_CHECKING, Dict
 
 from matplotlib.axes import Axes
@@ -31,6 +32,9 @@ from ._render_shapes import (  # noqa: F401  (re-exported)
 # Aesthetic pad for FancyBboxPatch rounding (does NOT affect layout) - now 1mm
 _AESTHETIC_PAD = 1.0
 
+# matplotlib's own shortening of each end of a FancyArrowPatch (points)
+_ARROW_SHRINK_PT = 2.0
+
 
 def _inset_for_pad(pos, pad: float):
     """(xy, width, height) for a FancyBboxPatch whose padded outline is ``pos``."""
@@ -55,6 +59,41 @@ def _anchor_offset(anchor: str, distance: float):
     if abs(nx) < 1e-9 and abs(ny) < 1e-9:
         return None
     return nx * distance, ny * distance
+
+
+def _arrow_end_offsets(start, end, src_anc: str, tgt_anc: str, distance: float):
+    """Steps (mm) of an arrow's two ends off their boxes, and the share kept.
+
+    Each end steps off its box along the anchor's outward normal, so it stays
+    at the anchor whatever the arrow's slope. Where the two anchors face each
+    other, a step is at most a quarter of the gap between the two sides: the
+    arrow can be long while the gap is small (boxes in neighbouring rows, not
+    above each other), and full steps would meet or pass each other there. The
+    share is the smallest step over ``distance``; 1.0 where nothing is taken
+    back.
+    """
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    dist = math.hypot(dx, dy)
+    if dist <= 1e-6 or distance <= 0:
+        return (0.0, 0.0), (0.0, 0.0), 1.0
+
+    src_normal = _anchor_offset(src_anc, 1.0)
+    tgt_normal = _anchor_offset(tgt_anc, 1.0)
+    if src_normal is None or tgt_normal is None:  # a centre: along the line
+        src_normal, tgt_normal = (dx / dist, dy / dist), (-dx / dist, -dy / dist)
+        steps, facing = [distance, distance], False
+    else:
+        gaps = [
+            delta * n if n * m < 0 else 0.0
+            for delta, n, m in zip((dx, dy), src_normal, tgt_normal)
+        ]
+        steps = [min(distance, gap / 4) if gap > 0 else distance for gap in gaps]
+        facing = any(gap > 0 for gap in gaps)
+    if not facing and dist <= 2 * distance:
+        return (0.0, 0.0), (0.0, 0.0), 1.0
+    src_off = tuple(n * step for n, step in zip(src_normal, steps))
+    tgt_off = tuple(n * step for n, step in zip(tgt_normal, steps))
+    return src_off, tgt_off, min(steps) / distance
 
 
 def render_container(diagram: "Diagram", ax: Axes, cid: str, container: Dict) -> None:
@@ -201,34 +240,13 @@ def render_arrow(diagram: "Diagram", ax: Axes, arrow: "ArrowSpec") -> None:
     start = diagram._get_anchor(src_pos, src_anc)
     end = diagram._get_anchor(tgt_pos, tgt_anc)
 
-    import math
-
     _DEFAULT_CLEARANCE = 1.0
-    dx, dy = end[0] - start[0], end[1] - start[1]
-    dist = math.hypot(dx, dy)
-    if dist > 1e-6:
-        clearance = (
-            arrow.margin_mm if arrow.margin_mm is not None else _DEFAULT_CLEARANCE
-        )
-        total_perp = clearance + _AESTHETIC_PAD
-        # Each end steps off its box along the anchor's outward normal, so it
-        # stays at the anchor whatever the arrow's slope. (Stepping along the
-        # line by total_perp/|cos| slid steep arrows' tails toward the target,
-        # off the box they leave from.)
-        src_off = _anchor_offset(src_anc, total_perp)
-        tgt_off = _anchor_offset(tgt_anc, total_perp)
-        if src_off is None or tgt_off is None:
-            ux, uy = dx / dist, dy / dist
-            src_off, tgt_off = (
-                (ux * total_perp, uy * total_perp),
-                (
-                    -ux * total_perp,
-                    -uy * total_perp,
-                ),
-            )
-        if dist > 2 * total_perp:
-            start = (start[0] + src_off[0], start[1] + src_off[1])
-            end = (end[0] + tgt_off[0], end[1] + tgt_off[1])
+    clearance = arrow.margin_mm if arrow.margin_mm is not None else _DEFAULT_CLEARANCE
+    src_off, tgt_off, share = _arrow_end_offsets(
+        start, end, src_anc, tgt_anc, clearance + _AESTHETIC_PAD
+    )
+    start = (start[0] + src_off[0], start[1] + src_off[1])
+    end = (end[0] + tgt_off[0], end[1] + tgt_off[1])
     start = (start[0] + arrow.source_dx, start[1] + arrow.source_dy)
     end = (end[0] + arrow.target_dx, end[1] + arrow.target_dy)
     style = get_edge_style(arrow.style)
@@ -250,6 +268,8 @@ def render_arrow(diagram: "Diagram", ax: Axes, arrow: "ArrowSpec") -> None:
         linewidth=linewidth_pt,
         connectionstyle=conn,
         mutation_scale=15,
+        shrinkA=_ARROW_SHRINK_PT * share,
+        shrinkB=_ARROW_SHRINK_PT * share,
         zorder=5,
     )
     ax.add_patch(patch)

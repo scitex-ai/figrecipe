@@ -31,6 +31,7 @@ from ._panel_labels import (
     _add_panel_labels_mm,
     _get_axes_at,
 )
+from ._panel_numbers import number_panels
 from ._replay_record import _replay_axes_record, _replay_axes_record_mm
 from ._shared_axes import share_with_source_siblings
 from ._source_parser import parse_source_spec_with_key as _parse_source_spec_with_key
@@ -144,12 +145,20 @@ def _compose_grid_based(
     if panel_captions is None:
         panel_captions = auto_panel_captions_grid(source_captions, nrows, ncols)
 
+    # Letters count the panels, so an empty cell does not use one up.
+    cells = sorted(sources)
+    numbers = [
+        cells.index((row, col)) if (row, col) in sources else None
+        for row in range(nrows)
+        for col in range(ncols)
+    ]
+
     # Render caption and panel captions
-    render_compose_captions(fig, axes, caption, panel_captions)
+    render_compose_captions(fig, axes, caption, panel_captions, numbers)
 
     # Panel labels last: they are placed from the rendered decorations.
     if panel_labels:
-        _add_panel_labels_grid(axes, nrows, ncols, label_style, fig.record)
+        _add_panel_labels_grid(axes, nrows, ncols, cells, label_style, fig.record)
 
     return fig, axes
 
@@ -360,6 +369,8 @@ def _compose_mm_once(
                 "axes": [r[1] for r in replayed],
                 "ax_keys": [r[4] for r in replayed],
                 "row": round(float(xy_mm[1]), 3),
+                "name": spec.get("panel_name"),
+                "place": (*xy_mm, *size_mm),
             }
         )
         replay_panel_suptitle(
@@ -384,12 +395,25 @@ def _compose_mm_once(
     if panel_captions is None:
         panel_captions = auto_panel_captions_seq(mm_source_captions, mm_axis_counts)
 
-    # Render caption and panel captions for mm-based
-    render_compose_captions(fig, axes_list, caption, panel_captions)
+    numbers = number_panels(
+        [g["name"] for g in panel_groups], [g["place"] for g in panel_groups]
+    )
+
+    # Render caption and panel captions for mm-based. Panel captions go by
+    # axes, so they share the letters only where a panel is one axes.
+    render_compose_captions(
+        fig,
+        axes_list,
+        caption,
+        panel_captions,
+        numbers if all(n == 1 for n in mm_axis_counts) else None,
+    )
 
     # Panel labels last: they are placed from the rendered decorations.
     if panel_labels:
-        _add_panel_labels_mm(mpl_fig, panel_groups, label_style, fig.record)
+        _add_panel_labels_mm(
+            mpl_fig, panel_groups, numbers, label_style, fig.record
+        )
 
     return fig, axes_list
 

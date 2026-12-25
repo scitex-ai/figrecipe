@@ -24,9 +24,9 @@ numeric scheme if the figure grid is that large.
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Dict, Optional
 
-__all__ = ["panel_label_for_position"]
+__all__ = ["panel_label_for_position", "printed_panel_labels"]
 
 
 def panel_label_for_position(
@@ -61,6 +61,26 @@ def panel_label_for_position(
     if idx < 0 or idx >= 26:
         return None
     return chr(ord("A") + idx)
+
+
+def printed_panel_labels(panel_labels: Optional[Dict[str, Any]]) -> Dict[str, str]:
+    """The letter that a composed figure prints for each of its axes.
+
+    ``panel_labels`` is what ``fr.compose`` recorded. An empty grid cell uses up
+    no letter there, so the position in the grid does not tell the letter.
+
+    Returns
+    -------
+    dict
+        ``{axes key: letter}``; empty when the figure prints no such letters.
+    """
+    if not panel_labels or panel_labels.get("mode") != "compose":
+        return {}
+    return {
+        key: str(label)
+        for label, panel in zip(panel_labels["labels"], panel_labels["panels"])
+        for key in panel["ax_keys"]
+    }
 
 
 # EOF

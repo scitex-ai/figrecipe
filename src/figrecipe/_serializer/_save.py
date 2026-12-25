@@ -12,7 +12,7 @@ import numpy as np
 
 from .._host._project_files import make_folder, replace_file, write_beside
 from .._recorder import FigureRecord
-from .._recorder._panel_id import panel_label_for_position
+from .._recorder._panel_id import panel_label_for_position, printed_panel_labels
 from .._utils._grid import parse_grid_id
 from .._utils._numpy_io import (
     CsvFormat,
@@ -44,17 +44,17 @@ def _subpanel_arr_size(loaded_array) -> int:
     return int(getattr(loaded_array, "size", 0) or 0)
 
 
-def _panel_prefix(ax_key: str, nrows, ncols) -> str:
+def _panel_prefix(ax_key: str, nrows, ncols, data) -> str:
     """Return ``"A_"`` / ``"B_"`` / … for the panel at *ax_key*, or ``""``.
 
-    Empty string for single-panel figures and legacy recipes (missing grid
-    shape), so filenames stay clutter-free in those cases — matches the
-    rendered behaviour where ``fr.subplots(1, 1)`` skips the panel label.
+    The letter printed on a composed figure, else that of the position. Empty
+    for one panel (no letter is printed either) and without a grid shape.
     """
+    printed = printed_panel_labels(data.get("figure", {}).get("panel_labels"))
     pos = parse_grid_id(ax_key)
     if pos is None:
         return ""
-    label = panel_label_for_position(pos[0], pos[1], nrows, ncols)
+    label = printed.get(ax_key) or panel_label_for_position(*pos[:2], nrows, ncols)
     return f"{label}_" if label else ""
 
 
@@ -366,7 +366,7 @@ def _process_arrays_for_save(
                 )
 
     for ax_key, ax_data in data.get("axes", {}).items():
-        panel_prefix = _panel_prefix(ax_key, nrows, ncols)
+        panel_prefix = _panel_prefix(ax_key, nrows, ncols, data)
         _process_ax_data(ax_data, panel_prefix, "", False)
 
     return data
@@ -463,7 +463,7 @@ def _process_arrays_with_symlinks(
                 _process_ax_data(sp_axes, panel_prefix, f"{id_prefix}sub{sp_idx}_")
 
     for ax_key, ax_data in data.get("axes", {}).items():
-        panel_prefix = _panel_prefix(ax_key, nrows, ncols)
+        panel_prefix = _panel_prefix(ax_key, nrows, ncols, data)
         _process_ax_data(ax_data, panel_prefix, "")
 
     return data

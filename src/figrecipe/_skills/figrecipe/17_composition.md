@@ -98,7 +98,7 @@ If `canvas_size_mm` is omitted, it is auto-calculated from the source extents + 
 ## MCP tool: plt_compose
 
 ```python
-# A list: images keep their size, recipes get 60 x 45 mm (0.58.0: their own)
+# A list: images keep their size, recipes get 60 x 45 mm (0.59.0: their own)
 result = plt_compose(
     sources=["panel_a.png", "panel_b.png", "panel_c.png"],
     output_path="figure.png",
@@ -162,6 +162,13 @@ tick labels / y label, level with the top of the row's titles, at one height
 per row (or above the row when the gap is narrower than the letter). A
 colorbar drawn in a source panel (`fig.colorbar(im, ax=ax, label=...)`) is
 carried into the composed figure. Both survive save and `fr.reproduce`.
+
+The letters follow the page. A tiled layout prints its own names when they are
+single letters (`[["B", "A"]]` prints B, then A); otherwise the panels are
+counted in reading order, whatever the order of `sources`. An empty grid cell
+gets no letter. Panel captions and the data files of a grid bear the letter
+of their panel. Two exceptions: if a panel has several axes, the captions count
+the axes of the whole figure; and captions say (A), (B) in every `label_style`.
 
 ## Composition figures auto-crop
 

@@ -60,14 +60,14 @@ def _panel_label_fontsize() -> float:
     return 10.0
 
 
-def _get_panel_labels(n: int, style: str) -> List[str]:
-    """Generate panel labels based on style."""
+def _get_panel_labels(numbers: Sequence[int], style: str) -> List[str]:
+    """The labels for panel numbers (0 is A), in the asked style."""
     if style == "uppercase":
-        return [chr(ord("A") + i) for i in range(n)]
+        return [chr(ord("A") + i) for i in numbers]
     elif style == "lowercase":
-        return [chr(ord("a") + i) for i in range(n)]
+        return [chr(ord("a") + i) for i in numbers]
     else:
-        return [str(i + 1) for i in range(n)]
+        return [str(i + 1) for i in numbers]
 
 
 def _get_axes_at(
@@ -318,28 +318,37 @@ def replay_compose_panel_labels(
     )
 
 
-def _add_panel_labels_grid(axes, nrows: int, ncols: int, style: str, fig_record=None):
-    """Label each grid cell (row-major); labels in a grid row share a height."""
-    labels = _get_panel_labels(nrows * ncols, style)
+def _add_panel_labels_grid(
+    axes, nrows: int, ncols: int, cells, style: str, fig_record=None
+):
+    """Label each filled grid cell; labels in a grid row share a height.
+
+    ``cells`` are the (row, col) that hold a panel, in reading order.
+    """
+    if not cells:
+        return
+    labels = _get_panel_labels(range(len(cells)), style)
     panels, keys, rows = [], [], []
-    for row in range(nrows):
-        for col in range(ncols):
-            ax = _get_axes_at(axes, row, col, nrows, ncols)
-            panels.append({"axes": [ax], "row": row})
-            keys.append([f"r{row}c{col}"])
-            rows.append(row)
+    for row, col in cells:
+        ax = _get_axes_at(axes, row, col, nrows, ncols)
+        panels.append({"axes": [ax], "row": row})
+        keys.append([f"r{row}c{col}"])
+        rows.append(row)
     mpl_fig = _raw(panels[0]["axes"][0]).figure
     add_compose_panel_labels(mpl_fig, panels, labels)
     if fig_record is not None:
         record_compose_panel_labels(fig_record, labels, keys, rows)
 
 
-def _add_panel_labels_mm(mpl_fig, panel_groups, style: str, fig_record=None) -> None:
+def _add_panel_labels_mm(
+    mpl_fig, panel_groups, numbers, style: str, fig_record=None
+) -> None:
     """Label each mm-placed source panel (all axes it contributed).
 
-    ``panel_groups`` is a list of ``{"axes": [...], "ax_keys": [...], "row": top_mm}``.
+    ``panel_groups`` is a list of ``{"axes": [...], "ax_keys": [...], "row": top_mm}``;
+    ``numbers`` say which letter each gets (0 is A).
     """
-    labels = _get_panel_labels(len(panel_groups), style)
+    labels = _get_panel_labels(numbers, style)
     add_compose_panel_labels(mpl_fig, panel_groups, labels)
     if fig_record is not None:
         record_compose_panel_labels(

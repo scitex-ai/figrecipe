@@ -7,7 +7,10 @@ describes the behaviour.
 
 from __future__ import annotations
 
-from figrecipe._recorder._panel_id import panel_label_for_position
+from figrecipe._recorder._panel_id import (
+    panel_label_for_position,
+    printed_panel_labels,
+)
 
 
 def test_top_left_is_panel_a_in_2x3_grid():
@@ -92,6 +95,25 @@ def test_two_by_two_grid_labels_a_b_c_d_in_row_major():
 
     # Assert
     assert labels == ["A", "B", "C", "D"]
+
+
+def test_the_letters_of_a_composed_figure_are_looked_up_by_axes():
+    # Arrange
+    panels = [{"ax_keys": ["r0c0"], "row": 0}, {"ax_keys": ["r0c2"], "row": 0}]
+    recorded = {"mode": "compose", "labels": ["A", "B"], "panels": panels}
+    # Act
+    printed = printed_panel_labels(recorded)
+    # Assert
+    assert printed == {"r0c0": "A", "r0c2": "B"}
+
+
+def test_letters_that_compose_did_not_print_are_left_to_the_position():
+    # Arrange
+    recorded = {"labels": ["i", "ii"], "loc": "upper left"}
+    # Act
+    printed = printed_panel_labels(recorded)
+    # Assert
+    assert printed == {}
 
 
 # EOF

@@ -75,7 +75,7 @@ def test_a_style_file_with_an_unknown_section_names_the_version(tmp_path):
     mine.write_text(text + "\nfonst:\n  title_pt: 9\n", encoding="utf-8")
     # Act
     # Assert
-    with pytest.warns(FutureWarning, match=r"fonst.*0\.58\.0"):
+    with pytest.warns(FutureWarning, match=r"fonst.*0\.59\.0"):
         load_style(str(mine))
     unload_style()
 

@@ -37,16 +37,27 @@ def _parse_stats_results(
     test_anova) and converts to the figrecipe stat_annotations list format.
 
     Each scitex.stats result dict may contain:
-        p_value  — float (required)
-        x1, x2  — group positions (optional, inferred from order if absent)
+        p_value  — float (required). An adjusted one (pvalue_adjusted,
+                  p_adjusted, p_adj) goes before it, and no star is drawn
+                  against rejected, reject or significant. An adjusted one
+                  that is not a number raises ValueError
+        x1, x2  — group positions (optional)
+        groups, group1 and group2, name "A vs B", ... — the two groups, whose
+                  places are read off the x axis if x1 and x2 are absent
         style    — "stars", "p_value", "both", "bracket_only" (optional)
         y        — bracket height (optional, auto-positioned if absent)
         text     — override annotation text (optional)
+
+    A result without places and without groups raises ValueError; only a single
+    one is taken to compare the groups at 0 and 1.
 
     Returns None if stats_results is None or empty.
     """
     if not stats_results:
         return None
+
+    from ..._integrations._comparisons import group_pairs, own_position
+    from ..._integrations._verdicts import mark_text, shown_p_value, why_no_p_value
 
     annotations = []
     for i, res in enumerate(stats_results):
@@ -55,18 +66,33 @@ def _parse_stats_results(
         ann: Dict[str, Any] = {}
 
         # Extract p_value or pre-formatted text
-        if "p_value" in res:
-            ann["p_value"] = float(res["p_value"])
+        if shown_p_value(res) is not None:
+            ann["p_value"] = shown_p_value(res)
+            text = mark_text(res, str(res.get("style", "stars")))
+            if text is not None:
+                ann["text"] = text
         elif "text" in res:
             ann["text"] = str(res["text"])
         else:
-            continue  # Skip entries with no significance info
+            raise ValueError(
+                f"stats_results: result {i + 1} {why_no_p_value(res)}, and it has "
+                "no text. Leave it out, or give its text."
+            )
 
-        # Group positions — explicit or inferred by order
+        # Group positions — explicit, or found on the axis by the names
         # (text names an x value, e.g. a date; the text axis places it).
-        for key, default in (("x1", i), ("x2", i + 1)):
-            at = res.get(key, default)
-            ann[key] = at if isinstance(at, str) else float(at)
+        if own_position(res) != (None, None):
+            for key in ("x1", "x2"):
+                ann[key] = res[key] if isinstance(res[key], str) else float(res[key])
+        elif group_pairs(res):
+            ann["pairs"] = group_pairs(res)
+        elif len(stats_results) == 1:
+            ann["x1"], ann["x2"] = 0.0, 1.0
+        else:
+            raise ValueError(
+                f"stats_results: result {i + 1} does not say which groups it "
+                "compares. Add groups=[name, name] or x1 and x2 to each result."
+            )
 
         if "y" in res:
             ann["y"] = float(res["y"])
