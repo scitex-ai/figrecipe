@@ -37,7 +37,9 @@ def _parse_stats_results(
     test_anova) and converts to the figrecipe stat_annotations list format.
 
     Each scitex.stats result dict may contain:
-        p_value  — float (required)
+        p_value  — float (required). An adjusted one (pvalue_adjusted,
+                  p_adjusted, p_adj) goes before it, and no star is drawn
+                  against rejected, reject or significant
         x1, x2  — group positions (optional)
         groups, group1 and group2, name "A vs B", ... — the two groups, whose
                   places are read off the x axis if x1 and x2 are absent
@@ -54,6 +56,7 @@ def _parse_stats_results(
         return None
 
     from ..._integrations._comparisons import group_pairs, own_position
+    from ..._integrations._verdicts import P_KEYS, mark_text, shown_p_value
 
     annotations = []
     for i, res in enumerate(stats_results):
@@ -62,12 +65,18 @@ def _parse_stats_results(
         ann: Dict[str, Any] = {}
 
         # Extract p_value or pre-formatted text
-        if "p_value" in res:
-            ann["p_value"] = float(res["p_value"])
+        if shown_p_value(res) is not None:
+            ann["p_value"] = shown_p_value(res)
+            text = mark_text(res, str(res.get("style", "stars")))
+            if text is not None:
+                ann["text"] = text
         elif "text" in res:
             ann["text"] = str(res["text"])
         else:
-            continue  # Skip entries with no significance info
+            raise ValueError(
+                f"stats_results: result {i + 1} has no p value (none of "
+                f"{', '.join(P_KEYS)}) and no text."
+            )
 
         # Group positions — explicit, or found on the axis by the names
         # (text names an x value, e.g. a date; the text axis places it).

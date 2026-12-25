@@ -4,7 +4,8 @@
 
 from typing import Any, Dict, List, Literal, Optional
 
-from ._stat_annotation import p_to_stars
+from .._integrations._comparisons import comparison_label
+from .._integrations._verdicts import shown_p_value, shown_stars
 
 
 def format_stats_value(value: float, precision: int = 2) -> str:
@@ -29,9 +30,9 @@ def format_comparison(comp: Dict[str, Any], style: str = "publication") -> str:
     str
         Formatted comparison string.
     """
-    name = comp.get("name", "comparison")
-    p_value = comp.get("p_value")
-    stars = comp.get("stars") or (p_to_stars(p_value) if p_value else "")
+    name = comparison_label(comp, "comparison")
+    p_value = shown_p_value(comp)
+    stars = shown_stars(comp, "n.s.")
     method = comp.get("method", "")
     effect_size = comp.get("effect_size")
 
