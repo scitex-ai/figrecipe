@@ -282,7 +282,8 @@ def build_tiled_sources(
     Returns
     -------
     sources_mm : dict
-        ``{source: {"xy_mm": (x, y), "size_mm": (w, h)}}`` ready for
+        ``{source: {"xy_mm": (x, y), "size_mm": (w, h), "panel_name":
+        label}}`` ready for
         ``_compose_mm_based``. ``xy_mm`` uses y=0 at the top so the first
         layout row is on top.
     canvas_size_mm : tuple
@@ -342,6 +343,7 @@ def build_tiled_sources(
             sources_mm[sources[lab]] = {
                 "xy_mm": (x, y),
                 "size_mm": (w_i, h_r),
+                "panel_name": lab,
             }
             x += w_i + gap_mm
         y += h_r + gap_mm

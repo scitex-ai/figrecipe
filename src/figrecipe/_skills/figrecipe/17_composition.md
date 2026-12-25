@@ -163,6 +163,11 @@ per row (or above the row when the gap is narrower than the letter). A
 colorbar drawn in a source panel (`fig.colorbar(im, ax=ax, label=...)`) is
 carried into the composed figure. Both survive save and `fr.reproduce`.
 
+The letters follow the page. A tiled layout prints its own names when they are
+single letters (`[["B", "A"]]` prints B, then A); otherwise the panels are
+counted in reading order, whatever the order of `sources`. An empty grid cell
+gets no letter. Panel captions bear the letter of their panel.
+
 ## Composition figures auto-crop
 
 Figures created by `compose()` are automatically marked for 1mm-margin cropping when saved with `fr.save()`. No manual crop step needed.

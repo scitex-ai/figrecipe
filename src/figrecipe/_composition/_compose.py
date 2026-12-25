@@ -109,7 +109,11 @@ def compose(
     dpi : int
         DPI for the output figure.
     panel_labels : bool
-        If True, add panel labels (A, B, C...) to each panel.
+        If True, add panel labels (A, B, C...) to each panel. In tiled mode
+        the names in ``layout`` are printed when they are single letters.
+        Otherwise the panels are counted in reading order (rows from the
+        top, each from the left), whatever the order of ``sources``. An
+        empty grid cell gets no letter.
     label_style : str
         'uppercase', 'lowercase', or 'numeric'.
     caption : str, optional

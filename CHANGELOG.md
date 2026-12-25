@@ -13,6 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   extras `editor`, `app` and `desktop`). The rules are the same: public addresses only, and
   limits for the size and the time.
 
+### Fixed
+
+- **`fr.compose(..., panel_labels=True)` prints the letters of the layout: some default letters
+  change.** A tiled layout prints its own names when they are single letters (`[["B", "A"]]` was
+  lettered A, B); panels placed in mm are counted in reading order, not in the order of
+  `sources`; an empty grid cell no longer uses up a letter. The "(A)" of panel captions, in the
+  figure and in the `.tex` file, follows the same letters. **Affected are composed figures made
+  with 0.19.0 to 0.57.2 where the names, the order of `sources` or an empty cell differ from
+  A, B, C in reading order: compare their letters with the text.** An old recipe keeps its old
+  letters; run the script again.
+
 ### Removed
 
 - An internal module that could never be imported
