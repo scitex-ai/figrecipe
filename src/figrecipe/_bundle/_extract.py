@@ -39,6 +39,16 @@ def extract_spec_from_record(record) -> Dict[str, Any]:
     if hasattr(record, "mm_layout") and record.mm_layout:
         spec["figure"]["mm_layout"] = record.mm_layout
 
+    recipe_only = []
+    if record.colorbars:
+        recipe_only.append("colorbars")
+    if any(ax.subpanels or ax.subpanel_recorders for ax in record.axes.values()):
+        recipe_only.append("insets")
+    if record.panel_labels:
+        recipe_only.append("panel labels")
+    if recipe_only:
+        spec["recipe_only"] = recipe_only
+
     # Extract axes specifications
     for ax_key, ax_record in record.axes.items():
         ax_spec = {
