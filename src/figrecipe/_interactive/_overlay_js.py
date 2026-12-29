@@ -111,9 +111,8 @@ document.querySelectorAll("svg.fr-ov").forEach(ov => {
     if (!a) { ui.setAttribute("visibility", "hidden"); return; }
     const point = observationAt(a, p);
     const guideX = point?.visible ? point.x : xOf(a, p.x);
-    const x = point ? point.x : guideX;
     const X = pxOf(a, guideX);
-    const xText = fmt(a.xfmt, x, a.xorigin), rows = [a.xlabel ? `${a.xlabel} ${xText}` : xText];
+    const xText = fmt(a.xfmt, guideX, a.xorigin), rows = [a.xlabel ? `${a.xlabel} ${xText}` : xText];
     vline.setAttribute("x1", X); vline.setAttribute("x2", X); vline.setAttribute("y1", a.T); vline.setAttribute("y2", a.B);
     marks.textContent = "";
     a.lines.forEach(ln => { const v = yAt(a, ln, guideX); if (v === null) return;
@@ -121,7 +120,9 @@ document.querySelectorAll("svg.fr-ov").forEach(ov => {
       if (ln.label) rows.push(`${ln.label} ${fmt(a.yfmt, v, a.yorigin)}`); });
     if (point) {
       if (point.visible) marks.append(el("circle", {cx: X, cy: pyOf(a, point.y), r: 3, fill: "#fff", stroke: "#334155", "stroke-width": 1.2}));
-      rows.push(`${point.label || a.ylabel || "y"} ${fmt(a.yfmt, point.y, a.yorigin)}`);
+      const pointX = fmt(a.xfmt, point.x, a.xorigin);
+      const atX = pointX === xText ? "" : ` (${a.xlabel || "x"} ${pointX})`;
+      rows.push(`${point.label || a.ylabel || "y"} ${fmt(a.yfmt, point.y, a.yorigin)}${atX}`);
     }
     txt.textContent = ""; rows.forEach((s, i) => txt.append(el("tspan", {x: 0, dy: i ? 12 : 0}, s)));
     const w = Math.max(...rows.map(s => s.length)) * 6.2 + 10, h = rows.length * 12 + 6;

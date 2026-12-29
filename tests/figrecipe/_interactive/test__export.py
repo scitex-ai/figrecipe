@@ -426,11 +426,16 @@ def test_clipped_bar_preserves_the_underlying_line_readout(tmp_path):
     fig, ax = plt.subplots()
     ax.plot([0, 10], [0, 10], label="Line")
     ax.bar([0], [3], width=6, label="Bar")
-    ax.set(xlim=(1, 10), ylim=(0, 10))
+    ax.set(xlim=(1, 10), ylim=(0, 10), xlabel="Time")
     # Act
     for pg in _opened(save_html(fig, tmp_path / "clipped.html")):
         pg.mouse.move(*_at(pg, 1 / 9, 0.8))
         rows = pg.locator("svg.fr-ov tspan").all_text_contents()
     plt.close(fig)
     # Assert
-    assert (rows[2], float(rows[1].split()[-1])) == ("Bar 3", pytest.approx(2, abs=0.03))
+    assert (
+        rows[0].startswith("Time "),
+        float(rows[0].split()[-1]),
+        float(rows[1].split()[-1]),
+        rows[2],
+    ) == (True, pytest.approx(2, abs=0.03), pytest.approx(2, abs=0.03), "Bar 3 (Time 0)")
