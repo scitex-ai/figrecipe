@@ -6,7 +6,7 @@ import copy
 import hashlib
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Dict, Union
+from typing import Any, Dict, Optional, Tuple, Union
 
 import numpy as np
 from ruamel.yaml import YAML
@@ -182,6 +182,14 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
     FigureRecord
         Loaded figure record.
     """
+    record, _ = load_recipe_with_version(path)
+    return record
+
+
+def load_recipe_with_version(
+    path: Union[str, Path],
+) -> Tuple[FigureRecord, Optional[str]]:
+    """Load a figure record and the schema version declared by its source."""
     path = Path(path)
 
     # Record the recipe as a clew input of the active session (no-op without
@@ -194,13 +202,14 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
         return _load_recipe(path)
 
 
-def _load_recipe(path: Path) -> FigureRecord:
+def _load_recipe(path: Path) -> Tuple[FigureRecord, Optional[str]]:
     with open_named(path, "r") as f:
         text = f.read()
     check_bytes(len(text), path, MAX_RECIPE_BYTES)
     data = parse_recipe_text(text)
 
     check_offered(data)
+    version = data.get("figrecipe")
 
     # Convert standalone diagram recipes to figure recipe format
     if data.get("type") == "diagram":
@@ -209,7 +218,7 @@ def _load_recipe(path: Path) -> FigureRecord:
     # Resolve data file references
     data = _resolve_data_references(data, _data_base_dirs(path))
 
-    return FigureRecord.from_dict(data)
+    return FigureRecord.from_dict(data), str(version) if version is not None else None
 
 
 def _data_base_dirs(path: Path):

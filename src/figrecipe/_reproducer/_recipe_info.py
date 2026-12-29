@@ -10,12 +10,14 @@ project's per-file line budget.
 from pathlib import Path
 from typing import Any, Dict, Union
 
-from .._serializer import load_recipe
+from .._serializer._load import load_recipe_with_version
 
 
-def get_recipe_info(path: Union[str, Path]) -> Dict[str, Any]:
-    """Get recipe metadata (id, figsize, dpi, n_axes, calls) without reproducing."""
-    record = load_recipe(path)
+def get_recipe_info(
+    path: Union[str, Path], *, include_recipe_version: bool = False
+) -> Dict[str, Any]:
+    """Get recipe metadata without reproducing, optionally with the source version."""
+    record, version = load_recipe_with_version(path)
 
     all_calls = []
     for ax_record in record.axes.values():
@@ -37,7 +39,7 @@ def get_recipe_info(path: Union[str, Path]) -> Dict[str, Any]:
                 }
             )
 
-    return {
+    info = {
         "id": record.id,
         "created": record.created,
         "matplotlib_version": record.matplotlib_version,
@@ -46,6 +48,9 @@ def get_recipe_info(path: Union[str, Path]) -> Dict[str, Any]:
         "n_axes": len(record.axes),
         "calls": all_calls,
     }
+    if include_recipe_version:
+        info["recipe_version"] = version
+    return info
 
 
 __all__ = ["get_recipe_info"]
