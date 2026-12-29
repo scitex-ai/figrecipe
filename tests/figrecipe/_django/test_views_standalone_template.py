@@ -123,3 +123,16 @@ def test_editor_page_accepts_an_explicit_recipe(_django_ready, _initial_recipe):
 
 
 # EOF
+
+
+def test_editor_page_uses_explicit_working_directory(
+    _django_ready, _initial_recipe, tmp_path
+):
+    # Arrange
+    from figrecipe._django.views import editor_page
+
+    request = RequestFactory().get("/", {"working_dir": str(tmp_path), "recipe": ""})
+    # Act
+    response = editor_page(request)
+    # Assert
+    assert f'data-working-dir="{tmp_path}"' in response.content.decode()

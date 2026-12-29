@@ -492,3 +492,43 @@ class TestGuiMissingEditorExtra:
             problems.append("masked by generic error")
         # Assert
         assert problems == [], f"auto-serve path not gated: {problems} | {r.output}"
+
+
+@pytest.mark.parametrize("kind", ["recipe", "project", "browse"])
+def test_gui_open_targets_second_source_without_changing_server(
+    runner, isolated_state, tmp_path, kind
+):
+    # Arrange
+    from urllib.parse import parse_qs, urlsplit
+
+    original = tmp_path / "first.yaml"
+    original.touch()
+    folder = tmp_path / "second & figures"
+    folder.mkdir()
+    recipe = folder / ("recipe.yaml" if kind == "project" else "second.yaml")
+    if kind != "browse":
+        recipe.touch()
+    source = recipe if kind == "recipe" else folder
+    _gui_runtime.write_state(
+        os.getpid(), 31983, "127.0.0.1", str(original), path=isolated_state
+    )
+    # Act
+    result = runner.invoke(main, ["gui", "open", str(source), "--no-browser", "--json"])
+    opened = json.loads(result.stdout)
+    # Assert
+    assert (
+        result.exit_code,
+        opened["pid"],
+        opened["source"],
+        parse_qs(urlsplit(opened["url"]).query, keep_blank_values=True),
+        _gui_runtime.read_state(isolated_state)["source"],
+    ) == (
+        0,
+        os.getpid(),
+        str(source),
+        {
+            "recipe": [str(recipe) if kind != "browse" else ""],
+            "working_dir": [str(folder)],
+        },
+        str(original),
+    )

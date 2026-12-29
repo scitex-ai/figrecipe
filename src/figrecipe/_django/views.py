@@ -43,6 +43,7 @@ from .handlers import (
     handle_download_fig,
     handle_single_call,
 )
+from .handlers._files_tree import resolve_working_dir
 from .services import get_or_create_editor, remove_editor
 
 logger = slogging.getLogger(__name__)
@@ -159,11 +160,14 @@ def editor_page(request, view_path=""):
     # Try scitex-ui shell template first (standalone with workspace frame)
     try:
         access = getattr(request, "_figrecipe_project", None)
-        working_dir = (
-            client_path(request, request._figrecipe_working_dir, project_relative=True)
-            if access
-            else os.environ.get("FIGRECIPE_WORKING_DIR", "")
-        )
+        if access:
+            working_dir = client_path(
+                request, request._figrecipe_working_dir, project_relative=True
+            )
+        elif not hub_mode() and request.GET.get("working_dir"):
+            working_dir = str(resolve_working_dir(request, None))
+        else:
+            working_dir = os.environ.get("FIGRECIPE_WORKING_DIR", "")
         working_dir_name = Path(working_dir).name if working_dir else "Files"
         from figrecipe import __version__ as app_version
 
