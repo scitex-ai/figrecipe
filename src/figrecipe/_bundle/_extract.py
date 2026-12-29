@@ -59,11 +59,17 @@ def extract_spec_from_record(record) -> Dict[str, Any]:
 
         # Extract trace specifications (calls)
         for call in ax_record.calls:
+            arrays = dict(_iter_data_arrays(call))
             trace_spec = {
                 "id": call.id,
                 "function": call.function,
-                "data_columns": _extract_data_column_refs(call),
+                "data_columns": {name: f"{call.id}_{name}" for name in arrays},
             }
+            shapes = {
+                name: array.shape for name, array in arrays.items() if array.ndim != 1
+            }
+            if shapes:
+                trace_spec["data_shapes"] = shapes
 
             # Include non-data kwargs (visual properties go to style)
             kwargs = {}
@@ -122,35 +128,21 @@ def extract_spec_from_record(record) -> Dict[str, Any]:
     return spec
 
 
-def _extract_data_column_refs(call) -> Dict[str, str]:
-    """Extract column references for data in a call.
-
-    Parameters
-    ----------
-    call : CallRecord
-        The call record.
-
-    Returns
-    -------
-    dict
-        Mapping of argument name to CSV column name.
-    """
-    refs = {}
+def _iter_data_arrays(call):
+    """Yield the recorded positional data shared by the spec and CSV."""
     for arg in call.args:
-        # Args can be dicts or objects
         if isinstance(arg, dict):
-            has_array = "_array" in arg
-            data = arg.get("data")
             name = arg.get("name", "data")
+            array = arg.get("_array")
+            data = arg.get("data")
         else:
-            has_array = hasattr(arg, "_array")
-            data = getattr(arg, "data", None)
             name = getattr(arg, "name", "data")
-
-        if has_array or isinstance(data, (list, np.ndarray)):
-            col_name = f"{call.id}_{name}"
-            refs[name] = col_name
-    return refs
+            array = getattr(arg, "_array", None)
+            data = getattr(arg, "data", None)
+        if array is not None:
+            yield name, np.asanyarray(array)
+        elif isinstance(data, (list, np.ndarray)):
+            yield name, np.asanyarray(data)
 
 
 def extract_style_from_record(record) -> Dict[str, Any]:
@@ -219,6 +211,19 @@ def extract_style_from_record(record) -> Dict[str, Any]:
     return style
 
 
+INTEGER_CSV_DTYPES = {
+    f"{prefix}{bits}" for prefix in ("Int", "UInt") for bits in (8, 16, 32, 64)
+}
+
+
+def _integer_csv_dtype(array):
+    """Keep integer image values exact when a longer CSV column adds blank rows."""
+    if array.ndim != 1 and array.dtype.kind in ("i", "u"):
+        prefix = "UInt" if array.dtype.kind == "u" else "Int"
+        return f"{prefix}{array.dtype.itemsize * 8}"
+    return None
+
+
 def extract_data_from_record(record) -> pd.DataFrame:
     """Extract all data arrays from FigureRecord as DataFrame.
 
@@ -232,46 +237,10 @@ def extract_data_from_record(record) -> pd.DataFrame:
     pd.DataFrame
         DataFrame with all data columns.
     """
-    columns = {}
-    max_len = 0
-
-    for ax_key, ax_record in record.axes.items():
-        for call in ax_record.calls:
-            for arg in call.args:
-                arr = None
-                name = None
-
-                # Args can be dicts or objects
-                if isinstance(arg, dict):
-                    name = arg.get("name", "data")
-                    if "_array" in arg:
-                        arr = arg["_array"]
-                    elif isinstance(arg.get("data"), np.ndarray):
-                        arr = arg["data"]
-                    elif isinstance(arg.get("data"), list):
-                        arr = np.array(arg["data"])
-                else:
-                    name = getattr(arg, "name", "data")
-                    if hasattr(arg, "_array"):
-                        arr = arg._array
-                    elif isinstance(getattr(arg, "data", None), np.ndarray):
-                        arr = arg.data
-                    elif isinstance(getattr(arg, "data", None), list):
-                        arr = np.array(arg.data)
-
-                if arr is not None:
-                    col_name = f"{call.id}_{name}"
-                    columns[col_name] = arr
-                    max_len = max(max_len, len(arr))
-
-    # Pad shorter arrays with NaN
-    if columns:
-        for col_name, arr in columns.items():
-            if len(arr) < max_len:
-                padded = np.full(max_len, np.nan)
-                padded[: len(arr)] = arr
-                columns[col_name] = padded
-
-        return pd.DataFrame(columns)
-
-    return pd.DataFrame()
+    columns = {
+        f"{call.id}_{name}": pd.Series(array.ravel(), dtype=_integer_csv_dtype(array))
+        for ax_record in record.axes.values()
+        for call in ax_record.calls
+        for name, array in _iter_data_arrays(call)
+    }
+    return pd.DataFrame(columns)
