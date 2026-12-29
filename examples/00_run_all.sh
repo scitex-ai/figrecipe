@@ -1,13 +1,15 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
 # File: ./examples/00_run_all.sh
-# Run all figrecipe examples in sequence.
+# Run the non-interactive Python examples in sequence.
 
-set -e
+set -euo pipefail
+shopt -s nullglob
 
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOG_PATH="$THIS_DIR/$(basename "$0").log"
-echo >"$LOG_PATH"
+LOG_DIR="$(mktemp -d "$THIS_DIR/.00_run_all.XXXXXX")"
+LOG_PATH="$LOG_DIR/run.log"
+PYTHON="${PYTHON:-python}"
 
 # Colors
 GREEN='\033[0;32m'
@@ -19,7 +21,6 @@ log() { echo -e "$1" | tee -a "$LOG_PATH"; }
 
 main() {
     cd "$THIS_DIR"
-    echo >"$LOG_PATH"
 
     log "========================================"
     log "FigRecipe Examples Runner"
@@ -29,15 +30,7 @@ main() {
     # Skip patterns (interactive/special)
     local SKIP_PATTERNS="editor|gui|mcp|check_api"
 
-    # Delete existing out directories
-    log "Cleaning *_out directories..."
-    rm -rf "$THIS_DIR"/*_out
-    log "Done."
-    log ""
-
-    # Find all numbered .py files
-    local -a SCRIPTS
-    mapfile -t SCRIPTS < <(find . -maxdepth 1 -name '[0-9][0-9]*.py' | sort)
+    local -a SCRIPTS=([0-9][0-9]*.py)
     local TOTAL=${#SCRIPTS[@]}
     local COUNT=0
     local PASSED=0
@@ -57,7 +50,7 @@ main() {
         log ""
         log "[$COUNT/$TOTAL] Running $name..."
 
-        if python "$name" >>"$LOG_PATH" 2>&1; then
+        if "$PYTHON" "$name" >>"$LOG_PATH" 2>&1; then
             log "${GREEN}[PASS]${NC} $name"
             PASSED=$((PASSED + 1))
         else
@@ -72,9 +65,15 @@ main() {
     log "========================================"
     log ""
     log "Output directories:"
-    find . -maxdepth 1 -type d -name '*_out' | sort | tee -a "$LOG_PATH" || log "(none)"
+    local -a OUTPUT_DIRS=(*_out/)
+    if ((${#OUTPUT_DIRS[@]})); then
+        printf '%s\n' "${OUTPUT_DIRS[@]}" | tee -a "$LOG_PATH"
+    else
+        log "(none)"
+    fi
     log ""
     log "Log: $LOG_PATH"
+    ((FAILED == 0))
 }
 
 main "$@"

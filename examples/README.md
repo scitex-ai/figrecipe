@@ -5,9 +5,16 @@ Demonstration scripts showcasing FigRecipe's capabilities for reproducible scien
 ## Quick Start
 
 ```bash
-# Run all examples
-./00_run_all.sh
+# From the repository root, in the Python environment with the requirements below
+./examples/00_run_all.sh
 ```
+
+The runner skips interactive and special-purpose examples. Run the CLI demo
+with `./examples/11_cli_commands.sh`.
+
+The Mermaid example can use the online Mermaid renderer when the local CLI
+is missing. The diagram-icon example downloads its pinned icon pack if it
+is absent from the cache.
 
 ## Examples
 
@@ -26,18 +33,21 @@ Demonstration scripts showcasing FigRecipe's capabilities for reproducible scien
 | 11 | `11_cli_commands.sh` | CLI: info, reproduce, validate, crop, extract |
 | 99 | `99_gui_editor.py` | Interactive Django+React visual editor |
 
-## Diagrams (Example 09)
+## Diagram layouts
+
+The documentation gallery shows smaller versions of the left-to-right and
+top-to-bottom layouts in `09_diagram.py`.
 
 Left-to-right pipeline:
 
 <p align="center">
-  <img src="09_diagram_out/diagram_lr.png" alt="LR Diagram" width="100%"/>
+  <img src="../docs/sphinx/_static/quickstart_diagram_lr.png" alt="Left-to-right pipeline" width="100%"/>
 </p>
 
 Top-to-bottom architecture:
 
 <p align="center">
-  <img src="09_diagram_out/diagram_tb.png" alt="TB Diagram" width="40%"/>
+  <img src="../docs/sphinx/_static/quickstart_diagram_tb.png" alt="Top-to-bottom architecture" width="40%"/>
 </p>
 
 ## Output Directories
@@ -55,4 +65,4 @@ examples/
 ## Requirements
 
 - Python 3.10+
-- FigRecipe installed: `pip install -e .`
+- FigRecipe and SciTeX installed from the repository root with `pip install -e . scitex`. The Python examples import `scitex` for their session setup.
