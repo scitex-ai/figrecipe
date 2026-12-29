@@ -37,12 +37,12 @@ def info(source: str, as_json: bool, verbose: bool) -> None:
     """
     as_json = json_requested(as_json)
 
-    from .. import info as fr_info
+    from .._reproducer import get_recipe_info
 
     source_path = Path(source)
 
     try:
-        recipe_info = fr_info(source_path)
+        recipe_info = get_recipe_info(source_path, include_recipe_version=not as_json)
     except Exception as e:
         raise click.ClickException(f"Failed to load recipe: {e}") from e
 
@@ -54,24 +54,15 @@ def info(source: str, as_json: bool, verbose: bool) -> None:
 
 def _print_info(info: dict, verbose: bool) -> None:
     """Print recipe info in human-readable format."""
-    click.echo(f"Recipe Version: {info.get('figrecipe_version', 'unknown')}")
-    click.echo(f"Figure ID: {info.get('id', 'unknown')}")
-    click.echo(f"Created: {info.get('created', 'unknown')}")
-    click.echo(f"Matplotlib: {info.get('matplotlib_version', 'unknown')}")
+    click.echo(f"Recipe Version: {info['recipe_version'] or 'unknown'}")
+    click.echo(f"Figure ID: {info['id']}")
+    click.echo(f"Created: {info['created']}")
+    click.echo(f"Matplotlib: {info['matplotlib_version']}")
+    click.echo(f"Figure Size: {info['figsize']} inches")
+    click.echo(f"DPI: {info['dpi']}")
+    click.echo(f"Axes Count: {info['n_axes']}")
 
-    if "figure" in info:
-        fig = info["figure"]
-        click.echo(f"Figure Size: {fig.get('figsize', 'unknown')}")
-        click.echo(f"DPI: {fig.get('dpi', 'unknown')}")
-
-    if "axes" in info:
-        click.echo(f"Axes Count: {len(info['axes'])}")
-
-        if verbose:
-            for ax_key, ax_info in info["axes"].items():
-                click.echo(f"\n  {ax_key}:")
-                if "calls" in ax_info:
-                    for call in ax_info["calls"]:
-                        func = call.get("function", "unknown")
-                        call_id = call.get("id", "")
-                        click.echo(f"    - {func} ({call_id})")
+    if verbose and info["calls"]:
+        click.echo("\nCalls:")
+        for call in info["calls"]:
+            click.echo(f"  - {call['function']} ({call['id']})")
