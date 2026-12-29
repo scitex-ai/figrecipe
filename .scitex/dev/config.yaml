@@ -19,6 +19,16 @@ audit:
   # fast path rather than silently degrading. Read by scitex-dev >= 0.12.1.
   require-fd: true
 
+  skip-rules:
+    PS-106: "short README, operator's wish of 28 December 2026"
+    PS-107: "short README, operator's wish of 28 December 2026"
+    PS-109: "short README, operator's wish of 28 December 2026"
+    PS-110: "short README, operator's wish of 28 December 2026"
+    PS-112: "short README, operator's wish of 28 December 2026"
+    PS-113: "short README, operator's wish of 28 December 2026"
+    PS-141: "short README, operator's wish of 28 December 2026"
+    PS-142: "short README, operator's wish of 28 December 2026"
+
   # PS-231 §1 workflow-duplication — FOUR reasoned exemptions, one per file.
   #
   # The operator's ruling is that a fleet-wide red is the INTENDED outcome and
