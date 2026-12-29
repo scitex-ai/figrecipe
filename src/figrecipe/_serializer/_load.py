@@ -12,21 +12,21 @@ import numpy as np
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
-from .._host._project_files import locate, open_named, recipe_files
-from .._recorder import FigureRecord
 from .._host._limits import (
     MAX_RECIPE_BYTES,
     check_bytes,
     check_text_type,
     check_values,
 )
+from .._host._project_files import locate, open_named, recipe_files
 from .._host._tex import check_offered
+from .._recorder import FigureRecord
 from .._utils._numpy_io import (
-    _sanitize_trace_id,
     load_array,
     load_single_csv,
 )
 from ._clew import record_input
+from ._utils import iter_csv_calls
 
 
 def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -436,31 +436,31 @@ def _resolve_single_csv_references(
 
     # Load all arrays from single CSV
     arrays_by_trace = load_single_csv(csv_path)
+    unique_trace_ids = data_info.get("unique_trace_ids", False)
 
     # Map loaded arrays back to args
     inline = 0
     for ax_key, ax_data in data.get("axes", {}).items():
         trace_data = arrays_by_trace.get(ax_key, {})
 
-        for call_list in [ax_data.get("calls", []), ax_data.get("decorations", [])]:
-            for call in call_list:
-                call_id = call.get("id", "unknown")
-                sanitized_id = _sanitize_trace_id(call_id)
-                trace_arrays = trace_data.get(sanitized_id, {})
+        for call, trace_id, legacy_id in iter_csv_calls(ax_data):
+            trace_arrays = trace_data.get(
+                trace_id if unique_trace_ids else legacy_id, {}
+            )
 
-                for arg in call.get("args", []):
-                    inline += _drop_memory_keys(arg)
-                    check_values(inline)
-                    var_name = arg.get("name", "").lower()
+            for arg in call.get("args", []):
+                inline += _drop_memory_keys(arg)
+                check_values(inline)
+                var_name = arg.get("name", "").lower()
 
-                    if var_name in trace_arrays:
-                        arr = trace_arrays[var_name]
-                        dtype = arg.get("dtype")
-                        if dtype is not None:
-                            check_text_type(str(dtype), arr)
-                            arr = arr.astype(dtype)
-                        arg["data"] = arr.tolist()
-                        arg["_loaded_array"] = arr
+                if var_name in trace_arrays:
+                    arr = trace_arrays[var_name]
+                    dtype = arg.get("dtype")
+                    if dtype is not None:
+                        check_text_type(str(dtype), arr)
+                        arr = arr.astype(dtype)
+                    arg["data"] = arr.tolist()
+                    arg["_loaded_array"] = arr
 
     return data
 
