@@ -17,11 +17,10 @@ from .._utils._grid import parse_grid_id
 from .._utils._numpy_io import (
     CsvFormat,
     DataFormat,
-    save_array,
-    save_arrays_single_csv,
 )
 from ._clew import is_tracking, record_font_environment, record_output
 from ._reproducible_id import assign_content_id, recipe_yaml
+from ._save_single_csv import process_arrays_for_single_csv
 from ._tick_faithfulness import (
     assert_tick_call_faithful,
     assert_ticklabel_calls_faithful,
@@ -31,6 +30,8 @@ from ._utils import (
     _link_source_data,
     _sanitize_filename,
     claim_link_name,
+    in_place_array_sources,
+    save_claimed_array,
 )
 
 # Sub-panel array args below this size stay inline on save: the inset/embed
@@ -146,7 +147,7 @@ def save_recipe(
         if data_format == "csv" and csv_format == "single":
             # Save all arrays to single CSV file
             csv_path = path.with_suffix(".csv")
-            data = _process_arrays_for_single_csv(data, csv_path)
+            data = process_arrays_for_single_csv(data, csv_path)
         elif use_symlinks and source_data_dirs:
             # Use symlinks to source data directories
             data = _process_arrays_with_symlinks(
@@ -285,7 +286,7 @@ def _process_arrays_for_save(
     from the recipe dict, not through the file-reference resolver.
     """
     data_dir_created = False
-    claimed: Dict[str, Path] = {}  # data-dir name -> source (see claim_link_name)
+    claimed = in_place_array_sources(data, data_dir)
 
     def _process_call_list(
         call_list, panel_prefix: str, id_prefix: str, in_subpanel: bool
@@ -310,7 +311,9 @@ def _process_arrays_for_save(
                     filename = (
                         f"{panel_prefix}{safe_call_id}_{arg.get('name', f'arg{i}')}"
                     )
-                    file_path = save_array(arr, data_dir / filename, data_format)
+                    file_path = save_claimed_array(
+                        arr, data_dir / filename, data_format, claimed
+                    )
                     arg["data"] = str(file_path.relative_to(data_dir.parent))
                     record_output(file_path)  # clew: data file as session output
 
@@ -401,7 +404,7 @@ def _process_arrays_with_symlinks(
     the first claimant and prefixes the panel label on a collision.
     """
     data_dir_created = False
-    claimed: Dict[str, Path] = {}
+    claimed = in_place_array_sources(data, data_dir)
 
     def _process_call_list(call_list, panel_prefix: str, id_prefix: str) -> None:
         nonlocal data_dir_created
@@ -451,7 +454,9 @@ def _process_arrays_with_symlinks(
 
                     var_name = arg.get("name", f"arg{i}")
                     filename = f"{panel_prefix}{safe_call_id}_{var_name}"
-                    file_path = save_array(arr, data_dir / filename, data_format)
+                    file_path = save_claimed_array(
+                        arr, data_dir / filename, data_format, claimed
+                    )
                     arg["data"] = str(file_path.relative_to(data_dir.parent))
 
     def _process_ax_data(ax_data, panel_prefix: str, id_prefix: str) -> None:
@@ -465,46 +470,5 @@ def _process_arrays_with_symlinks(
     for ax_key, ax_data in data.get("axes", {}).items():
         panel_prefix = _panel_prefix(ax_key, nrows, ncols, data)
         _process_ax_data(ax_data, panel_prefix, "")
-
-    return data
-
-
-def _process_arrays_for_single_csv(
-    data: Dict[str, Any],
-    csv_path: Path,
-) -> Dict[str, Any]:
-    """Process arrays in data dict, saving all to single CSV file."""
-    arrays_by_trace = {}
-
-    for ax_key, ax_data in data.get("axes", {}).items():
-        arrays_by_trace[ax_key] = {}
-
-        for call_list in [ax_data.get("calls", []), ax_data.get("decorations", [])]:
-            for call in call_list:
-                call_id = call.get("id", "unknown")
-
-                trace_arrays = {}
-                for arg in call.get("args", []):
-                    var_name = arg.get("name", "data")
-
-                    if "_array" in arg:
-                        arr = arg.pop("_array")
-                        trace_arrays[var_name] = arr
-                        arg["data"] = str(csv_path.name)
-                    elif isinstance(arg.get("data"), list):
-                        arr = np.array(arg["data"])
-                        trace_arrays[var_name] = arr
-                        arg["data"] = str(csv_path.name)
-
-                if trace_arrays:
-                    arrays_by_trace[ax_key][call_id] = trace_arrays
-
-    if any(traces for traces in arrays_by_trace.values()):
-        save_arrays_single_csv(arrays_by_trace, csv_path)
-
-        data["data"] = {
-            "csv_path": str(csv_path.name),
-            "csv_format": "single",
-        }
 
     return data
