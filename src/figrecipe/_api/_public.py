@@ -400,9 +400,9 @@ def gui(
 
     Parameters
     ----------
-    source : RecordingFigure, str, Path, or None
-        Either a live RecordingFigure object, path to a .yaml recipe file,
-        or None to create a new blank figure.
+    source : str, Path, or None
+        Path to a saved recipe, bundle, or directory. Use None to start blank.
+        To edit a live figure, save it first and pass the recipe path.
     style : str or dict, optional
         Style preset name or style dict.
     port : int, optional
@@ -421,8 +421,7 @@ def gui(
 
     Returns
     -------
-    dict
-        Final style overrides after editing session.
+    None
     """
     from .._editor import gui as _gui
 
