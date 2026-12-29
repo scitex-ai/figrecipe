@@ -2,6 +2,8 @@
 
 import math
 
+from ._save_crop import fixed_canvas_bbox
+
 
 def _save_expanded_content_crop(
     fig, image_path, *, dpi, crop_margin_mm, crop_margins_mm, **save_kwargs
@@ -93,5 +95,5 @@ def save_canvas(
         )
         if offset is not None:
             return offset, bbox
-    fig.fig.savefig(path, dpi=dpi, **kw)
+    fig.fig.savefig(path, dpi=dpi, bbox_inches=fixed_canvas_bbox(fig), **kw)
     return None, None

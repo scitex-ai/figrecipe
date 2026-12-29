@@ -48,11 +48,11 @@ def _build_mm_composed(record):
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
-    from .._recorder import Recorder
-    from .._wrappers import RecordingAxes, RecordingFigure
     from .._composition._shared_axes import share_as_recorded
-    from .._recorder._call_artists import note_panel
     from .._host._limits import check_panels
+    from .._recorder import Recorder
+    from .._recorder._call_artists import note_panel
+    from .._wrappers import RecordingAxes, RecordingFigure
     from ._core import _replay_call
 
     check_panels(1, len(record.axes))
@@ -63,7 +63,12 @@ def _build_mm_composed(record):
     # 'tkinter'" / "GUI outside main thread"). A bare Figure + Agg canvas is
     # headless and thread-safe (matching the render path in _editor/_helpers).
     dpi = fitting_dpi(record.figsize, record.dpi)
-    fig = Figure(figsize=record.figsize, dpi=dpi)
+    preserve_canvas = (record.mm_layout or {}).get("preserve_canvas")
+    fig = Figure(
+        figsize=record.figsize,
+        dpi=dpi,
+        constrained_layout=False if preserve_canvas else None,
+    )
     FigureCanvasAgg(fig)
 
     result_cache: Dict[str, Any] = {}

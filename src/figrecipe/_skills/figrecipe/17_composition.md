@@ -80,9 +80,9 @@ Sources keyed by file path, with explicit `xy_mm` and `size_mm`.
 fig, axes = fr.compose(
     canvas_size_mm=(180, 120),
     sources={
-        "panel_a.yaml": {"xy_mm": (0, 0), "size_mm": (85, 55)},
-        "panel_b.yaml": {"xy_mm": (90, 0), "size_mm": (85, 55)},
-        "panel_c.yaml": {"xy_mm": (0, 60), "size_mm": (175, 55)},
+        "panel_a.yaml": {"xy_mm": (8, 8), "size_mm": (80, 48)},
+        "panel_b.yaml": {"xy_mm": (92, 8), "size_mm": (80, 48)},
+        "panel_c.yaml": {"xy_mm": (8, 64), "size_mm": (164, 48)},
     },
     panel_labels=True,
 )
@@ -93,7 +93,10 @@ fr.save(fig, "composed_freeform.png")
 
 `size_mm` is the whole panel, labels included, and the panel is redrawn to fill
 it. For true size give the numbers in the panel's recipe, `figure.content_size_mm`.
-If `canvas_size_mm` is omitted, it is auto-calculated from the source extents + 5mm padding.
+An explicit `canvas_size_mm` keeps the page size and panel positions when
+saved. Leave room around the outer panels for their decorations. FigRecipe
+warns when content extends beyond the page. If you omit `canvas_size_mm`,
+FigRecipe infers the canvas from the source extents plus 5 mm of padding.
 
 ## MCP tool: plt_compose
 
@@ -170,6 +173,8 @@ gets no letter. Panel captions and the data files of a grid bear the letter
 of their panel. Two exceptions: if a panel has several axes, the captions count
 the axes of the whole figure; and captions say (A), (B) in every `label_style`.
 
-## Composition figures auto-crop
+## Cropping on save
 
-Figures created by `compose()` are automatically marked for 1mm-margin cropping when saved with `fr.save()`. No manual crop step needed.
+Grid, tiled, and inferred free-form compositions are cropped to the content
+with a 1 mm margin when saved. An explicit free-form canvas keeps its full
+page size.

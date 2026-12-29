@@ -8,6 +8,7 @@ import warnings
 from pathlib import Path
 from typing import Optional, Union
 
+from .._api._save_crop import fixed_canvas_bbox
 from .._host._project_files import make_folder, scratch_folder
 from .._host._zip import read_zip, write_zip
 from .._utils._optional import missing_extra
@@ -116,9 +117,10 @@ def save_bundle(
 
         # Export images
         image_formats = image_formats or ["png"]
+        export_bbox = fixed_canvas_bbox(fig)
         for fmt in image_formats:
             export_path = exports_dir / f"figure.{fmt}"
-            fig.fig.savefig(export_path, dpi=dpi)
+            fig.fig.savefig(export_path, dpi=dpi, bbox_inches=export_bbox)
 
         # Save recipe.yaml for reproducibility
         try:

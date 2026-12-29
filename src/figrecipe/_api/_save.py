@@ -5,6 +5,8 @@
 from pathlib import Path
 from typing import Optional
 
+from .._host._project_files import copy_result
+
 # figrecipe routes its save / reproducibility-validation status through
 # scitex-logging when available, so those lines carry the same INFO:/SUCC:/WARN:
 # prefixes + colours as scitex.io and @stx.session scripts (no more bare,
@@ -12,7 +14,6 @@ from typing import Optional
 # the same try-import policy as the scitex-clew integration; falls back to
 # print() when scitex-logging is absent.
 from .._logging import get_logger
-from .._host._project_files import copy_result
 from .._serializer._clew import record_output
 
 # Import helpers from separate module
@@ -31,7 +32,7 @@ from ._save_config import (  # noqa: F401
     get_save_transparency,
     resolve_save_paths,
 )
-from ._save_crop import dispatch_crop, wants_content_crop
+from ._save_crop import dispatch_crop, uses_constrained_layout, wants_content_crop
 from ._save_extent import save_canvas
 from ._save_helpers import (
     _capture_axes_bboxes,
@@ -186,7 +187,7 @@ def save_figure(
         image_path = image_path.with_stem(f"{image_path.stem}_FAILED")
 
     # Check if using constrained_layout - need different save strategy
-    use_constrained = fig.fig.get_constrained_layout()
+    use_constrained = uses_constrained_layout(fig)
     # Delegated Matplotlib layout calls may change the engine or subplot
     # margins after creation. Replay must use the state that renders THIS save,
     # rather than the creation-time flag and margins still held by the record.
@@ -214,15 +215,12 @@ def save_figure(
         crop_margin_top_mm = mm_layout.get("crop_margin_top_mm", 1)
         crop_margin_bottom_mm = mm_layout.get("crop_margin_bottom_mm", 1)
 
-    # Crop strategy. ``content_bbox`` crop (saved full-canvas, then cropped to the
-    # ONE recorded, dpi-independent box) is deterministic across draw counts, so
-    # the original and every reproduce land at identical pixels -- it replaces
-    # BOTH the size-jittering ``bbox_inches="tight"`` (constrained_layout) and the
-    # content-aware ``crop()`` (composed/mm-layout). ``use_tight`` is therefore
-    # only the LEGACY constrained path used when content_bbox is unavailable; for
-    # the quiver collapse case the settle below clears both flags and we fall back
-    # to the content-aware crop. (#215 generalised from standalone diagrams.)
-    use_content_crop = wants_content_crop(is_croppable, use_constrained, mm_layout)
+    # Crop to the recorded DPI-independent box so replay uses the same extent.
+    # Legacy constrained layout saves tight when this crop is unavailable.
+    # Collapsed constrained layouts clear both flags and use content-aware crop.
+    use_content_crop = wants_content_crop(
+        is_croppable, use_constrained, mm_layout, crop_margin_mm
+    )
     use_tight = use_constrained and not use_content_crop
 
     # Half-save safety (card figrecipe-save-leaves-a-png-with-no-recipe-when-the-
