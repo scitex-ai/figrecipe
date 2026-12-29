@@ -13,7 +13,7 @@ def plot_step(plt, rng, ax=None):
     Demonstrates: ax.step() with SCITEX color palette and legend
     """
     if ax is None:
-        fig, ax = plt.subplots()
+        fig, ax = plt.subplots(constrained_layout=False)
     else:
         fig = ax.get_figure() if hasattr(ax, "get_figure") else ax.fig
 
@@ -33,7 +33,7 @@ def plot_step(plt, rng, ax=None):
     ax.set_xlabel("X")
     ax.set_ylabel("Y")
     ax.set_title("step")
-    ax.legend()
+    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5))
     return fig, ax
 
 

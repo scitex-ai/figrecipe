@@ -41,7 +41,20 @@ def test_example_compiles_under_py_compile():
     assert completed.returncode == 0, completed.stderr.decode(errors="replace")
 
 
-@pytest.mark.parametrize("plot_type", ["bar", "barh", "stackplot"])
+@pytest.mark.parametrize(
+    "plot_type",
+    [
+        "bar",
+        "barh",
+        "fill",
+        "fill_between",
+        "fill_betweenx",
+        "stackplot",
+        "stairs",
+        "stem",
+        "step",
+    ],
+)
 def test_grouped_gallery_legend_sits_clear_of_the_axes(tmp_path, plot_type):
     # Arrange
     import figrecipe as fr

@@ -37,7 +37,6 @@ def plot_eventplot(plt, rng, ax=None):
     ax.set_title("eventplot")
     ax.set_yticks([0, 1, 2])
     ax.set_yticklabels([c[0] for c in channels])
-    ax.legend()
     return fig, ax
 
 
