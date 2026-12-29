@@ -80,10 +80,10 @@ def test_workflow_transfers_hidden_proof_and_manifest_before_build():
     # Arrange
     import yaml
     jobs = yaml.safe_load((SCRIPT.parents[1] / "workflows/pypi-publish-and-github-release-on-tag.yml").read_text())["jobs"]
-    upload = next(step for step in jobs["frontend"]["steps"] if step.get("uses") == "actions/upload-artifact@v4")
-    download = next(step for step in jobs["build"]["steps"] if step.get("uses") == "actions/download-artifact@v4")
+    upload = next(step for step in jobs["frontend"]["steps"] if step.get("uses", "").startswith("actions/upload-artifact@"))
+    download = next(step for step in jobs["build-native"]["steps"] if step.get("uses", "").startswith("actions/download-artifact@"))
     # Act
-    steps = jobs["build"]["steps"]
+    steps = jobs["build-native"]["steps"]
     build_index = next(i for i, step in enumerate(steps) if "build-in-sif.sh" in step.get("run", ""))
     # Assert
     assert (upload["with"]["name"], download["with"]["name"],
