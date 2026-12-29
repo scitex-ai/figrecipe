@@ -13,13 +13,13 @@ from pathlib import Path
 
 import scitex as stx
 
-import figrecipe as fr
+from figrecipe.diagram import GraphDiagram, list_presets
 
 
 def example_programmatic(output_dir, logger):
     """Create a diagram programmatically."""
     # Create a pipeline diagram
-    d = fr.Diagram(type="pipeline", title="Data Processing Pipeline")
+    d = GraphDiagram(type="pipeline", title="Data Processing Pipeline")
 
     # Add nodes with semantic emphasis
     d.add_node("input", "Raw Data", shape="stadium")
@@ -44,7 +44,7 @@ def example_programmatic(output_dir, logger):
     d.to_graphviz(graphviz_path)
     d.to_yaml(yaml_path)
 
-    # Render to PNG (requires mermaid-cli or uses mermaid.ink)
+    # Render to PNG when Mermaid CLI or Graphviz is available locally.
     try:
         d.render(png_path, format="png")
         logger.info(f"Created: {png_path}")
@@ -62,7 +62,7 @@ def example_programmatic(output_dir, logger):
 
 def example_scientific(output_dir, logger):
     """Create a scientific workflow diagram."""
-    d = fr.Diagram(type="workflow", title="Experiment Workflow")
+    d = GraphDiagram(type="workflow", title="Experiment Workflow")
 
     # Typical scientific workflow
     d.add_node("hypothesis", "Hypothesis")
@@ -91,7 +91,7 @@ def example_scientific(output_dir, logger):
 
 def example_decision_tree(output_dir, logger):
     """Create a decision tree diagram."""
-    d = fr.Diagram(type="decision", title="Model Selection")
+    d = GraphDiagram(type="decision", title="Model Selection")
 
     # Decision nodes
     d.add_node("start", "Data Type?", shape="diamond")
@@ -171,7 +171,7 @@ edges:
     yaml_path.write_text(yaml_content)
 
     # Load and convert
-    d = fr.Diagram.from_yaml(yaml_path)
+    d = GraphDiagram.from_yaml(yaml_path)
     mermaid_path = output_dir / "neural_net.mmd"
     d.to_mermaid(mermaid_path)
 
@@ -182,10 +182,8 @@ edges:
     return d
 
 
-def list_presets(logger):
+def show_presets(logger):
     """Show available diagram presets."""
-    from figrecipe._diagram import list_presets
-
     logger.info("Available diagram presets:")
     for name, desc in list_presets().items():
         logger.info(f"  {name}: {desc}")
@@ -201,7 +199,7 @@ def main(
 
     logger.info("FigRecipe Diagram Examples")
 
-    list_presets(logger)
+    show_presets(logger)
 
     logger.info("1. Programmatic Pipeline Diagram")
     example_programmatic(output_path, logger)

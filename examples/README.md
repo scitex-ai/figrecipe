@@ -12,8 +12,8 @@ Demonstration scripts showcasing FigRecipe's capabilities for reproducible scien
 The runner skips interactive and special-purpose examples. Run the CLI demo
 with `./examples/11_cli_commands.sh`.
 
-The Mermaid example can use the online Mermaid renderer when the local CLI
-is missing. The diagram-icon example downloads its pinned icon pack if it
+The graph example exports Mermaid, Graphviz, and YAML source files. It also
+renders a PNG when Mermaid CLI or Graphviz is installed. The diagram-icon example downloads its pinned icon pack if it
 is absent from the cache.
 
 ## Examples
