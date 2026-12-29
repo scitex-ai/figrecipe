@@ -60,6 +60,19 @@ def test_lower_none_snaps_left_edge_below_negative_data_min():
     assert lo == -10.0
 
 
+@pytest.mark.parametrize(
+    ("data", "limits"),
+    [([-12, -11], (-20.0, -10.0)), ([-5, 10], (-10.0, 20.0))],
+)
+def test_default_limits_enclose_negative_values(data, limits):
+    # Arrange
+    fr = pytest.importorskip("figrecipe")
+    # Act
+    result = fr.nice_lim(data)
+    # Assert
+    assert result == limits
+
+
 def test_exact_round_max_is_pushed_one_step_off_the_spine():
     # Arrange
     fr = pytest.importorskip("figrecipe")
