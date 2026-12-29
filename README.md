@@ -80,6 +80,10 @@ FigRecipe requires Python 3.10 or newer. You can also install it with
 The `all` extra includes the developer extra, which requires
 `scitex-dev>=0.62.16` and `scitex-logging>=0.2.5`.
 
+On Python 3.10, a failed recipe save in a hosted project can leave its new
+data directory behind. Automatic rollback of that directory requires
+Python 3.11 or newer.
+
 The frontend build pins SDK source version 0.5.35. Production source maps
 carry paths and mappings. To debug with source, use the matching checkout
 or source distribution and the pinned SDK source.
