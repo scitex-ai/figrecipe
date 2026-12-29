@@ -3,7 +3,7 @@
 The page shows the figure as matplotlib drew it (inline SVG). A transparent SVG of the
 same viewBox lies on top and adds, per axes:
 
-* hover: a vertical guide, a marker on every line and a box with x and each line's y;
+* hover: a vertical guide, line values and nearby observations in a box;
 * drag a box: zoom into that x and y range (redrawn on linear axes); a flat drag zooms x only and refits y;
 * double-click: back to the matplotlib drawing.
 
@@ -38,7 +38,7 @@ function fmt(kind, v, origin) {
   if (kind === "date" && origin) { const d = new Date(new Date(origin + "T00:00:00").getTime() + Math.round(v) * 864e5);
     return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; }
   if (kind === "ja_man") return Math.abs(v) < 5000 ? "0" : `${(v / 1e4).toLocaleString("ja-JP", {maximumFractionDigits: 0})}万`;
-  const a = Math.abs(v); return a >= 1e4 || a === 0 ? v.toLocaleString(undefined, {maximumFractionDigits: 0}) : v.toPrecision(4).replace(/\.?0+$/, ""); }
+  const a = Math.abs(v); return a >= 1e4 || a === 0 ? v.toLocaleString(undefined, {maximumFractionDigits: 0}) : Number(v.toPrecision(4)).toString(); }
 function niceStep(span, n) { const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw)));
   for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw) return m * p; return 10 * p; }
 
@@ -83,17 +83,46 @@ document.querySelectorAll("svg.fr-ov").forEach(ov => {
     a.g.append(el("rect", {x: a.L, y: a.T, width: a.R - a.L, height: a.B - a.T, fill: "none", stroke: "#1E293B", "stroke-width": 0.6}));
     a.g.append(el("text", {x: a.R, y: a.B + 22, "text-anchor": "end", "font-size": 7.5, fill: "#64748B"}, "ダブルクリックで元に戻る / double-click to reset"));
   }
+  const inRange = (v, a, b) => v >= Math.min(a, b) && v <= Math.max(a, b);
+  function observationAt(a, p) {
+    if (a.zoom) return null;  // the zoom redraw currently draws lines only
+    const x = xOf(a, p.x), y = yOf(a, p.y);
+    const x0 = a.xt[0][1], x1 = a.xt[a.xt.length - 1][1];
+    const y0 = a.yt[0][1], y1 = a.yt[a.yt.length - 1][1];
+    let best = null, nearest = 8;
+    for (const series of a.observations ?? []) {
+      for (const [u, v, left, right, bottom, top] of series.points) {
+        if (series.bars && !(inRange(x, left, right) && inRange(y, bottom, top))) continue;
+        const visible = inRange(u, x0, x1) && inRange(v, y0, y1);
+        if (!series.bars && !visible) continue;
+        const distance = series.bars ? 0 : Math.hypot(pxOf(a, u) - p.x, pyOf(a, v) - p.y);
+        if (distance <= nearest) {
+          nearest = distance;
+          best = {x: u, y: v, label: series.label, visible};
+        }
+      }
+    }
+    return best;
+  }
   function hover(ev) {
     const p = pos(ev), a = hit(p);
     if (drag) { const r = box2(drag, p);
       sel.setAttribute("x", r.lo); sel.setAttribute("y", r.top); sel.setAttribute("width", r.hi - r.lo); sel.setAttribute("height", r.bot - r.top); sel.setAttribute("visibility", "visible"); }
     if (!a) { ui.setAttribute("visibility", "hidden"); return; }
-    const x = xOf(a, p.x), X = pxOf(a, x), rows = [fmt(a.xfmt, x, a.xorigin)];
+    const point = observationAt(a, p);
+    const guideX = point?.visible ? point.x : xOf(a, p.x);
+    const x = point ? point.x : guideX;
+    const X = pxOf(a, guideX);
+    const xText = fmt(a.xfmt, x, a.xorigin), rows = [a.xlabel ? `${a.xlabel} ${xText}` : xText];
     vline.setAttribute("x1", X); vline.setAttribute("x2", X); vline.setAttribute("y1", a.T); vline.setAttribute("y2", a.B);
     marks.textContent = "";
-    a.lines.forEach(ln => { const v = yAt(a, ln, x); if (v === null) return;
+    a.lines.forEach(ln => { const v = yAt(a, ln, guideX); if (v === null) return;
       marks.append(el("circle", {cx: X, cy: pyOf(a, v), r: 2.6, fill: ln.dash ? "#fff" : ln.c, stroke: ln.c, "stroke-width": 1.2}));
       if (ln.label) rows.push(`${ln.label} ${fmt(a.yfmt, v, a.yorigin)}`); });
+    if (point) {
+      if (point.visible) marks.append(el("circle", {cx: X, cy: pyOf(a, point.y), r: 3, fill: "#fff", stroke: "#334155", "stroke-width": 1.2}));
+      rows.push(`${point.label || a.ylabel || "y"} ${fmt(a.yfmt, point.y, a.yorigin)}`);
+    }
     txt.textContent = ""; rows.forEach((s, i) => txt.append(el("tspan", {x: 0, dy: i ? 12 : 0}, s)));
     const w = Math.max(...rows.map(s => s.length)) * 6.2 + 10, h = rows.length * 12 + 6;
     const left = X + 8 + w > a.R ? X - 8 - w : X + 8;

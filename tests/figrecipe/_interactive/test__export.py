@@ -367,3 +367,70 @@ def test_the_box_and_the_zoomed_numbers_are_sans_serif(page):
     )
     # Assert
     assert families == ["sans-serif"]
+
+
+@pytest.mark.parametrize("kind", ["scatter", "bar", "barh", "errorbar"])
+def test_discrete_artists_report_labelled_hover_values(tmp_path, kind):
+    # Arrange
+    fig, ax = plt.subplots()
+    ax.set(xlim=(0, 10), ylim=(0, 10), xlabel="Time [h]", ylabel="Height [m]")
+    if kind == "errorbar":
+        ax.errorbar([2, 8], [3, 8], yerr=[1, 2], label="Signal", fmt="o")
+    elif kind == "barh":
+        ax.barh([3, 8], [2, 8], label="Signal")
+    else:
+        getattr(ax, kind)([2, 8], [3, 8], label="Signal")
+    at = {"scatter": (0.2, 0.7), "bar": (0.2, 0.85), "barh": (0.1, 0.7), "errorbar": (0.2, 0.7)}[kind]
+    # Act
+    for pg in _opened(save_html(fig, tmp_path / "f.html")):
+        pg.mouse.move(*_at(pg, *at))
+        rows = pg.locator("svg.fr-ov tspan").all_text_contents()
+    plt.close(fig)
+    # Assert
+    assert rows == [
+        "Time [h] 2",
+        "Signal 3",
+    ]
+
+
+def test_labelled_axis_names_the_cursor_value(tmp_path):
+    # Arrange
+    fig, ax = plt.subplots()
+    ax.plot([0, 10], [0, 10], label="Signal")
+    ax.set(xlim=(0, 10), ylim=(0, 10), xlabel="Time [h]")
+    # Act
+    for pg in _opened(save_html(fig, tmp_path / "labelled.html")):
+        pg.mouse.move(*_at(pg, 0.5, 0.5))
+        shown = pg.locator("svg.fr-ov tspan").first.text_content()
+    plt.close(fig)
+    # Assert
+    assert shown.startswith("Time [h] ")
+
+
+def test_hover_preserves_trailing_zeroes_in_integer_values(tmp_path):
+    # Arrange
+    fig, ax = fr.subplots()
+    ax.scatter([1000], [2000], label="Signal")
+    ax.set(xlim=(0, 2000), ylim=(0, 4000), xlabel="Time [h]")
+    # Act
+    for pg in _opened(save_html(fig, tmp_path / "integer.html")):
+        pg.mouse.move(*_at(pg, 0.5, 0.5))
+        rows = pg.locator("svg.fr-ov tspan").all_text_contents()
+    plt.close(fig.fig)
+    # Assert
+    assert rows == ["Time [h] 1000", "Signal 2000"]
+
+
+def test_clipped_bar_preserves_the_underlying_line_readout(tmp_path):
+    # Arrange
+    fig, ax = plt.subplots()
+    ax.plot([0, 10], [0, 10], label="Line")
+    ax.bar([0], [3], width=6, label="Bar")
+    ax.set(xlim=(1, 10), ylim=(0, 10))
+    # Act
+    for pg in _opened(save_html(fig, tmp_path / "clipped.html")):
+        pg.mouse.move(*_at(pg, 1 / 9, 0.8))
+        rows = pg.locator("svg.fr-ov tspan").all_text_contents()
+    plt.close(fig)
+    # Assert
+    assert (rows[2], float(rows[1].split()[-1])) == ("Bar 3", pytest.approx(2, abs=0.03))
