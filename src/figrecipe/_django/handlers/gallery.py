@@ -38,6 +38,7 @@ Both are fixed by routing every workspace read/write through ONE resolver,
 import base64
 import json
 import os
+from importlib.util import find_spec
 from pathlib import Path
 
 from .._project_access import client_path
@@ -215,6 +216,10 @@ def _get_thumbnail_b64(name: str) -> str:
     return ""
 
 
+def _template_has_dependencies(name: str) -> bool:
+    return name != "plot_graph" or find_spec("networkx") is not None
+
+
 def available_categories():
     """Resolve gallery categories against the on-disk template assets.
 
@@ -239,7 +244,7 @@ def available_categories():
         items = []
         for tmpl in templates:
             yaml_path = TEMPLATES_DIR / f"{tmpl['name']}.yaml"
-            if yaml_path.exists():
+            if yaml_path.exists() and _template_has_dependencies(tmpl["name"]):
                 items.append(
                     {
                         "name": tmpl["name"],
@@ -384,6 +389,12 @@ def handle_gallery_add(request, editor):
     template_name = data.get("template", "")
     if not template_name:
         return JsonResponse({"error": "No template specified"}, status=400)
+
+    if not _template_has_dependencies(template_name):
+        return JsonResponse(
+            {"error": "Graph templates require the figrecipe[graph] extra."},
+            status=422,
+        )
 
     working_dir = _files_tree().resolve_working_dir(request, editor)
     from .._figure_dir import figure_dir_rel
