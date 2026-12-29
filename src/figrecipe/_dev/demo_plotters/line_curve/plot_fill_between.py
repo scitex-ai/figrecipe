@@ -13,7 +13,7 @@ def plot_fill_between(plt, rng, ax=None):
     Demonstrates: ax.fill_between() with SCITEX color palette and legend
     """
     if ax is None:
-        fig, ax = plt.subplots()
+        fig, ax = plt.subplots(constrained_layout=False)
     else:
         fig = ax.get_figure() if hasattr(ax, "get_figure") else ax.fig
 
@@ -26,9 +26,9 @@ def plot_fill_between(plt, rng, ax=None):
 
     # Multiple filled regions with legend
     regions = [
-        ("Signal ± 1σ", np.sin(x), 0.5),
-        ("Signal ± 2σ", np.sin(x) * 0.7 + 2, 0.3),
-        ("Signal ± 3σ", np.sin(x) * 0.5 + 4, 0.2),
+        ("Band A", np.sin(x), 0.5),
+        ("Band B", np.sin(x) * 0.7 + 2, 0.3),
+        ("Band C", np.sin(x) * 0.5 + 4, 0.2),
     ]
 
     for (label, base, width), color in zip(regions, colors):
@@ -45,7 +45,7 @@ def plot_fill_between(plt, rng, ax=None):
     ax.set_xlabel("X")
     ax.set_ylabel("Y")
     ax.set_title("fill_between")
-    ax.legend()
+    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5))
     return fig, ax
 
 
