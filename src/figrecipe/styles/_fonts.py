@@ -124,9 +124,8 @@ def check_font(font_family: str, fallback: str = "DejaVu Sans") -> str:
     if font_family in available:
         return font_family
 
-    # Try a fallback chain: common sans-serif fonts
-    _FALLBACK_CHAIN = ["Arial", "Liberation Sans", "DejaVu Sans"]
-    for candidate in _FALLBACK_CHAIN:
+    # Use the same order as generic sans-serif text configured below.
+    for candidate in _SANS_FALLBACKS:
         if candidate != font_family and candidate in available:
             warnings.warn(
                 f"Font '{font_family}' not found, using '{candidate}'",
