@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://scitex.ai">
-    <img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="80">
+    <img src="https://raw.githubusercontent.com/scitex-ai/figrecipe/v0.58.0/docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="80">
   </a>
 </p>
 
@@ -61,7 +61,7 @@ byte-identical YAML. Saving a figure loaded with `fr.reproduce` can change
 the recipe bytes even when the rendered image matches.
 
 <p align="center">
-  <img src="examples/10b_figrecipe_concept_diagram_fixed_out/figrecipe_concept.png" alt="FigRecipe: recipe, data and style as figure attributes" width="100%"/>
+  <img src="https://raw.githubusercontent.com/scitex-ai/figrecipe/v0.58.0/examples/10b_figrecipe_concept_diagram_fixed_out/figrecipe_concept.png" alt="FigRecipe: recipe, data and style as figure attributes" width="100%"/>
 </p>
 
 <p align="center"><sub><b>Figure 1.</b> FigRecipe keeps recipe, data and style as attributes of every figure (drawn with <code>figrecipe.Diagram</code>).</sub></p>
@@ -118,7 +118,7 @@ Use `SCITEX_DARK` or `MATPLOTLIB` as the preset name to change the style of
 figures you create afterwards.
 
 <p align="center">
-  <img src="docs/scitex_style_anatomy_out/scitex_style_anatomy.jpg" alt="SCITEX style anatomy" width="100%"/>
+  <img src="https://raw.githubusercontent.com/scitex-ai/figrecipe/v0.58.0/docs/scitex_style_anatomy_out/scitex_style_anatomy.jpg" alt="SCITEX style anatomy" width="100%"/>
 </p>
 
 <p align="center"><sub><b>Figure 3.</b> SCITEX controls layout and line dimensions in millimetres.</sub></p>
@@ -130,7 +130,7 @@ The Data page supports [direct entry in an editable worksheet](https://github.co
 CSV import and plotting from selected columns.
 
 <p align="center">
-  <img src="docs/figrecipe-gui-demo.png" alt="FigRecipe GUI editor" width="100%"/>
+  <img src="https://raw.githubusercontent.com/scitex-ai/figrecipe/v0.58.0/docs/figrecipe-gui-demo.png" alt="FigRecipe GUI editor" width="100%"/>
 </p>
 
 <p align="center"><sub><b>Figure 4.</b> GUI editor for precise visual adjustments.</sub></p>
@@ -151,7 +151,7 @@ d.save("pipeline.png")  # -> pipeline.png + pipeline.yaml + pipeline_debug.png
 ```
 
 Shapes, containers and the validation rules are in the
-[diagram skill](src/figrecipe/_skills/figrecipe/07_diagram.md).
+[diagram skill](https://github.com/scitex-ai/figrecipe/blob/v0.58.0/src/figrecipe/_skills/figrecipe/07_diagram.md).
 
 ### Migrating from matplotlib
 
@@ -232,7 +232,7 @@ configuration. **[Full MCP specification](https://figrecipe.readthedocs.io/en/la
 Workflow pages for agents: quick start, plot types, composition, styles,
 bundles, diagrams and the figure-preparation playbook. Read one with
 `figrecipe dev skills get <name>`; start at
-[SKILL.md](src/figrecipe/_skills/figrecipe/SKILL.md).
+[SKILL.md](https://github.com/scitex-ai/figrecipe/blob/v0.58.0/src/figrecipe/_skills/figrecipe/SKILL.md).
 
 </details>
 
@@ -280,5 +280,5 @@ The SciTeX system follows the Four Freedoms for Scientific Research below, inspi
 ---
 
 <p align="center">
-  <a href="https://scitex.ai" target="_blank"><img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="40"/></a>
+  <a href="https://scitex.ai" target="_blank"><img src="https://raw.githubusercontent.com/scitex-ai/figrecipe/v0.58.0/docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="40"/></a>
 </p>
