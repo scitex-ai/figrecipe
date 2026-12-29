@@ -30,7 +30,7 @@
 
 | # | Problem | Solution |
 |---|---------|----------|
-| 1 | **Figures drift from data** — `plt.savefig(...)` writes a PNG whose source data is gone once the notebook closes. | **Recipe + data + image together** — each `ax.plot(..., id=...)` call is recorded; `fr.save(fig)` writes `.png + .yaml + _data/*.csv` and checks that the recipe replays to the same image. |
+| 1 | **Figures drift from data** — a PNG alone cannot recover the plotted values. | **Recipe + data + image together** — `fr.save(fig, "figure.png")` saves the plot and checks the replay against the original within a tolerance. |
 | 2 | **Costly restyling** — changing fonts, colours or layout rebuilds the figure from scratch. | **Replay from the recipe** — `fr.reproduce("figure.yaml")` rebuilds the figure without the analysis code; the GUI editor restyles it in place. |
 | 3 | **Inch-based sizing** — journals specify millimetres, but matplotlib sizes figures in inches and fractions. | **Native mm layout** — `fr.subplots(axes_width_mm=..., axes_height_mm=...)` and `fr.compose(..., canvas_size_mm=...)` place axes and panels in millimetres. |
 
@@ -45,15 +45,14 @@ x = np.linspace(0, 2 * np.pi, 100)
 fig, ax = fr.subplots()
 ax.plot(x, np.sin(x), id="sine")
 fr.save(fig, "figure.png")
-# Produces: figure.png, figure.yaml, figure_data/sine_x.csv, figure_data/sine_y.csv
+# Creates figure.png, figure.yaml and the CSV files in figure_data/.
+
+_, replayed_ax = fr.reproduce("figure.yaml")
+np.testing.assert_allclose(replayed_ax.lines[0].get_ydata(), np.sin(x))
 ```
 
-Replay the figure from its recipe, or open it in the editor:
-
-```python
-fig, ax = fr.reproduce("figure.yaml")
-fr.gui(fig)  # editor at http://127.0.0.1:31296
-```
+To edit the saved recipe in your browser, run `figrecipe gui open figure.yaml`.
+From Python, use `fr.gui("figure.yaml", port=31296)`.
 
 Committing recipes to git? Set the standard
 [`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/)
@@ -69,22 +68,23 @@ figure id.
 
 ## Installation
 
-Requires Python >= 3.10.
-
-The core package and its extras require `scitex-sdk>=0.5.36`. The frontend build
-uses the immutable SDK 0.5.35 source and lock. Production main-bundle source
-maps retain paths and mappings without embedded sources; debugging requires the
-matching source checkout or sdist and the pinned SDK source.
-
-Exact content output requires `scitex-logging>=0.2.3`. The developer extra also
-requires `scitex-dev>=0.62.4.dev0` to activate the package-owned logging auditor.
-Install the extras below to resolve their declared dependencies together.
-
 ```bash
 uv pip install "figrecipe[all]"
 ```
 
-Requires Python >= 3.10. Plain `pip install "figrecipe[all]"` also works.
+<details>
+<summary>Requirements and frontend debugging</summary>
+
+FigRecipe requires Python 3.10 or newer. You can also install it with
+`pip install "figrecipe[all]"`. The core package requires `scitex-sdk>=0.5.36`.
+The `all` extra includes the developer extra, which requires
+`scitex-dev>=0.62.16` and `scitex-logging>=0.2.5`.
+
+The frontend build pins SDK source version 0.5.35. Production source maps
+carry paths and mappings. To debug with source, use the matching checkout
+or source distribution and the pinned SDK source.
+
+</details>
 
 ## Architecture
 
@@ -103,20 +103,21 @@ flowchart LR
 
 ### Styling
 
-The `SCITEX` preset is applied by default and sizes every element in millimetres.
+The default `SCITEX` preset uses millimetres for geometry and points for font sizes.
 
 ```python
+fr.load_style("SCITEX")           # publication defaults
 fig, ax = fr.subplots(axes_width_mm=60, axes_height_mm=40, margin_left_mm=15)
-fr.load_style("SCITEX")       # publication defaults
-fr.load_style("SCITEX_DARK")  # dark theme
-fr.load_style("MATPLOTLIB")   # plain matplotlib
 ```
+
+Use `SCITEX_DARK` or `MATPLOTLIB` as the preset name to change the style of
+figures you create afterwards.
 
 <p align="center">
   <img src="docs/scitex_style_anatomy_out/scitex_style_anatomy.jpg" alt="SCITEX style anatomy" width="100%"/>
 </p>
 
-<p align="center"><sub><b>Figure 3.</b> SCITEX style anatomy: millimetre control over every visual element.</sub></p>
+<p align="center"><sub><b>Figure 3.</b> SCITEX controls layout and line dimensions in millimetres.</sub></p>
 
 ### GUI editor
 
@@ -135,9 +136,10 @@ CSV import and plotting from selected columns.
 Box-and-arrow diagrams with mm coordinates and layout validation; Figure 1 was drawn this way.
 
 ```python
-from figrecipe import Diagram
+import figrecipe as fr
 
-d = Diagram(title="EEG Pipeline", gap_mm=10)
+fr.load_style("SCITEX")
+d = fr.Diagram(title="EEG Pipeline", gap_mm=10)
 d.add_box("raw", "Raw EEG", subtitle="64 ch", emphasis="muted", shape="cylinder")
 d.add_box("filter", "Bandpass", subtitle="0.5-45 Hz", emphasis="primary")
 d.add_arrow("raw", "filter")
@@ -213,7 +215,7 @@ Run `figrecipe --help` or `figrecipe <command> --help` for options.
 
 Agents create, compose, crop and validate figures through the
 [Model Context Protocol](https://modelcontextprotocol.io/). List the tools with
-`figrecipe mcp list-tools`; `figrecipe mcp install` prints the client
+`figrecipe mcp list-tools`; `figrecipe mcp install --claude-code` prints the client
 configuration. **[Full MCP specification](https://figrecipe.readthedocs.io/en/latest/mcp_spec.html)**
 
 </details>

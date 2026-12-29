@@ -46,8 +46,9 @@ Reproduce a figure from its saved recipe.
 
    # Options:
    #   -o, --output PATH    Output file path
-   #   --format TEXT        Output format: png, pdf, svg
-   #   --dpi INTEGER        DPI for raster output
+   #   -f, --format TEXT    Output format: png, pdf, svg (default: png)
+   #   --dpi INTEGER        DPI for raster output (default: 300)
+   #   --show               Display the figure interactively
 
 compose
 ^^^^^^^
@@ -60,7 +61,7 @@ panel keeps the size it was saved with.
    figrecipe compose panel_a.png panel_b.png -o figure.png
 
    # Options:
-   #   -o, --output PATH    Output file path
+   #   -o, --output PATH    Required output file path
    #   --layout TEXT        Layout: horizontal, vertical, grid
    #   --cols INTEGER       Columns of the grid layout
    #   --dpi INTEGER        DPI for raster output (default: 300)
@@ -70,19 +71,21 @@ For panel labels and gaps use ``fr.compose()`` in Python.
 gui
 ^^^
 
-Launch the interactive GUI editor for figure styling. `gui` is a command
-group with four verbs: `open` (auto-serves + opens the browser), `serve`
-(foreground server), `status`, and `stop`.
+Launch the interactive GUI editor for figure styling. ``gui open`` starts
+the server if needed and opens the browser. ``gui serve`` runs in the
+foreground. Use ``gui status`` to check it and ``gui stop`` to stop it.
 
 .. code-block:: bash
 
    figrecipe gui open recipe.yaml
 
-   # Options (gui open / gui serve):
+   # Options for gui open and gui serve:
    #   --port INTEGER       Server port (default: 31296)
-   #   --host TEXT          Host address
-   #   --no-browser         Don't open browser automatically (gui open only)
-   #   --desktop            Launch as native desktop window (gui open only)
+   #   --host TEXT          Bind address (default: 127.0.0.1)
+   #   --dry-run            Print the launch plan without starting the editor
+   # Options for gui open only:
+   #   --no-browser         Don't open the browser automatically
+   #   --desktop            Launch as a desktop window (requires pywebview)
 
    figrecipe gui status                  # Is a server running? where?
    figrecipe gui stop -y                 # Stop the running server
@@ -166,6 +169,7 @@ figure.
 
    # Options:
    #   --threshold FLOAT    MSE threshold (default: 100)
+   #   --strict             Fail on any difference
 
 info
 ^^^^
@@ -246,7 +250,7 @@ List available Python API functions.
    figrecipe list-python-apis
 
    # Options:
-   #   -v, --verbose        Show detailed function signatures
+   #   -v, --verbose        Include docstring summaries (-vv for full docstrings)
 
 Utility
 -------
