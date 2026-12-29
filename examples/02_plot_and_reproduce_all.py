@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-01-25 04:26:38 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/examples/01_all_plots.py
 
 
 """Generate all supported plot types.
 
-Uses fr.run_all_demos() to generate individual plot files with proper
-mm-based layout and auto-cropping.
+Uses FigRecipe's demo plotters to generate individual plots with millimetre
+layout and automatic cropping.
 
-Outputs saved to ./01_all_plots_out/plot_*.png
-
-See 02a_composition.py for combining all plots into a single figure.
+Outputs are saved to ./02_plot_and_reproduce_all_out/plot_*.png.
+See 03_composition.py for arranging multiple plots on one page.
 """
 
 import matplotlib
@@ -23,7 +21,7 @@ from pathlib import Path
 import scitex as stx
 
 import figrecipe as fr
-from figrecipe._dev import run_all_demos
+from figrecipe._dev import list_plotters, run_all_demos
 
 
 @stx.session
@@ -44,8 +42,7 @@ def main(
     tolerance : int
         Maximum allowed pixel difference (0 = exact match). Default: 0.
     full : bool
-        If True, run all 47 plots. If False (default), run only 18 representative
-        plots for faster testing. Use --full for comprehensive testing.
+        Run every registered demo. By default, run a representative subset.
     """
     output_dir = Path(CONFIG.SDIR_OUT)
     output_dir.mkdir(exist_ok=True)
@@ -53,12 +50,13 @@ def main(
     # Load SCITEX style (40x28mm axes, 1mm margins after crop)
     fr.load_style("SCITEX")
 
-    mode = "all 47 plots" if full else "18 representative plots"
+    plot_count = len(list_plotters(representative_only=not full))
+    mode = f"all {plot_count} plots" if full else f"{plot_count} representative plots"
     logger.info(f"Generating {mode}...")
     logger.info(f"Output directory: {output_dir}")
     logger.info(f"Pixel-perfect mode: {pixel_perfect}, Tolerance: {tolerance}")
     if not full:
-        logger.info("(Use --full flag to run all 47 plot types)")
+        logger.info("Use --full to run every registered demo.")
 
     # Run demos with pixel-perfect verification
     results = run_all_demos(
