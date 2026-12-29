@@ -19,6 +19,7 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
 from ._extract import (
+    INTEGER_CSV_DTYPES,
     extract_data_from_record,
     extract_spec_from_record,
     extract_style_from_record,
@@ -104,6 +105,13 @@ def save_bundle(
             # Add data hash for integrity tracking
             data_hash = hashlib.sha256(df.to_csv().encode()).hexdigest()[:16]
             spec["data_hash"] = data_hash
+            dtypes = {
+                column: str(dtype)
+                for column, dtype in df.dtypes.items()
+                if str(dtype) in INTEGER_CSV_DTYPES
+            }
+            if dtypes:
+                spec["data_dtypes"] = dtypes
             df.to_csv(tmpdir / DATA_FILENAME, index=False)
 
         # Save spec (after adding data_hash)
