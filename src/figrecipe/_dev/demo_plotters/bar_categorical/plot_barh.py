@@ -13,7 +13,7 @@ def plot_barh(plt, rng, ax=None):
     import numpy as np
 
     if ax is None:
-        fig, ax = plt.subplots()
+        fig, ax = plt.subplots(constrained_layout=False)
     else:
         fig = ax.get_figure() if hasattr(ax, "get_figure") else ax.fig
 
