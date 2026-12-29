@@ -59,3 +59,7 @@ Supported Python versions and dependency constraints are declared in the
 `package metadata <https://github.com/scitex-ai/figrecipe/blob/main/pyproject.toml>`_.
 The installer resolves required packages, including the shared SDK and SciPy,
 automatically. Optional extras add requirements for their selected features.
+
+On Python 3.10, a failed recipe save in a hosted project can leave its new
+data directory behind. Automatic rollback of that directory requires
+Python 3.11 or newer.
