@@ -14,6 +14,8 @@ def termplot(*args):
         Either ``(y,)`` — plotted against its indices — or ``(x, y, ...)``
         where extra positional arguments are ignored.
 
+    This uses the ``gnuplot`` executable, which must be on PATH.
+
     Returns
     -------
     None
