@@ -54,11 +54,11 @@ np.testing.assert_allclose(replayed_ax.lines[0].get_ydata(), np.sin(x))
 To edit the saved recipe in your browser, run `figrecipe gui open figure.yaml`.
 From Python, use `fr.gui("figure.yaml", port=31296)`.
 
-Committing recipes to git? Set the standard
-[`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/)
-(e.g. `SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)`) and an unchanged redraw
-writes a byte-identical recipe: fixed time stamps and a content-derived
-figure id.
+Set [`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/)
+to a fixed value before running your plotting script. With the same data,
+settings, and environment, rerunning the script with that value writes
+byte-identical YAML. Saving a figure loaded with `fr.reproduce` can change
+the recipe bytes even when the rendered image matches.
 
 <p align="center">
   <img src="examples/10b_figrecipe_concept_diagram_fixed_out/figrecipe_concept.png" alt="FigRecipe: recipe, data and style as figure attributes" width="100%"/>
@@ -122,7 +122,7 @@ figures you create afterwards.
 ### GUI editor
 
 The editor adjusts a figure visually and saves the change back to its recipe.
-The Data page supports [direct entry in an editable worksheet](docs/data-worksheet.md),
+The Data page supports [direct entry in an editable worksheet](https://github.com/scitex-ai/figrecipe/blob/v0.58.0/docs/data-worksheet.md),
 CSV import and plotting from selected columns.
 
 <p align="center">
