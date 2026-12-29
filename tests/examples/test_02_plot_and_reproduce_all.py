@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -48,10 +49,19 @@ def test_grouped_gallery_legend_sits_clear_of_the_axes(tmp_path, plot_type):
 
     fig, ax = get_plotter(plot_type)(fr, np.random.default_rng(42))
     # Act
-    fr.save(fig, tmp_path / f"{plot_type}.png", verbose=False)
+    with warnings.catch_warnings(record=True) as messages:
+        warnings.simplefilter("always")
+        fr.save(fig, tmp_path / f"{plot_type}.png", verbose=False)
     fig.fig.canvas.draw()
     renderer = fig.fig.canvas.get_renderer()
     legend_bounds = ax.get_legend().get_window_extent(renderer)
     axes_bounds = ax.get_window_extent(renderer)
     # Assert
-    assert legend_bounds.x0 > axes_bounds.x1
+    assert (
+        legend_bounds.x0 > axes_bounds.x1,
+        [
+            str(message.message)
+            for message in messages
+            if "legend overlaps" in str(message.message)
+        ],
+    ) == (True, [])
