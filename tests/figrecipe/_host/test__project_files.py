@@ -311,8 +311,21 @@ def test_a_figure_is_saved_and_checked_in_a_project(project, in_a_host):
     assert checked.valid is True
 
 
+def _close_left_open(root):
+    """Close what a stop left open under ``root``. Only for the one thread that
+    opens files there, between two of its reads: it then holds none of them."""
+    for fd in os.listdir("/proc/self/fd") if os.path.isdir("/proc/self/fd") else []:
+        with suppress(OSError):
+            if os.readlink(f"/proc/self/fd/{fd}").startswith(str(root)):
+                os.close(int(fd))
+
+
 def test_many_stops_never_close_a_file_twice(project, in_a_host):
-    """A second close would hit the file somebody else opened in between."""
+    """A second close would hit the file somebody else opened in between.
+
+    A stop may leave a file open (never close one twice). Thousands of stops are
+    sent, so the reading thread closes what was left between its reads.
+    """
     # Arrange
     from figrecipe._host._turn import _send, _Stop
 
@@ -323,6 +336,8 @@ def test_many_stops_never_close_a_file_twice(project, in_a_host):
 
     def reads():
         while time.monotonic() < end:
+            with suppress(_Stop):
+                _close_left_open(project)
             with suppress(_Stop):
                 try:
                     with project_files(project):
