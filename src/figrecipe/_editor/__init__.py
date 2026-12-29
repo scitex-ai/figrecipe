@@ -17,7 +17,6 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
 
-
 def _check_figure_has_content(fig) -> bool:
     """Check if figure has any plot content."""
     for ax in fig.get_axes():
@@ -168,10 +167,14 @@ def gui(
 
     apply_bound_host(host, os.environ)
 
-    # Extra env for recipe source
-    extra_env = {}
+    # The standalone page uses this when opening the editor's root URL.
+    os.environ.pop("FIGRECIPE_INITIAL_RECIPE", None)
     if source:
-        extra_env["FIGRECIPE_INITIAL_RECIPE"] = str(Path(source))
+        initial_path = Path(source).resolve()
+        if initial_path.is_dir():
+            initial_path /= "recipe.yaml"
+        if initial_path.is_file():
+            os.environ["FIGRECIPE_INITIAL_RECIPE"] = initial_path.as_posix()
 
     # Start terminal WebSocket server on port+1 (before Django setup)
     def _start_terminal():
@@ -180,7 +183,6 @@ def gui(
 
             start_terminal_server(port + 1)
         except Exception as e:
-
             slogging.getLogger(__name__).warning("Terminal server failed: %s", e)
 
     import threading
@@ -212,7 +214,6 @@ def gui(
             hot_reload=hot_reload,
             working_dir=wd,
             desktop=desktop,
-            extra_env=extra_env,
         )
     except ImportError:
         # Fallback: use figrecipe's own Django settings if scitex-app not installed

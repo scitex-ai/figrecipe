@@ -17,7 +17,7 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
 
 
 try:
-    from django.http import HttpResponse, JsonResponse
+    from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 try:
@@ -141,6 +141,13 @@ def editor_page(request, view_path=""):
         prepare_request(request)
     except (AccessError, CapabilityUnavailable) as exc:
         return _access_response(exc)
+
+    if not hub_mode() and "recipe" not in request.GET:
+        initial_recipe = os.environ.get("FIGRECIPE_INITIAL_RECIPE")
+        if initial_recipe:
+            query = request.GET.copy()
+            query["recipe"] = initial_recipe
+            return HttpResponseRedirect(f"?{query.urlencode()}")
 
     from scitex_sdk import ui
 
