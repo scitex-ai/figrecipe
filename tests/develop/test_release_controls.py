@@ -27,10 +27,10 @@ def test_qualified_hosted_source_and_admitted_native_fallback_are_distinct():
     assert "scitex-ai/.github/.github/workflows/release-qualify.yml@" in hosted["uses"]
     assert hosted["with"]["source_commit"] == "${{ needs.preflight.outputs.commit }}"
     assert hosted["with"]["tag"] == "${{ needs.preflight.outputs.tag }}"
-    assert hosted["if"] == "needs.preflight.outputs.runner == 'github'"
+    assert "needs.preflight.outputs.runner == 'github'" in hosted["if"]
     assert jobs["admission"]["with"]["runs_on"] == "${{ vars.CI_RUNS_ON }}"
     assert jobs["admission"]["permissions"] == {}
-    assert jobs["build-native"]["if"] == "needs.preflight.outputs.runner == 'organization'"
+    assert "needs.preflight.outputs.runner == 'organization'" in jobs["build-native"]["if"]
     assert "test-native" in jobs["build-native"]["needs"]
 
 
@@ -43,7 +43,7 @@ def test_failed_or_skipped_selected_build_cannot_feed_publication():
         assert f"needs.{name}.result == 'success'" in verify["if"]
         assert f"needs.{name}.result == 'skipped'" in verify["if"]
     assert set(jobs["publish"]["needs"]) == {"preflight", "verify"}
-    assert jobs["publish"]["if"] == "needs.preflight.outputs.publish == 'true'"
+    assert "needs.preflight.outputs.publish == 'true'" in jobs["publish"]["if"]
     assert "publish" in jobs["release"]["needs"]
 
 
@@ -75,3 +75,42 @@ def test_frontend_and_native_jobs_use_only_the_admitted_bound_source():
         assert checkout["with"]["ref"] == "${{ needs.preflight.outputs.commit }}"
     assert "frontend" in jobs["build-native"]["needs"]
     assert "frontend" in jobs["hosted-qualify"]["needs"]
+
+def test_route_consumers_require_success_without_inherited_skips():
+    jobs = workflow()["jobs"]
+    for name in ("hosted-qualify", "publish", "release"):
+        job = jobs[name]
+        assert "!cancelled()" in job["if"]
+        for predecessor in job["needs"]:
+            assert f"needs.{predecessor}.result == 'success'" in job["if"]
+
+
+def test_immutable_artifact_ids_extract_into_the_consumers_exact_path():
+    jobs = workflow()["jobs"]
+    for name, path in (
+        ("verify", "incoming"),
+        ("publish", "release-bundle"),
+        ("release", "release-bundle"),
+    ):
+        steps = [
+            step for step in jobs[name]["steps"]
+            if "artifact-ids" in step.get("with", {})
+        ]
+        assert len(steps) == 1
+        assert steps[0]["uses"] == (
+            "actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0"
+        )
+        assert steps[0]["with"]["path"] == path
+
+
+def test_only_operator_owns_release_configuration():
+    codeowners = WORKFLOW.parent.parent / "CODEOWNERS"
+    effective = [
+        line.split() for line in codeowners.read_text().splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    assert effective == [
+        ["/.github/", "@ywatanabe1989"],
+        ["/CODEOWNERS", "@ywatanabe1989"],
+        ["/docs/CODEOWNERS", "@ywatanabe1989"],
+    ]

@@ -49,7 +49,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: identity
-        uses: scitex-ai/.github/.github/actions/qualified-release@f994d418c59c7269a7b315a253f9bf2f3a7527c0
+        uses: scitex-ai/.github/.github/actions/qualified-release@7752080e8407b3d3f97f9a5817f9c6e719b76dcd
         with:
           operation: resolve
           project: figrecipe
@@ -59,7 +59,7 @@ jobs:
   admission:
     needs: preflight
     if: needs.preflight.outputs.runner == 'organization'
-    uses: scitex-ai/.github/.github/workflows/runner-admission.yml@f994d418c59c7269a7b315a253f9bf2f3a7527c0
+    uses: scitex-ai/.github/.github/workflows/runner-admission.yml@7752080e8407b3d3f97f9a5817f9c6e719b76dcd
     permissions: {}
     with:
       runs_on: ${{ vars.CI_RUNS_ON }}
@@ -94,6 +94,10 @@ jobs:
 
   frontend:
     needs: [preflight, route]
+    if: >-
+      ${{ !cancelled() &&
+          needs.preflight.result == 'success' &&
+          needs.route.result == 'success' }}
     name: Qualify frontend assets
     runs-on: >-
       ${{ fromJSON(needs.route.outputs.runs_on) }}
@@ -181,8 +185,13 @@ jobs:
 
   hosted-qualify:
     needs: [preflight, route, frontend]
-    if: needs.preflight.outputs.runner == 'github'
-    uses: scitex-ai/.github/.github/workflows/release-qualify.yml@f994d418c59c7269a7b315a253f9bf2f3a7527c0
+    if: >-
+      ${{ !cancelled() &&
+          needs.preflight.result == 'success' &&
+          needs.route.result == 'success' &&
+          needs.frontend.result == 'success' &&
+          needs.preflight.outputs.runner == 'github' }}
+    uses: scitex-ai/.github/.github/workflows/release-qualify.yml@7752080e8407b3d3f97f9a5817f9c6e719b76dcd
     with:
       project: figrecipe
       source_commit: ${{ needs.preflight.outputs.commit }}
@@ -190,7 +199,11 @@ jobs:
 
   test-native:
     needs: [preflight, route]
-    if: needs.preflight.outputs.runner == 'organization'
+    if: >-
+      ${{ !cancelled() &&
+          needs.preflight.result == 'success' &&
+          needs.route.result == 'success' &&
+          needs.preflight.outputs.runner == 'organization' }}
     runs-on: ${{ fromJSON(needs.route.outputs.runs_on) }}
     timeout-minutes: 60
     strategy:
@@ -219,7 +232,13 @@ jobs:
 
   build-native:
     needs: [preflight, route, test-native, frontend]
-    if: needs.preflight.outputs.runner == 'organization'
+    if: >-
+      ${{ !cancelled() &&
+          needs.preflight.result == 'success' &&
+          needs.route.result == 'success' &&
+          needs.test-native.result == 'success' &&
+          needs.frontend.result == 'success' &&
+          needs.preflight.outputs.runner == 'organization' }}
     runs-on: ${{ fromJSON(needs.route.outputs.runs_on) }}
     timeout-minutes: 45
     env:
@@ -275,7 +294,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
       - name: Receive immutable hosted build
         if: needs.preflight.outputs.runner == 'github'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
           artifact-ids: ${{ needs.hosted-qualify.outputs.artifact_id }}
           path: incoming
@@ -300,7 +319,7 @@ jobs:
           if [[ ! -s release-bundle/release-notes.md ]]; then
             printf 'Release %s. See CHANGELOG.md for details.\n' "$RELEASE_TAG" > release-bundle/release-notes.md
           fi
-      - uses: scitex-ai/.github/.github/actions/qualified-release@f994d418c59c7269a7b315a253f9bf2f3a7527c0
+      - uses: scitex-ai/.github/.github/actions/qualified-release@7752080e8407b3d3f97f9a5817f9c6e719b76dcd
         with:
           operation: seal
           project: figrecipe
@@ -326,7 +345,11 @@ jobs:
 
   publish:
     needs: [preflight, verify]
-    if: needs.preflight.outputs.publish == 'true'
+    if: >-
+      ${{ !cancelled() &&
+          needs.preflight.result == 'success' &&
+          needs.verify.result == 'success' &&
+          needs.preflight.outputs.publish == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
@@ -338,17 +361,17 @@ jobs:
       id-token: write
     steps:
       - name: Require the operator's approval and a still-promoted tag
-        uses: scitex-ai/.github/.github/actions/qualified-release@f994d418c59c7269a7b315a253f9bf2f3a7527c0
+        uses: scitex-ai/.github/.github/actions/qualified-release@7752080e8407b3d3f97f9a5817f9c6e719b76dcd
         with:
           operation: approved
           project: figrecipe
           tag: ${{ needs.preflight.outputs.tag }}
           commit: ${{ needs.preflight.outputs.commit }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
           artifact-ids: ${{ needs.verify.outputs.artifact_id }}
           path: release-bundle
-      - uses: scitex-ai/.github/.github/actions/qualified-release@f994d418c59c7269a7b315a253f9bf2f3a7527c0
+      - uses: scitex-ai/.github/.github/actions/qualified-release@7752080e8407b3d3f97f9a5817f9c6e719b76dcd
         with:
           operation: verify
           project: figrecipe
@@ -363,16 +386,21 @@ jobs:
 
   release:
     needs: [preflight, verify, publish]
+    if: >-
+      ${{ !cancelled() &&
+          needs.preflight.result == 'success' &&
+          needs.verify.result == 'success' &&
+          needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
           artifact-ids: ${{ needs.verify.outputs.artifact_id }}
           path: release-bundle
-      - uses: scitex-ai/.github/.github/actions/qualified-release@f994d418c59c7269a7b315a253f9bf2f3a7527c0
+      - uses: scitex-ai/.github/.github/actions/qualified-release@7752080e8407b3d3f97f9a5817f9c6e719b76dcd
         with:
           operation: verify
           project: figrecipe

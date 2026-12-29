@@ -1,0 +1,4 @@
+# Operator review is required for CI, release workflows, and ownership rules.
+/.github/ @ywatanabe1989
+/CODEOWNERS @ywatanabe1989
+/docs/CODEOWNERS @ywatanabe1989
