@@ -1,8 +1,8 @@
 """Save a figure as one self-contained, interactive HTML page.
 
-The figure is drawn by matplotlib exactly as :func:`figrecipe.save` would draw it
-(inline SVG, text kept as text). The line data of every axes, and tables that map each
-axis between data and position, are embedded for the overlay script in
+The figure is drawn by matplotlib (inline SVG, text kept as text). Line and
+observation data, and tables that map each axis between data and position, are
+embedded for the overlay script in
 :mod:`._overlay_js` (hover read-out, drag-to-zoom, double-click reset).
 
 No network access and no third-party JavaScript: the page opens from a file.
@@ -19,7 +19,9 @@ from typing import Optional, Union
 
 import matplotlib
 import numpy as np
+from matplotlib.collections import PathCollection
 from matplotlib.colors import to_hex
+from matplotlib.container import BarContainer, ErrorbarContainer
 
 from .._host._project_files import replace_file
 from ._overlay_js import OVERLAY_JS
@@ -87,7 +89,6 @@ def _lines(ax) -> list:
             continue  # nothing to read between points
         order = np.argsort(x, kind="stable")
         x, y = _thin(x[order], y[order])
-        label = ln.get_label()
         ls = ln.get_linestyle()
         out.append({
             "x": [float(v) for v in x],
@@ -95,10 +96,55 @@ def _lines(ax) -> list:
             "c": to_hex(ln.get_color()),
             "w": float(ln.get_linewidth()),
             "dash": ls not in ("-", "solid", "None", "none", ""),
-            "label": "" if label.startswith("_") else label,
+            "label": _label(ln),
             **_drawn_at(ax, x, y),
         })
     return out
+
+
+def _label(artist):
+    label = artist.get_label()
+    return label if label and not label.startswith("_") else ""
+
+
+def _point_rows(points):
+    values = np.ma.asarray(points, dtype=float).filled(np.nan)
+    return values[np.isfinite(values).all(axis=1)].tolist()
+
+
+def _observations(ax) -> list:
+    """Read discrete, visible artists in their drawn data coordinates."""
+    series = []
+    for artist in ax.collections:
+        if (
+            isinstance(artist, PathCollection)
+            and artist.get_visible()
+            and artist.get_offset_transform() == ax.transData
+        ):
+            points = _point_rows(artist.get_offsets())
+            series.append({"label": _label(artist), "points": points, "bars": False})
+
+    for container in ax.containers:
+        if isinstance(container, BarContainer):
+            bars = []
+            for patch in container.patches:
+                if not patch.get_visible() or patch.get_data_transform() != ax.transData:
+                    continue
+                x0, y0 = patch.get_xy()
+                x1, y1 = x0 + patch.get_width(), y0 + patch.get_height()
+                tip = ((x0 + x1) / 2, y1)
+                if container.orientation == "horizontal":
+                    tip = (x1, (y0 + y1) / 2)
+                row = (*tip, x0, x1, y0, y1)
+                if np.isfinite(row).all():
+                    bars.append([float(value) for value in row])
+            series.append({"label": _label(container), "points": bars, "bars": True})
+        elif isinstance(container, ErrorbarContainer):
+            line = container.lines[0]
+            if line is not None and line.get_visible() and line.get_transform() == ax.transData:
+                points = _point_rows(line.get_xydata())
+                series.append({"label": _label(container), "points": points, "bars": False})
+    return series
 
 
 def save_html(
@@ -146,6 +192,9 @@ def save_html(
             "xt": _axis_table(ax, "x"),
             "yt": _axis_table(ax, "y"),
             "lines": _lines(ax),
+            "observations": _observations(ax),
+            "xlabel": ax.get_xlabel(),
+            "ylabel": ax.get_ylabel(),
             "xfmt": x_format,
             "yfmt": y_format,
             "xorigin": x_origin,
