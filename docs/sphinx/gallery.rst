@@ -1,7 +1,10 @@
 Plot Gallery
 ============
 
-FigRecipe supports all standard matplotlib plot types. Below are examples of each plot type with the declarative specification format used by the MCP server.
+These examples use generated data to demonstrate common plot types. Run a
+Python block as a script, or save a YAML block as ``spec.yaml`` and run
+``figrecipe plot spec.yaml -o figure.png``. The MCP server accepts the same
+declarative format.
 
 Basic Plots
 -----------
@@ -21,13 +24,13 @@ Line Plot
    import figrecipe as fr
    import numpy as np
 
-   fig, ax = fr.subplots()
+   fig, ax = fr.subplots(constrained_layout=False)
    x = np.linspace(0, 10, 100)
    ax.plot(x, np.sin(x), label="sin(x)", id="sine")
    ax.plot(x, np.cos(x), label="cos(x)", id="cosine")
    ax.set_xlabel("X")
    ax.set_ylabel("Y")
-   ax.legend()
+   ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.02), ncol=2)
    fr.save(fig, "line_plot.png")
 
 MCP Specification:
@@ -53,7 +56,7 @@ Scatter Plot
    :width: 80%
    :align: center
 
-   Scatter plot with color mapping.
+   Scatter plot colored by the horizontal coordinate.
 
 .. code-block:: python
 
@@ -64,7 +67,7 @@ Scatter Plot
    np.random.seed(42)
    x = np.random.randn(50)
    y = x + np.random.randn(50) * 0.5
-   ax.scatter(x, y, c=x, cmap="viridis", s=50, id="data")
+   ax.scatter(x, y, c=x, cmap="viridis", s=18, alpha=0.75, id="data")
    ax.set_xlabel("X")
    ax.set_ylabel("Y")
    fr.save(fig, "scatter_plot.png")
@@ -100,7 +103,7 @@ Bar Plot
    fig, ax = fr.subplots()
    categories = ["A", "B", "C", "D", "E"]
    values = [23, 45, 12, 67, 34]
-   ax.bar(categories, values, color="steelblue", id="bars")
+   ax.bar(categories, values, color="blue", id="bars")
    ax.set_xlabel("Category")
    ax.set_ylabel("Value")
    fr.save(fig, "bar_plot.png")
@@ -113,7 +116,7 @@ MCP Specification:
      - type: bar
        x: ["A", "B", "C", "D"]
        height: [10, 20, 15, 25]
-       color: steelblue
+       color: blue
    xlabel: "Category"
    ylabel: "Value"
 
@@ -138,7 +141,7 @@ Histogram
    fig, ax = fr.subplots()
    np.random.seed(42)
    data = np.random.randn(1000)
-   ax.hist(data, bins=30, alpha=0.7, color="steelblue", edgecolor="white", id="hist")
+   ax.hist(data, bins=30, alpha=0.7, color="blue", edgecolor="white", id="hist")
    ax.set_xlabel("Value")
    ax.set_ylabel("Frequency")
    fr.save(fig, "histogram.png")
@@ -161,7 +164,8 @@ Box Plot
    fig, ax = fr.subplots()
    np.random.seed(42)
    data = [np.random.randn(100) + i for i in range(4)]
-   ax.boxplot(data, labels=["A", "B", "C", "D"], id="boxplot")
+   ax.boxplot(data, id="boxplot")
+   ax.set_xticks([1, 2, 3, 4], labels=["A", "B", "C", "D"])
    ax.set_xlabel("Group")
    ax.set_ylabel("Value")
    fr.save(fig, "boxplot.png")
@@ -211,7 +215,7 @@ Heatmap / Imshow
    np.random.seed(42)
    data = np.random.randn(10, 10)
    im = ax.imshow(data, cmap="coolwarm", id="heatmap")
-   fig.fig.colorbar(im, ax=ax._ax)
+   fig.colorbar(im, ax=ax, label="Value (a.u.)")
    fr.save(fig, "heatmap.png")
 
 Contour Plot
@@ -235,13 +239,13 @@ Contour Plot
    X, Y = np.meshgrid(x, y)
    Z = np.sin(X) * np.cos(Y)
    cs = ax.contourf(X, Y, Z, levels=20, cmap="viridis", id="contour")
-   fig.fig.colorbar(cs, ax=ax._ax)
+   ax.set_xlabel("X")
+   ax.set_ylabel("Y")
+   fig.colorbar(cs, ax=ax, label="Field value (a.u.)")
    fr.save(fig, "contour.png")
 
-Supported Plot Types (47)
--------------------------
-
-FigRecipe supports all standard matplotlib axes methods:
+Common Plot Methods
+-------------------
 
 **Line & Curve:**
 ``plot``, ``step``, ``fill``, ``fill_between``, ``fill_betweenx``, ``errorbar``, ``stackplot``, ``stairs``
@@ -273,15 +277,26 @@ FigRecipe supports all standard matplotlib axes methods:
 CSV Column Workflow
 -------------------
 
-FigRecipe can read data directly from CSV files:
+Save this input as ``experiment_data.csv`` beside ``spec.yaml``.
+
+.. code-block:: text
+
+   time_seconds,signal_amplitude
+   0,1
+   1,3
+   2,5
+   3,4
+
+Use the column names as the ``x`` and ``y`` values. Run the plot command
+from the directory containing both files.
 
 .. code-block:: yaml
 
    plots:
      - type: scatter
        data_file: "experiment_data.csv"
-       x_column: "time_seconds"
-       y_column: "signal_amplitude"
+       x: "time_seconds"
+       y: "signal_amplitude"
        label: "Experiment 1"
 
    xlabel: "Time (s)"
@@ -290,13 +305,20 @@ FigRecipe can read data directly from CSV files:
 Statistical Annotations
 -----------------------
 
-Add significance brackets with p-values:
+Place a bracket at the x positions of the two groups. The p-value below
+illustrates the display format. Use the result of your analysis for real data.
 
 .. code-block:: yaml
 
+   plots:
+     - type: bar
+       x: ["A", "B"]
+       height: [0.7, 0.95]
+   ylabel: "Value (a.u.)"
+   ylim: [0, 1.4]
    stat_annotations:
-     - group1_idx: 0
-       group2_idx: 1
+     - x1: 0
+       x2: 1
+       y: 1.15
        p_value: 0.003
-       test: "t-test"
-       stars: true
+       style: p_value

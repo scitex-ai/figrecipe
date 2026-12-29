@@ -11,10 +11,8 @@ Usage:
 Images are saved to session output dir, then symlinked to _static/.
 Manual/external images (GUI demo, style anatomy) are not regenerated.
 
-Note: validate=False is used because the in-save validator re-renders an
-already-rendered figure, which triggers matplotlib stateful changes (tick
-finalization, layout adjustments) causing false-positive MSE differences.
-Reproduction from recipe is verified to be pixel-perfect (MSE=0.00).
+Gallery images use the default save validation. The concept and Quick Start
+images are generated with validation disabled.
 """
 
 import os
@@ -115,33 +113,31 @@ def generate_concept_diagram(out):
 def generate_gallery_images(out):
     """Generate all 8 gallery plot images for gallery.rst."""
     # Line
-    fig, ax = fr.subplots()
+    fig, ax = fr.subplots(constrained_layout=False)
     x = np.linspace(0, 10, 100)
     ax.plot(x, np.sin(x), label="sin(x)", id="sine")
     ax.plot(x, np.cos(x), label="cos(x)", id="cosine")
     ax.set_xlabel("X")
     ax.set_ylabel("Y")
-    ax.legend()
-    fr.save(fig, out / "gallery_line.png", validate=False)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.02), ncol=2)
+    fr.save(fig, out / "gallery_line.png")
 
     # Scatter
     fig, ax = fr.subplots()
     np.random.seed(42)
     x = np.random.randn(50)
     y = x + np.random.randn(50) * 0.5
-    ax.scatter(x, y, c=x, cmap="viridis", s=50, id="data")
+    ax.scatter(x, y, c=x, cmap="viridis", s=18, alpha=0.75, id="data")
     ax.set_xlabel("X")
     ax.set_ylabel("Y")
-    fr.save(fig, out / "gallery_scatter.png", validate=False)
+    fr.save(fig, out / "gallery_scatter.png")
 
     # Bar
     fig, ax = fr.subplots()
-    ax.bar(
-        ["A", "B", "C", "D", "E"], [23, 45, 12, 67, 34], color="steelblue", id="bars"
-    )
+    ax.bar(["A", "B", "C", "D", "E"], [23, 45, 12, 67, 34], color="blue", id="bars")
     ax.set_xlabel("Category")
     ax.set_ylabel("Value")
-    fr.save(fig, out / "gallery_bar.png", validate=False)
+    fr.save(fig, out / "gallery_bar.png")
 
     # Histogram
     fig, ax = fr.subplots()
@@ -150,25 +146,25 @@ def generate_gallery_images(out):
         np.random.randn(1000),
         bins=30,
         alpha=0.7,
-        color="steelblue",
+        color="blue",
         edgecolor="white",
         id="hist",
     )
     ax.set_xlabel("Value")
     ax.set_ylabel("Frequency")
-    fr.save(fig, out / "gallery_hist.png", validate=False)
+    fr.save(fig, out / "gallery_hist.png")
 
     # Boxplot
     fig, ax = fr.subplots()
     np.random.seed(42)
     ax.boxplot(
         [np.random.randn(100) + i for i in range(4)],
-        labels=["A", "B", "C", "D"],
         id="boxplot",
     )
+    ax.set_xticks([1, 2, 3, 4], labels=["A", "B", "C", "D"])
     ax.set_xlabel("Group")
     ax.set_ylabel("Value")
-    fr.save(fig, out / "gallery_boxplot.png", validate=False)
+    fr.save(fig, out / "gallery_boxplot.png")
 
     # Violin
     fig, ax = fr.subplots()
@@ -180,14 +176,14 @@ def generate_gallery_images(out):
     )
     ax.set_xticks([1, 2, 3, 4])
     ax.set_xticklabels(["A", "B", "C", "D"])
-    fr.save(fig, out / "gallery_violin.png", validate=False)
+    fr.save(fig, out / "gallery_violin.png")
 
     # Heatmap
     fig, ax = fr.subplots()
     np.random.seed(42)
     im = ax.imshow(np.random.randn(10, 10), cmap="coolwarm", id="heatmap")
-    fig.fig.colorbar(im, ax=ax._ax)
-    fr.save(fig, out / "gallery_heatmap.png", validate=False)
+    fig.colorbar(im, ax=ax, label="Value (a.u.)")
+    fr.save(fig, out / "gallery_heatmap.png")
 
     # Contour
     fig, ax = fr.subplots()
@@ -197,8 +193,10 @@ def generate_gallery_images(out):
     cs = ax.contourf(
         X, Y, np.sin(X) * np.cos(Y), levels=20, cmap="viridis", id="contour"
     )
-    fig.fig.colorbar(cs, ax=ax._ax)
-    fr.save(fig, out / "gallery_contour.png", validate=False)
+    ax.set_xlabel("X")
+    ax.set_ylabel("Y")
+    fig.colorbar(cs, ax=ax, label="Field value (a.u.)")
+    fr.save(fig, out / "gallery_contour.png")
 
 
 # ── Quickstart Images ────────────────────────────────────────────────────
