@@ -10,12 +10,12 @@ from typing import Any, Dict, Optional, Tuple, Union
 
 import pandas as pd
 
-from ._paths import DATA_FILENAME, SPEC_FILENAME, STYLE_FILENAME
 from .._host._hosting import HostRefusal
 from .._host._project_files import named_path, open_named, recipe_files
 from .._host._tex import check_offered
 from .._host._zip import read_zip
 from .._reproducer._warnings import ReplayFailureWarning
+from ._paths import DATA_FILENAME, SPEC_FILENAME, STYLE_FILENAME
 
 
 def load_bundle(
@@ -127,7 +127,8 @@ def reproduce_bundle(
 
     Shows edits to these files. The axes size in mm is not kept and the traces of
     several axes are drawn into one: use ``fr.reproduce(path)``, which replays the
-    recipe in the bundle, for the figure as it was saved.
+    recipe in the bundle, for recipe-based reconstruction. The bundled export
+    shows the original rendering.
 
     Parameters
     ----------
@@ -142,6 +143,20 @@ def reproduce_bundle(
         (fig, axes) reproduced from bundle.
     """
     spec, style, data = load_bundle(path)
+    recipe_only = spec.get("recipe_only")
+    if isinstance(recipe_only, list):
+        omitted = [
+            feature
+            for feature in ("colorbars", "insets", "panel labels")
+            if feature in recipe_only
+        ]
+        if omitted:
+            warnings.warn(
+                f"figrecipe: spec-based bundle replay omits {', '.join(omitted)}. "
+                "See the bundled export for the original rendering.",
+                UserWarning,
+                stacklevel=2,
+            )
 
     # Create figure
     from .. import subplots
