@@ -37,7 +37,7 @@ def plot_bar(plt, rng, ax=None):
     ax.set_title("bar")
     ax.set_xticks(x + width)
     ax.set_xticklabels(categories)
-    ax.legend()
+    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5))
     return fig, ax
 
 

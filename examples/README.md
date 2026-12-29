@@ -21,7 +21,7 @@ is absent from the cache.
 | # | File | Description |
 |---|------|-------------|
 | 01 | `01_bundle_format.py` | ZIP bundle: save, load, reproduce |
-| 02 | `02_plot_and_reproduce_all.py` | All 47 plot types with reproduction validation |
+| 02 | `02_plot_and_reproduce_all.py` | Built-in plot types with reproduction validation |
 | 03 | `03_composition.py` | Multi-panel composition (grid + freeform mm) |
 | 04 | `04_statistical_annotations.py` | Statistical brackets, captions, panel labels |
 | 05 | `05_style_anatomy.py` | Annotated SCITEX style parameter reference |

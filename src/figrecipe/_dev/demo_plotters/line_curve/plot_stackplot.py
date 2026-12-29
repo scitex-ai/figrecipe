@@ -39,7 +39,7 @@ def plot_stackplot(plt, rng, ax=None):
     ax.set_xlabel("X")
     ax.set_ylabel("Y")
     ax.set_title("stackplot")
-    ax.legend(loc="upper left")
+    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5))
     return fig, ax
 
 

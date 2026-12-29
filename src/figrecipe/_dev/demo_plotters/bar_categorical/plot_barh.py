@@ -39,7 +39,7 @@ def plot_barh(plt, rng, ax=None):
     ax.set_title("barh")
     ax.set_yticks(y + height)
     ax.set_yticklabels(categories)
-    ax.legend()
+    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5))
     return fig, ax
 
 
