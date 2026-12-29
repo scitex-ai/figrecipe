@@ -54,6 +54,7 @@ def main(
             y_mm=28,
             width_mm=20,
             height_mm=22,
+            padding_mm=2,
         )
         x += 24
     fig1, ax1 = fr.subplots()

@@ -57,8 +57,8 @@ def main(
     # -------------------------------------------------------------------------
     logger.info("2. Saving as ZIP bundle...")
 
-    bundle_path = fr.save(fig, OUT / "figure.zip")
-    logger.info(f"   Created: {bundle_path[0]}")
+    bundle_path = fr.save_bundle(fig, OUT / "figure.zip", save_hitmap=True)
+    logger.info(f"   Created: {bundle_path}")
 
     # -------------------------------------------------------------------------
     # 3. Examine bundle contents
@@ -77,7 +77,7 @@ def main(
     # -------------------------------------------------------------------------
     logger.info("4. Loading bundle components...")
 
-    spec, style, data = fr.load_bundle(OUT / "figure.zip")
+    spec, style, data = fr.load_bundle(bundle_path)
 
     logger.info(f"   Spec keys: {list(spec.keys())}")
     logger.info(f"   Style keys: {list(style.keys())}")
@@ -89,7 +89,7 @@ def main(
     # -------------------------------------------------------------------------
     logger.info("5. Reproducing figure from bundle...")
 
-    fig2, axes2 = fr.reproduce_bundle(OUT / "figure.zip")
+    fig2, axes2 = fr.reproduce(bundle_path)
     fr.save(fig2, OUT / "reproduced.png", verbose=False)
     logger.info(f"   Saved: {OUT / 'reproduced.png'}")
 
