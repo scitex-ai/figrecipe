@@ -94,7 +94,9 @@ fr.save(fig, "composed_freeform.png")
 `size_mm` is the whole panel, labels included, and the panel is redrawn to fill
 it. For true size give the numbers in the panel's recipe, `figure.content_size_mm`.
 An explicit `canvas_size_mm` keeps the page size and panel positions when
-saved. Leave room around the outer panels for their decorations. FigRecipe
+saved. A visible figure caption adds a band below the page at the same width.
+Use `fig.set_caption(...)` to store caption metadata without adding a band.
+Leave room around the outer panels for their decorations. FigRecipe
 warns when content extends beyond the page. If you omit `canvas_size_mm`,
 FigRecipe infers the canvas from the source extents plus 5 mm of padding.
 
