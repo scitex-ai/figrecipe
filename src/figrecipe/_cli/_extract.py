@@ -75,7 +75,13 @@ def extract(
     else:
         output_dir = source_path.parent / f"{source_path.stem}_data"
 
-    output_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        output_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise click.ClickException(
+            f"Could not create output directory '{output_dir}' ({exc.strerror}). "
+            "Choose a different directory with --output."
+        ) from exc
 
     # Export data
     for call_id, call_data in data.items():
