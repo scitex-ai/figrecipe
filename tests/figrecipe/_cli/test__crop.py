@@ -145,3 +145,29 @@ def test_crop_rejects_directory_arguments(tmp_path, directory_argument):
         source.read_bytes(),
         list(folder.iterdir()),
     ) == (2, True, True, original, [])
+
+
+@pytest.mark.parametrize("suffix", [".pdf", ".svg", ".png"])
+def test_crop_suggests_raster_formats_for_unreadable_input(tmp_path, suffix):
+    # Arrange
+    source = tmp_path / f"figure{suffix}"
+    if suffix == ".pdf":
+        with Image.new("RGB", (20, 20), "white") as image:
+            image.save(source)
+    elif suffix == ".svg":
+        source.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>')
+    else:
+        source.write_bytes(b"invalid PNG data")
+    original = source.read_bytes()
+
+    # Act
+    result = CliRunner().invoke(crop, [str(source)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        str(source) in result.output,
+        "Use a raster image such as PNG or JPEG." in result.output,
+        source.read_bytes(),
+        list(tmp_path.iterdir()),
+    ) == (1, True, True, original, [source])
