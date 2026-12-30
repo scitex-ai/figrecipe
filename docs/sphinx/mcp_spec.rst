@@ -593,17 +593,42 @@ prints both source strings in JSON. To use a YAML file instead, pass
 diagram_render
 ^^^^^^^^^^^^^^
 
-Render diagram to image:
+Save the two-step workflow as ``diagram.png``. The ``auto`` backend
+requires Mermaid CLI or Graphviz installed locally. The script prints
+the output path and render status as JSON.
 
 .. code-block:: python
 
-   result = diagram_render(
-       spec_path="diagram.yaml",
-       output_path="diagram.png",
-       format="png",           # png, svg, pdf
-       backend="auto",         # mermaid-cli, graphviz, mermaid.ink
-       scale=2.0
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       spec = {
+           "nodes": [
+               {"id": "collect", "label": "Collect data"},
+               {"id": "plot", "label": "Plot results"},
+           ],
+           "edges": [{"source": "collect", "target": "plot"}],
+       }
+       async with Client(mcp) as client:
+           result = await client.call_tool(
+               "diagram_render",
+               {
+                   "spec_dict": spec,
+                   "output_path": "diagram.png",
+                   "format": "png",
+                   "backend": "auto",
+               },
+           )
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 diagram_compile_mermaid
 ^^^^^^^^^^^^^^^^^^^^^^^

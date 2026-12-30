@@ -223,3 +223,30 @@ def test_documented_mcp_diagram_create(tmp_path, source):
             for label in ("Collect data", "Plot results")
         ),
     ) == (True, 2, 1, True, True, True)
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_diagram_render(tmp_path, source):
+    # Arrange
+    from PIL import Image
+
+    from figrecipe._diagram import get_available_backends
+
+    backends = get_available_backends()
+    if not (backends["mermaid-cli"]["available"] or backends["graphviz"]["available"]):
+        pytest.skip("A local diagram renderer is required")
+
+    # Act
+    response = _run_documented_json_tool(tmp_path, source, "diagram_render")
+    with Image.open(tmp_path / "diagram.png") as rendered:
+        image_format = rendered.format
+        channel_extrema = rendered.convert("RGB").getextrema()
+        has_content = any(low != high for low, high in channel_extrema)
+
+    # Assert
+    assert (response["success"], response["output_path"], image_format, has_content) == (
+        True,
+        "diagram.png",
+        "PNG",
+        True,
+    )
