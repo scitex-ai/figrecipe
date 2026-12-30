@@ -39,7 +39,7 @@ def extract(
 ) -> None:
     """Extract plotted data arrays from a recipe.
 
-    SOURCE is the path to a .yaml recipe file.
+    SOURCE is a YAML recipe file or an unpacked bundle directory.
 
     Repeated trace IDs receive unused numeric suffixes such as -2.
 
@@ -49,16 +49,24 @@ def extract(
     \b
     Example:
       $ figrecipe extract figure.yaml
+      $ figrecipe extract figure_bundle/ -f json
       $ figrecipe extract figure.yaml -f json -o extracted/
       $ figrecipe extract figure.yaml --axes r0c0 -f npz
     """
 
     from .. import extract_data
+    from .._utils._bundle import resolve_recipe_path
 
     source_path = Path(source)
 
     try:
-        data = extract_data(source_path, axes=axes)
+        if source_path.is_dir():
+            recipe_path, _ = resolve_recipe_path(source_path)
+            output_stem = source_path.name
+        else:
+            recipe_path = source_path
+            output_stem = source_path.stem
+        data = extract_data(recipe_path, axes=axes)
     except Exception as e:
         raise click.ClickException(f"Failed to extract data: {e}") from e
 
@@ -73,7 +81,7 @@ def extract(
     if output:
         output_dir = Path(output)
     else:
-        output_dir = source_path.parent / f"{source_path.stem}_data"
+        output_dir = source_path.parent / f"{output_stem}_data"
 
     try:
         output_dir.mkdir(parents=True, exist_ok=True)

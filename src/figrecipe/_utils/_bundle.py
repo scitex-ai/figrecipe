@@ -67,11 +67,14 @@ def resolve_recipe_path(
     if not path.exists():
         raise FileNotFoundError(f"Path not found: {path}")
 
-    # Case 1: Direct YAML file
+    if path.is_dir():
+        return _resolve_from_directory(path), None
+
+    # Direct YAML file
     if path.suffix.lower() in (".yaml", ".yml"):
         return path, None
 
-    # Case 2: Image file - find associated YAML
+    # Image file - find associated YAML
     if path.suffix.lower() in (
         ".png",
         ".jpg",
@@ -83,11 +86,7 @@ def resolve_recipe_path(
     ):
         return _resolve_from_image(path), None
 
-    # Case 3: Directory - look for recipe.yaml
-    if path.is_dir():
-        return _resolve_from_directory(path), None
-
-    # Case 4: ZIP file - extract and find recipe.yaml
+    # ZIP file - extract and find recipe.yaml
     if path.suffix.lower() == ".zip":
         return _resolve_from_zip(path, extract_dir)
 
