@@ -216,3 +216,46 @@ def test_convert_output_extension_matches_format(
         wrote_pdf,
         output.exists(),
     ) == (expected_exit, True, expected_exit == 0, expect_pdf, False), result.output
+
+
+@pytest.mark.parametrize("separate_folder", [False, True])
+def test_convert_yaml_can_replay_from_its_destination(tmp_path, separate_folder):
+    # Arrange
+    import matplotlib.pyplot as plt
+    from click.testing import CliRunner
+
+    import figrecipe as fr
+    from figrecipe._cli import main
+
+    source = tmp_path / "source.yaml"
+    figure, axes = fr.subplots()
+    axes.plot([1, 2, 3], [2, 5, 7], id="line")
+    try:
+        figure.save_recipe(source)
+    finally:
+        plt.close(figure.fig)
+    source.write_bytes(b"# Original recipe\n" + source.read_bytes())
+    original = source.read_bytes()
+    folder = tmp_path / "export" if separate_folder else tmp_path
+    folder.mkdir(exist_ok=True)
+    target = folder / "copied.yml"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["convert", str(source), "--format", "yaml", "--output", str(target)]
+    )
+    values = None
+    if result.exit_code == 0:
+        replayed, ax = fr.reproduce(target)
+        try:
+            values = list(ax.lines[0].get_ydata())
+        finally:
+            plt.close(replayed.fig)
+
+    # Assert
+    assert (
+        result.exit_code,
+        values,
+        source.read_bytes() == original,
+        separate_folder or target.read_bytes() == original,
+    ) == (0, [2, 5, 7], True, True), result.output
