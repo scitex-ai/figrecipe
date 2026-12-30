@@ -188,4 +188,33 @@ def test_compose_rejects_non_positive_dpi(panels, dpi):
     )
 
 
+def test_compose_rejects_an_incomplete_panel_replay(panels):
+    # Arrange
+    import matplotlib.pyplot as plt
+
+    source = panels / "b.yaml"
+    recipe = source.read_text(encoding="utf-8")
+    source.write_text(
+        recipe.replace("function: plot", "function: unavailable_plot_tool", 1),
+        encoding="utf-8",
+    )
+    output = panels / "combined.png"
+    open_figures = plt.get_fignums()
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["compose", str(panels / "a.yaml"), str(source), "-o", str(output)]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Replay was incomplete" in result.output,
+        "unavailable_plot_tool" in result.output,
+        output.exists(),
+        output.with_suffix(".yaml").exists(),
+        plt.get_fignums(),
+    ) == (1, True, True, False, False, open_figures), result.output
+
+
 # EOF
