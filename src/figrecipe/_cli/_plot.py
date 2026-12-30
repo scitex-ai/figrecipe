@@ -136,10 +136,15 @@ def plot(
                 "This output would overwrite the input spec. Choose a different --output."
             )
 
+    try:
+        plot_entries = _get_plot_entries(spec_data)
+    except ValueError as e:
+        raise click.ClickException(f"In {spec_path}, {e}") from e
+
     # Create figure
     try:
         if not is_hosted():
-            _resolve_local_csv_paths(spec_data, spec_path.parent)
+            _resolve_local_csv_paths(plot_entries, spec_path.parent)
         result = create_figure_from_spec(
             spec_data,
             output_path=output_path,
@@ -156,21 +161,42 @@ def plot(
             click.echo(f"Recipe: {result['recipe_path']}")
 
 
-def _resolve_local_csv_paths(spec_data: dict, directory: Path) -> None:
-    panels = (
-        [spec_data]
-        if "plots" in spec_data
-        else (spec_data.get("axes") or spec_data.get("subplots", []))
-    )
-    for panel in panels:
-        for plot_spec in panel.get("plots", []):
-            data_file = plot_spec.get("data_file")
-            if not isinstance(data_file, str) or not data_file:
-                continue
-            path = Path(data_file)
-            beside_spec = directory / path
-            if not path.is_absolute() and not path.exists() and beside_spec.is_file():
-                plot_spec["data_file"] = str(beside_spec)
+def _get_plot_entries(spec_data: dict) -> list[dict]:
+    """Validate the active sections and collect their plot mappings."""
+    if "plots" in spec_data:
+        return _mapping_list(spec_data["plots"], "plots")
+
+    axes = spec_data.get("axes")
+    panels = _mapping_list(axes, "axes") if axes is not None else []
+    section = "axes"
+    if not panels and "subplots" in spec_data:
+        section = "subplots"
+        panels = _mapping_list(spec_data[section], section)
+
+    plots = []
+    for index, panel in enumerate(panels):
+        plots.extend(_mapping_list(panel.get("plots", []), f"{section}[{index}].plots"))
+    return plots
+
+
+def _mapping_list(entries: object, section: str) -> list[dict]:
+    if not isinstance(entries, list):
+        raise ValueError(f"{section} must be a list of mappings.")
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise ValueError(f"{section}[{index}] must be a mapping.")
+    return entries
+
+
+def _resolve_local_csv_paths(plot_entries: list[dict], directory: Path) -> None:
+    for plot_spec in plot_entries:
+        data_file = plot_spec.get("data_file")
+        if not isinstance(data_file, str) or not data_file:
+            continue
+        path = Path(data_file)
+        beside_spec = directory / path
+        if not path.is_absolute() and not path.exists() and beside_spec.is_file():
+            plot_spec["data_file"] = str(beside_spec)
 
 
 def _load_spec(path: Path) -> dict:
