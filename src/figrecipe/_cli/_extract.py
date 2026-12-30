@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """extract command - Extract plotted data from recipes."""
 
+import csv
 import json
 from pathlib import Path
 from typing import Optional
@@ -110,25 +111,18 @@ def _save_csv(path: Path, data: dict) -> None:
     import numpy as np
 
     # Try to create a table from the data
-    arrays = {k: np.asarray(v) for k, v in data.items() if hasattr(v, "__len__")}
+    arrays = {
+        k: np.asarray(v).ravel() for k, v in data.items() if hasattr(v, "__len__")
+    }
 
     if not arrays:
         return
 
-    # Find max length
-    max_len = max(len(a.flatten()) for a in arrays.values())
-
-    with open(path, "w") as f:
-        # Header
-        f.write(",".join(arrays.keys()) + "\n")
-
-        # Data rows
+    max_len = max(len(array) for array in arrays.values())
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(arrays)
         for i in range(max_len):
-            row = []
-            for arr in arrays.values():
-                flat = arr.flatten()
-                if i < len(flat):
-                    row.append(str(flat[i]))
-                else:
-                    row.append("")
-            f.write(",".join(row) + "\n")
+            writer.writerow(
+                str(array[i]) if i < len(array) else "" for array in arrays.values()
+            )

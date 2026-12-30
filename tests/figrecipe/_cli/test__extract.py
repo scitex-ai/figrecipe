@@ -1,5 +1,6 @@
 """Exercise extraction from figures saved through the public API."""
 
+import csv
 import json
 
 import matplotlib.pyplot as plt
@@ -69,3 +70,28 @@ def test_extract_lists_available_axes_for_unknown_key(tmp_path, two_panel_recipe
         "r0c0, r0c1" in result.output,
         output.exists(),
     ) == (1, True, True, False)
+
+
+def test_extract_csv_preserves_categorical_bar_labels(tmp_path):
+    # Arrange
+    labels = ["one, two", 'three "quoted"', "four\nfive", "café"]
+    heights = [1, 2, 3, 4]
+    recipe = tmp_path / "figure.yaml"
+    fig, ax = fr.subplots()
+    try:
+        ax.bar(labels, heights, id="categories")
+        fig.save_recipe(recipe)
+    finally:
+        plt.close(fig.fig)
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(recipe)])
+
+    # Assert
+    output = tmp_path / "figure_data" / "categories.csv"
+    with output.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert (result.exit_code, rows) == (
+        0,
+        [{"x": label, "height": str(height)} for label, height in zip(labels, heights)],
+    )
