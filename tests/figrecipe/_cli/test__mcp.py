@@ -280,3 +280,33 @@ def test_documented_mcp_diagram_export(tmp_path, source, backend, filename, edge
         response[backend],
         edge in exported,
     ) == (True, filename, exported, True)
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_diagram_discovery_lists_presets(tmp_path, source):
+    # Act
+    response = _run_documented_json_tool(tmp_path, source, "diagram_list_presets")
+    presets = response["presets"]
+
+    # Assert
+    assert (bool(presets["workflow"]), bool(presets["scientific"]), response["count"]) == (
+        True,
+        True,
+        len(presets),
+    )
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_diagram_discovery_lists_backends(tmp_path, source):
+    # Act
+    response = _run_documented_json_tool(tmp_path, source, "diagram_get_backends")
+    backends = response["backends"]
+    available = [info for info in backends.values() if info["available"]]
+
+    # Assert
+    assert (
+        {"mermaid-cli", "graphviz"} <= backends.keys(),
+        "png" in backends["graphviz"]["formats"],
+        response["available_count"],
+        response["total_count"],
+    ) == (True, True, len(available), len(backends))

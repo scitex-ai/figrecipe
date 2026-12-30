@@ -698,22 +698,53 @@ The script reads ``diagram.yaml`` and saves the source as ``diagram.dot``.
 diagram_list_presets
 ^^^^^^^^^^^^^^^^^^^^
 
-List available diagram presets:
+Print the diagram preset names and descriptions under ``presets``, along
+with their ``count``. For example, ``workflow`` describes a left-to-right process.
 
 .. code-block:: python
 
-   presets = diagram_list_presets()
-   # Returns: {"workflow": ..., "decision": ..., "pipeline": ..., "scientific": ...}
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool("diagram_list_presets")
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 diagram_get_backends
 ^^^^^^^^^^^^^^^^^^^^
 
-Check rendering backend availability:
+Check which local renderer is available before running ``diagram_render``.
+The ``backends`` object gives each renderer's ``available`` status, supported
+``formats``, and ``install`` instructions. The response also includes
+``available_count`` and ``total_count``. The ``mermaid.ink`` entry describes
+an online service.
 
 .. code-block:: python
 
-   backends = diagram_get_backends()
-   # Returns availability and installation instructions
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool("diagram_get_backends")
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 All MCP Tools Summary
 ---------------------
