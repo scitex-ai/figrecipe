@@ -47,6 +47,7 @@ def test_resolve_data_reads_the_current_csv_contents(tmp_path):
         ("value\n3\n7\n", ["value"], [[3], [7]]),
         ("time,value\n1,3\n", ["time", "value"], [[1, 3]]),
         ("value\n3\n", ["value"], [[3]]),
+        ("time,value\n\n# Samples\n1,3\n2,7\n", ["time", "value"], [[1, 3], [2, 7]]),
     ],
 )
 def test_numpy_csv_reader_preserves_rows_and_columns(tmp_path, contents, header, rows):
@@ -61,3 +62,19 @@ def test_numpy_csv_reader_preserves_rows_and_columns(tmp_path, contents, header,
 
     # Assert
     assert (table["header"], table["data"].tolist()) == (header, rows)
+
+
+@pytest.mark.filterwarnings("error:genfromtxt:UserWarning")
+@pytest.mark.parametrize("body", ["", "\n  \n# No samples\n"])
+def test_numpy_csv_header_only_keeps_all_named_columns(tmp_path, body):
+    # Arrange
+    from figrecipe._api._data_resolver import _read_csv_with_numpy
+
+    csv = tmp_path / "empty.csv"
+    csv.write_text(f"time,value\n{body}", encoding="utf-8")
+
+    # Act
+    table = _read_csv_with_numpy(str(csv))
+
+    # Assert
+    assert (table["header"], table["data"].shape) == (["time", "value"], (0, 2))
