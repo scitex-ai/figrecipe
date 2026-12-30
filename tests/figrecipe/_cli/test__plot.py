@@ -181,3 +181,56 @@ def test_plot_explains_a_malformed_specification(
         reason in result.output,
         output.exists(),
     ) == (1, True, True, False), result.output
+
+
+@pytest.mark.parametrize(
+    ("section", "working_copy"),
+    [("plots", False), ("axes", False), ("subplots", False), ("plots", True)],
+)
+def test_plot_finds_relative_csv_data(tmp_path, section, working_copy):
+    # Arrange
+    import json
+    import subprocess
+    import sys
+
+    import matplotlib.pyplot as plt
+
+    import figrecipe as fr
+
+    spec_folder = tmp_path / "portable"
+    spec_folder.mkdir()
+    (spec_folder / "values.csv").write_text("time,value\n1,4\n2,9\n", encoding="utf-8")
+    if working_copy:
+        (tmp_path / "values.csv").write_text("time,value\n1,7\n2,8\n", encoding="utf-8")
+    plot = {"type": "line", "data_file": "values.csv", "x": "time", "y": "value"}
+    contents = (
+        {"plots": [plot]} if section == "plots" else {section: [{"plots": [plot]}]}
+    )
+    (spec_folder / "spec.json").write_text(json.dumps(contents), encoding="utf-8")
+    # Act
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "figrecipe",
+            "plot",
+            "portable/spec.json",
+            "-o",
+            "output.png",
+            "--save-recipe",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    values = None
+    if result.returncode == 0:
+        fig, ax = fr.reproduce(tmp_path / "output.yaml")
+        values = list(ax.lines[0].get_ydata())
+        plt.close(fig.fig)
+
+    # Assert
+    assert (result.returncode, values) == (
+        0,
+        [7, 8] if working_copy else [4, 9],
+    ), result.stderr
