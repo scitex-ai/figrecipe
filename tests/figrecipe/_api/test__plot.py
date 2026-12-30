@@ -237,3 +237,23 @@ def test_documented_contour_renders_the_grid(tmp_path, source):
         (0, 2),
         (0, 2),
     )
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_histogram_counts_numeric_samples(tmp_path, source):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = _read_documented_mcp_spec(source, "Histogram")
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "histogram.png")
+    bars = result["figure"].fig.axes[0].patches
+
+    # Assert
+    assert [(bar.get_x(), bar.get_height()) for bar in bars] == [
+        (1, 2),
+        (1.5, 4),
+        (2, 3),
+        (2.5, 2),
+    ]
