@@ -118,3 +118,47 @@ def test_documented_mcp_spec_sets_axes_dimensions(tmp_path, source):
 
     # Assert
     assert dimensions["axes_size_mm"] == pytest.approx([90, 55], abs=0.2)
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_spec_honors_legend_options(tmp_path, source):
+    # Arrange
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = _read_documented_mcp_spec(source, "Basic Specification Structure")
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "legend.png")
+    fig = result["figure"].fig
+    ax = fig.axes[0]
+    legend = ax.get_legend()
+    canvas = FigureCanvasAgg(fig)
+    canvas.draw()
+    bounds = legend.get_window_extent(canvas.get_renderer())
+
+    # Assert
+    assert (bounds.x1 < ax.bbox.x0 + ax.bbox.width / 2, legend.get_frame_on()) == (
+        True,
+        True,
+    )
+
+
+@pytest.mark.parametrize(
+    ("setting", "visible"), [(True, True), (False, False), ({}, False)]
+)
+def test_plot_legend_toggle_keeps_its_behavior(tmp_path, setting, visible):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = {
+        "plots": [{"type": "line", "x": [1, 2], "y": [3, 4], "label": "samples"}],
+        "legend": setting,
+    }
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "legend.png")
+
+    # Assert
+    assert (result["figure"].fig.axes[0].get_legend() is not None) == visible
