@@ -119,6 +119,7 @@ def test_documented_mcp_plot_reproduce_and_compose_workflow(tmp_path, source):
     ("tool", "expected"),
     [
         ("plt_info", {"n_axes": 1}),
+        ("plt_extract_data", {"curve": {"x": [0, 1, 2], "y": [0, 1, 4]}}),
         ("plt_validate", {"valid": True, "mse": 0.0, "recipe_path": "fig.yaml"}),
     ],
 )
@@ -132,7 +133,7 @@ def test_documented_mcp_recipe_checks(tmp_path, source, tool, expected):
     import figrecipe as fr
 
     fig, ax = fr.subplots()
-    ax.plot([0, 1, 2], [0, 1, 4])
+    ax.plot([0, 1, 2], [0, 1, 4], id="curve")
     fr.save(fig, tmp_path / "fig.png", verbose=False)
     plt.close(fig.fig)
     script = tmp_path / f"{tool}.py"
