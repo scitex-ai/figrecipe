@@ -151,6 +151,16 @@ def test_plot_rejects_conflicting_format_and_extension(tmp_path):
         ("empty.yaml", "", [], "top-level mapping"),
         ("list.yaml", "- type: line\n", ["--style", "SCITEX"], "top-level mapping"),
         ("list.json", "[]", [], "top-level mapping"),
+        ("plots.yaml", "plots: {type: line}\n", [], "plots must be a list"),
+        ("entry.yaml", "plots: [line]\n", [], "plots[0] must be a mapping"),
+        ("axes.yaml", "axes: {row: 0}\n", [], "axes must be a list"),
+        ("panel.yaml", "subplots: [left]\n", [], "subplots[0] must be a mapping"),
+        (
+            "nested.yaml",
+            "subplots: [{plots: [{type: line}, null]}]\n",
+            [],
+            "subplots[0].plots[1] must be a mapping",
+        ),
         (
             "figure.yaml",
             "figure: wide\n",
