@@ -23,8 +23,8 @@ The declarative specification is a dictionary/YAML with these main sections:
 
    # Figure configuration
    figure:
-     figsize: [width, height]  # in inches
-     dpi: 100
+     width_mm: 90             # Axes width in millimetres
+     height_mm: 55            # Axes height in millimetres
      facecolor: "white"
 
    # Plot data (list of plot specifications)
@@ -49,6 +49,9 @@ The declarative specification is a dictionary/YAML with these main sections:
    legend:
      loc: "upper left"
      frameon: true
+
+Set raster export resolution with the ``dpi`` argument to ``plt_plot`` or
+the ``--dpi`` option to ``figrecipe plot``.
 
 Plot Types
 ----------

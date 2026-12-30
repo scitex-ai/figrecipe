@@ -60,9 +60,7 @@ def test_declarative_export_keeps_only_preexisting_figures_open(
             plt.close(number)
 
 
-@pytest.mark.parametrize("source", ["sphinx", "bundled"])
-def test_documented_mcp_spec_draws_both_panels(tmp_path, source):
-    # Arrange
+def _read_documented_mcp_spec(source, heading):
     import html
     import re
     from pathlib import Path
@@ -70,21 +68,29 @@ def test_documented_mcp_spec_draws_both_panels(tmp_path, source):
 
     from ruamel.yaml import YAML
 
-    from figrecipe._api._plot import create_figure_from_spec
-
     root = Path(__file__).resolve().parents[3]
     if source == "sphinx":
         page = (root / "docs/sphinx/mcp_spec.rst").read_text(encoding="utf-8")
-        section = page.split("Using Axes Array", 1)[1].split("MCP Tool Reference", 1)[0]
-        example = dedent(section.split(".. code-block:: yaml\n\n", 1)[1])
+        section = page.split(f"\n{heading}\n", 1)[1]
+        body = section.split(".. code-block:: yaml\n\n", 1)[1]
+        example = dedent(re.split(r"^[^\s]", body, maxsplit=1, flags=re.MULTILINE)[0])
     else:
         page = (root / "src/figrecipe/_sphinx_html/mcp_spec.html").read_text(
             encoding="utf-8"
         )
-        section = page.split('<section id="using-axes-array">', 1)[1]
+        anchor = heading.lower().replace(" ", "-")
+        section = page.split(f'<section id="{anchor}">', 1)[1]
         code = section.split("<pre>", 1)[1].split("</pre>", 1)[0]
         example = html.unescape(re.sub(r"</?span(?: [^>]*)?>", "", code))
-    spec = YAML(typ="safe").load(example)
+    return YAML(typ="safe").load(example)
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_spec_draws_both_panels(tmp_path, source):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = _read_documented_mcp_spec(source, "Using Axes Array")
 
     # Act
     result = create_figure_from_spec(spec, output_path=tmp_path / "rendered.png")
@@ -95,3 +101,20 @@ def test_documented_mcp_spec_draws_both_panels(tmp_path, source):
         ("Panel A", 1, 0),
         ("Panel B", 0, 1),
     ]
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_spec_sets_axes_dimensions(tmp_path, source):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+    from figrecipe._utils._dimension_info import get_dimension_info
+
+    spec = _read_documented_mcp_spec(source, "Basic Specification Structure")
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "rendered.png")
+    fig = result["figure"].fig
+    dimensions = get_dimension_info(fig, fig.axes[0])
+
+    # Assert
+    assert dimensions["axes_size_mm"] == pytest.approx([90, 55], abs=0.2)
