@@ -22,7 +22,7 @@ import click
     "-o",
     "--output",
     type=click.Path(),
-    help="Output path.",
+    help="Output path. A missing extension is added from --format.",
 )
 @click.option(
     "--dpi",
@@ -77,11 +77,15 @@ def convert(
                 "Cannot convert image to YAML. Use a recipe file instead."
             )
 
-    # Determine output path
-    if output:
-        output_path = Path(output)
-    else:
-        output_path = source_path.with_suffix(f".{fmt}")
+    expected_suffix = f".{fmt}"
+    output_path = Path(output) if output else source_path.with_suffix(expected_suffix)
+    suffix = output_path.suffix.lower()
+    if not suffix:
+        output_path = output_path.with_suffix(expected_suffix)
+    elif suffix != expected_suffix and not (fmt == "yaml" and suffix == ".yml"):
+        raise click.UsageError(
+            f"Output extension {suffix!r} does not match --format {fmt}."
+        )
 
     if output_path.exists() and output_path.samefile(source_path):
         raise click.UsageError(
