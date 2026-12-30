@@ -69,9 +69,9 @@ def compose(
             [str(p) for p in paths], layout, cols=cols, recorded_sizes=True
         )
         fig, _ = fr_compose(sources=panels, dpi=dpi)
-        save(fig, output_path, dpi=dpi)
+        saved_path, _, _ = save(fig, output_path, dpi=dpi)
 
-        click.echo(f"Composed {len(panels)} figures: {output_path}")
+        click.echo(f"Composed {len(panels)} figures: {saved_path}")
 
     except Exception as e:
         raise click.ClickException(f"Composition failed: {e}") from e

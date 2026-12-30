@@ -56,8 +56,9 @@ def test_the_layout_places_the_panels(panels, options, columns, rows):
     names = ["a.yaml", "b.yaml", "c.yaml"]
     # Act
     boxes = [i["axes_bbox_px"] for i in _compose(panels, names, *options)]
-    places = len({round(b["x0"], -1) for b in boxes}), len(
-        {round(b["y0"], -1) for b in boxes}
+    places = (
+        len({round(b["x0"], -1) for b in boxes}),
+        len({round(b["y0"], -1) for b in boxes}),
     )
     # Assert
     assert places == (columns, rows)
@@ -69,11 +70,36 @@ def test_a_file_that_is_no_figure_is_an_error(panels):
     # Act
     result = CliRunner().invoke(
         main,
-        ["compose", str(panels / "a.yaml"), str(panels / "x.yaml"), "-o",
-         str(panels / "o.png")],
+        [
+            "compose",
+            str(panels / "a.yaml"),
+            str(panels / "x.yaml"),
+            "-o",
+            str(panels / "o.png"),
+        ],
     )
     # Assert
     assert (result.exit_code, "Composition failed" in result.output) == (1, True)
+
+
+@pytest.mark.parametrize("output_name", ["combined", "combined.png"])
+def test_reports_the_written_image_path(panels, output_name):
+    # Arrange
+    output = panels / output_name
+    image = panels / "combined.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        ["compose", str(panels / "a.yaml"), str(panels / "b.yaml"), "-o", str(output)],
+    )
+
+    # Assert
+    assert (result.exit_code, image.is_file(), result.output.splitlines()[-1]) == (
+        0,
+        True,
+        f"Composed 2 figures: {image}",
+    )
 
 
 # EOF
