@@ -58,3 +58,40 @@ def test_declarative_export_keeps_only_preexisting_figures_open(
     finally:
         for number in set(plt.get_fignums()) - previous:
             plt.close(number)
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_spec_draws_both_panels(tmp_path, source):
+    # Arrange
+    import html
+    import re
+    from pathlib import Path
+    from textwrap import dedent
+
+    from ruamel.yaml import YAML
+
+    from figrecipe._api._plot import create_figure_from_spec
+
+    root = Path(__file__).resolve().parents[3]
+    if source == "sphinx":
+        page = (root / "docs/sphinx/mcp_spec.rst").read_text(encoding="utf-8")
+        section = page.split("Using Axes Array", 1)[1].split("MCP Tool Reference", 1)[0]
+        example = dedent(section.split(".. code-block:: yaml\n\n", 1)[1])
+    else:
+        page = (root / "src/figrecipe/_sphinx_html/mcp_spec.html").read_text(
+            encoding="utf-8"
+        )
+        section = page.split('<section id="using-axes-array">', 1)[1]
+        code = section.split("<pre>", 1)[1].split("</pre>", 1)[0]
+        example = html.unescape(re.sub(r"</?span(?: [^>]*)?>", "", code))
+    spec = YAML(typ="safe").load(example)
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "rendered.png")
+    panels = result["figure"].fig.axes
+
+    # Assert
+    assert [(ax.get_title(), len(ax.lines), len(ax.collections)) for ax in panels] == [
+        ("Panel A", 1, 0),
+        ("Panel B", 0, 1),
+    ]

@@ -241,14 +241,14 @@ Using Axes Array
 .. code-block:: yaml
 
    # Define subplots structure
-   subplots:
-     nrows: 2
+   figure:
+     nrows: 1
      ncols: 2
-     figsize: [10, 8]
 
    # Per-axis specifications
    axes:
-     - position: [0, 0]       # Row, column
+     - row: 0
+       col: 0
        plots:
          - type: line
            x: [0, 1, 2, 3]
@@ -257,7 +257,8 @@ Using Axes Array
        ylabel: "Y"
        title: "Panel A"
 
-     - position: [0, 1]
+     - row: 0
+       col: 1
        plots:
          - type: scatter
            x: [1, 2, 3, 4]
