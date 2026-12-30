@@ -228,3 +228,64 @@ def test_composition_keeps_saved_view_limits(tmp_path, mode):
         plt.close(rendered.fig)
     plt.close(figure.fig)
     assert views == [(0.5, 2.5, 1.5, 3.5)] * 3 + [(0.75, 2.25, 1.5, 3.5)]
+
+
+def test_legacy_mm_replay_ignores_inherited_view_limits(tmp_path):
+    # Arrange
+    import yaml
+
+    source, ax = fr.subplots()
+    ax.plot([0, 1, 2, 3], [0, 2, 1, 3])
+    ax.set_xlim(0, 3)
+    recipe = tmp_path / "source.yaml"
+    fr.save(source, recipe, validate=False, verbose=False)
+    figure, _ = fr.compose(sources={recipe: {"xy_mm": (8, 8), "size_mm": (65, 45)}})
+    composed_path = tmp_path / "composed.yaml"
+    fr.save(figure, composed_path, validate=False, verbose=False)
+    legacy = yaml.safe_load(composed_path.read_text())
+    legacy["figure"]["mm_layout"].pop("captured_view_limits", None)
+    decorations = legacy["axes"]["ax_mm_0"]["decorations"]
+    limits = next(call for call in decorations if call["function"] == "set_xlim")
+    limits["args"][0]["data"] = 1
+    limits["args"][1]["data"] = 2
+    composed_path.write_text(yaml.safe_dump(legacy))
+
+    # Act
+    replay, _ = fr.reproduce(composed_path)
+    recomposed, _ = fr.compose(sources={(0, 0): (composed_path, "ax_mm_0")})
+
+    # Assert
+    assert [
+        axis.get_xlim() for axis in (replay.fig.axes[0], recomposed.fig.axes[0])
+    ] == [
+        (1, 2),
+        (1, 2),
+    ]
+
+
+def test_mm_replay_save_keeps_limits_under_sparse_panel_key(tmp_path):
+    # Arrange
+    import yaml
+
+    from figrecipe._serializer import load_recipe
+
+    source, ax = fr.subplots()
+    ax.plot([0, 1, 2, 3], [0, 2, 1, 3])
+    recipe = tmp_path / "source.yaml"
+    fr.save(source, recipe, validate=False, verbose=False)
+    figure, _ = fr.compose(sources={recipe: {"xy_mm": (8, 8), "size_mm": (65, 45)}})
+    composed_path = tmp_path / "composed.yaml"
+    fr.save(figure, composed_path, validate=False, verbose=False)
+    recipe_data = yaml.safe_load(composed_path.read_text())
+    records = recipe_data["axes"]
+    records["ax_mm_3"] = records.pop("ax_mm_0")
+    composed_path.write_text(yaml.safe_dump(recipe_data))
+
+    # Act
+    replay, _ = fr.reproduce(composed_path)
+    replay.fig.axes[0].set_xlim(1, 2)
+    saved = tmp_path / "sparse.yaml"
+    fr.save(replay, saved, validate=False, verbose=False)
+
+    # Assert
+    assert load_recipe(saved).axes["ax_mm_3"].final_xlim == (1, 2)

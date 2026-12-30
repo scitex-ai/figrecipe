@@ -22,6 +22,7 @@ ticks survive composition both ways.
 from typing import Any, Dict
 
 from .._recorder import FigureRecord
+from .._reproducer._mm_compose import has_captured_mm_view_limits, is_mm_composed
 from .._reproducer._reapply_limits import reapply_recorded_limits
 from .._utils._grid import grid_id
 from .._wrappers import RecordingAxes
@@ -33,6 +34,7 @@ def _replay_axes_record_mm(
     fig_record: FigureRecord,
     idx: int,
     spec: Dict[str, Any],
+    source_record: FigureRecord,
 ) -> Dict[str, Any]:
     """Replay axes record for mm-based composition; return the result cache."""
     from .._reproducer._core import _replay_call
@@ -53,7 +55,8 @@ def _replay_axes_record_mm(
     from .._reproducer._replay_axes import finalize_imshow_axes
 
     finalize_imshow_axes(mpl_ax, ax_record, fig_record.style)
-    reapply_recorded_limits(mpl_ax, ax_record, captured_only=True)
+    if not is_mm_composed(source_record) or has_captured_mm_view_limits(source_record):
+        reapply_recorded_limits(mpl_ax, ax_record, captured_only=True)
 
     ax_key = f"ax_mm_{idx}"
     ax_record_copy = ax_record
@@ -68,6 +71,7 @@ def _replay_axes_record(
     fig_record: FigureRecord,
     row: int,
     col: int,
+    source_record: FigureRecord,
 ) -> Dict[str, Any]:
     """Replay all calls from ax_record onto target axes; return the result cache.
 
@@ -93,7 +97,8 @@ def _replay_axes_record(
     from .._reproducer._replay_axes import finalize_imshow_axes
 
     finalize_imshow_axes(mpl_ax, ax_record, fig_record.style)
-    reapply_recorded_limits(mpl_ax, ax_record, captured_only=True)
+    if not is_mm_composed(source_record) or has_captured_mm_view_limits(source_record):
+        reapply_recorded_limits(mpl_ax, ax_record, captured_only=True)
 
     ax_key = grid_id(row, col)
     fig_record.axes[ax_key] = ax_record

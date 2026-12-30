@@ -367,7 +367,6 @@ def save_figure(
 
     # Capture axes bounding boxes (adjusted for crop if cropping occurred)
     _capture_axes_bboxes(fig, crop_offset)
-    _capture_mm_view_limits(fig)
     _capture_colorbar_geometry(fig)  # pin shared-colorbar geometry for replay
     _capture_content_layout(fig)  # tight-content layout for crop-aware compose
 
@@ -378,6 +377,7 @@ def save_figure(
     # Store mm_layout in record for consistent cropping on reproduce
     if hasattr(fig, "_mm_layout") and fig._mm_layout is not None:
         fig.record.mm_layout = fig._mm_layout
+    _capture_mm_view_limits(fig)
     record_output(image_path)  # clew co-output: closes recipe->data->image chain
 
     # Save hitmap if requested (for GUI editor element selection).

@@ -13,7 +13,7 @@ one ``add_axes`` per recorded axes at its recorded ``bbox``, then replay.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 import numpy as np
 
@@ -25,6 +25,11 @@ def is_mm_composed(record) -> bool:
     """True if the recipe is an mm-based composition (``ax_mm_*`` axes keys)."""
     keys = list(record.axes.keys())
     return bool(keys) and all(k.startswith("ax_mm_") for k in keys)
+
+
+def has_captured_mm_view_limits(record) -> bool:
+    """Tell new saved mm limits apart from inherited legacy source limits."""
+    return bool((record.mm_layout or {}).get("captured_view_limits"))
 
 
 def reproduce_mm_composed(record):
@@ -73,7 +78,6 @@ def _build_mm_composed(record):
     FigureCanvasAgg(fig)
 
     result_cache: Dict[str, Any] = {}
-    mpl_axes: List[Any] = []
     axes_by_key: Dict[str, Any] = {}
     # Per-axes results: call ids repeat across composed panels (imshow_000 in
     # each), so a colorbar's mappable is looked up in its own axes' results.
@@ -104,7 +108,6 @@ def _build_mm_composed(record):
             # stack it at the default location and silently corrupt the layout.
             continue
         ax = fig.add_axes((bbox[0], bbox[1], bbox[2], bbox[3]))
-        mpl_axes.append(ax)
         share_as_recorded(ax, ax_record, axes_by_key)
         axes_by_key[ax_key] = ax
 
@@ -147,8 +150,9 @@ def _build_mm_composed(record):
     from .._composition._compose_colorbars import replay_mm_composed_colorbars
 
     replay_mm_composed_colorbars(fig, record, axes_by_key, axes_caches)
-    for ax_key, ax in axes_by_key.items():
-        reapply_recorded_limits(ax, record.axes[ax_key], captured_only=True)
+    if has_captured_mm_view_limits(record):
+        for ax_key, ax in axes_by_key.items():
+            reapply_recorded_limits(ax, record.axes[ax_key], captured_only=True)
 
     # Figure-level annotations (suptitle / fig.text panel labels etc.)
     if record.suptitle is not None:
@@ -167,7 +171,8 @@ def _build_mm_composed(record):
     recorder = Recorder()
     recorder._figure_record = record
     wrapped_axes = [
-        RecordingAxes(a, recorder, position=(0, i)) for i, a in enumerate(mpl_axes)
+        RecordingAxes(ax, recorder, position=(0, _idx(key)))
+        for key, ax in axes_by_key.items()
     ]
     wrapped_fig = RecordingFigure(fig, recorder, wrapped_axes)
     if record.mm_layout is not None:

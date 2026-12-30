@@ -90,7 +90,7 @@ def import_axes(
     mpl_ax.clear()
 
     # Replay source calls onto target
-    _replay_axes_record(target_ax, ax_record, fig.record, row, col)
+    _replay_axes_record(target_ax, ax_record, fig.record, row, col, source_record)
 
     return target_ax
 

@@ -76,6 +76,7 @@ def _capture_colorbar_geometry(fig) -> None:
 
 def _capture_mm_view_limits(fig) -> None:
     """Save current mm panel limits rather than the source panel's old limits."""
+    captured = False
     for panel in fig.flat:
         row, col = panel.position
         if row != 0:
@@ -84,6 +85,12 @@ def _capture_mm_view_limits(fig) -> None:
         if record is not None:
             record.final_xlim = tuple(map(float, panel.get_xlim()))
             record.final_ylim = tuple(map(float, panel.get_ylim()))
+            captured = True
+    if captured:
+        fig.record.mm_layout = {
+            **(fig.record.mm_layout or {}),
+            "captured_view_limits": True,
+        }
 
 
 __all__ = ["_capture_colorbar_geometry", "_capture_mm_view_limits"]
