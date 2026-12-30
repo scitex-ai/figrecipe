@@ -41,6 +41,20 @@ is absent from the cache.
 | 11 | `11_cli_commands.sh` | CLI: info, reproduce, validate, crop, extract |
 | 99 | `99_gui_editor.py` | Interactive Django+React visual editor |
 
+## CSV workflow
+
+Run `python examples/07_csv_workflow.py` from the repository root. It writes
+synthetic sample data, an editable JSON plot spec, and two figures to
+`07_csv_workflow_out/`.
+
+After you edit the CSV, regenerate the plot from its spec. Use the saved YAML
+recipe to replay the original figure with the data captured at save time.
+
+```bash
+figrecipe plot 07_csv_workflow_out/csv_workflow_spec.json -o 07_csv_workflow_out/updated.png
+figrecipe reproduce 07_csv_workflow_out/csv_workflow_demo.yaml -o 07_csv_workflow_out/replayed.png
+```
+
 ## Diagram layouts
 
 The documentation gallery shows smaller versions of the left-to-right and
