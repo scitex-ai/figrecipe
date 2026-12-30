@@ -54,7 +54,7 @@ def compose(
     """
     from .. import compose as fr_compose
     from .. import save
-    from .._api._save_config import resolve_save_paths
+    from .._api._save_config import YAML_EXTENSIONS, resolve_save_paths
     from .._composition._layout_solver import solve_layout_to_mm
     from .._composition._source_parser import find_companion_recipe, is_image_file
 
@@ -67,20 +67,35 @@ def compose(
     try:
         paths = [Path(s) for s in sources]
         paths = [p / "recipe.yaml" if p.is_dir() else p for p in paths]
-        source_paths = {path.resolve() for path in paths}
+        source_files = set(paths)
         for path in paths:
             if is_image_file(path) and (recipe := find_companion_recipe(path)):
-                source_paths.add(recipe.resolve())
+                source_files.add(recipe)
 
         suffixes = tuple(suffix.lower() for suffix in output_path.suffixes[-2:])
+        recipe_path = None
         if suffixes in {(".fig", ".zip"), (".plt", ".zip")}:
             destinations = (output_path,)
         else:
-            destinations = resolve_save_paths(output_path)[:2]
+            image_path, recipe_path, _ = resolve_save_paths(output_path)
+            destinations = (image_path, recipe_path)
+        source_paths = {path.resolve() for path in source_files}
         if any(path.resolve() in source_paths for path in destinations):
             raise click.UsageError(
                 "This output would overwrite a source file. Choose a different --output."
             )
+        if recipe_path is not None:
+            source_data_dirs = {
+                _data_directory(path).resolve()
+                for path in source_files
+                if path.suffix.lower() in YAML_EXTENSIONS
+                and _data_directory(path).is_dir()
+            }
+            if _data_directory(recipe_path).resolve() in source_data_dirs:
+                raise click.UsageError(
+                    "This output would write into a source data directory. "
+                    "Choose a different --output."
+                )
 
         panels = solve_layout_to_mm(
             [str(p) for p in paths], layout, cols=cols, recorded_sizes=True
@@ -94,3 +109,7 @@ def compose(
         raise
     except Exception as e:
         raise click.ClickException(f"Composition failed: {e}") from e
+
+
+def _data_directory(recipe_path: Path) -> Path:
+    return recipe_path.with_name(f"{recipe_path.stem}_data")
