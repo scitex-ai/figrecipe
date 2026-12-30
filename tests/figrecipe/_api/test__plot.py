@@ -60,7 +60,7 @@ def test_declarative_export_keeps_only_preexisting_figures_open(
             plt.close(number)
 
 
-def _read_documented_mcp_spec(source, heading):
+def _read_documented_mcp_spec(source, heading, block=1):
     import html
     import re
     from pathlib import Path
@@ -72,7 +72,7 @@ def _read_documented_mcp_spec(source, heading):
     if source == "sphinx":
         page = (root / "docs/sphinx/mcp_spec.rst").read_text(encoding="utf-8")
         section = page.split(f"\n{heading}\n", 1)[1]
-        body = section.split(".. code-block:: yaml\n\n", 1)[1]
+        body = section.split(".. code-block:: yaml\n\n", block)[block]
         example = dedent(re.split(r"^[^\s]", body, maxsplit=1, flags=re.MULTILINE)[0])
     else:
         page = (root / "src/figrecipe/_sphinx_html/mcp_spec.html").read_text(
@@ -80,7 +80,7 @@ def _read_documented_mcp_spec(source, heading):
         )
         anchor = heading.lower().replace(" ", "-")
         section = page.split(f'<section id="{anchor}">', 1)[1]
-        code = section.split("<pre>", 1)[1].split("</pre>", 1)[0]
+        code = section.split("<pre>", block)[block].split("</pre>", 1)[0]
         example = html.unescape(re.sub(r"</?span(?: [^>]*)?>", "", code))
     return YAML(typ="safe").load(example)
 
@@ -162,3 +162,36 @@ def test_plot_legend_toggle_keeps_its_behavior(tmp_path, setting, visible):
 
     # Assert
     assert (result["figure"].fig.axes[0].get_legend() is not None) == visible
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_vertical_bars_draw_the_listed_values(tmp_path, source):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = _read_documented_mcp_spec(source, "Bar Plot")
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "vertical.png")
+    bars = result["figure"].fig.axes[0].patches
+
+    # Assert
+    assert [bar.get_height() for bar in bars] == [10, 20, 15, 25]
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_horizontal_bars_use_the_listed_labels_and_lengths(tmp_path, source):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = _read_documented_mcp_spec(source, "Bar Plot", block=2)
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "horizontal.png")
+    ax = result["figure"].fig.axes[0]
+
+    # Assert
+    assert (
+        [bar.get_width() for bar in ax.patches],
+        [tick.get_text() for tick in ax.get_yticklabels()],
+    ) == ([10, 20, 15, 25], ["A", "B", "C", "D"])
