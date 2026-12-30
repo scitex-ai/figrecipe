@@ -117,7 +117,9 @@ def _compose_grid_based(
             )
 
         target_ax = _get_axes_at(axes, row, col, nrows, ncols)
-        cache = _replay_axes_record(target_ax, ax_record, fig.record, row, col)
+        cache = _replay_axes_record(
+            target_ax, ax_record, fig.record, row, col, source_record
+        )
         # Colorbars are figure-level records: re-create the ones drawn from
         # this axes, or the composed panel silently loses them.
         replay_colorbars_grid(fig, target_ax, source_record, ax_key, ax_record, cache)
@@ -367,7 +369,7 @@ def _compose_mm_once(
             axes_list.append(target_ax)
 
             cache = _replay_axes_record_mm(
-                mpl_ax, ax_record, recorder.figure_record, sub_idx, spec
+                mpl_ax, ax_record, recorder.figure_record, sub_idx, spec, source_record
             )
             replayed.append((src_key, mpl_ax, ax_record, cache, f"ax_mm_{sub_idx}"))
 
