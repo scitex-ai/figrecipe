@@ -39,7 +39,7 @@ import click
 @click.option(
     "--show",
     is_flag=True,
-    help="Display the figure interactively.",
+    help="Display the figure. Export only when --output or --save-recipe is also given.",
 )
 @click.option(
     "--save-recipe",
@@ -110,21 +110,22 @@ def plot(
 
     # Determine output path
     default_suffix = f".{fmt or 'png'}"
+    output_path = None
     if output:
         output_path = Path(output)
         suffix = output_path.suffix.lower()
         if not suffix:
             output_path = output_path.with_suffix(default_suffix)
-        elif not show and fmt and suffix != default_suffix:
+        elif fmt and suffix != default_suffix:
             raise click.UsageError(
                 f"Output extension {suffix!r} does not match --format {fmt}."
             )
-    else:
+    elif not show or save_recipe:
         output_path = spec_path.with_suffix(default_suffix)
         if save_recipe and spec_path.suffix.lower() == ".yaml":
             output_path = output_path.with_stem(f"{output_path.stem}.plot")
 
-    if not show:
+    if output_path is not None:
         destinations = (output_path,)
         if save_recipe:
             from .._api._save_config import resolve_save_paths
@@ -149,7 +150,7 @@ def plot(
     except Exception as e:
         raise click.ClickException(f"Failed to create figure: {e}") from e
 
-    if not show:
+    if output_path is not None:
         click.echo(f"Saved: {result['image_path']}")
         if save_recipe and result.get("recipe_path"):
             click.echo(f"Recipe: {result['recipe_path']}")
