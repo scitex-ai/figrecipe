@@ -304,16 +304,33 @@ MCP Tool Reference
 plt_plot
 ^^^^^^^^
 
-Create a figure from specification:
+With the FigRecipe MCP extra installed, run this script to call the tool
+in-process and write ``fig.png`` and ``fig.yaml`` to the working directory.
 
 .. code-block:: python
 
-   result = plt_plot(
-       spec={...},           # Specification dict
-       output_path="fig.png",
-       dpi=300,
-       save_recipe=True      # Also save as .yaml
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           await client.call_tool(
+               "plt_plot",
+               {
+                   "spec": {"plots": [{"type": "line", "x": [0, 1, 2], "y": [0, 1, 4]}]},
+                   "output_path": "fig.png",
+                   "dpi": 300,
+                   "save_recipe": True,
+               },
+           )
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_reproduce
 ^^^^^^^^^^^^^
