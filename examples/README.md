@@ -39,6 +39,7 @@ is absent from the cache.
 | 09 | `09_diagram.py` | Box-and-arrow diagrams (mm-based, see below) |
 | 10 | `10_mcp.py` | MCP integration for AI agents |
 | 11 | `11_cli_commands.sh` | CLI: info, reproduce, validate, crop, extract |
+| 11 | `11_complete_figure.py` | Two plots and a pipeline in a two-column PDF |
 | 12 | `12_six_stat_annotation.py` | Rendering computed results with `StatResult` |
 | 99 | `99_gui_editor.py` | Interactive Django+React visual editor |
 
@@ -71,6 +72,17 @@ recipe to replay the original figure with the data captured at save time.
 ```bash
 figrecipe plot 07_csv_workflow_out/csv_workflow_spec.json -o 07_csv_workflow_out/updated.png
 figrecipe reproduce 07_csv_workflow_out/csv_workflow_demo.yaml -o 07_csv_workflow_out/replayed.png
+```
+
+## Complete figure
+
+Run `python examples/11_complete_figure.py` from the repository root. The
+example uses synthetic data to assemble two plots and a native FigRecipe
+diagram. It saves the three panel recipes, a 180 × 105 mm PDF, a PNG preview,
+and the assembled recipe with its caption in `11_complete_figure_out/`.
+
+```bash
+figrecipe reproduce 11_complete_figure_out/complete_figure.yaml -o 11_complete_figure_out/replayed.pdf
 ```
 
 ## Diagram layouts
