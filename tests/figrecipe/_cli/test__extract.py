@@ -205,3 +205,31 @@ def test_extract_does_not_rename_an_explicitly_suffixed_trace(tmp_path):
 
     # Assert
     assert values == {"trace": [4, 7], "trace-3": [9, 11], "trace-2": [12, 14]}
+
+
+@pytest.mark.parametrize("kind", ["default", "explicit", "parent"])
+def test_extract_explains_blocked_output_directory(tmp_path, kind):
+    # Arrange
+    recipe = tmp_path / "figure.yaml"
+    fig, ax = fr.subplots()
+    try:
+        ax.plot([0, 1], [4, 7], id="trace")
+        fig.save_recipe(recipe, data_format="inline")
+    finally:
+        plt.close(fig.fig)
+    occupied = tmp_path / "figure_data"
+    occupied.write_bytes(b"existing file")
+    output = occupied / "nested" if kind == "parent" else occupied
+    options = [] if kind == "default" else ["--output", str(output)]
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(recipe), *options])
+
+    # Assert
+    assert (
+        result.exit_code,
+        f"Could not create output directory '{output}'" in result.output,
+        "Choose a different directory with --output." in result.output,
+        occupied.read_bytes(),
+        sorted(path.name for path in tmp_path.iterdir()),
+    ) == (1, True, True, b"existing file", ["figure.yaml", "figure_data"])
