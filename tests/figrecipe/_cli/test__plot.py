@@ -143,3 +143,41 @@ def test_plot_rejects_conflicting_format_and_extension(tmp_path):
         True,
         False,
     ), result.output
+
+
+@pytest.mark.parametrize(
+    ("filename", "contents", "options", "reason"),
+    [
+        ("empty.yaml", "", [], "top-level mapping"),
+        ("list.yaml", "- type: line\n", ["--style", "SCITEX"], "top-level mapping"),
+        ("list.json", "[]", [], "top-level mapping"),
+        (
+            "figure.yaml",
+            "figure: wide\n",
+            ["--style", "SCITEX"],
+            "'figure' must be a mapping",
+        ),
+    ],
+)
+def test_plot_explains_a_malformed_specification(
+    tmp_path, filename, contents, options, reason
+):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / filename
+    spec.write_text(contents, encoding="utf-8")
+    output = tmp_path / "output.png"
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec), "-o", str(output), *options])
+
+    # Assert
+    assert (
+        result.exit_code,
+        filename in result.output,
+        reason in result.output,
+        output.exists(),
+    ) == (1, True, True, False), result.output
