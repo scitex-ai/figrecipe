@@ -189,16 +189,30 @@ def test_plot_legend_toggle_keeps_its_behavior(tmp_path, setting, visible):
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
 def test_documented_vertical_bars_draw_the_listed_values(tmp_path, source):
     # Arrange
+    import warnings
+
+    from matplotlib.colors import to_rgba
+
     from figrecipe._api._plot import create_figure_from_spec
 
     spec = _read_documented_mcp_spec(source, "Bar Plot")
 
     # Act
-    result = create_figure_from_spec(spec, output_path=tmp_path / "vertical.png")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", UserWarning)
+        result = create_figure_from_spec(spec, output_path=tmp_path / "vertical.png")
     bars = result["figure"].fig.axes[0].patches
 
     # Assert
-    assert [bar.get_height() for bar in bars] == [10, 20, 15, 25]
+    assert (
+        [bar.get_height() for bar in bars],
+        {bar.get_facecolor() for bar in bars},
+        [
+            str(w.message)
+            for w in caught
+            if "not a SCITEX named color" in str(w.message)
+        ],
+    ) == ([10, 20, 15, 25], {to_rgba("steelblue")}, [])
 
 
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
