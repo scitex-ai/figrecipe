@@ -247,9 +247,21 @@ Run `figrecipe --help` or `figrecipe <command> --help` for options.
 <br>
 
 Agents create, compose, crop and validate figures through the
-[Model Context Protocol](https://modelcontextprotocol.io/). List the tools with
-`figrecipe mcp list-tools`; `figrecipe mcp install --claude-code` prints the client
-configuration. **[Full MCP specification](https://figrecipe.readthedocs.io/en/latest/mcp_spec.html)**
+[Model Context Protocol](https://modelcontextprotocol.io/).
+
+Install the MCP extra in the Python environment your client will use.
+
+```bash
+python -m pip install "figrecipe[mcp]"
+figrecipe mcp list-tools
+figrecipe mcp install --claude-code
+```
+
+The last command prints a configuration fragment for Claude Code.
+The client starts `figrecipe mcp start` and communicates with it over
+standard input and output (stdio).
+
+**[Full MCP specification](https://figrecipe.readthedocs.io/en/latest/mcp_spec.html)**
 
 </details>
 

@@ -173,18 +173,17 @@ FigRecipe provides a comprehensive CLI:
 MCP Server for AI Agents
 ------------------------
 
-FigRecipe includes an MCP server for AI integration:
+Install the MCP extra in the Python environment your client will use.
 
 .. code-block:: bash
 
-    # Start MCP server
-    figrecipe mcp start
+   python -m pip install "figrecipe[mcp]"
+   figrecipe mcp list-tools
+   figrecipe mcp install --claude-code
 
-    # List available MCP tools
-    figrecipe mcp list-tools
-
-    # Install to Claude Code
-    figrecipe mcp install --claude-code
+The last command prints a configuration fragment for Claude Code.
+The client starts ``figrecipe mcp start`` and communicates with it over
+standard input and output (stdio).
 
 Statistical Annotations
 -----------------------

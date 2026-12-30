@@ -587,17 +587,15 @@ figrecipe<span class="w"> </span>gui<span class="w"> </span>open<span class="w">
 </section>
 <section id="mcp-server-for-ai-agents">
 <h2>MCP Server for AI Agents<a class="headerlink" href="#mcp-server-for-ai-agents" title="Link to this heading"></a></h2>
-<p>FigRecipe includes an MCP server for AI integration:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Start MCP server</span>
-figrecipe<span class="w"> </span>mcp<span class="w"> </span>start
-
-<span class="c1"># List available MCP tools</span>
+<p>Install the MCP extra in the Python environment your client will use.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"figrecipe[mcp]"</span>
 figrecipe<span class="w"> </span>mcp<span class="w"> </span>list-tools
-
-<span class="c1"># Install to Claude Code</span>
 figrecipe<span class="w"> </span>mcp<span class="w"> </span>install<span class="w"> </span>--claude-code
 </pre></div>
 </div>
+<p>The last command prints a configuration fragment for Claude Code.
+The client starts <code class="docutils literal notranslate"><span class="pre">figrecipe mcp start</span></code> and communicates with it over
+standard input and output (stdio).</p>
 </section>
 <section id="statistical-annotations">
 <h2>Statistical Annotations<a class="headerlink" href="#statistical-annotations" title="Link to this heading"></a></h2>

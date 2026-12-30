@@ -355,3 +355,59 @@ def test_mcp_start_dry_run_describes_stdio_with_legacy_options():
 
     # Assert
     assert (result.exit_code, "stdio" in result.output) == (0, True)
+
+
+@pytest.mark.parametrize(
+    ("path", "start", "end"),
+    [
+        ("README.md", "<strong>MCP Server</strong>", "</details>"),
+        ("docs/sphinx/quickstart.rst", "\nMCP Server for AI Agents\n", "\nStatistical Annotations\n"),
+        ("docs/sphinx/mcp_spec.rst", "\nStarting the MCP Server\n", "\nBasic Specification Structure\n"),
+        (
+            "src/figrecipe/_sphinx_html/_sources/quickstart.rst.txt",
+            "\nMCP Server for AI Agents\n",
+            "\nStatistical Annotations\n",
+        ),
+        (
+            "src/figrecipe/_sphinx_html/_sources/mcp_spec.rst.txt",
+            "\nStarting the MCP Server\n",
+            "\nBasic Specification Structure\n",
+        ),
+        ("src/figrecipe/_sphinx_html/quickstart.html", 'id="mcp-server-for-ai-agents"', "</section>"),
+        ("src/figrecipe/_sphinx_html/mcp_spec.html", 'id="starting-the-mcp-server"', "</section>"),
+    ],
+)
+def test_documented_mcp_setup_starts_with_the_extra(path, start, end):
+    # Arrange
+    import html
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    page = (root / path).read_text(encoding="utf-8")
+
+    # Act
+    section = page.split(start, 1)[1].split(end, 1)[0]
+    text = html.unescape(re.sub(r"<[^>]+>", "", section))
+    install = text.find('python -m pip install "figrecipe[mcp]"')
+    list_tools = text.find("figrecipe mcp list-tools")
+
+    # Assert
+    assert (0 <= install < list_tools, "client starts" in text, "stdio" in text) == (
+        True,
+        True,
+        True,
+    )
+
+
+def test_mcp_setup_prints_the_documented_client_command():
+    # Act
+    result = CliRunner().invoke(main, ["mcp", "install", "--claude-code"])
+    fragment = result.output.split("\n\n", 1)[1].strip()
+    config = json.loads("{" + fragment + "}")
+
+    # Assert
+    assert (result.exit_code, config["figrecipe"]) == (
+        0,
+        {"command": "figrecipe", "args": ["mcp", "start"]},
+    )
