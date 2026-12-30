@@ -459,8 +459,8 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 <p>The declarative specification is a dictionary/YAML with these main sections:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># Figure configuration</span>
 <span class="nt">figure</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">figsize</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">width</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">height</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># in inches</span>
-<span class="w">  </span><span class="nt">dpi</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+<span class="w">  </span><span class="nt">width_mm</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">90</span><span class="w">             </span><span class="c1"># Axes width in millimetres</span>
+<span class="w">  </span><span class="nt">height_mm</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">55</span><span class="w">            </span><span class="c1"># Axes height in millimetres</span>
 <span class="w">  </span><span class="nt">facecolor</span><span class="p">:</span><span class="w"> </span><span class="s">"white"</span>
 
 <span class="c1"># Plot data (list of plot specifications)</span>
@@ -487,6 +487,8 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 <span class="w">  </span><span class="nt">frameon</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </pre></div>
 </div>
+<p>Set raster export resolution with the <code class="docutils literal notranslate"><span class="pre">dpi</span></code> argument to <code class="docutils literal notranslate"><span class="pre">plt_plot</span></code> or
+the <code class="docutils literal notranslate"><span class="pre">--dpi</span></code> option to <code class="docutils literal notranslate"><span class="pre">figrecipe</span> <span class="pre">plot</span></code>.</p>
 </section>
 <section id="plot-types">
 <h2>Plot Types<a class="headerlink" href="#plot-types" title="Link to this heading"></a></h2>
