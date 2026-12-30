@@ -17,7 +17,7 @@ from .._logging import get_logger
 from .._serializer._clew import record_output
 
 # Import helpers from separate module
-from ._save_capture import _capture_colorbar_geometry
+from ._save_capture import _capture_colorbar_geometry, _capture_mm_view_limits
 
 # Save settings / path / transparency helpers live in _save_config; re-exported
 # here so existing ``from .._api._save import get_save_dpi`` (etc.) keep working.
@@ -367,6 +367,7 @@ def save_figure(
 
     # Capture axes bounding boxes (adjusted for crop if cropping occurred)
     _capture_axes_bboxes(fig, crop_offset)
+    _capture_mm_view_limits(fig)
     _capture_colorbar_geometry(fig)  # pin shared-colorbar geometry for replay
     _capture_content_layout(fig)  # tight-content layout for crop-aware compose
 

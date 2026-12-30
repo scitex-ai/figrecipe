@@ -22,6 +22,7 @@ ticks survive composition both ways.
 from typing import Any, Dict
 
 from .._recorder import FigureRecord
+from .._reproducer._reapply_limits import reapply_recorded_limits
 from .._utils._grid import grid_id
 from .._wrappers import RecordingAxes
 
@@ -52,6 +53,7 @@ def _replay_axes_record_mm(
     from .._reproducer._replay_axes import finalize_imshow_axes
 
     finalize_imshow_axes(mpl_ax, ax_record, fig_record.style)
+    reapply_recorded_limits(mpl_ax, ax_record, captured_only=True)
 
     ax_key = f"ax_mm_{idx}"
     ax_record_copy = ax_record
@@ -91,6 +93,7 @@ def _replay_axes_record(
     from .._reproducer._replay_axes import finalize_imshow_axes
 
     finalize_imshow_axes(mpl_ax, ax_record, fig_record.style)
+    reapply_recorded_limits(mpl_ax, ax_record, captured_only=True)
 
     ax_key = grid_id(row, col)
     fig_record.axes[ax_key] = ax_record

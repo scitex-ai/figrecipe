@@ -54,6 +54,7 @@ def _build_mm_composed(record):
     from .._recorder._call_artists import note_panel
     from .._wrappers import RecordingAxes, RecordingFigure
     from ._core import _replay_call
+    from ._reapply_limits import reapply_recorded_limits
 
     check_panels(1, len(record.axes))
 
@@ -146,6 +147,8 @@ def _build_mm_composed(record):
     from .._composition._compose_colorbars import replay_mm_composed_colorbars
 
     replay_mm_composed_colorbars(fig, record, axes_by_key, axes_caches)
+    for ax_key, ax in axes_by_key.items():
+        reapply_recorded_limits(ax, record.axes[ax_key], captured_only=True)
 
     # Figure-level annotations (suptitle / fig.text panel labels etc.)
     if record.suptitle is not None:
