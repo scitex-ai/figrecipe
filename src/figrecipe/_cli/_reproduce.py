@@ -25,7 +25,7 @@ import click
 )
 @click.option(
     "--dpi",
-    type=int,
+    type=click.IntRange(min=1),
     default=300,
     help="DPI for raster output (default: 300).",
 )

@@ -101,6 +101,28 @@ def test_reproduce_reports_the_exported_image_format(
     ) == (0, True, True), result.output
 
 
+@pytest.mark.parametrize("dpi", ["0", "-10"])
+def test_reproduce_rejects_non_positive_dpi(recorded_line, tmp_path, dpi):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    output = tmp_path / "export.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["reproduce", str(recorded_line), "-o", str(output), "--dpi", dpi]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Invalid value for '--dpi'" in result.output,
+        output.exists(),
+    ) == (2, True, False), result.output
+
+
 def test_reproduce_refuses_conflicting_format_and_extension(recorded_line, tmp_path):
     # Arrange
     from click.testing import CliRunner
