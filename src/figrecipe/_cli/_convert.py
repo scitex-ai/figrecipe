@@ -83,6 +83,11 @@ def convert(
     else:
         output_path = source_path.with_suffix(f".{fmt}")
 
+    if output_path.exists() and output_path.samefile(source_path):
+        raise click.UsageError(
+            "This output would overwrite the input. Choose a different --output."
+        )
+
     if dry_run:
         click.echo(
             f"DRY RUN — would convert {source_path} -> {output_path} (dpi={dpi})"
@@ -111,7 +116,7 @@ def _convert_from_recipe(source: Path, output: Path, fmt: str, dpi: int) -> None
 
             shutil.copy(source, output)
         else:
-            fig.savefig(output, dpi=dpi, format=fmt)
+            fig.savefig(output, dpi=dpi, save_recipe=False, image_format=fmt)
 
         # Close the figure (handle both regular and Recording figures)
         try:
