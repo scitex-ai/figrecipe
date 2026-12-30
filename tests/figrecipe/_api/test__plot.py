@@ -257,3 +257,23 @@ def test_documented_histogram_counts_numeric_samples(tmp_path, source):
         (2, 3),
         (2.5, 2),
     ]
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_stat_annotations_span_the_listed_bars(tmp_path, source):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = _read_documented_mcp_spec(source, "Statistical Annotations")
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "brackets.png")
+    ax = result["figure"].fig.axes[0]
+    spans = [tuple(line.get_xdata()) for line in ax.lines]
+
+    # Assert
+    assert (
+        [bar.get_height() for bar in ax.patches],
+        [(left, right) for left, right in spans if left != right],
+        [label.get_text() for label in ax.texts],
+    ) == ([2, 3, 4], [(0, 1), (0, 2)], ["**", "ns"])
