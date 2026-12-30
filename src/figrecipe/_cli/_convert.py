@@ -2,7 +2,6 @@
 # -*- coding: utf-8 -*-
 """convert command - Convert between formats."""
 
-from contextlib import nullcontext
 from pathlib import Path
 from typing import Optional
 
@@ -54,6 +53,7 @@ def convert(
 
     SOURCE is a .yaml or .yml recipe or a PNG image.
     Recipes can be exported as PNG, PDF, SVG or YAML. PNG inputs support PNG and PDF.
+    YAML copies in another directory may link back to the original data files.
 
     \b
     Example:
@@ -107,7 +107,7 @@ def convert(
 
 
 def _convert_from_recipe(source: Path, output: Path, fmt: str, dpi: int) -> None:
-    """Convert from YAML recipe to image format."""
+    """Render a recipe as an image or write it as YAML at another path."""
     import matplotlib.pyplot as plt
 
     from .. import reproduce
@@ -115,18 +115,25 @@ def _convert_from_recipe(source: Path, output: Path, fmt: str, dpi: int) -> None
 
     fig = None
     try:
-        replay = nullcontext(()) if fmt == "yaml" else capture_replay_failures()
-        with replay as failures:
-            fig, _ = reproduce(source)
-        if failures:
-            raise click.ClickException(f"Replay was incomplete: {failures[0]}")
-
         if fmt == "yaml":
-            # Already have YAML, just copy
             import shutil
 
-            shutil.copy(source, output)
+            from .._serializer import load_recipe, save_recipe
+
+            record = load_recipe(source)
+            if (
+                source.parent.resolve()
+                == source.resolve().parent
+                == output.parent.resolve()
+            ):
+                shutil.copy(source, output)
+            else:
+                save_recipe(record, output)
         else:
+            with capture_replay_failures() as failures:
+                fig, _ = reproduce(source)
+            if failures:
+                raise click.ClickException(f"Replay was incomplete: {failures[0]}")
             fig.savefig(output, dpi=dpi, save_recipe=False, image_format=fmt)
 
         click.echo(f"Converted: {output}")
