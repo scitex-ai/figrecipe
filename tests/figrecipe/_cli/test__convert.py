@@ -139,3 +139,42 @@ def test_convert_refuses_to_replace_its_input(tmp_path, options):
         "overwrite the input" in result.output,
         source.read_bytes(),
     ) == (2, True, before), result.output
+
+
+@pytest.mark.parametrize(
+    ("name", "options", "expected_exit", "message", "expect_pdf"),
+    [
+        ("output", [], 0, "Converted:", True),
+        ("output", ["--dry-run"], 0, "DRY RUN", False),
+        ("output.png", [], 2, "does not match --format", False),
+        ("output.png", ["--dry-run"], 2, "does not match --format", False),
+    ],
+)
+def test_convert_output_extension_matches_format(
+    tmp_path, name, options, expected_exit, message, expect_pdf
+):
+    # Arrange
+    from click.testing import CliRunner
+    from PIL import Image
+
+    from figrecipe._cli import main
+
+    source = tmp_path / "source.png"
+    Image.new("RGB", (8, 8)).save(source)
+    output = tmp_path / name
+    pdf = tmp_path / "output.pdf"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["convert", str(source), "-f", "pdf", "-o", str(output), *options]
+    )
+
+    # Assert
+    wrote_pdf = pdf.is_file() and pdf.read_bytes().startswith(b"%PDF")
+    assert (
+        result.exit_code,
+        message in result.output,
+        str(pdf) in result.output,
+        wrote_pdf,
+        output.exists(),
+    ) == (expected_exit, True, expected_exit == 0, expect_pdf, False), result.output
