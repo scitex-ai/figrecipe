@@ -81,11 +81,16 @@ def _read_csv(csv_path: str) -> Any:
     try:
         import pandas as pd
     except ImportError:
-        with open_named(csv_path, "r") as f:
-            header = f.readline().strip().split(",")
-            return {"header": header, "data": np.genfromtxt(f, delimiter=",")}
+        return _read_csv_with_numpy(csv_path)
     with open_named(csv_path) as f:
         return pd.read_csv(f)
+
+
+def _read_csv_with_numpy(csv_path: str) -> dict:
+    """Read CSV headers and numeric data without pandas."""
+    with open_named(csv_path, "r") as f:
+        header = f.readline().strip().split(",")
+        return {"header": header, "data": np.genfromtxt(f, delimiter=",", ndmin=2)}
 
 
 def _load_csv_column(csv_path: str, column_name: str) -> np.ndarray:
@@ -134,7 +139,7 @@ def _load_csv_column(csv_path: str, column_name: str) -> np.ndarray:
         if column_name not in header:
             raise ValueError(f"Column '{column_name}' not found. Available: {header}")
         col_idx = header.index(column_name)
-        return data[:, col_idx] if data.ndim > 1 else np.array([data[col_idx]])
+        return data[:, col_idx]
 
     raise ValueError(f"Cannot extract column from cached data type: {type(cached)}")
 
