@@ -399,23 +399,53 @@ examples. It puts the two images side by side in ``combined.png``, labeled A and
 plt_info
 ^^^^^^^^
 
-Get recipe information:
+Run this script beside ``fig.yaml`` to print its figure size, DPI, axes count,
+and recorded calls.
 
 .. code-block:: python
 
-   info = plt_info(recipe_path="fig.yaml", verbose=True)
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool("plt_info", {"recipe_path": "fig.yaml"})
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_validate
 ^^^^^^^^^^^^
 
-Validate reproduction fidelity:
+Run this script beside ``fig.yaml`` to compare two replays of the recipe.
+The result gives ``valid`` and the mean squared error (``mse``) between the replays.
 
 .. code-block:: python
 
-   result = plt_validate(
-       recipe_path="fig.yaml",
-       mse_threshold=100.0
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool(
+               "plt_validate",
+               {"recipe_path": "fig.yaml", "mse_threshold": 100.0},
+           )
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_crop
 ^^^^^^^^
