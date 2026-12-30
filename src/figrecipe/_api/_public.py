@@ -286,20 +286,37 @@ def load_record(path: Union[str, Path]) -> FigureRecord:
     return load_recipe(path)
 
 
-def extract_data(path: Union[str, Path]) -> Dict[str, Dict[str, Any]]:
+def extract_data(
+    path: Union[str, Path], *, axes: Optional[str] = None
+) -> Dict[str, Dict[str, Any]]:
     """Extract data arrays from a saved recipe.
+
+    Parameters
+    ----------
+    path : str or Path
+        Path to the saved recipe.
+    axes : str, optional
+        Select an axes key such as ``r0c0`` or its legacy spelling ``ax_0_0``.
 
     Returns
     -------
     dict
         Nested dictionary: {call_id: {'x': array, 'y': array, ...}}
     """
+    from .._utils._grid import grid_id, parse_grid_id
     from ._extract import DECORATION_FUNCS, extract_call_data
 
-    record = load_recipe(path)
-    result = {}
+    records = load_recipe(path).axes
+    if axes is not None:
+        position = parse_grid_id(axes)
+        key = grid_id(*position) if position is not None else axes
+        if key not in records:
+            available = ", ".join(records) or "none"
+            raise ValueError(f"Unknown axes {axes!r}. Available axes: {available}.")
+        records = {key: records[key]}
 
-    for ax_key, ax_record in record.axes.items():
+    result = {}
+    for ax_record in records.values():
         for call in ax_record.calls:
             if call.function in DECORATION_FUNCS:
                 continue
