@@ -481,12 +481,30 @@ the content.
 plt_extract_data
 ^^^^^^^^^^^^^^^^
 
-Extract plotted data from recipe:
+Read the plotted values from the earlier example's ``fig.yaml``. Keep
+``fig_data/`` beside the recipe. The script prints a JSON object keyed by
+plot call ID, with ``x`` and ``y`` arrays for each line.
 
 .. code-block:: python
 
-   data = plt_extract_data(recipe_path="fig.yaml")
-   # Returns: {call_id: {'x': [...], 'y': [...], ...}}
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool(
+               "plt_extract_data",
+               {"recipe_path": "fig.yaml"},
+           )
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_list_styles
 ^^^^^^^^^^^^^^^
