@@ -114,6 +114,24 @@ def test_documented_mcp_plot_reproduce_and_compose_workflow(tmp_path, source):
     assert (same_size, same_pixels, has_two_panels) == (True, True, True)
 
 
+def _run_documented_json_tool(tmp_path, source, tool):
+    import subprocess
+    import sys
+
+    script = tmp_path / f"{tool}.py"
+    script.write_text(_read_documented_tool_script(source, tool), encoding="utf-8")
+
+    result = subprocess.run(
+        [sys.executable, str(script)],
+        cwd=tmp_path,
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    return json.loads(result.stdout)
+
+
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
 @pytest.mark.parametrize(
     ("tool", "expected"),
@@ -125,9 +143,6 @@ def test_documented_mcp_plot_reproduce_and_compose_workflow(tmp_path, source):
 )
 def test_documented_mcp_recipe_checks(tmp_path, source, tool, expected):
     # Arrange
-    import subprocess
-    import sys
-
     import matplotlib.pyplot as plt
 
     import figrecipe as fr
@@ -136,19 +151,9 @@ def test_documented_mcp_recipe_checks(tmp_path, source, tool, expected):
     ax.plot([0, 1, 2], [0, 1, 4], id="curve")
     fr.save(fig, tmp_path / "fig.png", verbose=False)
     plt.close(fig.fig)
-    script = tmp_path / f"{tool}.py"
-    script.write_text(_read_documented_tool_script(source, tool), encoding="utf-8")
 
     # Act
-    result = subprocess.run(
-        [sys.executable, str(script)],
-        cwd=tmp_path,
-        stdout=subprocess.PIPE,
-        text=True,
-        check=True,
-        timeout=30,
-    )
-    response = json.loads(result.stdout)
+    response = _run_documented_json_tool(tmp_path, source, tool)
 
     # Assert
     assert {key: response[key] for key in expected} == expected
@@ -176,3 +181,25 @@ def test_documented_mcp_crop_retains_margin(tmp_path, source):
 
     # Assert
     assert (size, content) == ((50, 40), (10, 10, 40, 30))
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_discovery_lists_styles(tmp_path, source):
+    # Act
+    response = _run_documented_json_tool(tmp_path, source, "plt_list_styles")
+
+    # Assert
+    assert response == {"presets": ["MATPLOTLIB", "SCITEX"], "count": 2}
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_discovery_lists_plot_types(tmp_path, source):
+    # Act
+    response = _run_documented_json_tool(tmp_path, source, "plt_get_plot_types")
+
+    # Assert
+    assert (
+        "line" in response["plot_types"],
+        response["mapping"]["line"],
+        "line" in response["categories"]["line_curve"],
+    ) == (True, "plot", True)
