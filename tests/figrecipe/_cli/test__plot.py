@@ -234,3 +234,51 @@ def test_plot_finds_relative_csv_data(tmp_path, section, working_copy):
         0,
         [7, 8] if working_copy else [4, 9],
     ), result.stderr
+
+
+@pytest.mark.parametrize("export", [False, True])
+def test_plot_preview_only_exports_when_requested(tmp_path, export):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text("plots: [{type: line, x: [0, 1], y: [0, 2]}]\n", encoding="utf-8")
+    output = tmp_path / "spec.png"
+    options = ["-o", str(output)] if export else []
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec), "--show", *options])
+
+    # Assert
+    assert (
+        result.exit_code,
+        output.is_file(),
+        f"Saved: {output}" in result.output,
+    ) == (0, export, export), result.output
+
+
+def test_plot_preview_guards_the_input_when_exporting_a_recipe(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    original = "plots: [{type: line, x: [0, 1], y: [0, 2]}]\n"
+    spec.write_text(original, encoding="utf-8")
+    output = tmp_path / "spec.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "--show", "--save-recipe", "-o", str(output)]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "would overwrite the input spec" in result.output,
+        spec.read_text(encoding="utf-8"),
+        output.exists(),
+    ) == (1, True, original, False), result.output
