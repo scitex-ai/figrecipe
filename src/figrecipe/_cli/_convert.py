@@ -51,8 +51,8 @@ def convert(
 ) -> None:
     """Convert between figure formats.
 
-    SOURCE is a .yaml recipe or a raster image. A raster image cannot become SVG, and
-    PDF or EPS files cannot be read.
+    SOURCE is a .yaml or .yml recipe or a PNG image.
+    Recipes can be exported as PNG, PDF, SVG or YAML. PNG inputs support PNG and PDF.
 
     \b
     Example:
@@ -61,6 +61,21 @@ def convert(
       $ figrecipe convert figure.png -f pdf --dry-run
     """
     source_path = Path(source)
+    suffix = source_path.suffix.lower()
+    is_recipe = suffix in {".yaml", ".yml"}
+    if not is_recipe:
+        if suffix != ".png":
+            raise click.ClickException(
+                f"Unsupported source format: {source_path.suffix}"
+            )
+        if fmt == "svg":
+            raise click.ClickException(
+                "Cannot convert raster image to SVG. Use a recipe file instead."
+            )
+        if fmt == "yaml":
+            raise click.ClickException(
+                "Cannot convert image to YAML. Use a recipe file instead."
+            )
 
     # Determine output path
     if output:
@@ -75,12 +90,10 @@ def convert(
         return
 
     # Handle different source types
-    if source_path.suffix in [".yaml", ".yml"]:
+    if is_recipe:
         _convert_from_recipe(source_path, output_path, fmt, dpi)
-    elif source_path.suffix in [".png", ".pdf", ".svg"]:
-        _convert_image(source_path, output_path, fmt, dpi)
     else:
-        raise click.ClickException(f"Unsupported source format: {source_path.suffix}")
+        _convert_image(source_path, output_path, fmt, dpi)
 
 
 def _convert_from_recipe(source: Path, output: Path, fmt: str, dpi: int) -> None:
@@ -114,11 +127,6 @@ def _convert_from_recipe(source: Path, output: Path, fmt: str, dpi: int) -> None
 
 def _convert_image(source: Path, output: Path, fmt: str, dpi: int) -> None:
     """Convert between image formats."""
-    if fmt == "yaml":
-        raise click.ClickException(
-            "Cannot convert image to YAML. Use a recipe file instead."
-        )
-
     try:
         from PIL import Image
 
@@ -126,10 +134,6 @@ def _convert_image(source: Path, output: Path, fmt: str, dpi: int) -> None:
 
         if fmt == "pdf":
             img.save(output, "PDF", resolution=dpi)
-        elif fmt == "svg":
-            raise click.ClickException(
-                "Cannot convert raster image to SVG. Use a recipe file instead."
-            )
         else:
             img.save(output, fmt.upper())
 
