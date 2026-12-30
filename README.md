@@ -9,7 +9,7 @@
 <p align="center"><b>Reproducible scientific figures as first-class objects: recipe, data and style saved with every plot.</b></p>
 
 <p align="center">
-  <a href="https://figrecipe.readthedocs.io/">Full Documentation</a> · <code>uv pip install "figrecipe[all]"</code>
+  <a href="https://figrecipe.readthedocs.io/">Full Documentation</a> · <code>python -m pip install figrecipe</code>
 </p>
 
 <!-- scitex-badges:start -->
@@ -34,6 +34,33 @@
 | 2 | **Costly restyling** — changing fonts, colours or layout rebuilds the figure from scratch. | **Replay from the recipe** — `fr.reproduce("figure.yaml")` rebuilds the figure without the analysis code; the GUI editor restyles it in place. |
 | 3 | **Inch-based sizing** — journals specify millimetres, but matplotlib sizes figures in inches and fractions. | **Native mm layout** — `fr.subplots(axes_width_mm=..., axes_height_mm=...)` and `fr.compose(..., canvas_size_mm=...)` place axes and panels in millimetres. |
 
+## Installation
+
+Use Python 3.10 or newer. Install into the Python environment where you will
+run the examples.
+
+```bash
+python -m pip install figrecipe
+```
+
+<details>
+<summary>Requirements and frontend debugging</summary>
+
+For all optional features, including desktop and development tools, use
+`python -m pip install "figrecipe[all]"`. The core package requires
+`scitex-sdk>=0.5.36`. The developer extra requires
+`scitex-dev>=0.62.16` and `scitex-logging>=0.2.5`.
+
+On Python 3.10, a failed recipe save in a hosted project can leave its new
+data directory behind. Automatic rollback of that directory requires
+Python 3.11 or newer.
+
+The frontend build pins SDK source version 0.5.35. Production source maps
+carry paths and mappings. To debug with source, use the matching checkout
+or source distribution and the pinned SDK source.
+
+</details>
+
 ## Quick Start
 
 ```python
@@ -51,7 +78,13 @@ _, replayed_ax = fr.reproduce("figure.yaml")
 np.testing.assert_allclose(replayed_ax.lines[0].get_ydata(), np.sin(x))
 ```
 
-To edit the saved recipe in your browser, run `figrecipe gui open figure.yaml`.
+Install the editor extra before opening the saved recipe in your browser.
+
+```bash
+python -m pip install "figrecipe[editor]"
+figrecipe gui open figure.yaml
+```
+
 From Python, use `fr.gui("figure.yaml", port=31296)`.
 
 Set [`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/)
@@ -65,30 +98,6 @@ the recipe bytes even when the rendered image matches.
 </p>
 
 <p align="center"><sub><b>Figure 1.</b> FigRecipe keeps recipe, data and style as attributes of every figure (drawn with <code>figrecipe.Diagram</code>).</sub></p>
-
-## Installation
-
-```bash
-uv pip install "figrecipe[all]"
-```
-
-<details>
-<summary>Requirements and frontend debugging</summary>
-
-FigRecipe requires Python 3.10 or newer. You can also install it with
-`pip install "figrecipe[all]"`. The core package requires `scitex-sdk>=0.5.36`.
-The `all` extra includes the developer extra, which requires
-`scitex-dev>=0.62.16` and `scitex-logging>=0.2.5`.
-
-On Python 3.10, a failed recipe save in a hosted project can leave its new
-data directory behind. Automatic rollback of that directory requires
-Python 3.11 or newer.
-
-The frontend build pins SDK source version 0.5.35. Production source maps
-carry paths and mappings. To debug with source, use the matching checkout
-or source distribution and the pinned SDK source.
-
-</details>
 
 ## Architecture
 
