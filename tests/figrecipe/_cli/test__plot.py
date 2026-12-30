@@ -4,7 +4,6 @@ Auto-generated subpackage mirror placeholder; replace with real tests
 as the module matures. Satisfies the src<->tests mirror audit rule.
 """
 
-
 import pytest
 
 
@@ -13,8 +12,51 @@ def test_import__cli__plot_module():
     # Arrange
     # Act
     # Assert
-    module_path = 'figrecipe._cli._plot'
+    module_path = "figrecipe._cli._plot"
     # Act
     mod = pytest.importorskip(module_path)
     # Assert
     assert mod.__name__ == module_path
+
+
+def test_save_recipe_keeps_the_default_input_spec(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    original = "plots: [{type: line, x: [0, 1], y: [0, 2]}]\n"
+    spec.write_text(original, encoding="utf-8")
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec), "--save-recipe"])
+    # Assert
+    assert (
+        result.exit_code,
+        spec.read_text(encoding="utf-8"),
+        (tmp_path / "spec.plot.png").is_file(),
+        (tmp_path / "spec.plot.yaml").is_file(),
+    ) == (0, original, True, True), result.output
+
+
+def test_save_recipe_refuses_an_explicit_input_collision(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    original = "plots: [{type: line, x: [0, 1], y: [0, 2]}]\n"
+    spec.write_text(original, encoding="utf-8")
+    image = tmp_path / "spec.png"
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "--save-recipe", "-o", str(image)]
+    )
+    # Assert
+    assert (
+        result.exit_code,
+        "would overwrite the input spec" in result.output,
+        spec.read_text(encoding="utf-8"),
+        image.exists(),
+    ) == (1, True, original, False), result.output

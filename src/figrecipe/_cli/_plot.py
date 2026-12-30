@@ -45,7 +45,7 @@ import click
 @click.option(
     "--save-recipe",
     is_flag=True,
-    help="Also save as figrecipe YAML recipe.",
+    help="Also save a FigRecipe YAML recipe. The default output avoids overwriting the spec.",
 )
 def plot(
     spec: str,
@@ -100,6 +100,19 @@ def plot(
         output_path = Path(output)
     else:
         output_path = spec_path.with_suffix(f".{fmt}")
+        if save_recipe and spec_path.suffix.lower() == ".yaml":
+            output_path = output_path.with_stem(f"{output_path.stem}.plot")
+
+    if not show:
+        destinations = (output_path,)
+        if save_recipe:
+            from .._api._save_config import resolve_save_paths
+
+            destinations = resolve_save_paths(output_path)[:2]
+        if spec_path.resolve() in (path.resolve() for path in destinations):
+            raise click.ClickException(
+                "This output would overwrite the input spec. Choose a different --output."
+            )
 
     # Create figure
     try:
