@@ -450,15 +450,33 @@ The result gives ``valid`` and the mean squared error (``mse``) between the repl
 plt_crop
 ^^^^^^^^
 
-Crop whitespace from figure:
+Trim whitespace from a PNG such as the previous plot example's ``fig.png``.
+The cropped image is saved as ``fig_cropped.png`` with a 1 mm margin around
+the content.
 
 .. code-block:: python
 
-   result = plt_crop(
-       input_path="fig.png",
-       output_path="fig_cropped.png",
-       margin_mm=1.0
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           await client.call_tool(
+               "plt_crop",
+               {
+                   "input_path": "fig.png",
+                   "output_path": "fig_cropped.png",
+                   "margin_mm": 1.0,
+               },
+           )
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_extract_data
 ^^^^^^^^^^^^^^^^
