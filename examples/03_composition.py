@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# stx-allow-file: STX-S001 (reason: the standalone core-package demo uses synthetic inputs and no session dependency)
 """Multi-panel figure composition with fr.compose().
 
 Demonstrates two layout modes:
-1. Grid-based: sources={(row, col): recipe_path}
+1. Tiled: layout=[["A", "B", "C"]], with named recipe sources
 2. Free-form mm-based: sources={path: {"xy_mm": ..., "size_mm": ...}}
 
 Outputs:
-    ./03_composition_out/composed_grid.png
+    ./03_composition_out/composed_tiled.png
     ./03_composition_out/composed_freeform.png
+    ./03_composition_out/composed_freeform.pdf
 """
 
 import matplotlib
@@ -17,82 +19,56 @@ matplotlib.use("Agg")
 
 from pathlib import Path
 
-import scitex as stx
-
 import figrecipe as fr
 
+MANUSCRIPT_CANVAS_MM = (85, 42)
 
-def create_sample_panels(output_dir: Path, logger):
-    """Create sample panel figures for composition demo."""
+
+def create_sample_panels(output_dir: Path):
+    """Record three synthetic panels with comparable axes for the example."""
+    series = (
+        ("a", "plot", "Line", [1, 4, 2, 5, 3]),
+        ("b", "scatter", "Scatter", [2, 3, 1, 4, 2]),
+        ("c", "bar", "Bars", [3, 1, 4, 2, 2]),
+    )
+    paths = []
+    for name, kind, title, values in series:
+        fig, ax = fr.subplots(axes_width_mm=32, axes_height_mm=28)
+        getattr(ax, kind)([1, 2, 3, 4, 5], values, id=name)
+        ax.set_xyt("Sample", "Response", title)
+        ax.set_xlim(0.5, 5.5)
+        ax.set_ylim(0, 6)
+        path = output_dir / f"panel_{name}.yaml"
+        fr.save(fig, path, verbose=False)
+        paths.append(path)
+    return paths
+
+
+def main():
+    """Write a tiled PNG and an exact-width two-panel PDF with recipes."""
+    output_dir = Path("03_composition_out")
     output_dir.mkdir(parents=True, exist_ok=True)
+    panel_a, panel_b, panel_c = create_sample_panels(output_dir)
 
-    fig_a, ax_a = fr.subplots()
-    ax_a.plot([1, 2, 3, 4, 5], [1, 4, 2, 5, 3], id="line_a")
-    ax_a.set_xlabel("X")
-    ax_a.set_ylabel("Y")
-    ax_a.set_title("Panel A: Line")
-    panel_a = output_dir / "panel_a.yaml"
-    fr.save(fig_a, panel_a, validate=False, verbose=False)
+    tiled, _ = fr.compose(
+        sources={"A": panel_a, "B": panel_b, "C": panel_c},
+        layout=[["A", "B", "C"]],
+        gap_mm=6,
+        panel_labels=True,
+    )
+    fr.save(tiled, output_dir / "composed_tiled.png")
 
-    fig_b, ax_b = fr.subplots()
-    ax_b.scatter([1, 2, 3, 4, 5], [2, 3, 1, 4, 2], id="scatter_b")
-    ax_b.set_xlabel("X")
-    ax_b.set_ylabel("Y")
-    ax_b.set_title("Panel B: Scatter")
-    panel_b = output_dir / "panel_b.yaml"
-    fr.save(fig_b, panel_b, validate=False, verbose=False)
-
-    fig_c, ax_c = fr.subplots()
-    ax_c.bar([1, 2, 3, 4], [3, 1, 4, 2], id="bar_c")
-    ax_c.set_xlabel("Category")
-    ax_c.set_ylabel("Value")
-    ax_c.set_title("Panel C: Bar")
-    panel_c = output_dir / "panel_c.yaml"
-    fr.save(fig_c, panel_c, validate=False, verbose=False)
-
-    logger.info(f"Created sample panels in {output_dir}")
-    return panel_a, panel_b, panel_c
-
-
-@stx.session
-def main(
-    CONFIG=stx.session.INJECTED,
-    logger=stx.session.INJECTED,
-):
-    """Run composition demos."""
-    OUT = Path(CONFIG.SDIR_OUT)
-
-    panel_a, panel_b, panel_c = create_sample_panels(OUT, logger)
-
-    # --- Grid-based layout ---
-    logger.info("Demo 1: Grid-based layout")
-    fig, axes = fr.compose(
+    # Keep room for the panel letters, tick labels and axis titles.
+    manuscript, _ = fr.compose(
+        canvas_size_mm=MANUSCRIPT_CANVAS_MM,
         sources={
-            (0, 0): str(panel_a),
-            (0, 1): str(panel_b),
-            (0, 2): str(panel_c),
+            panel_a: {"xy_mm": (11, 12), "size_mm": (30, 27)},
+            panel_b: {"xy_mm": (51, 12), "size_mm": (30, 27)},
         },
         panel_labels=True,
-        label_style="uppercase",
     )
-    fr.save(fig, OUT / "composed_grid.png", verbose=True, validate=False)
-
-    # --- Free-form mm-based positioning ---
-    logger.info("Demo 2: Free-form mm-based positioning")
-    fig2, axes2 = fr.compose(
-        canvas_size_mm=(180, 120),
-        sources={
-            str(panel_a): {"xy_mm": (0, 0), "size_mm": (85, 55)},
-            str(panel_b): {"xy_mm": (90, 0), "size_mm": (85, 55)},
-            str(panel_c): {"xy_mm": (0, 60), "size_mm": (175, 55)},
-        },
-        panel_labels=True,
-        label_style="uppercase",
-    )
-    fr.save(fig2, OUT / "composed_freeform.png", verbose=True, validate=False)
-
-    logger.info(f"All outputs saved to: {OUT}/")
-    return 0
+    fr.save(manuscript, output_dir / "composed_freeform.pdf")
+    fr.save(manuscript, output_dir / "composed_freeform.png", save_recipe=False)
 
 
 if __name__ == "__main__":
