@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """crop command - Crop image to content."""
 
+from math import isfinite
 from pathlib import Path
 from typing import Optional
 
@@ -65,6 +66,8 @@ def crop(
         else:
             # Default to mm
             margin_mm = float(margin)
+        if margin_mm is not None and not isfinite(margin_mm):
+            raise ValueError
     except ValueError:
         raise click.ClickException(f"Invalid margin format: {margin}") from None
 
