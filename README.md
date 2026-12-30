@@ -63,6 +63,8 @@ or source distribution and the pinned SDK source.
 
 ## Quick Start
 
+Save this script as `make_figure.py`.
+
 ```python
 import figrecipe as fr
 import numpy as np
@@ -72,11 +74,27 @@ x = np.linspace(0, 2 * np.pi, 100)
 fig, ax = fr.subplots()
 ax.plot(x, np.sin(x), id="sine")
 fr.save(fig, "figure.png")
-# Creates figure.png, figure.yaml and the CSV files in figure_data/.
-
-_, replayed_ax = fr.reproduce("figure.yaml")
-np.testing.assert_allclose(replayed_ax.lines[0].get_ydata(), np.sin(x))
 ```
+
+```bash
+python make_figure.py
+```
+
+The script writes the image `figure.png`, the recipe `figure.yaml`, and the
+plotted data in `figure_data/`.
+
+### Replay the recipe
+
+Keep `figure_data/` beside `figure.yaml`. From the directory containing the
+recipe, run this command to write `replayed.png`.
+
+```bash
+figrecipe reproduce figure.yaml -o replayed.png
+```
+
+In Python, `fr.reproduce("figure.yaml")` returns the figure and axes.
+
+### Optional editor
 
 Install the editor extra before opening the saved recipe in your browser.
 
@@ -86,6 +104,8 @@ figrecipe gui open figure.yaml
 ```
 
 From Python, use `fr.gui("figure.yaml", port=31296)`.
+
+### Stable recipe bytes
 
 Set [`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/)
 to a fixed value before running your plotting script. With the same data,
