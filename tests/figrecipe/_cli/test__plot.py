@@ -84,3 +84,62 @@ def test_plot_rejects_non_positive_dpi(tmp_path, dpi):
         "Invalid value for '--dpi'" in result.output,
         output.exists(),
     ) == (2, True, False), result.output
+
+
+@pytest.mark.parametrize(
+    ("name", "options", "expected_name", "signature"),
+    [
+        ("output", [], "output.png", b"\x89PNG"),
+        ("output", ["-f", "pdf", "--save-recipe"], "output.pdf", b"%PDF"),
+        ("output.pdf", [], "output.pdf", b"%PDF"),
+    ],
+)
+def test_plot_reports_the_requested_image_format(
+    tmp_path, name, options, expected_name, signature
+):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text("plots: [{type: line, x: [0, 1], y: [0, 2]}]\n", encoding="utf-8")
+    output = tmp_path / name
+    expected = tmp_path / expected_name
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec), "-o", str(output), *options])
+
+    # Assert
+    assert (
+        result.exit_code,
+        expected.is_file() and expected.read_bytes().startswith(signature),
+        f"Saved: {expected}" in result.output,
+    ) == (0, True, True), result.output
+
+
+def test_plot_rejects_conflicting_format_and_extension(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text("plots: [{type: line, x: [0, 1], y: [0, 2]}]\n", encoding="utf-8")
+    output = tmp_path / "output.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "-o", str(output), "-f", "pdf"]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "does not match --format" in result.output,
+        output.exists(),
+    ) == (
+        2,
+        True,
+        False,
+    ), result.output
