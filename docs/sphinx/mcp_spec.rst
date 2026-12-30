@@ -96,7 +96,7 @@ Bar Plot
      - type: bar
        x: ["A", "B", "C", "D"]
        height: [10, 20, 15, 25]
-       color: "steelblue"
+       color: "#4682B4"        # Steel blue
        edgecolor: "black"
        width: 0.8
        yerr: [1, 2, 1.5, 2.5]  # Error bars
