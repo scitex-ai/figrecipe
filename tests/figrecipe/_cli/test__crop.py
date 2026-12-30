@@ -171,3 +171,57 @@ def test_crop_suggests_raster_formats_for_unreadable_input(tmp_path, suffix):
         source.read_bytes(),
         list(tmp_path.iterdir()),
     ) == (1, True, True, original, [source])
+
+
+@pytest.mark.parametrize("kind", ["file", "directory", "dangling symlink"])
+def test_crop_requires_explicit_output_when_default_is_occupied(tmp_path, kind):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    original = source.read_bytes()
+    output = tmp_path / "figure_cropped.png"
+    target = tmp_path / "missing.png"
+    existing_bytes = b"keep this existing output"
+    if kind == "file":
+        output.write_bytes(existing_bytes)
+    elif kind == "directory":
+        output.mkdir()
+    else:
+        output.symlink_to(target.name)
+
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--margin", "0"])
+
+    # Assert
+    assert (result.exit_code, result.output, source.read_bytes()) == (
+        1,
+        f"Error: Default output '{output}' already exists. Choose a path with --output.\n",
+        original,
+    )
+    if kind == "file":
+        assert output.read_bytes() == existing_bytes
+    elif kind == "directory":
+        assert output.is_dir() and not list(output.iterdir())
+    else:
+        assert output.readlink().name == target.name and not target.exists()
+
+
+def test_crop_replaces_existing_file_at_explicit_output(tmp_path):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    original = source.read_bytes()
+    output = tmp_path / "figure_cropped.png"
+    output.write_bytes(b"existing output")
+
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--margin", "0", "-o", str(output)])
+
+    # Assert
+    with Image.open(output) as cropped:
+        dimensions = cropped.size
+    assert (result.exit_code, dimensions, source.read_bytes()) == (0, (10, 10), original)
