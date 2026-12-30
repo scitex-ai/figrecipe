@@ -28,7 +28,7 @@ import click
 @click.option(
     "--axes",
     type=str,
-    help="Specific axes to extract (e.g., ax_0_0).",
+    help="Axes key to extract (e.g., r0c0 or legacy ax_0_0).",
 )
 def extract(
     source: str,
@@ -44,7 +44,7 @@ def extract(
     Example:
       $ figrecipe extract figure.yaml
       $ figrecipe extract figure.yaml -f json -o extracted/
-      $ figrecipe extract figure.yaml --axes ax_0_0 -f npz
+      $ figrecipe extract figure.yaml --axes r0c0 -f npz
     """
 
     from .. import extract_data
@@ -52,12 +52,15 @@ def extract(
     source_path = Path(source)
 
     try:
-        data = extract_data(source_path)
+        data = extract_data(source_path, axes=axes)
     except Exception as e:
         raise click.ClickException(f"Failed to extract data: {e}") from e
 
     if not data:
-        click.echo("No data found in recipe.")
+        if axes is None:
+            click.echo("No data found in recipe.")
+        else:
+            click.echo(f"No plotted data found on axes {axes!r}.")
         return
 
     # Determine output directory
@@ -70,9 +73,6 @@ def extract(
 
     # Export data
     for call_id, call_data in data.items():
-        if axes and not call_id.startswith(axes):
-            continue
-
         if fmt == "json":
             _save_json(output_dir / f"{call_id}.json", call_data)
         elif fmt == "npz":
