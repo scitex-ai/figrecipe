@@ -225,3 +225,26 @@ def test_crop_replaces_existing_file_at_explicit_output(tmp_path):
     with Image.open(output) as cropped:
         dimensions = cropped.size
     assert (result.exit_code, dimensions, source.read_bytes()) == (0, (10, 10), original)
+
+
+@pytest.mark.parametrize("name", ["trimmed", "trimmed.pgn"])
+def test_crop_suggests_output_extension(tmp_path, name):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    original = source.read_bytes()
+    output = tmp_path / name
+
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--output", str(output)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        str(output) in result.output,
+        "Use a filename ending in an image extension such as .png or .jpg." in result.output,
+        source.read_bytes(),
+        list(tmp_path.iterdir()),
+    ) == (1, True, True, original, [source])
