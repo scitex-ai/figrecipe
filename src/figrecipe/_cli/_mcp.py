@@ -38,33 +38,32 @@ def _print_help_recursive(ctx):
 
 
 @mcp.command("start")
-@click.option("--host", default="127.0.0.1", help="Host to bind to.")
-@click.option("--port", default=8000, type=int, help="Port to bind to.")
+@click.option("--host", default="127.0.0.1", help="Legacy option retained for compatibility.")
+@click.option("--port", default=8000, type=int, help="Legacy option retained for compatibility.")
 @click.option("--dry-run", is_flag=True, help="Print launch plan without starting.")
 @click.option(
     "-y", "--yes", is_flag=True, help="Suppress interactive confirmation (assume yes)."
 )
 def start_server(host: str, port: int, dry_run: bool, yes: bool) -> None:
-    """Start the figrecipe MCP server.
+    """Start the FigRecipe MCP server over standard input and output (stdio).
 
     \b
     Example:
       $ figrecipe mcp start
-      $ figrecipe mcp start --host 0.0.0.0 --port 9000
       $ figrecipe mcp start --dry-run
     """
     if dry_run:
-        click.echo(f"DRY RUN — would start figrecipe MCP server on {host}:{port}")
+        click.echo("DRY RUN — would start the FigRecipe MCP server over stdio")
         return
     try:
         from .._mcp.server import mcp as mcp_server
     except ImportError as e:
         raise click.ClickException(
-            f"Failed to import MCP server. Install fastmcp: pip install fastmcp\n{e}"
+            f"Failed to import MCP server. Install with: pip install figrecipe[mcp]\n{e}"
         ) from e
 
-    click.echo(f"Starting figrecipe MCP server on {host}:{port}")
-    mcp_server.run()
+    click.echo("Starting the FigRecipe MCP server over stdio", err=True)
+    mcp_server.run(transport="stdio")
 
 
 def _extract_return_keys(description: str) -> list:

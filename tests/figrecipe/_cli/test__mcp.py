@@ -310,3 +310,48 @@ def test_documented_mcp_diagram_discovery_lists_backends(tmp_path, source):
         response["available_count"],
         response["total_count"],
     ) == (True, True, len(available), len(backends))
+
+
+def test_mcp_start_stdout_is_jsonrpc():
+    # Arrange
+    import subprocess
+    import sys
+
+    request = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2024-11-05",
+            "capabilities": {},
+            "clientInfo": {"name": "figrecipe-test", "version": "1"},
+        },
+    }
+
+    # Act
+    completed = subprocess.run(
+        [sys.executable, "-m", "figrecipe", "mcp", "start"],
+        input=json.dumps(request) + "\n",
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    (reply,) = [json.loads(line) for line in completed.stdout.splitlines()]
+
+    # Assert
+    assert (reply["jsonrpc"], reply["id"], reply["result"]["serverInfo"]["name"]) == (
+        "2.0",
+        1,
+        "figrecipe",
+    )
+
+
+def test_mcp_start_dry_run_describes_stdio_with_legacy_options():
+    # Act
+    result = CliRunner().invoke(
+        main, ["mcp", "start", "--dry-run", "--host", "localhost", "--port", "9000"]
+    )
+
+    # Assert
+    assert (result.exit_code, "stdio" in result.output) == (0, True)
