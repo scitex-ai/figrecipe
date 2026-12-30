@@ -233,21 +233,27 @@ Run ``figrecipe plot scatter.yaml`` from that directory to create ``scatter.png`
 Statistical Annotations
 -----------------------
 
-Add significance brackets with p-values:
+The example uses three bars and places brackets above them. Set the bracket endpoints to the bar positions with
+``x1`` and ``x2``. Use ``style: p_value`` to show the supplied p-value as a number.
 
 .. code-block:: yaml
 
-   stat_annotations:
-     - group1_idx: 0          # Index of first group
-       group2_idx: 1          # Index of second group
-       p_value: 0.003         # P-value to display
-       test: "t-test"         # Test name (optional)
-       stars: true            # Show as stars (true) or number (false)
+   plots:
+     - type: bar
+       x: [0, 1, 2]
+       y: [2, 3, 4]
 
-     - group1_idx: 0
-       group2_idx: 2
-       p_value: 0.05
-       text: "ns"             # Custom text instead of p-value
+   stat_annotations:
+     - x1: 0
+       x2: 1
+       y: 4.5
+       p_value: 0.003
+       style: stars
+
+     - x1: 0
+       x2: 2
+       y: 5.5
+       text: "ns"
 
 Multi-Panel Figures
 -------------------
