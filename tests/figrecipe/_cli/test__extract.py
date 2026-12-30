@@ -258,3 +258,44 @@ def test_extract_identifies_blocked_output_file(tmp_path, two_panel_recipe, expo
         "Extracted:" in result.output or "Data saved to:" in result.output,
         marker.read_bytes(),
     ) == (1, True, True, False, b"existing data")
+
+
+@pytest.mark.parametrize(
+    ("filename", "directory"), [("recipe.yaml", "chart.v1"), ("recipe.yml", "chart.yaml")]
+)
+def test_extract_accepts_bundle_directory_with_recipe_and_backing_data(
+    tmp_path, filename, directory
+):
+    # Arrange
+    bundle = tmp_path / directory
+    bundle.mkdir()
+    fig, ax = fr.subplots()
+    try:
+        ax.plot([0, 1], [4, 7], id="trace")
+        fig.save_recipe(bundle / filename)
+    finally:
+        plt.close(fig.fig)
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(bundle), "-f", "json"])
+    target = tmp_path / f"{directory}_data" / "trace.json"
+    data = json.loads(target.read_text(encoding="utf-8")) if target.exists() else None
+
+    # Assert
+    assert (result.exit_code, data) == (0, {"x": [0, 1], "y": [4, 7]}), result.output
+
+
+def test_extract_reports_missing_recipe_in_bundle_directory(tmp_path):
+    # Arrange
+    bundle = tmp_path / "empty_bundle"
+    bundle.mkdir()
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(bundle)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        f"No recipe found in directory {bundle}." in result.output,
+        (tmp_path / "empty_bundle_data").exists(),
+    ) == (1, True, False)
