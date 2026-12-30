@@ -90,9 +90,20 @@ def plot(
     except Exception as e:
         raise click.ClickException(f"Failed to load spec: {e}") from e
 
+    if not isinstance(spec_data, dict):
+        raise click.ClickException(
+            f"{spec_path} needs a top-level mapping. See 'figrecipe plot --help'."
+        )
+    figure_config = spec_data.get("figure", {})
+    if not isinstance(figure_config, dict):
+        raise click.ClickException(
+            f"In {spec_path}, 'figure' must be a mapping of figure settings."
+        )
+
     # Apply style override from CLI
     if style:
-        spec_data.setdefault("figure", {})["style"] = style
+        figure_config["style"] = style
+        spec_data["figure"] = figure_config
 
     # Determine output path
     default_suffix = f".{fmt or 'png'}"
