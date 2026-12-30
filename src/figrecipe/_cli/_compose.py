@@ -54,7 +54,9 @@ def compose(
     """
     from .. import compose as fr_compose
     from .. import save
+    from .._api._save_config import resolve_save_paths
     from .._composition._layout_solver import solve_layout_to_mm
+    from .._composition._source_parser import find_companion_recipe, is_image_file
 
     if len(sources) < 2:
         raise click.ClickException("At least 2 source figures required.")
@@ -65,6 +67,21 @@ def compose(
     try:
         paths = [Path(s) for s in sources]
         paths = [p / "recipe.yaml" if p.is_dir() else p for p in paths]
+        source_paths = {path.resolve() for path in paths}
+        for path in paths:
+            if is_image_file(path) and (recipe := find_companion_recipe(path)):
+                source_paths.add(recipe.resolve())
+
+        suffixes = tuple(suffix.lower() for suffix in output_path.suffixes[-2:])
+        if suffixes in {(".fig", ".zip"), (".plt", ".zip")}:
+            destinations = (output_path,)
+        else:
+            destinations = resolve_save_paths(output_path)[:2]
+        if any(path.resolve() in source_paths for path in destinations):
+            raise click.UsageError(
+                "This output would overwrite a source file. Choose a different --output."
+            )
+
         panels = solve_layout_to_mm(
             [str(p) for p in paths], layout, cols=cols, recorded_sizes=True
         )
@@ -73,5 +90,7 @@ def compose(
 
         click.echo(f"Composed {len(panels)} figures: {saved_path}")
 
+    except click.ClickException:
+        raise
     except Exception as e:
         raise click.ClickException(f"Composition failed: {e}") from e

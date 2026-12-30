@@ -102,4 +102,30 @@ def test_reports_the_written_image_path(panels, output_name):
     )
 
 
+@pytest.mark.parametrize("output_name", ["a.png", "a.pdf"])
+def test_compose_keeps_its_input_image_and_recipe(panels, output_name):
+    # Arrange
+    sources = [panels / "a.png", panels / "a.yaml"]
+    before = [path.read_bytes() for path in sources]
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        [
+            "compose",
+            str(sources[0]),
+            str(panels / "b.yaml"),
+            "-o",
+            str(panels / output_name),
+        ],
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "overwrite a source file" in result.output,
+        [path.read_bytes() for path in sources] == before,
+    ) == (2, True, True)
+
+
 # EOF
