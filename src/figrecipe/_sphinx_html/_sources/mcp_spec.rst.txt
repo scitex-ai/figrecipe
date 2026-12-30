@@ -102,11 +102,14 @@ Bar Plot
        yerr: [1, 2, 1.5, 2.5]  # Error bars
        capsize: 5
 
-   # Horizontal bar plot
+For horizontal bars, ``x`` holds the category labels and ``y`` holds the bar lengths.
+
+.. code-block:: yaml
+
    plots:
      - type: barh
-       y: ["A", "B", "C", "D"]
-       width: [10, 20, 15, 25]
+       x: ["A", "B", "C", "D"]
+       y: [10, 20, 15, 25]
 
 Histogram
 ^^^^^^^^^
