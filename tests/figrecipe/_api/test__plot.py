@@ -104,6 +104,28 @@ def test_documented_mcp_spec_draws_both_panels(tmp_path, source):
 
 
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_panels_export_without_overlaps(tmp_path, source):
+    # Arrange
+    import warnings
+
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = _read_documented_mcp_spec(source, "Using Axes Array")
+
+    # Act
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", UserWarning)
+        create_figure_from_spec(spec, output_path=tmp_path / "panels.png")
+
+    # Assert
+    assert [
+        str(warning.message)
+        for warning in caught
+        if str(warning.message).startswith("Figure-quality conflict detected")
+    ] == []
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
 def test_documented_mcp_spec_sets_axes_dimensions(tmp_path, source):
     # Arrange
     from figrecipe._api._plot import create_figure_from_spec
