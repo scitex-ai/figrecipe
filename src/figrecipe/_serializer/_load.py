@@ -208,12 +208,28 @@ def _load_recipe(path: Path) -> Tuple[FigureRecord, Optional[str]]:
     check_bytes(len(text), path, MAX_RECIPE_BYTES)
     data = parse_recipe_text(text)
 
+    if not isinstance(data, dict):
+        raise ValueError("Expected a FigRecipe YAML recipe as a mapping.")
+
     check_offered(data)
     version = data.get("figrecipe")
 
     # Convert standalone diagram recipes to figure recipe format
     if data.get("type") == "diagram":
+        if not isinstance(data.get("diagram"), dict):
+            raise ValueError("Expected a FigRecipe YAML recipe with a 'diagram' mapping.")
         data = _convert_diagram_to_figure_recipe(data)
+    else:
+        axes = data.get("axes")
+        if "plots" in data or isinstance(axes, list):
+            raise ValueError(
+                "This is a plot specification. Use 'figrecipe plot' to render it "
+                "or pass a YAML recipe saved by FigRecipe."
+            )
+        if not isinstance(axes, dict) or not all(
+            isinstance(axis, dict) for axis in axes.values()
+        ):
+            raise ValueError("Expected a FigRecipe YAML recipe with an 'axes' mapping.")
 
     # Resolve data file references
     data = _resolve_data_references(data, _data_base_dirs(path))
