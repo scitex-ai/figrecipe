@@ -206,18 +206,26 @@ Error Bar
 CSV Data Input
 --------------
 
-Instead of inline data, you can reference CSV columns:
+Save this example as ``scatter.yaml``. Set ``x`` and ``y`` to the CSV column names.
 
 .. code-block:: yaml
 
    plots:
      - type: scatter
        data_file: "experiment_data.csv"
-       x_column: "time_seconds"
-       y_column: "signal_amplitude"
-       c_column: "temperature"    # Optional color column
-       cmap: "coolwarm"
-       label: "Experiment 1"
+       x: "time_seconds"
+       y: "signal_amplitude"
+
+Save this as ``experiment_data.csv`` beside the YAML file.
+
+.. code-block:: text
+
+   time_seconds,signal_amplitude
+   0,0.4
+   1,1.2
+   2,0.8
+
+Run ``figrecipe plot scatter.yaml`` from that directory to create ``scatter.png``.
 
 Statistical Annotations
 -----------------------

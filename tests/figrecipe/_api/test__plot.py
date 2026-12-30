@@ -195,3 +195,26 @@ def test_documented_horizontal_bars_use_the_listed_labels_and_lengths(tmp_path, 
         [bar.get_width() for bar in ax.patches],
         [tick.get_text() for tick in ax.get_yticklabels()],
     ) == ([10, 20, 15, 25], ["A", "B", "C", "D"])
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_csv_scatter_draws_the_input_points(tmp_path, source):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = _read_documented_mcp_spec(source, "CSV Data Input")
+    scatter = spec["plots"][0]
+    data_file = tmp_path / scatter["data_file"]
+    data_file.write_text("time_seconds,signal_amplitude\n0,0.4\n1,1.2\n2,0.8\n")
+    scatter["data_file"] = str(data_file)
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "scatter.png")
+    points = result["figure"].fig.axes[0].collections
+
+    # Assert
+    assert [xy for artist in points for xy in artist.get_offsets().tolist()] == [
+        [0, 0.4],
+        [1, 1.2],
+        [2, 0.8],
+    ]

@@ -631,17 +631,22 @@ the <code class="docutils literal notranslate"><span class="pre">--dpi</span></c
 </section>
 <section id="csv-data-input">
 <h2>CSV Data Input<a class="headerlink" href="#csv-data-input" title="Link to this heading"></a></h2>
-<p>Instead of inline data, you can reference CSV columns:</p>
+<p>Save this example as <code class="docutils literal notranslate"><span class="pre">scatter.yaml</span></code>. Set <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code> to the CSV column names.</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">plots</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scatter</span>
 <span class="w">    </span><span class="nt">data_file</span><span class="p">:</span><span class="w"> </span><span class="s">"experiment_data.csv"</span>
-<span class="w">    </span><span class="nt">x_column</span><span class="p">:</span><span class="w"> </span><span class="s">"time_seconds"</span>
-<span class="w">    </span><span class="nt">y_column</span><span class="p">:</span><span class="w"> </span><span class="s">"signal_amplitude"</span>
-<span class="w">    </span><span class="nt">c_column</span><span class="p">:</span><span class="w"> </span><span class="s">"temperature"</span><span class="w">    </span><span class="c1"># Optional color column</span>
-<span class="w">    </span><span class="nt">cmap</span><span class="p">:</span><span class="w"> </span><span class="s">"coolwarm"</span>
-<span class="w">    </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="s">"Experiment</span><span class="nv"> </span><span class="s">1"</span>
+<span class="w">    </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="s">"time_seconds"</span>
+<span class="w">    </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="s">"signal_amplitude"</span>
 </pre></div>
 </div>
+<p>Save this as <code class="docutils literal notranslate"><span class="pre">experiment_data.csv</span></code> beside the YAML file.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>time_seconds,signal_amplitude
+0,0.4
+1,1.2
+2,0.8
+</pre></div>
+</div>
+<p>Run <code class="docutils literal notranslate"><span class="pre">figrecipe</span> <span class="pre">plot</span> <span class="pre">scatter.yaml</span></code> from that directory to create <code class="docutils literal notranslate"><span class="pre">scatter.png</span></code>.</p>
 </section>
 <section id="statistical-annotations">
 <h2>Statistical Annotations<a class="headerlink" href="#statistical-annotations" title="Link to this heading"></a></h2>
