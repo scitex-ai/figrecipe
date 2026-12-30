@@ -70,15 +70,15 @@ def _read_documented_tool_script(source, tool):
 
 
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
-def test_documented_plot_and_reproduce_tools_preserve_the_image(tmp_path, source):
+def test_documented_mcp_plot_reproduce_and_compose_workflow(tmp_path, source):
     # Arrange
     import subprocess
     import sys
 
-    from PIL import Image
+    from PIL import Image, ImageChops
 
     scripts = []
-    for tool in ("plt_plot", "plt_reproduce"):
+    for tool in ("plt_plot", "plt_reproduce", "plt_compose"):
         script = tmp_path / f"{tool}.py"
         script.write_text(_read_documented_tool_script(source, tool), encoding="utf-8")
         scripts.append(script)
@@ -96,6 +96,19 @@ def test_documented_plot_and_reproduce_tools_preserve_the_image(tmp_path, source
         same_pixels = (
             original.convert("RGBA").tobytes() == reproduced.convert("RGBA").tobytes()
         )
+        panel_width = original.width
+    with Image.open(tmp_path / "combined.png") as combined:
+        blue_marks = ImageChops.subtract(
+            combined.getchannel("B"), combined.getchannel("R")
+        )
+        middle = combined.width // 2
+        left_marks = blue_marks.crop((0, 0, middle, combined.height)).getbbox()
+        right_marks = blue_marks.crop(
+            (middle, 0, combined.width, combined.height)
+        ).getbbox()
+        has_two_panels = combined.width > 2 * panel_width and bool(
+            left_marks and right_marks
+        )
 
     # Assert
-    assert (same_size, same_pixels) == (True, True)
+    assert (same_size, same_pixels, has_two_panels) == (True, True, True)
