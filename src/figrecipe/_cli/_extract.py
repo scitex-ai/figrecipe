@@ -41,6 +41,8 @@ def extract(
 
     SOURCE is the path to a .yaml recipe file.
 
+    Repeated trace IDs receive unused numeric suffixes such as -2.
+
     For groups of different lengths, CSV uses a column per group and NPZ uses
     an array per group. Names are numbered from zero, such as x_0 and x_1.
 

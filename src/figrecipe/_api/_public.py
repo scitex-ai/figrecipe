@@ -301,8 +301,10 @@ def extract_data(
     Returns
     -------
     dict
-        Nested dictionary: {call_id: {'x': array, 'y': array, ...}}
+        Data keyed by call ID, with unused numeric suffixes such as "-2"
+        added to repeated IDs.
     """
+    from .._serializer._utils import claim_data_name
     from .._utils._grid import grid_id, parse_grid_id
     from ._extract import DECORATION_FUNCS, extract_call_data
 
@@ -315,14 +317,21 @@ def extract_data(
             raise ValueError(f"Unknown axes {axes!r}. Available axes: {available}.")
         records = {key: records[key]}
 
+    calls = [
+        call
+        for ax_record in records.values()
+        for call in ax_record.calls
+        if call.function not in DECORATION_FUNCS
+    ]
+    reserved = {call.id for call in calls}
     result = {}
-    for ax_record in records.values():
-        for call in ax_record.calls:
-            if call.function in DECORATION_FUNCS:
-                continue
-            call_data = extract_call_data(call)
-            if call_data:
-                result[call.id] = call_data
+    for call in calls:
+        call_data = extract_call_data(call)
+        if call_data:
+            key = call.id
+            if key in result:
+                key = claim_data_name(key, reserved, "-")
+            result[key] = call_data
 
     return result
 
