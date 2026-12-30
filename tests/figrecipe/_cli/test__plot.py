@@ -60,3 +60,27 @@ def test_save_recipe_refuses_an_explicit_input_collision(tmp_path):
         spec.read_text(encoding="utf-8"),
         image.exists(),
     ) == (1, True, original, False), result.output
+
+
+@pytest.mark.parametrize("dpi", ["0", "-10"])
+def test_plot_rejects_non_positive_dpi(tmp_path, dpi):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text("plots: [{type: line, x: [0, 1], y: [0, 2]}]\n", encoding="utf-8")
+    output = tmp_path / "plot.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "-o", str(output), "--dpi", dpi]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Invalid value for '--dpi'" in result.output,
+        output.exists(),
+    ) == (2, True, False), result.output
