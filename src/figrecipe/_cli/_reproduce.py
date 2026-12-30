@@ -21,8 +21,7 @@ import click
     "--format",
     "fmt",
     type=click.Choice(["png", "pdf", "svg"]),
-    default="png",
-    help="Output format (default: png).",
+    help="Output format. Inferred from the output extension, or PNG by default.",
 )
 @click.option(
     "--dpi",
@@ -43,7 +42,7 @@ import click
 def reproduce(
     source: str,
     output: Optional[str],
-    fmt: str,
+    fmt: Optional[str],
     dpi: int,
     show: bool,
     allow_tex: bool,
@@ -61,31 +60,57 @@ def reproduce(
     import matplotlib.pyplot as plt
 
     from .. import reproduce as fr_reproduce
+    from .._api._save_config import resolve_save_paths
+    from .._utils._bundle import resolve_recipe_path
 
     source_path = Path(source)
 
-    # Reproduce the figure
     try:
-        fig, axes = fr_reproduce(source_path, allow_tex=allow_tex)
+        if not show:
+            output_path = _image_output(source_path, output, fmt)
+            source_paths = {source_path.resolve()}
+            if source_path.suffix.lower() != ".zip" or source_path.is_dir():
+                recipe_path, _ = resolve_recipe_path(source_path)
+                source_paths.add(recipe_path.resolve())
+            destinations = resolve_save_paths(output_path)[:2]
+            if any(path.resolve() in source_paths for path in destinations):
+                raise click.UsageError(
+                    "This output would overwrite a source file. Choose a different --output."
+                )
+        fig, _ = fr_reproduce(source_path, allow_tex=allow_tex)
+    except click.ClickException:
+        raise
     except Exception as e:
         raise click.ClickException(f"Failed to reproduce: {e}") from e
 
-    # Determine output path
-    if output:
-        output_path = Path(output)
-    else:
-        output_path = source_path.with_suffix(f".reproduced.{fmt}")
-
-    # Save or show
-    if show:
-        plt.show()
-    else:
-        fig.savefig(output_path, dpi=dpi, format=fmt)
-        click.echo(f"Saved: {output_path}")
-
-    # Close the figure (handle both regular and Recording figures)
     try:
-        plt.close(fig)
-    except TypeError:
-        # RecordingFigure wrapper - close all instead
-        plt.close("all")
+        if show:
+            plt.show()
+        else:
+            saved = fig.savefig(output_path, dpi=dpi)
+            image_path = saved[0] if isinstance(saved, tuple) else output_path
+            click.echo(f"Saved: {image_path}")
+    except Exception as e:
+        raise click.ClickException(f"Failed to save the reproduced figure: {e}") from e
+    finally:
+        plt.close(getattr(fig, "fig", fig))
+
+
+def _image_output(source: Path, output: Optional[str], fmt: Optional[str]) -> Path:
+    from .._api._save_config import IMAGE_EXTENSIONS
+
+    if output is None:
+        return source.with_suffix(f".reproduced.{fmt or 'png'}")
+    path = Path(output)
+    suffix = path.suffix.lower()
+    if not suffix:
+        return path.with_suffix(f".{fmt or 'png'}")
+    if fmt and suffix != f".{fmt}":
+        raise click.UsageError(
+            f"Output extension {suffix!r} does not match --format {fmt}."
+        )
+    if suffix not in IMAGE_EXTENSIONS:
+        raise click.UsageError(
+            f"Unsupported output extension {suffix!r}. Choose an image filename."
+        )
+    return path
