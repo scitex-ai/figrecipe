@@ -61,6 +61,7 @@ def reproduce(
 
     from .. import reproduce as fr_reproduce
     from .._api._save_config import resolve_save_paths
+    from .._reproducer._warnings import capture_replay_failures
     from .._utils._bundle import resolve_recipe_path
 
     source_path = Path(source)
@@ -77,19 +78,24 @@ def reproduce(
                 raise click.UsageError(
                     "This output would overwrite a source file. Choose a different --output."
                 )
-        fig, _ = fr_reproduce(source_path, allow_tex=allow_tex)
+        with capture_replay_failures() as failures:
+            fig, _ = fr_reproduce(source_path, allow_tex=allow_tex)
     except click.ClickException:
         raise
     except Exception as e:
         raise click.ClickException(f"Failed to reproduce: {e}") from e
 
     try:
+        if failures:
+            raise click.ClickException(f"Replay was incomplete: {failures[0]}")
         if show:
             plt.show()
         else:
             saved = fig.savefig(output_path, dpi=dpi)
             image_path = saved[0] if isinstance(saved, tuple) else output_path
             click.echo(f"Saved: {image_path}")
+    except click.ClickException:
+        raise
     except Exception as e:
         raise click.ClickException(f"Failed to save the reproduced figure: {e}") from e
     finally:
