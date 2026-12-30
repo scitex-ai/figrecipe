@@ -157,4 +157,35 @@ def test_compose_keeps_yml_source_data_separate(panels):
     ) == (2, True, True)
 
 
+@pytest.mark.parametrize("dpi", ["0", "-10"])
+def test_compose_rejects_non_positive_dpi(panels, dpi):
+    # Arrange
+    output = panels / "combined.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        [
+            "compose",
+            str(panels / "a.yaml"),
+            str(panels / "b.yaml"),
+            "-o",
+            str(output),
+            "--dpi",
+            dpi,
+        ],
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Invalid value for '--dpi'" in result.output,
+        output.exists(),
+    ) == (
+        2,
+        True,
+        False,
+    )
+
+
 # EOF
