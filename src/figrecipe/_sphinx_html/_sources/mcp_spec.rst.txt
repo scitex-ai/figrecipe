@@ -170,10 +170,13 @@ Contour Plot
 
    plots:
      - type: contourf
-       X: [[...], [...]]  # 2D meshgrid X
-       Y: [[...], [...]]  # 2D meshgrid Y
-       Z: [[...], [...]]  # 2D data values
-       levels: 20
+       x: [0, 1, 2]  # Column coordinates
+       y: [0, 1, 2]  # Row coordinates
+       z:
+         - [0, 1, 0]
+         - [1, 3, 2]
+         - [0, 2, 4]
+       levels: [0, 1, 2, 3, 4]
        cmap: "coolwarm"
 
 Fill Between

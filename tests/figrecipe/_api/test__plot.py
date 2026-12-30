@@ -218,3 +218,22 @@ def test_documented_csv_scatter_draws_the_input_points(tmp_path, source):
         [1, 1.2],
         [2, 0.8],
     ]
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_contour_renders_the_grid(tmp_path, source):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = _read_documented_mcp_spec(source, "Contour Plot")
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "contour.png")
+    ax = result["figure"].fig.axes[0]
+
+    # Assert
+    assert (bool(ax.collections), tuple(ax.get_xlim()), tuple(ax.get_ylim())) == (
+        True,
+        (0, 2),
+        (0, 2),
+    )
