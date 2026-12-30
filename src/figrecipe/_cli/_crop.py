@@ -46,6 +46,8 @@ def crop(
       $ figrecipe crop figure.png --overwrite --margin 5px
     """
     try:
+        from PIL import UnidentifiedImageError
+
         from .. import crop as fr_crop
     except ImportError:
         raise click.ClickException(
@@ -99,5 +101,9 @@ def crop(
             overwrite=overwrite,
         )
         click.echo(f"Cropped: {result}")
+    except UnidentifiedImageError:
+        raise click.ClickException(
+            f"Could not read '{image_path}'. Use a raster image such as PNG or JPEG."
+        ) from None
     except Exception as e:
         raise click.ClickException(f"Crop failed: {e}") from e
