@@ -366,18 +366,35 @@ Keep the ``fig_data`` directory beside the recipe. The tool writes ``reproduced.
 plt_compose
 ^^^^^^^^^^^
 
-Combine multiple figures:
+Run this script alongside ``fig.png`` and ``reproduced.png`` from the preceding
+examples. It puts the two images side by side in ``combined.png``, labeled A and B.
 
 .. code-block:: python
 
-   result = plt_compose(
-       sources=["panel_a.png", "panel_b.png"],
-       output_path="combined.png",
-       layout="horizontal",   # or "vertical", "grid"
-       gap_mm=5.0,
-       panel_labels=True,
-       label_style="uppercase"
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           await client.call_tool(
+               "plt_compose",
+               {
+                   "sources": ["fig.png", "reproduced.png"],
+                   "output_path": "combined.png",
+                   "layout": "horizontal",
+                   "gap_mm": 5.0,
+                   "panel_labels": True,
+                   "label_style": "uppercase",
+               },
+           )
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_info
 ^^^^^^^^
