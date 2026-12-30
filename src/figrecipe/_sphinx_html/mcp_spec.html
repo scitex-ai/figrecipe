@@ -446,13 +446,17 @@
 <p>FigRecipe provides an MCP (Model Context Protocol) server that allows AI agents to create figures declaratively. This page documents the specification format.</p>
 <section id="starting-the-mcp-server">
 <h2>Starting the MCP Server<a class="headerlink" href="#starting-the-mcp-server" title="Link to this heading"></a></h2>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Start the MCP server</span>
-figrecipe<span class="w"> </span>mcp<span class="w"> </span>start
-
-<span class="c1"># Or using FastMCP directly</span>
-fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:mcp
+<p>Install the MCP extra in the Python environment your client will use.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"figrecipe[mcp]"</span>
+figrecipe<span class="w"> </span>mcp<span class="w"> </span>list-tools
+figrecipe<span class="w"> </span>mcp<span class="w"> </span>install<span class="w"> </span>--claude-code
 </pre></div>
 </div>
+<p>The last command prints a configuration fragment for Claude Code.
+The client starts <code class="docutils literal notranslate"><span class="pre">figrecipe mcp start</span></code> and communicates with it over
+standard input and output (stdio).</p>
+<p>For clients configured to launch FastMCP directly, the launch command is
+<code class="docutils literal notranslate"><span class="pre">fastmcp run figrecipe._mcp.server:mcp</span></code>.</p>
 </section>
 <section id="basic-specification-structure">
 <h2>Basic Specification Structure<a class="headerlink" href="#basic-specification-structure" title="Link to this heading"></a></h2>

@@ -6,13 +6,20 @@ FigRecipe provides an MCP (Model Context Protocol) server that allows AI agents 
 Starting the MCP Server
 -----------------------
 
+Install the MCP extra in the Python environment your client will use.
+
 .. code-block:: bash
 
-   # Start the MCP server
-   figrecipe mcp start
+   python -m pip install "figrecipe[mcp]"
+   figrecipe mcp list-tools
+   figrecipe mcp install --claude-code
 
-   # Or using FastMCP directly
-   fastmcp run figrecipe._mcp.server:mcp
+The last command prints a configuration fragment for Claude Code.
+The client starts ``figrecipe mcp start`` and communicates with it over
+standard input and output (stdio).
+
+For clients configured to launch FastMCP directly, the launch command is
+``fastmcp run figrecipe._mcp.server:mcp``.
 
 Basic Specification Structure
 -----------------------------
