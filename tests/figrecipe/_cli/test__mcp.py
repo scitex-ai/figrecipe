@@ -112,3 +112,42 @@ def test_documented_mcp_plot_reproduce_and_compose_workflow(tmp_path, source):
 
     # Assert
     assert (same_size, same_pixels, has_two_panels) == (True, True, True)
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+@pytest.mark.parametrize(
+    ("tool", "expected"),
+    [
+        ("plt_info", {"n_axes": 1}),
+        ("plt_validate", {"valid": True, "mse": 0.0, "recipe_path": "fig.yaml"}),
+    ],
+)
+def test_documented_mcp_recipe_checks(tmp_path, source, tool, expected):
+    # Arrange
+    import subprocess
+    import sys
+
+    import matplotlib.pyplot as plt
+
+    import figrecipe as fr
+
+    fig, ax = fr.subplots()
+    ax.plot([0, 1, 2], [0, 1, 4])
+    fr.save(fig, tmp_path / "fig.png", verbose=False)
+    plt.close(fig.fig)
+    script = tmp_path / f"{tool}.py"
+    script.write_text(_read_documented_tool_script(source, tool), encoding="utf-8")
+
+    # Act
+    result = subprocess.run(
+        [sys.executable, str(script)],
+        cwd=tmp_path,
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    response = json.loads(result.stdout)
+
+    # Assert
+    assert {key: response[key] for key in expected} == expected
