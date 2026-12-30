@@ -151,3 +151,27 @@ def test_documented_mcp_recipe_checks(tmp_path, source, tool, expected):
 
     # Assert
     assert {key: response[key] for key in expected} == expected
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_crop_retains_margin(tmp_path, source):
+    # Arrange
+    import subprocess
+    import sys
+
+    from PIL import Image, ImageChops
+
+    with Image.new("RGB", (100, 80), "white") as original:
+        original.paste("black", (35, 30, 65, 50))
+        original.save(tmp_path / "fig.png", dpi=(254, 254))
+    script = tmp_path / "plt_crop.py"
+    script.write_text(_read_documented_tool_script(source, "plt_crop"), encoding="utf-8")
+
+    # Act
+    subprocess.run([sys.executable, str(script)], cwd=tmp_path, check=True, timeout=30)
+    with Image.open(tmp_path / "fig_cropped.png") as cropped:
+        size = cropped.size
+        content = ImageChops.invert(cropped.convert("RGB")).getbbox()
+
+    # Assert
+    assert (size, content) == ((50, 40), (10, 10, 40, 30))
