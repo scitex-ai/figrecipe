@@ -31,7 +31,7 @@ is absent from the cache.
 | 01 | `01_bundle_format.py` | ZIP bundle: save, load, reproduce |
 | 02 | `02_plot_and_reproduce_all.py` | Built-in plot types with reproduction validation |
 | 03 | `03_composition.py` | Tiled composition and an 85 mm two-panel PDF |
-| 04 | `04_statistical_annotations.py` | Statistical brackets, captions, panel labels |
+| 04 | `04_statistical_annotations.py` | Synthetic bracket styles and captions saved in the recipe |
 | 05 | `05_style_anatomy.py` | Annotated SCITEX style parameter reference |
 | 06 | `06_style_switching.py` | Style switching (SCITEX vs matplotlib) |
 | 07 | `07_csv_workflow.py` | CSV-first data workflow |
@@ -39,6 +39,7 @@ is absent from the cache.
 | 09 | `09_diagram.py` | Box-and-arrow diagrams (mm-based, see below) |
 | 10 | `10_mcp.py` | MCP integration for AI agents |
 | 11 | `11_cli_commands.sh` | CLI: info, reproduce, validate, crop, extract |
+| 12 | `12_six_stat_annotation.py` | Rendering computed results with `StatResult` |
 | 99 | `99_gui_editor.py` | Interactive Django+React visual editor |
 
 ## CSV workflow

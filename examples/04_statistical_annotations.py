@@ -1,34 +1,35 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-03_statistical_notations_and_captions.py
+# stx-allow-file: STX-S001 (reason: this standalone core-package demo uses synthetic inputs and no session dependency)
+"""Demonstrate three significance-bracket styles with synthetic values.
 
-Demonstrates statistical annotations (significance brackets) and caption generation.
+The bars and p-values are display fixtures. For reporting computed statistics,
+see `12_six_stat_annotation.py` and `figrecipe.StatResult`.
 """
 
 from pathlib import Path
 
+import matplotlib
 import numpy as np
-import scitex as stx
 
 import figrecipe as fr
 
 
-@stx.session
-def main(
-    CONFIG=stx.session.INJECTED,
-    logger=stx.session.INJECTED,
-):
+def main():
     """Demonstrate statistical annotations and captions."""
-    OUT = Path(CONFIG.SDIR_OUT)
+    matplotlib.use("Agg")
+    output = Path("04_statistical_annotations_out")
+    output.mkdir(exist_ok=True)
 
-    # Set up figure with subplots
-    fig, axes = fr.subplots(1, 3, figsize=(180 / 25.4, 60 / 25.4))
-    np.random.seed(42)
+    fig, axes = fr.subplots(
+        1, 3, axes_width_mm=44, axes_height_mm=41, space_w_mm=12, panel_labels=True
+    )
+    for ax in axes:
+        ax.set_ylim(0, 7.5)
 
     # === Panel A: Basic statistical annotation ===
     ax = axes[0]
-    groups = ["Control", "Treatment A", "Treatment B"]
+    groups = ["Control", "Group 1", "Group 2"]
     means = [2.1, 3.5, 4.2]
     stds = [0.8, 1.0, 0.9]
     x = np.arange(len(groups))
@@ -52,16 +53,7 @@ def main(
     ax.add_stat_annotation(1, 2, y=5.8, p_value=0.008, style="stars", id="stat_1_2")
     ax.add_stat_annotation(0, 2, y=6.6, p_value=0.001, style="stars", id="stat_0_2")
 
-    # Set panel stats for caption generation
-    ax.set_stats(
-        {
-            "n": 30,
-            "comparisons": [
-                {"name": "Ctrl vs A", "p_value": 0.032, "effect_size": 0.45},
-                {"name": "A vs B", "p_value": 0.008, "effect_size": 0.62},
-            ],
-        }
-    )
+    ax.set_caption("(A) Stars only.")
 
     # === Panel B: P-value style annotation ===
     ax = axes[1]
@@ -84,6 +76,7 @@ def main(
     # P-value style annotations
     ax.add_stat_annotation(0, 1, y=5.5, p_value=0.023, style="p_value", id="pval_0_1")
     ax.add_stat_annotation(0, 2, y=6.3, p_value=0.156, style="p_value", id="pval_0_2")
+    ax.set_caption("(B) P-values.")
 
     # === Panel C: Both stars and p-values ===
     ax = axes[2]
@@ -105,44 +98,15 @@ def main(
 
     # Combined style
     ax.add_stat_annotation(0, 2, y=6.2, p_value=0.0003, style="both", id="both_0_2")
+    ax.set_caption("(C) Stars and p-values.")
 
-    # Add panel labels
-    fig.add_panel_labels(["A", "B", "C"])
-
-    # Save figure
-    fr.save(fig, OUT / "stat_annotations.png", validate=False)
-
-    # === Caption Generation Demo ===
-    logger.info("=== Caption Generation Demo ===")
-
-    # Generate panel caption from stats
-    panel_stats = {"n": 30, "group": "Treatment group", "mean": 3.5, "std": 0.8}
-    from figrecipe._wrappers._caption_generator import (
-        generate_figure_caption,
-        generate_panel_caption,
+    fig.set_title_metadata("Synthetic examples of statistical annotation styles")
+    fig.set_caption(fig.generate_caption())
+    fr.save(fig, output / "stat_annotations.png")
+    print(
+        f"{fig.caption}\n"
+        "The caption is stored in the YAML recipe. Bars and p-values are illustrative."
     )
-
-    panel_caption = generate_panel_caption(label="A", stats=panel_stats)
-    logger.info(f"Panel caption: {panel_caption}")
-
-    # Generate figure caption with comparisons
-    figure_stats = {
-        "comparisons": [
-            {"name": "Ctrl vs A", "p_value": 0.032, "effect_size": 0.45},
-            {"name": "A vs B", "p_value": 0.008, "effect_size": 0.62},
-        ]
-    }
-    fig_caption = generate_figure_caption(
-        title="Treatment effects on response",
-        panel_captions=["(A) Stars only.", "(B) P-values.", "(C) Combined."],
-        stats=figure_stats,
-        style="publication",
-    )
-    logger.info(f"Figure caption:\n{fig_caption}")
-
-    logger.info(f"Output: {OUT / 'stat_annotations.png'}")
-
-    return 0
 
 
 if __name__ == "__main__":
