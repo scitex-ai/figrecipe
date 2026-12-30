@@ -32,8 +32,8 @@ is absent from the cache.
 | 02 | `02_plot_and_reproduce_all.py` | Built-in plot types with reproduction validation |
 | 03 | `03_composition.py` | Tiled composition and an 85 mm two-panel PDF |
 | 04 | `04_statistical_annotations.py` | Synthetic bracket styles and captions saved in the recipe |
-| 05 | `05_style_anatomy.py` | Annotated SCITEX style parameter reference |
-| 06 | `06_style_switching.py` | Style switching (SCITEX vs matplotlib) |
+| 05 | `05_style_anatomy.py` | Labeled SCITEX trace and sample markers |
+| 06 | `06_style_switching.py` | The same data in SCITEX and Matplotlib styles |
 | 07 | `07_csv_workflow.py` | CSV-first data workflow |
 | 08 | `08_diagram.py` | Scientific diagrams (Mermaid, Graphviz, YAML) |
 | 09 | `09_diagram.py` | Box-and-arrow diagrams (mm-based, see below) |
@@ -41,6 +41,23 @@ is absent from the cache.
 | 11 | `11_cli_commands.sh` | CLI: info, reproduce, validate, crop, extract |
 | 12 | `12_six_stat_annotation.py` | Rendering computed results with `StatResult` |
 | 99 | `99_gui_editor.py` | Interactive Django+React visual editor |
+
+## Style examples
+
+Run these from the repository root with FigRecipe installed.
+
+```bash
+python examples/05_style_anatomy.py
+python examples/06_style_switching.py
+figrecipe reproduce 06_style_switching_out/plot_matplotlib.yaml -o 06_style_switching_out/replayed.png
+```
+
+The anatomy example saves a labeled PNG and a replay recipe in
+`05_style_anatomy_out/`. The switching example saves `plot_scitex` and
+`plot_matplotlib` as PNG and YAML pairs in `06_style_switching_out/`. Open
+each image at its native size to compare the axes, typography, and legend.
+See [Style Reference](https://figrecipe.readthedocs.io/en/latest/style_reference.html)
+for the available settings.
 
 ## CSV workflow
 

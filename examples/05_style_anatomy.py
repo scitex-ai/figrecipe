@@ -1,160 +1,47 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-# Timestamp: "2026-01-25 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/examples/03_style_anatomy.py
+# stx-allow-file: STX-S001 (reason: this standalone core-package demo uses synthetic inputs and no session dependency)
+"""Label the parts of a figure drawn with the SCITEX preset."""
+
+from pathlib import Path
+
+import matplotlib
+import numpy as np
+
+import figrecipe as fr
 
 
-"""Anatomy of a SCITEX figure - based on official matplotlib anatomy."""
+def main():
+    """Save an annotated synthetic signal and its replay recipe."""
+    matplotlib.use("Agg")
+    fr.load_style("SCITEX")
+    fig, ax = fr.subplots(axes_width_mm=58, axes_height_mm=40, panel_labels=False)
 
-# Imports
-import scitex as stx
+    time = np.linspace(0, 4, 81)
+    signal = 1 + 0.6 * np.sin(time * np.pi / 2)
+    ax.plot(time, signal, label="Signal")
+    ax.scatter(time[::20], signal[::20], label="Sample")
+    ax.set(xlim=(-0.15, 4.15), ylim=(0, 2.25), xlabel="Time (s)", ylabel="Amplitude")
+    ax.set_title("SCITEX figure anatomy")
+    ax.legend(loc="upper right")
 
-
-def plot_anatomy_of_a_figure(save_dir):
-    import matplotlib.pyplot as plt
-    import numpy as np
-    from matplotlib.patches import Circle
-    from matplotlib.patheffects import withStroke
-    from matplotlib.ticker import AutoMinorLocator, MultipleLocator
-
-    royal_blue = [0, 20 / 256, 82 / 256]
-
-    # make the figure
-
-    np.random.seed(19680801)
-
-    X = np.linspace(0.5, 3.5, 100)
-    Y1 = 3 + np.cos(X)
-    Y2 = 1 + np.cos(1 + X / 0.75) / 2
-    Y3 = np.random.uniform(Y1, Y2, len(X))
-
-    fig = plt.figure(figsize=(7.5, 7.5))
-    ax = fig.add_axes([0.2, 0.17, 0.68, 0.7], aspect=1)
-
-    ax.xaxis.set_major_locator(MultipleLocator(1.000))
-    ax.xaxis.set_minor_locator(AutoMinorLocator(4))
-    ax.yaxis.set_major_locator(MultipleLocator(1.000))
-    ax.yaxis.set_minor_locator(AutoMinorLocator(4))
-    ax.xaxis.set_minor_formatter("{x:.2f}")
-
-    ax.set_xlim(0, 4)
-    ax.set_ylim(0, 4)
-
-    ax.tick_params(which="major", width=1.0, length=10, labelsize=14)
-    ax.tick_params(which="minor", width=1.0, length=5, labelsize=10, labelcolor="0.25")
-
-    ax.grid(linestyle="--", linewidth=0.5, color=".25", zorder=-10)
-
-    ax.plot(X, Y1, c="C0", lw=2.5, label="Blue signal", zorder=10)
-    ax.plot(X, Y2, c="C1", lw=2.5, label="Orange signal")
-    ax.plot(
-        X[::3],
-        Y3[::3],
-        linewidth=0,
-        markersize=9,
-        marker="s",
-        markerfacecolor="none",
-        markeredgecolor="C4",
-        markeredgewidth=2.5,
+    ax.annotate(
+        "Trace",
+        (0.55, 1.46),
+        xytext=(0.35, 1.92),
+        arrowprops={"arrowstyle": "->"},
     )
+    ax.annotate(
+        "Marker",
+        (3, 0.4),
+        xytext=(2.65, 0.93),
+        arrowprops={"arrowstyle": "->"},
+    )
+    fig.set_caption("Synthetic signal with callouts for the line and sampled markers.")
 
-    ax.set_title("Anatomy of a SCITEX figure", fontsize=20, verticalalignment="bottom")
-    ax.set_xlabel("x Axis label", fontsize=14)
-    ax.set_ylabel("y Axis label", fontsize=14)
-    ax.legend(loc="upper right", fontsize=14)
-
-    # Annotate the figure
-
-    def annotate(x, y, text, code):
-        # Circle marker
-        c = Circle(
-            (x, y),
-            radius=0.15,
-            clip_on=False,
-            zorder=10,
-            linewidth=2.5,
-            edgecolor=royal_blue + [0.6],
-            facecolor="none",
-            path_effects=[withStroke(linewidth=7, foreground="white")],
-        )
-        ax.add_artist(c)
-
-        # use path_effects as a background for the texts
-        # draw the path_effects and the colored text separately so that the
-        # path_effects cannot clip other texts
-        for path_effects in [
-            [withStroke(linewidth=7, foreground="white")],
-            [],
-        ]:
-            color = "white" if path_effects else royal_blue
-            ax.text(
-                x,
-                y - 0.2,
-                text,
-                zorder=100,
-                ha="center",
-                va="top",
-                weight="bold",
-                color=color,
-                style="italic",
-                fontfamily="monospace",
-                path_effects=path_effects,
-            )
-
-            color = "white" if path_effects else "black"
-            ax.text(
-                x,
-                y - 0.33,
-                code,
-                zorder=100,
-                ha="center",
-                va="top",
-                weight="normal",
-                color=color,
-                fontfamily="monospace",
-                fontsize="medium",
-                path_effects=path_effects,
-            )
-
-    annotate(3.5, -0.13, "Minor tick label", "tick_label_pt: 7\ncolor: 0.25")
-    annotate(-0.03, 1.0, "Major tick", "length: 0.8mm\nthick: 0.2mm")
-    annotate(0.00, 3.75, "Minor tick", "direction: out")
-    annotate(-0.15, 3.00, "Major tick label", "tick_label_pt: 7")
-    annotate(1.68, -0.39, "xlabel", "axis_label_pt: 7\npad: 2pt")
-    annotate(-0.38, 1.67, "ylabel", "axis_label_pt: 7\npad: 2pt")
-    annotate(1.52, 4.15, "Title", "title_pt: 8\npad: 4pt")
-    annotate(1.75, 2.80, "Line", "trace_mm: 0.12")
-    annotate(2.25, 1.54, "Markers", "scatter_mm: 0.8\nedge: none")
-    annotate(3.00, 3.00, "Grid", "grid: false")
-    annotate(3.60, 3.58, "Legend", "legend_pt: 6\nframeon: false")
-    annotate(2.5, 0.55, "Axes", "40x28mm\nthick: 0.2mm")
-    annotate(4, 4.5, "Figure", "dpi: 300\nformat: pdf")
-    annotate(0.65, 0.01, "x Axis", "n_ticks: 3-4")
-    annotate(0, 0.36, "y Axis", "n_ticks: 3-4")
-    annotate(4.0, 0.7, "Spine", "thick: 0.2mm\ntop/right: hidden")
-
-    # frame around figure
-    fig.patch.set(linewidth=4, edgecolor="0.5")
-
-    stx.io.save(fig, save_dir / "scitex_anatomy.png")
-
-
-# Functions and Classes
-@stx.session
-def main(
-    CONFIG=stx.session.INJECTED,
-    plt=stx.session.INJECTED,
-    COLORS=stx.session.INJECTED,
-    rng=stx.session.INJECTED,
-    logger=stx.session.INJECTED,
-):
-    """Anatomy of a SCITEX figure - based on official matplotlib anatomy."""
-
-    plot_anatomy_of_a_figure(CONFIG.SDIR_OUT)
-    return 0
+    output = Path("05_style_anatomy_out")
+    output.mkdir(exist_ok=True)
+    fr.save(fig, output / "scitex_anatomy.png")
 
 
 if __name__ == "__main__":
     main()
-
-# EOF
