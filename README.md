@@ -73,6 +73,8 @@ x = np.linspace(0, 2 * np.pi, 100)
 
 fig, ax = fr.subplots()
 ax.plot(x, np.sin(x), id="sine")
+ax.set_xlabel("Phase (rad)")
+ax.set_ylabel("Amplitude")
 fr.save(fig, "figure.png")
 ```
 
@@ -93,6 +95,17 @@ figrecipe reproduce figure.yaml -o replayed.png
 ```
 
 In Python, `fr.reproduce("figure.yaml")` returns the figure and axes.
+
+### Export a PDF for a manuscript
+
+```bash
+figrecipe reproduce figure.yaml -o manuscript.pdf
+```
+
+The output extension selects PDF. Reproduction also writes a recipe and
+data for the new output, so give the PDF a different stem from the source
+recipe. Use `manuscript.pdf` in the manuscript and keep `figure.yaml` with
+`figure_data/` to reproduce the original plot.
 
 ### Optional editor
 

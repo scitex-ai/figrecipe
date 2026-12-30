@@ -73,3 +73,27 @@ def test_quick_start_replays_the_recipe_in_a_separate_process(tmp_path):
         True,
         True,
     )
+
+
+def test_quick_start_exports_a_pdf_and_preserves_source_files(tmp_path):
+    # Arrange
+    quick_start = _quick_start()
+    subprocess.run(
+        [sys.executable, "-c", _command_block(quick_start, "python")],
+        cwd=tmp_path,
+        check=True,
+    )
+    source_paths = [tmp_path / "figure.yaml", *(tmp_path / "figure_data").glob("*.csv")]
+    original = {path.name: path.read_bytes() for path in source_paths}
+
+    # Act
+    export_section = quick_start.split("### Export a PDF for a manuscript\n", 1)[1]
+    command = shlex.split(_command_block(export_section, "bash"))
+    subprocess.run([sys.executable, "-m", *command], cwd=tmp_path, check=True)
+    actual = {path.name: path.read_bytes() for path in source_paths}
+
+    # Assert
+    assert ((tmp_path / "manuscript.pdf").read_bytes()[:4], actual) == (
+        b"%PDF",
+        original,
+    )
