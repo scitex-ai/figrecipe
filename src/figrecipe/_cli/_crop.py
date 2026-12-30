@@ -15,7 +15,10 @@ import click
     "-o",
     "--output",
     type=click.Path(dir_okay=False),
-    help="Output path for cropped image. Use --overwrite to replace the input.",
+    help=(
+        "Output path for cropped image. Required if the default path is occupied. "
+        "Use --overwrite to replace the input."
+    ),
 )
 @click.option(
     "--margin",
@@ -90,6 +93,15 @@ def crop(
         raise click.ClickException(
             "This output would overwrite the input. "
             "Use --overwrite or choose a different --output."
+        )
+
+    if (
+        not output
+        and output_path is not None
+        and (output_path.exists() or output_path.is_symlink())
+    ):
+        raise click.ClickException(
+            f"Default output '{output_path}' already exists. Choose a path with --output."
         )
 
     try:
