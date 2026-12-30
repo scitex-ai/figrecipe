@@ -30,7 +30,7 @@ is absent from the cache.
 |---|------|-------------|
 | 01 | `01_bundle_format.py` | ZIP bundle: save, load, reproduce |
 | 02 | `02_plot_and_reproduce_all.py` | Built-in plot types with reproduction validation |
-| 03 | `03_composition.py` | Multi-panel composition (grid + freeform mm) |
+| 03 | `03_composition.py` | Tiled composition and an 85 mm two-panel PDF |
 | 04 | `04_statistical_annotations.py` | Statistical brackets, captions, panel labels |
 | 05 | `05_style_anatomy.py` | Annotated SCITEX style parameter reference |
 | 06 | `06_style_switching.py` | Style switching (SCITEX vs matplotlib) |
