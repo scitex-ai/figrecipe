@@ -203,3 +203,23 @@ def test_documented_mcp_discovery_lists_plot_types(tmp_path, source):
         response["mapping"]["line"],
         "line" in response["categories"]["line_curve"],
     ) == (True, "plot", True)
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_diagram_create(tmp_path, source):
+    # Act
+    response = _run_documented_json_tool(tmp_path, source, "diagram_create")
+
+    # Assert
+    assert (
+        response["success"],
+        response["nodes"],
+        response["edges"],
+        "collect --> plot" in response["mermaid"],
+        "collect -> plot" in response["graphviz"],
+        all(
+            label in response[format_name]
+            for format_name in ("mermaid", "graphviz")
+            for label in ("Collect data", "Plot results")
+        ),
+    ) == (True, 2, 1, True, True, True)

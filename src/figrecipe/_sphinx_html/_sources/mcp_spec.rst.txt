@@ -561,14 +561,34 @@ Diagram Tools
 diagram_create
 ^^^^^^^^^^^^^^
 
-Create a diagram from YAML specification:
+Compile a two-step workflow to Mermaid and Graphviz DOT. The script
+prints both source strings in JSON. To use a YAML file instead, pass
+``spec_path`` in place of ``spec_dict``.
 
 .. code-block:: python
 
-   result = diagram_create(
-       spec_dict={...},       # Or spec_path="diagram.yaml"
-   )
-   # Returns: {"mermaid": "...", "graphviz": "..."}
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       spec = {
+           "nodes": [
+               {"id": "collect", "label": "Collect data"},
+               {"id": "plot", "label": "Plot results"},
+           ],
+           "edges": [{"source": "collect", "target": "plot"}],
+       }
+       async with Client(mcp) as client:
+           result = await client.call_tool("diagram_create", {"spec_dict": spec})
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 diagram_render
 ^^^^^^^^^^^^^^
