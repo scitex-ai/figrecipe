@@ -52,16 +52,20 @@ def compose(
       $ figrecipe compose *.yaml -o grid.png --layout grid --cols 3
       $ figrecipe compose top.yaml bot.yaml -o stack.pdf --layout vertical --dpi 600
     """
+    import matplotlib.pyplot as plt
+
     from .. import compose as fr_compose
     from .. import save
     from .._api._save_config import YAML_EXTENSIONS, resolve_save_paths
     from .._composition._layout_solver import solve_layout_to_mm
     from .._composition._source_parser import find_companion_recipe, is_image_file
+    from .._reproducer._warnings import capture_replay_failures
 
     if len(sources) < 2:
         raise click.ClickException("At least 2 source figures required.")
 
     output_path = Path(output)
+    fig = None
 
     # Every panel keeps the size it was saved with.
     try:
@@ -100,7 +104,10 @@ def compose(
         panels = solve_layout_to_mm(
             [str(p) for p in paths], layout, cols=cols, recorded_sizes=True
         )
-        fig, _ = fr_compose(sources=panels, dpi=dpi)
+        with capture_replay_failures() as failures:
+            fig, _ = fr_compose(sources=panels, dpi=dpi)
+        if failures:
+            raise click.ClickException(f"Replay was incomplete: {failures[0]}")
         saved_path, _, _ = save(fig, output_path, dpi=dpi)
 
         click.echo(f"Composed {len(panels)} figures: {saved_path}")
@@ -109,6 +116,9 @@ def compose(
         raise
     except Exception as e:
         raise click.ClickException(f"Composition failed: {e}") from e
+    finally:
+        if fig is not None:
+            plt.close(fig.fig)
 
 
 def _data_directory(recipe_path: Path) -> Path:
