@@ -93,6 +93,7 @@ def test_convert_dry_run_checks_the_format_pair(
 
 def test_convert_exports_an_image_without_rewriting_the_recipe(tmp_path):
     # Arrange
+    import matplotlib.pyplot as plt
     from click.testing import CliRunner
 
     import figrecipe as fr
@@ -106,14 +107,51 @@ def test_convert_exports_an_image_without_rewriting_the_recipe(tmp_path):
     before = source.read_bytes()
 
     # Act
-    result = CliRunner().invoke(main, ["convert", str(source), "-f", "png"])
+    try:
+        result = CliRunner().invoke(main, ["convert", str(source), "-f", "png"])
+        original_still_open = plt.fignum_exists(fig.fig.number)
+    finally:
+        plt.close(fig.fig)
 
     # Assert
     assert (
         result.exit_code,
         (tmp_path / "source.png").is_file(),
         source.read_bytes(),
-    ) == (0, True, before), result.output
+        original_still_open,
+    ) == (0, True, before, True), result.output
+
+
+def test_convert_rejects_an_incomplete_recipe_replay(tmp_path):
+    # Arrange
+    import matplotlib.pyplot as plt
+    from click.testing import CliRunner
+
+    import figrecipe as fr
+    from figrecipe._cli import main
+
+    source = tmp_path / "source.yaml"
+    output = tmp_path / "source.png"
+    fig, ax = fr.subplots()
+    ax.plot([1, 2], [3, 4], id="line")
+    try:
+        fig.save_recipe(source)
+    finally:
+        plt.close(fig.fig)
+    recipe = source.read_text(encoding="utf-8")
+    changed = recipe.replace("function: plot", "function: unavailable_plot_tool", 1)
+    source.write_text(changed, encoding="utf-8")
+
+    # Act
+    result = CliRunner().invoke(main, ["convert", str(source), "-f", "png"])
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Replay was incomplete" in result.output,
+        "unavailable_plot_tool" in result.output,
+        output.exists(),
+    ) == (1, True, True, False), result.output
 
 
 @pytest.mark.parametrize("options", [[], ["--dry-run"]])

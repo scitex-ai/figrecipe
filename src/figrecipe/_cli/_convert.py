@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """convert command - Convert between formats."""
 
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Optional
 
@@ -110,9 +111,15 @@ def _convert_from_recipe(source: Path, output: Path, fmt: str, dpi: int) -> None
     import matplotlib.pyplot as plt
 
     from .. import reproduce
+    from .._reproducer._warnings import capture_replay_failures
 
+    fig = None
     try:
-        fig, _ = reproduce(source)
+        replay = nullcontext(()) if fmt == "yaml" else capture_replay_failures()
+        with replay as failures:
+            fig, _ = reproduce(source)
+        if failures:
+            raise click.ClickException(f"Replay was incomplete: {failures[0]}")
 
         if fmt == "yaml":
             # Already have YAML, just copy
@@ -122,16 +129,15 @@ def _convert_from_recipe(source: Path, output: Path, fmt: str, dpi: int) -> None
         else:
             fig.savefig(output, dpi=dpi, save_recipe=False, image_format=fmt)
 
-        # Close the figure (handle both regular and Recording figures)
-        try:
-            plt.close(fig)
-        except TypeError:
-            plt.close("all")
-
         click.echo(f"Converted: {output}")
 
+    except click.ClickException:
+        raise
     except Exception as e:
         raise click.ClickException(f"Conversion failed: {e}") from e
+    finally:
+        if fig is not None:
+            plt.close(getattr(fig, "fig", fig))
 
 
 def _convert_image(source: Path, output: Path, fmt: str, dpi: int) -> None:
