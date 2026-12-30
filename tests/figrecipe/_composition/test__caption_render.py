@@ -189,3 +189,45 @@ def test_mm_caption_preserves_scatter_histogram_panel_sizes(tmp_path):
 
     # Assert
     assert captioned_sizes + replayed_sizes == pytest.approx(original_sizes * 2)
+
+
+@pytest.mark.parametrize("plot_kind", ["line", "scatter_hist"])
+def test_panel_caption_clears_rendered_title_on_save_and_replay(tmp_path, plot_kind):
+    # Arrange
+    import figrecipe as fr
+
+    source, ax = fr.subplots()
+    if plot_kind == "scatter_hist":
+        ax.stx_scatter_hist([0, 1, 2, 3, 5], [2, 0, 5, 1, 3])
+    else:
+        ax.plot([0, 1, 2], [2, 0, 5])
+    ax.set_title("A two-line\nplot title")
+    recipe = tmp_path / "source.yaml"
+    fr.save(source, recipe, validate=False, verbose=False)
+    plt.close(source.fig)
+
+    # Act
+    figure, _ = fr.compose(
+        sources={recipe: {"xy_mm": (10, 18), "size_mm": (60, 40)}},
+        canvas_size_mm=(80, 75),
+        caption="Figure caption.",
+        panel_captions=["Panel caption"],
+    )
+    output = tmp_path / "captioned.png"
+    fr.save(figure, output, validate=False, verbose=False)
+    replay, _ = fr.reproduce(output.with_suffix(".yaml"))
+
+    # Assert
+    gaps = []
+    for composed in (figure, replay):
+        mpl_fig = composed.fig
+        mpl_fig.canvas.draw()
+        renderer = mpl_fig.canvas.get_renderer()
+        title = next(ax.title for ax in mpl_fig.axes if ax.get_title())
+        caption = next(t for t in mpl_fig.texts if t.get_text() == "(A) Panel caption")
+        gaps.append(
+            caption.get_window_extent(renderer).y0
+            - title.get_window_extent(renderer).y1
+        )
+        plt.close(mpl_fig)
+    assert min(gaps) > 0
