@@ -4,6 +4,7 @@ import csv
 import json
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pytest
 from click.testing import CliRunner
 
@@ -98,7 +99,10 @@ def test_extract_csv_preserves_categorical_bar_labels(tmp_path):
 
 
 @pytest.mark.parametrize("data_format", ["csv", "inline"])
-def test_extract_json_preserves_boxplot_groups_of_different_lengths(tmp_path, data_format):
+@pytest.mark.parametrize("export_format", ["json", "csv", "npz"])
+def test_extract_preserves_boxplot_groups_of_different_lengths(
+    tmp_path, data_format, export_format
+):
     # Arrange
     groups = [[1, 2, 3], [9, 5]]
     recipe = tmp_path / "figure.yaml"
@@ -110,9 +114,51 @@ def test_extract_json_preserves_boxplot_groups_of_different_lengths(tmp_path, da
         plt.close(fig.fig)
 
     # Act
-    result = CliRunner().invoke(main, ["extract", str(recipe), "-f", "json"])
+    result = CliRunner().invoke(main, ["extract", str(recipe), "-f", export_format])
+
+    output = tmp_path / "figure_data" / f"groups.{export_format}"
+    exported = None
+    if result.exit_code == 0:
+        if export_format == "json":
+            exported = json.loads(output.read_text(encoding="utf-8"))
+        elif export_format == "csv":
+            with output.open(encoding="utf-8", newline="") as stream:
+                exported = list(csv.reader(stream))
+        else:
+            with np.load(output, allow_pickle=False) as archive:
+                exported = {key: archive[key].tolist() for key in archive.files}
 
     # Assert
-    assert result.exit_code == 0, result.exception
-    output = tmp_path / "figure_data" / "groups.json"
-    assert json.loads(output.read_text(encoding="utf-8")) == {"x": groups}
+    expected = {
+        "json": {"x": groups},
+        "csv": [["x_0", "x_1"], ["1", "9"], ["2", "5"], ["3", ""]],
+        "npz": {"x_0": groups[0], "x_1": groups[1]},
+    }
+    assert (result.exit_code, exported) == (0, expected[export_format]), (
+        result.exception
+    )
+
+
+def test_extract_npz_keeps_ordinary_trace_keys(tmp_path, two_panel_recipe):
+    # Arrange
+    output = tmp_path / "selected"
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        [
+            "extract",
+            str(two_panel_recipe),
+            "--axes",
+            "r0c0",
+            "-f",
+            "npz",
+            "-o",
+            str(output),
+        ],
+    )
+
+    # Assert
+    with np.load(output / "trace.npz", allow_pickle=False) as archive:
+        exported = {key: archive[key].tolist() for key in archive.files}
+    assert (result.exit_code, exported) == (0, {"x": [0, 1], "y": [4, 7]})
