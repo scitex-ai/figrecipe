@@ -140,14 +140,20 @@ Box Plot
 Violin Plot
 ^^^^^^^^^^^
 
+For equal-length groups in a violin plot, put each group in a column.
+This example uses columns with values 1–3, 4–6, and 7–9.
+
 .. code-block:: yaml
 
    plots:
      - type: violinplot
-       data: [[1,2,3], [4,5,6], [7,8,9]]
+       data:
+         - [1, 4, 7]
+         - [2, 5, 8]
+         - [3, 6, 9]
        positions: [1, 2, 3]
-       showmeans: true
-       showmedians: true
+       inner: box
+   xticks: [1, 2, 3]
 
 Image/Heatmap
 ^^^^^^^^^^^^^

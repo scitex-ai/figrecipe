@@ -313,3 +313,26 @@ def test_documented_stat_annotations_span_the_listed_bars(tmp_path, source):
         [(left, right) for left, right in spans if left != right],
         [label.get_text() for label in ax.texts],
     ) == ([2, 3, 4], [(0, 1), (0, 2)], ["**", "ns"])
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_violins_show_the_three_input_groups(tmp_path, source):
+    # Arrange
+    from matplotlib.collections import PolyCollection
+
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = _read_documented_mcp_spec(source, "Violin Plot")
+
+    # Act
+    result = create_figure_from_spec(spec, output_path=tmp_path / "violin.png")
+    ax = result["figure"].fig.axes[0]
+    bodies = [body for body in ax.collections if isinstance(body, PolyCollection)]
+    centers = [
+        (path.vertices[:, 1].min() + path.vertices[:, 1].max()) / 2
+        for body in bodies
+        for path in body.get_paths()
+    ]
+
+    # Assert
+    assert (centers, ax.get_xticks().tolist()) == (pytest.approx([2, 5, 8]), [1, 2, 3])
