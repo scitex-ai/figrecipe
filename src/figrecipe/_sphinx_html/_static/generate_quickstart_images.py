@@ -49,8 +49,8 @@ def create_bundle_example():
     ax.set_title("Quadratic Data")
 
     # Save as bundle
-    fr.save(fig, OUT / "quickstart_bundle.zip", verbose=False)
-    console.info(f"Created: {OUT / 'quickstart_bundle.zip'}")
+    bundle_path = fr.save_bundle(fig, OUT / "quickstart_bundle.zip", verbose=False)
+    console.info(f"Created: {bundle_path}")
 
     # Also save PNG for display
     fr.save(fig, OUT / "quickstart_bundle.png", verbose=False)
