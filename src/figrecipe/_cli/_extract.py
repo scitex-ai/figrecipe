@@ -88,15 +88,10 @@ def extract(
 
 def _save_json(path: Path, data: dict) -> None:
     """Save data as JSON."""
-    import numpy as np
+    from .._serializer._utils import _convert_numpy_types
 
-    def convert(obj):
-        if isinstance(obj, np.ndarray):
-            return obj.tolist()
-        return obj
-
-    with open(path, "w") as f:
-        json.dump({k: convert(v) for k, v in data.items()}, f, indent=2)
+    encoded = json.dumps(_convert_numpy_types(data), indent=2)
+    path.write_text(encoded, encoding="utf-8")
 
 
 def _save_npz(path: Path, data: dict) -> None:
