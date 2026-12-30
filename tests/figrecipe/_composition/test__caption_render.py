@@ -18,6 +18,8 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
+import numpy as np
+import pytest
 
 _COMPOSED_CAPTION = (
     "Prospective seizure-vs-interictal prediction across an expanding, "
@@ -114,3 +116,76 @@ def test_composed_caption_grows_figure_height(tmp_path):
     # Assert
     assert height_captioned > height_plain
     plt.close(captioned_mpl)
+
+
+@pytest.mark.parametrize("position", ["bottom", "top"])
+def test_mm_composed_caption_keeps_panel_geometry_after_replay(tmp_path, position):
+    # Arrange
+    import figrecipe as fr
+
+    left, right = _two_source_recipes(tmp_path)
+    sources = {
+        left: {"xy_mm": (10, 12), "size_mm": (45, 32)},
+        right: {"xy_mm": (65, 12), "size_mm": (45, 32)},
+    }
+    keywords = {"caption": "Synthetic traces.", "panel_captions": ["Left", "Right"]}
+    if position == "top":
+        keywords = {}
+    figure, _ = fr.compose(sources=sources, canvas_size_mm=(120, 52), **keywords)
+    if position == "top":
+        fr.add_figure_caption(figure, "Synthetic traces.", position=position)
+    output = tmp_path / "captioned.png"
+    fr.save(figure, output, validate=False, verbose=False)
+
+    # Act
+    replay, _ = fr.reproduce(output.with_suffix(".yaml"))
+    original_positions = [
+        value for axis in figure.fig.axes for value in axis.get_position().bounds
+    ]
+    replayed_positions = [
+        value for axis in replay.fig.axes for value in axis.get_position().bounds
+    ]
+    plt.close(figure.fig)
+    plt.close(replay.fig)
+
+    # Assert
+    assert replayed_positions == pytest.approx(original_positions)
+
+
+def _axes_sizes_inches(figure):
+    figure.canvas.draw()
+    width, height = figure.get_size_inches()
+    return [
+        size
+        for ax in figure.axes
+        for size in (ax.get_position().width * width, ax.get_position().height * height)
+    ]
+
+
+def test_mm_caption_preserves_scatter_histogram_panel_sizes(tmp_path):
+    # Arrange
+    import figrecipe as fr
+
+    source, ax = fr.subplots()
+    rng = np.random.default_rng(42)
+    ax.stx_scatter_hist(rng.normal(size=100), rng.normal(size=100))
+    recipe = tmp_path / "source.yaml"
+    fr.save(source, recipe, validate=False, verbose=False)
+    figure, _ = fr.compose(
+        sources={recipe: {"xy_mm": (10, 10), "size_mm": (65, 51)}},
+        canvas_size_mm=(85, 70),
+    )
+    original_sizes = _axes_sizes_inches(figure.fig)
+
+    # Act
+    fr.add_figure_caption(figure, "Synthetic point distribution.")
+    output = tmp_path / "with_caption.png"
+    fr.save(figure, output, validate=False, verbose=False)
+    replay, _ = fr.reproduce(output.with_suffix(".yaml"))
+    captioned_sizes = _axes_sizes_inches(figure.fig)
+    replayed_sizes = _axes_sizes_inches(replay.fig)
+    for opened in (source, figure, replay):
+        plt.close(opened.fig)
+
+    # Assert
+    assert captioned_sizes + replayed_sizes == pytest.approx(original_sizes * 2)
