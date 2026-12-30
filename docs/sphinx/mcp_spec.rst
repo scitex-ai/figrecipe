@@ -278,6 +278,8 @@ Using Axes Array
            y: [0, 1, 4, 9]
        xlabel: "X"
        ylabel: "Y"
+       xticks: [0, 1, 2, 3]
+       yticks: [0, 3, 6, 9]
        title: "Panel A"
 
      - row: 0
@@ -286,6 +288,8 @@ Using Axes Array
          - type: scatter
            x: [1, 2, 3, 4]
            y: [4, 2, 5, 1]
+       xticks: [1, 2, 3, 4]
+       yticks: [1, 3, 5]
        title: "Panel B"
 
 MCP Tool Reference
