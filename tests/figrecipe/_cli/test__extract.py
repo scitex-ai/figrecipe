@@ -162,3 +162,46 @@ def test_extract_npz_keeps_ordinary_trace_keys(tmp_path, two_panel_recipe):
     with np.load(output / "trace.npz", allow_pickle=False) as archive:
         exported = {key: archive[key].tolist() for key in archive.files}
     assert (result.exit_code, exported) == (0, {"x": [0, 1], "y": [4, 7]})
+
+
+def test_extract_keeps_repeated_trace_ids_across_panels(tmp_path, two_panel_recipe):
+    # Arrange
+    output = tmp_path / "selected"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["extract", str(two_panel_recipe), "-f", "json", "-o", str(output)]
+    )
+    exported = {
+        file.name: json.loads(file.read_text(encoding="utf-8"))
+        for file in output.glob("*.json")
+    }
+
+    # Assert
+    assert (result.exit_code, exported) == (
+        0,
+        {
+            "trace.json": {"x": [0, 1], "y": [4, 7]},
+            "trace-2.json": {"x": [0, 1], "y": [9, 11]},
+        },
+    )
+
+
+def test_extract_does_not_rename_an_explicitly_suffixed_trace(tmp_path):
+    # Arrange
+    fig, axes = fr.subplots(1, 2, panel_labels=False)
+    path = tmp_path / "figure.yaml"
+    try:
+        axes[0].plot([0, 1], [4, 7], id="trace")
+        axes[1].plot([0, 1], [9, 11], id="trace")
+        axes[1].plot([0, 1], [12, 14], id="trace-2")
+        fig.save_recipe(path)
+    finally:
+        plt.close(fig.fig)
+
+    # Act
+    data = fr.extract_data(path)
+    values = {name: series["y"].tolist() for name, series in data.items()}
+
+    # Assert
+    assert values == {"trace": [4, 7], "trace-3": [9, 11], "trace-2": [12, 14]}
