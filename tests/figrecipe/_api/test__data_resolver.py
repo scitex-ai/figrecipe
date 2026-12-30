@@ -39,3 +39,25 @@ def test_resolve_data_reads_the_current_csv_contents(tmp_path):
 
     # Assert
     assert (initial, current) == ([4, 9], [7, 8])
+
+
+@pytest.mark.parametrize(
+    ("contents", "header", "rows"),
+    [
+        ("value\n3\n7\n", ["value"], [[3], [7]]),
+        ("time,value\n1,3\n", ["time", "value"], [[1, 3]]),
+        ("value\n3\n", ["value"], [[3]]),
+    ],
+)
+def test_numpy_csv_reader_preserves_rows_and_columns(tmp_path, contents, header, rows):
+    # Arrange
+    from figrecipe._api._data_resolver import _read_csv_with_numpy
+
+    csv = tmp_path / "measurements.csv"
+    csv.write_text(contents, encoding="utf-8")
+
+    # Act
+    table = _read_csv_with_numpy(str(csv))
+
+    # Assert
+    assert (table["header"], table["data"].tolist()) == (header, rows)
