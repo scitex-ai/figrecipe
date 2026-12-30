@@ -95,3 +95,24 @@ def test_extract_csv_preserves_categorical_bar_labels(tmp_path):
         0,
         [{"x": label, "height": str(height)} for label, height in zip(labels, heights)],
     )
+
+
+@pytest.mark.parametrize("data_format", ["csv", "inline"])
+def test_extract_json_preserves_boxplot_groups_of_different_lengths(tmp_path, data_format):
+    # Arrange
+    groups = [[1, 2, 3], [9, 5]]
+    recipe = tmp_path / "figure.yaml"
+    fig, ax = fr.subplots()
+    try:
+        ax.boxplot(groups, id="groups")
+        fig.save_recipe(recipe, data_format=data_format)
+    finally:
+        plt.close(fig.fig)
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(recipe), "-f", "json"])
+
+    # Assert
+    assert result.exit_code == 0, result.exception
+    output = tmp_path / "figure_data" / "groups.json"
+    assert json.loads(output.read_text(encoding="utf-8")) == {"x": groups}
