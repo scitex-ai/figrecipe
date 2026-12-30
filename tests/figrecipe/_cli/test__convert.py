@@ -89,3 +89,53 @@ def test_convert_dry_run_checks_the_format_pair(
         True,
         False,
     ), result.output
+
+
+def test_convert_exports_an_image_without_rewriting_the_recipe(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    import figrecipe as fr
+    from figrecipe._cli import main
+
+    source = tmp_path / "source.yaml"
+    fig, ax = fr.subplots()
+    ax.plot([1, 2], [3, 4], id="line")
+    fig.save_recipe(source)
+    source.write_bytes(b"# Authored recipe\n" + source.read_bytes())
+    before = source.read_bytes()
+
+    # Act
+    result = CliRunner().invoke(main, ["convert", str(source), "-f", "png"])
+
+    # Assert
+    assert (
+        result.exit_code,
+        (tmp_path / "source.png").is_file(),
+        source.read_bytes(),
+    ) == (0, True, before), result.output
+
+
+@pytest.mark.parametrize("options", [[], ["--dry-run"]])
+def test_convert_refuses_to_replace_its_input(tmp_path, options):
+    # Arrange
+    from click.testing import CliRunner
+    from PIL import Image, PngImagePlugin
+
+    from figrecipe._cli import main
+
+    source = tmp_path / "source.png"
+    metadata = PngImagePlugin.PngInfo()
+    metadata.add_text("Description", "Source image")
+    Image.new("RGB", (8, 8)).save(source, pnginfo=metadata)
+    before = source.read_bytes()
+
+    # Act
+    result = CliRunner().invoke(main, ["convert", str(source), "-f", "png", *options])
+
+    # Assert
+    assert (
+        result.exit_code,
+        "overwrite the input" in result.output,
+        source.read_bytes(),
+    ) == (2, True, before), result.output
