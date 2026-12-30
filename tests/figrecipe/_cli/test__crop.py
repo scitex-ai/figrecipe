@@ -7,7 +7,10 @@ from PIL import Image
 from figrecipe._cli._crop import crop
 
 
-@pytest.mark.parametrize("margin", ["badmm", "badpx", "mm", "px", "1.2px", "bad"])
+@pytest.mark.parametrize(
+    "margin",
+    ["badmm", "badpx", "mm", "px", "1.2px", "bad", "nanmm", "infmm", "-inf", "1e999"],
+)
 @pytest.mark.parametrize("options", [[], ["--overwrite"]])
 def test_invalid_margin_reports_click_error_without_writing(tmp_path, margin, options):
     # Arrange
