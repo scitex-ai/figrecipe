@@ -1,4 +1,4 @@
-"""Compile-only smoke for examples/01_bundle_format.py (PS303)."""
+"""Newcomer checks for the first bundle example."""
 
 import subprocess
 import sys
@@ -36,17 +36,29 @@ def test_example_compiles_under_py_compile():
     assert completed.returncode == 0, completed.stderr.decode(errors="replace")
 
 
-def test_bundle_example_saves_and_replays_archive(tmp_path):
+def test_bundle_example_runs_without_the_scitex_umbrella(tmp_path):
     # Arrange
-    script = tmp_path / EXAMPLE.name
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    script = scripts / EXAMPLE.name
     copyfile(EXAMPLE, script)
+    run_example = (
+        "import runpy, sys; "
+        "sys.argv[:] = sys.argv[1:]; "
+        "runpy.run_path(sys.argv[0], run_name='__main__'); "
+        "assert 'scitex' not in sys.modules"
+    )
     # Act
     result = subprocess.run(
-        [sys.executable, str(script)], cwd=tmp_path, capture_output=True, text=True
+        [sys.executable, "-c", run_example, str(script)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
     )
-    generated = {path.name for path in tmp_path.rglob("*") if path.is_file()}
+    output = tmp_path / "01_bundle_format_out"
+    generated = {path.name for path in output.iterdir()} if output.exists() else set()
     # Assert
-    assert (result.returncode, ({"figure.zip", "reproduced.png"} <= generated)) == (
-        0,
-        True,
-    ), result.stdout + result.stderr
+    assert (
+        result.returncode,
+        {"figure.zip", "reproduced.png", "figure_yaml.yaml"} <= generated,
+    ) == (0, True), result.stdout + result.stderr

@@ -4,6 +4,14 @@ Demonstration scripts showcasing FigRecipe's capabilities for reproducible scien
 
 ## Quick Start
 
+With FigRecipe installed, run the bundle example from the repository root.
+It writes a ZIP archive and replay files to `01_bundle_format_out/` in
+your current directory.
+
+```bash
+python examples/01_bundle_format.py
+```
+
 ```bash
 # From the repository root, in the Python environment with the requirements below
 ./examples/00_run_all.sh
@@ -65,4 +73,4 @@ examples/
 ## Requirements
 
 - Python 3.10+
-- FigRecipe and SciTeX installed from the repository root with `pip install -e . scitex`. The Python examples import `scitex` for their session setup.
+- FigRecipe and SciTeX installed from the repository root with `pip install -e . scitex`. The full runner uses `scitex` for session setup in other examples.
