@@ -233,3 +233,28 @@ def test_extract_explains_blocked_output_directory(tmp_path, kind):
         occupied.read_bytes(),
         sorted(path.name for path in tmp_path.iterdir()),
     ) == (1, True, True, b"existing file", ["figure.yaml", "figure_data"])
+
+
+@pytest.mark.parametrize("export_format", ["csv", "json", "npz"])
+def test_extract_identifies_blocked_output_file(tmp_path, two_panel_recipe, export_format):
+    # Arrange
+    output = tmp_path / "selected"
+    blocked = output / f"trace.{export_format}"
+    blocked.mkdir(parents=True)
+    marker = blocked / "keep"
+    marker.write_bytes(b"existing data")
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        ["extract", str(two_panel_recipe), "-f", export_format, "-o", str(output)],
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        f"Could not write extracted data to '{blocked}'" in result.output,
+        "Choose a different directory with --output." in result.output,
+        "Extracted:" in result.output or "Data saved to:" in result.output,
+        marker.read_bytes(),
+    ) == (1, True, True, False, b"existing data")

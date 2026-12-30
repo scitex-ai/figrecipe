@@ -84,13 +84,16 @@ def extract(
         ) from exc
 
     # Export data
+    save = {"csv": _save_csv, "json": _save_json, "npz": _save_npz}[fmt]
     for call_id, call_data in data.items():
-        if fmt == "json":
-            _save_json(output_dir / f"{call_id}.json", call_data)
-        elif fmt == "npz":
-            _save_npz(output_dir / f"{call_id}.npz", call_data)
-        else:  # csv
-            _save_csv(output_dir / f"{call_id}.csv", call_data)
+        destination = output_dir / f"{call_id}.{fmt}"
+        try:
+            save(destination, call_data)
+        except OSError as exc:
+            raise click.ClickException(
+                f"Could not write extracted data to '{destination}' ({exc.strerror}). "
+                "Choose a different directory with --output."
+            ) from exc
 
         click.echo(f"Extracted: {call_id}")
 
