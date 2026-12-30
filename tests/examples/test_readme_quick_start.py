@@ -14,6 +14,11 @@ def _command_block(section, language):
     return match[1]
 
 
+def _quick_start():
+    readme = README.read_text(encoding="utf-8")
+    return readme.split("## Quick Start\n", 1)[1].split("\n## ", 1)[0]
+
+
 def test_first_install_command_uses_the_core_package():
     # Arrange
     readme = README.read_text(encoding="utf-8")
@@ -25,21 +30,46 @@ def test_first_install_command_uses_the_core_package():
 
 def test_quick_start_names_the_browser_editor_extra():
     # Arrange
-    readme = README.read_text(encoding="utf-8")
+    quick_start = _quick_start()
     # Act
-    quick_start = readme.split("## Quick Start\n", 1)[1].split("\n## ", 1)[0]
+    editor = quick_start.split("### Optional editor\n", 1)[-1]
     # Assert
-    assert "python -m pip install" in quick_start and "figrecipe[editor]" in quick_start
+    assert "python -m pip install" in editor and "figrecipe[editor]" in editor
 
 
 def test_quick_start_runs_from_an_empty_directory(tmp_path):
     # Arrange
-    readme = README.read_text(encoding="utf-8")
-    quick_start = readme.split("## Quick Start\n", 1)[1].split("\n## ", 1)[0]
-    script = _command_block(quick_start, "python")
+    quick_start = _quick_start()
+    script = tmp_path / "make_figure.py"
+    script.write_text(_command_block(quick_start, "python"), encoding="utf-8")
     # Act
-    subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)
+    subprocess.run([sys.executable, script.name], cwd=tmp_path, check=True)
     # Assert
-    assert {"figure.png", "figure.yaml", "figure_data"} <= {
-        path.name for path in tmp_path.iterdir()
-    }
+    assert (
+        _command_block(quick_start, "bash"),
+        (tmp_path / "figure.png").is_file(),
+        (tmp_path / "figure.yaml").is_file(),
+        bool(list((tmp_path / "figure_data").glob("*.csv"))),
+    ) == ("python make_figure.py", True, True, True)
+
+
+def test_quick_start_replays_the_recipe_in_a_separate_process(tmp_path):
+    # Arrange
+    quick_start = _quick_start()
+    subprocess.run(
+        [sys.executable, "-c", _command_block(quick_start, "python")],
+        cwd=tmp_path,
+        check=True,
+    )
+    replay_command = "figrecipe reproduce figure.yaml -o replayed.png"
+    # Act
+    subprocess.run(
+        [sys.executable, "-m", *shlex.split(replay_command)],
+        cwd=tmp_path,
+        check=True,
+    )
+    # Assert
+    assert (replay_command in quick_start, (tmp_path / "replayed.png").is_file()) == (
+        True,
+        True,
+    )
