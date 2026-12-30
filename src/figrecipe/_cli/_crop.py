@@ -14,7 +14,7 @@ import click
     "-o",
     "--output",
     type=click.Path(),
-    help="Output path for cropped image.",
+    help="Output path for cropped image. Use --overwrite to replace the input.",
 )
 @click.option(
     "--margin",
@@ -75,6 +75,17 @@ def crop(
         output_path = None  # Will overwrite in place
     else:
         output_path = image_path.with_stem(f"{image_path.stem}_cropped")
+
+    if (
+        not overwrite
+        and output_path is not None
+        and output_path.exists()
+        and output_path.samefile(image_path)
+    ):
+        raise click.ClickException(
+            "This output would overwrite the input. "
+            "Use --overwrite or choose a different --output."
+        )
 
     try:
         result = fr_crop(

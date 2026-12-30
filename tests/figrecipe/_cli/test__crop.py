@@ -64,3 +64,51 @@ def test_valid_margin_crops_actual_pixels_and_preserves_input(tmp_path, margin, 
         "pixels": expected.tobytes(),
         "input": original,
     }
+
+
+@pytest.mark.parametrize("kind", ["same path", "symlink", "hard link", "default symlink"])
+def test_crop_requires_overwrite_for_input_alias(tmp_path, kind):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    original = source.read_bytes()
+    output = source
+    if kind == "hard link":
+        output = tmp_path / "hard-link.png"
+        output.hardlink_to(source)
+    elif kind in {"symlink", "default symlink"}:
+        output = tmp_path / "figure_cropped.png"
+        output.symlink_to(source.name)
+    options = [] if kind == "default symlink" else ["-o", str(output)]
+
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--margin", "0", *options])
+
+    # Assert
+    assert (
+        result.exit_code,
+        "would overwrite the input" in result.output,
+        source.read_bytes(),
+    ) == (1, True, original)
+
+
+@pytest.mark.parametrize("explicit_output", [False, True])
+def test_crop_can_overwrite_when_requested(tmp_path, explicit_output):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    options = ["-o", str(source)] if explicit_output else []
+
+    # Act
+    result = CliRunner().invoke(
+        crop, [str(source), "--margin", "0", "--overwrite", *options]
+    )
+    with Image.open(source) as cropped:
+        dimensions = cropped.size
+
+    # Assert
+    assert (result.exit_code, dimensions) == (0, (10, 10))
