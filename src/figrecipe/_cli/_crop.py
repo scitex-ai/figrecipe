@@ -16,7 +16,7 @@ import click
     "--output",
     type=click.Path(dir_okay=False),
     help=(
-        "Output path for cropped image. Required if the default path is occupied. "
+        "Output image filename (e.g., trimmed.png). Required if the default path is occupied. "
         "Use --overwrite to replace the input."
     ),
 )

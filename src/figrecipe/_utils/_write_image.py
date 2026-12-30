@@ -62,6 +62,11 @@ def write_image(img, path: Union[str, Path], format=None, **save_kwargs) -> Path
     path = Path(path)
     if format is None:
         format = Image.registered_extensions().get(path.suffix.lower())
+        if format is None:
+            raise ValueError(
+                f"Cannot determine the output image format for '{path}'. "
+                "Use a filename ending in an image extension such as .png or .jpg."
+            )
     if _SCRATCH_PNG.get() and str(format).upper() == "PNG":
         save_kwargs = {**save_kwargs, **SCRATCH_PNG_KWARGS}
     buf = BytesIO()
