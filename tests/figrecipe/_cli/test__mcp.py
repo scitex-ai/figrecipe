@@ -47,36 +47,55 @@ def test_mcp_unknown_module_fails():
     assert (result.exit_code, "Unknown module" in result.stderr) == (1, True)
 
 
-@pytest.mark.parametrize("source", ["sphinx", "bundled"])
-def test_documented_plot_tool_creates_an_image_and_recipe(tmp_path, source):
-    # Arrange
+def _read_documented_tool_script(source, tool):
     import html
     import re
-    import subprocess
-    import sys
     from pathlib import Path
     from textwrap import dedent
 
     root = Path(__file__).resolve().parents[3]
     if source == "sphinx":
         page = (root / "docs/sphinx/mcp_spec.rst").read_text(encoding="utf-8")
-        section = page.split("\nplt_plot\n", 1)[1].split("\nplt_reproduce\n", 1)[0]
-        code = dedent(section.split(".. code-block:: python\n\n", 1)[1])
-    else:
-        page = (root / "src/figrecipe/_sphinx_html/mcp_spec.html").read_text(
-            encoding="utf-8"
-        )
-        section = page.split('<section id="plt-plot">', 1)[1].split("</section>", 1)[0]
-        block = section.split("<pre>", 1)[1].split("</pre>", 1)[0]
-        code = html.unescape(re.sub(r"</?span(?: [^>]*)?>", "", block))
+        section = page.split(f"\n{tool}\n", 1)[1]
+        block = section.split(".. code-block:: python\n\n", 1)[1]
+        return dedent(re.split(r"^[^\s]", block, maxsplit=1, flags=re.MULTILINE)[0])
+
+    page = (root / "src/figrecipe/_sphinx_html/mcp_spec.html").read_text(
+        encoding="utf-8"
+    )
+    anchor = tool.replace("_", "-")
+    section = page.split(f'<section id="{anchor}">', 1)[1].split("</section>", 1)[0]
+    block = section.split("<pre>", 1)[1].split("</pre>", 1)[0]
+    return html.unescape(re.sub(r"</?span(?: [^>]*)?>", "", block))
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_plot_and_reproduce_tools_preserve_the_image(tmp_path, source):
+    # Arrange
+    import subprocess
+    import sys
+
+    from PIL import Image
+
+    scripts = []
+    for tool in ("plt_plot", "plt_reproduce"):
+        script = tmp_path / f"{tool}.py"
+        script.write_text(_read_documented_tool_script(source, tool), encoding="utf-8")
+        scripts.append(script)
 
     # Act
-    script = tmp_path / "example.py"
-    script.write_text(code, encoding="utf-8")
-    subprocess.run([sys.executable, str(script)], cwd=tmp_path, check=True, timeout=30)
+    for script in scripts:
+        subprocess.run(
+            [sys.executable, str(script)], cwd=tmp_path, check=True, timeout=30
+        )
+    with (
+        Image.open(tmp_path / "fig.png") as original,
+        Image.open(tmp_path / "reproduced.png") as reproduced,
+    ):
+        same_size = original.size == reproduced.size
+        same_pixels = (
+            original.convert("RGBA").tobytes() == reproduced.convert("RGBA").tobytes()
+        )
 
     # Assert
-    assert (
-        (tmp_path / "fig.png").read_bytes()[:8],
-        (tmp_path / "fig.yaml").stat().st_size > 0,
-    ) == (b"\x89PNG\r\n\x1a\n", True)
+    assert (same_size, same_pixels) == (True, True)

@@ -335,16 +335,33 @@ in-process and write ``fig.png`` and ``fig.yaml`` to the working directory.
 plt_reproduce
 ^^^^^^^^^^^^^
 
-Reproduce from saved recipe:
+Run this script in the directory where the previous example saved ``fig.yaml``.
+Keep the ``fig_data`` directory beside the recipe. The tool writes ``reproduced.png``.
 
 .. code-block:: python
 
-   result = plt_reproduce(
-       recipe_path="fig.yaml",
-       output_path="reproduced.png",
-       format="png",
-       dpi=300
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           await client.call_tool(
+               "plt_reproduce",
+               {
+                   "recipe_path": "fig.yaml",
+                   "output_path": "reproduced.png",
+                   "format": "png",
+                   "dpi": 300,
+               },
+           )
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_compose
 ^^^^^^^^^^^
