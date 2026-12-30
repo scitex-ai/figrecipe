@@ -128,4 +128,33 @@ def test_compose_keeps_its_input_image_and_recipe(panels, output_name):
     ) == (2, True, True)
 
 
+def test_compose_keeps_yml_source_data_separate(panels):
+    # Arrange
+    source = panels / "alternate.yml"
+    fig, ax = fr.subplots()
+    ax.plot([1, 2, 3], [1, 4, 9], id="b")
+    fr.save(fig, source, validate=False, verbose=False)
+    data_dir = panels / "alternate_data"
+    before = {path.name: path.read_bytes() for path in data_dir.iterdir()}
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        [
+            "compose",
+            str(source),
+            str(panels / "b.yaml"),
+            "-o",
+            str(panels / "alternate.svg"),
+        ],
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "source data directory" in result.output,
+        {path.name: path.read_bytes() for path in data_dir.iterdir()} == before,
+    ) == (2, True, True)
+
+
 # EOF
