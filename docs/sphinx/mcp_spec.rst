@@ -509,22 +509,51 @@ plot call ID, with ``x`` and ``y`` arrays for each line.
 plt_list_styles
 ^^^^^^^^^^^^^^^
 
-List available style presets:
+Print the style preset names and their count. FigRecipe ships ``MATPLOTLIB``
+and ``SCITEX``.
 
 .. code-block:: python
 
-   styles = plt_list_styles()
-   # Returns: {"presets": ["default", ...], "count": N}
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool("plt_list_styles")
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_get_plot_types
 ^^^^^^^^^^^^^^^^^^
 
-Get supported plot types:
+Print the accepted plot type names under ``plot_types`` and browse them by
+``categories``. The ``mapping`` field shows which plotting method each name
+uses. For example, ``line`` uses ``plot``.
 
 .. code-block:: python
 
-   types = plt_get_plot_types()
-   # Returns: {"plot_types": [...], "categories": {...}}
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool("plt_get_plot_types")
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 Diagram Tools
 -------------
