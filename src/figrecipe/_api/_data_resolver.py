@@ -12,8 +12,8 @@ from .._host._hosting import is_hosted
 from .._host._limits import check_unpacked
 from .._host._project_files import locate, open_named
 
-# Cache for loaded CSV files
-_csv_cache: Dict[str, Any] = {}
+# Resolved CSV paths map to a file version and the parsed data.
+_csv_cache: Dict[str, tuple[tuple[int, ...], Any]] = {}
 
 
 def resolve_data(
@@ -93,16 +93,25 @@ def _load_csv_column(csv_path: str, column_name: str) -> np.ndarray:
 
     Uses pandas if available (handles headers better), falls back to numpy.
     """
-    global _csv_cache
-
     if is_hosted():
         # Every reading is checked anew; nothing is kept between requests.
         cached = _read_csv(csv_path)
     else:
-        key = str(Path(csv_path).resolve())
-        if key not in _csv_cache:
-            _csv_cache[key] = _read_csv(csv_path)
-        cached = _csv_cache[key]
+        path = Path(csv_path).resolve()
+        key = str(path)
+        stat = path.stat()
+        version = (
+            stat.st_dev,
+            stat.st_ino,
+            stat.st_size,
+            stat.st_mtime_ns,
+            stat.st_ctime_ns,
+        )
+        entry = _csv_cache.get(key)
+        if entry is None or entry[0] != version:
+            entry = (version, _read_csv(key))
+            _csv_cache[key] = entry
+        cached = entry[1]
 
     # Extract column
     try:
