@@ -139,3 +139,46 @@ def test_reproduce_refuses_to_overwrite_the_input_recipe(recorded_line):
         recorded_line.read_bytes(),
         output.exists(),
     ) == (2, True, before, False), result.output
+
+
+@pytest.fixture
+def incomplete_recipe(recorded_line):
+    text = recorded_line.read_text(encoding="utf-8")
+    changed = text.replace("function: plot", "function: unavailable_plot_tool", 1)
+    assert changed != text
+    recipe = recorded_line.with_name("incomplete.yaml")
+    recipe.write_text(changed, encoding="utf-8")
+    return recipe
+
+
+@pytest.mark.parametrize("command", ["reproduce", "validate"])
+def test_incomplete_replay_fails_with_the_skipped_operation(incomplete_recipe, command):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    image = incomplete_recipe.with_suffix(".reproduced.png")
+    # Act
+    result = CliRunner().invoke(main, [command, str(incomplete_recipe)])
+    # Assert
+    assert (
+        result.exit_code,
+        "incomplete" in result.output,
+        "unavailable_plot_tool" in result.output,
+        image.exists(),
+    ) == (1, True, True, False), result.output
+
+
+def test_validation_result_records_an_incomplete_replay(incomplete_recipe):
+    # Arrange
+    from figrecipe import validate
+
+    # Act
+    result = validate(incomplete_recipe)
+    # Assert
+    assert (
+        result.valid,
+        len(result.replay_warnings),
+        "unavailable_plot_tool" in result.message,
+    ) == (False, 1, True)
