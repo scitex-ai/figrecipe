@@ -246,56 +246,60 @@ def create_figure_from_spec(
 
     fig, axes = fr.subplots(nrows=nrows, ncols=ncols, **fig_kwargs)
 
-    # Apply facecolor if specified (for non-transparent backgrounds)
-    facecolor = fig_config.get("facecolor")
-    if facecolor:
-        _apply_facecolor(fig, axes, facecolor)
+    try:
+        # Apply facecolor if specified (for non-transparent backgrounds)
+        facecolor = fig_config.get("facecolor")
+        if facecolor:
+            _apply_facecolor(fig, axes, facecolor)
 
-    # Normalize axes to 2D array for consistent indexing
-    axes_array = _normalize_axes_array(axes, nrows, ncols)
+        # Normalize axes to 2D array for consistent indexing
+        axes_array = _normalize_axes_array(axes, nrows, ncols)
 
-    # Handle plots specification
-    if "plots" in spec:
-        # Single axes mode - apply to first axes
-        ax = axes_array[0, 0]
-        _draw_axes(ax, spec)
+        # Handle plots specification
+        if "plots" in spec:
+            # Single axes mode - apply to first axes
+            ax = axes_array[0, 0]
+            _draw_axes(ax, spec)
 
-    elif "axes" in spec or "subplots" in spec:
-        # Multi-axes mode (support both "axes" and "subplots" keys)
-        axes_specs = spec.get("axes") or spec.get("subplots", [])
-        for ax_spec in axes_specs:
-            row, col = _parse_axes_position(ax_spec)
-            ax = axes_array[row, col]
-            _draw_axes(ax, ax_spec)
+        elif "axes" in spec or "subplots" in spec:
+            # Multi-axes mode (support both "axes" and "subplots" keys)
+            axes_specs = spec.get("axes") or spec.get("subplots", [])
+            for ax_spec in axes_specs:
+                row, col = _parse_axes_position(ax_spec)
+                ax = axes_array[row, col]
+                _draw_axes(ax, ax_spec)
 
-    # Add figure caption if specified
-    caption = spec.get("caption")
-    if caption:
-        _add_caption(fig, caption, spec.get("caption_fontsize", 8))
-    if sources is not None and sources.found:
-        _add_source_line(fig, sources, caption, spec.get("caption_fontsize", 8))
+        # Add figure caption if specified
+        caption = spec.get("caption")
+        if caption:
+            _add_caption(fig, caption, spec.get("caption_fontsize", 8))
+        if sources is not None and sources.found:
+            _add_source_line(fig, sources, caption, spec.get("caption_fontsize", 8))
 
-    result = {
-        "figure": fig,
-        "axes": axes,
-        "image_path": None,
-        "recipe_path": None,
-    }
+        result = {
+            "figure": fig,
+            "axes": axes,
+            "image_path": None,
+            "recipe_path": None,
+        }
 
-    # Save or show
-    if output_path:
-        output_path = Path(output_path)
-        result = _save_figure(fig, output_path, dpi, save_recipe, facecolor, result)
+        # Save or show
+        if output_path:
+            output_path = Path(output_path)
+            result = _save_figure(fig, output_path, dpi, save_recipe, facecolor, result)
 
-    from .._quality._figure_warnings import figure_warnings
+        from .._quality._figure_warnings import figure_warnings
 
-    result["warnings"] = figure_warnings(fig)
+        result["warnings"] = figure_warnings(fig)
 
-    if show:
-        plt.show()
-    elif output_path:
+        if show:
+            plt.show()
+    except BaseException:
         _close_figure(fig)
+        raise
 
+    if not show and output_path:
+        _close_figure(fig)
     return result
 
 
@@ -451,8 +455,4 @@ def _close_figure(fig) -> None:
     """Close figure, handling RecordingFigure wrapper."""
     import matplotlib.pyplot as plt
 
-    try:
-        plt.close(fig)
-    except TypeError:
-        # RecordingFigure wrapper - close all instead
-        plt.close("all")
+    plt.close(getattr(fig, "fig", fig))
