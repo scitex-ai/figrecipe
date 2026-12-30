@@ -633,26 +633,67 @@ the output path and render status as JSON.
 diagram_compile_mermaid
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-Compile to Mermaid format:
+Save the following as ``diagram.yaml`` before running either export example.
+
+.. code-block:: yaml
+
+   nodes:
+     - id: collect
+       label: Collect data
+     - id: plot
+       label: Plot results
+   edges:
+     - source: collect
+       target: plot
+
+The script reads ``diagram.yaml`` and saves the source as ``diagram.mmd``.
 
 .. code-block:: python
 
-   result = diagram_compile_mermaid(
-       spec_path="diagram.yaml",
-       output_path="diagram.mmd"
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool(
+               "diagram_compile_mermaid",
+               {"spec_path": "diagram.yaml", "output_path": "diagram.mmd"},
+           )
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 diagram_compile_graphviz
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-Compile to Graphviz DOT format:
+The script reads ``diagram.yaml`` and saves the source as ``diagram.dot``.
 
 .. code-block:: python
 
-   result = diagram_compile_graphviz(
-       spec_path="diagram.yaml",
-       output_path="diagram.dot"
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool(
+               "diagram_compile_graphviz",
+               {"spec_path": "diagram.yaml", "output_path": "diagram.dot"},
+           )
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 diagram_list_presets
 ^^^^^^^^^^^^^^^^^^^^

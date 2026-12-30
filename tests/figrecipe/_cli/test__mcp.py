@@ -47,7 +47,7 @@ def test_mcp_unknown_module_fails():
     assert (result.exit_code, "Unknown module" in result.stderr) == (1, True)
 
 
-def _read_documented_tool_script(source, tool):
+def _read_documented_tool_block(source, tool, language="python"):
     import html
     import re
     from pathlib import Path
@@ -57,7 +57,7 @@ def _read_documented_tool_script(source, tool):
     if source == "sphinx":
         page = (root / "docs/sphinx/mcp_spec.rst").read_text(encoding="utf-8")
         section = page.split(f"\n{tool}\n", 1)[1]
-        block = section.split(".. code-block:: python\n\n", 1)[1]
+        block = section.split(f".. code-block:: {language}\n\n", 1)[1]
         return dedent(re.split(r"^[^\s]", block, maxsplit=1, flags=re.MULTILINE)[0])
 
     page = (root / "src/figrecipe/_sphinx_html/mcp_spec.html").read_text(
@@ -65,7 +65,9 @@ def _read_documented_tool_script(source, tool):
     )
     anchor = tool.replace("_", "-")
     section = page.split(f'<section id="{anchor}">', 1)[1].split("</section>", 1)[0]
-    block = section.split("<pre>", 1)[1].split("</pre>", 1)[0]
+    marker = f"highlight-{language} notranslate"
+    highlighted = section.split(marker, 1)[1]
+    block = highlighted.split("<pre>", 1)[1].split("</pre>", 1)[0]
     return html.unescape(re.sub(r"</?span(?: [^>]*)?>", "", block))
 
 
@@ -80,7 +82,7 @@ def test_documented_mcp_plot_reproduce_and_compose_workflow(tmp_path, source):
     scripts = []
     for tool in ("plt_plot", "plt_reproduce", "plt_compose"):
         script = tmp_path / f"{tool}.py"
-        script.write_text(_read_documented_tool_script(source, tool), encoding="utf-8")
+        script.write_text(_read_documented_tool_block(source, tool), encoding="utf-8")
         scripts.append(script)
 
     # Act
@@ -119,7 +121,7 @@ def _run_documented_json_tool(tmp_path, source, tool):
     import sys
 
     script = tmp_path / f"{tool}.py"
-    script.write_text(_read_documented_tool_script(source, tool), encoding="utf-8")
+    script.write_text(_read_documented_tool_block(source, tool), encoding="utf-8")
 
     result = subprocess.run(
         [sys.executable, str(script)],
@@ -171,7 +173,7 @@ def test_documented_mcp_crop_retains_margin(tmp_path, source):
         original.paste("black", (35, 30, 65, 50))
         original.save(tmp_path / "fig.png", dpi=(254, 254))
     script = tmp_path / "plt_crop.py"
-    script.write_text(_read_documented_tool_script(source, "plt_crop"), encoding="utf-8")
+    script.write_text(_read_documented_tool_block(source, "plt_crop"), encoding="utf-8")
 
     # Act
     subprocess.run([sys.executable, str(script)], cwd=tmp_path, check=True, timeout=30)
@@ -250,3 +252,31 @@ def test_documented_mcp_diagram_render(tmp_path, source):
         "PNG",
         True,
     )
+
+
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+@pytest.mark.parametrize(
+    ("backend", "filename", "edge"),
+    [
+        ("mermaid", "diagram.mmd", "collect --> plot"),
+        ("graphviz", "diagram.dot", "collect -> plot"),
+    ],
+)
+def test_documented_mcp_diagram_export(tmp_path, source, backend, filename, edge):
+    # Arrange
+    yaml_input = _read_documented_tool_block(
+        source, "diagram_compile_mermaid", language="yaml"
+    )
+    (tmp_path / "diagram.yaml").write_text(yaml_input, encoding="utf-8")
+
+    # Act
+    response = _run_documented_json_tool(tmp_path, source, f"diagram_compile_{backend}")
+    exported = (tmp_path / filename).read_text(encoding="utf-8")
+
+    # Assert
+    assert (
+        response["success"],
+        response["output_path"],
+        response[backend],
+        edge in exported,
+    ) == (True, filename, exported, True)
