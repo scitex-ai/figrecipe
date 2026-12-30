@@ -118,9 +118,9 @@ Histogram
 
    plots:
      - type: hist
-       x: [1.2, 1.5, 2.1, 2.3, ...]  # Data values
-       bins: 30                       # Number of bins
-       color: "steelblue"
+       x: [1.0, 1.2, 1.5, 1.6, 1.7, 1.9, 2.0, 2.1, 2.3, 2.6, 3.0]
+       bins: 4
+       color: "blue"
        edgecolor: "white"
        alpha: 0.7
        density: false                 # Normalize to density
