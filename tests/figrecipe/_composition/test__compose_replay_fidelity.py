@@ -186,3 +186,45 @@ if __name__ == "__main__":
     pytest.main([__file__, "-v"])
 
 # EOF
+
+
+@pytest.mark.parametrize("mode", ["mm", "grid"])
+def test_composition_keeps_saved_view_limits(tmp_path, mode):
+    # Arrange
+    import matplotlib.pyplot as plt
+
+    source, ax = fr.subplots()
+    ax.plot([0, 1, 2, 3], [1, 4, 2, 3])
+    ax.set_xticks([0, 1, 2, 3])
+    ax.set_yticks([1, 2, 3, 4])
+    # Use the underlying axes as a toolbar zoom would. Save captures the
+    # resulting view in the recipe even though there is no recorded setter.
+    ax.ax.set_xlim(0.5, 2.5)
+    ax.ax.set_ylim(1.5, 3.5)
+    recipe = tmp_path / "source.yaml"
+    fr.save(source, recipe, validate=False, verbose=False)
+    standalone, _ = fr.reproduce(recipe)
+
+    # Act
+    if mode == "mm":
+        figure, _ = fr.compose(
+            sources={recipe: {"xy_mm": (8, 8), "size_mm": (65, 45)}},
+            canvas_size_mm=(85, 65),
+        )
+    else:
+        figure, _ = fr.compose(sources={(0, 0): recipe}, layout=(1, 1))
+    panel = figure.fig.axes[0]
+    composed_view = (*panel.get_xlim(), *panel.get_ylim())
+    panel.set_xlim(0.75, 2.25)
+    output = tmp_path / "composed.png"
+    fr.save(figure, output, validate=False, verbose=False)
+    replay, _ = fr.reproduce(output.with_suffix(".yaml"))
+
+    # Assert
+    views = [composed_view]
+    for rendered in (source, standalone, replay):
+        axis = rendered.fig.axes[0]
+        views.append((*axis.get_xlim(), *axis.get_ylim()))
+        plt.close(rendered.fig)
+    plt.close(figure.fig)
+    assert views == [(0.5, 2.5, 1.5, 3.5)] * 3 + [(0.75, 2.25, 1.5, 3.5)]
