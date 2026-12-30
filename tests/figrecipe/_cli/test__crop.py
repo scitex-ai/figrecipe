@@ -115,3 +115,33 @@ def test_crop_can_overwrite_when_requested(tmp_path, explicit_output):
 
     # Assert
     assert (result.exit_code, dimensions) == (0, (10, 10))
+
+
+@pytest.mark.parametrize("directory_argument", ["image", "--output"])
+def test_crop_rejects_directory_arguments(tmp_path, directory_argument):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    original = source.read_bytes()
+    folder = tmp_path / "folder.png"
+    folder.mkdir()
+    if directory_argument == "image":
+        arguments = [str(folder)]
+        parameter = "'IMAGE'"
+    else:
+        arguments = [str(source), "--output", str(folder)]
+        parameter = "'-o' / '--output'"
+
+    # Act
+    result = CliRunner().invoke(crop, arguments)
+
+    # Assert
+    assert (
+        result.exit_code,
+        f"Invalid value for {parameter}:" in result.output,
+        f"File '{folder}' is a directory." in result.output,
+        source.read_bytes(),
+        list(folder.iterdir()),
+    ) == (2, True, True, original, [])

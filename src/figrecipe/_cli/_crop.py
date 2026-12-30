@@ -10,11 +10,11 @@ import click
 
 
 @click.command()
-@click.argument("image", type=click.Path(exists=True))
+@click.argument("image", type=click.Path(exists=True, dir_okay=False))
 @click.option(
     "-o",
     "--output",
-    type=click.Path(),
+    type=click.Path(dir_okay=False),
     help="Output path for cropped image. Use --overwrite to replace the input.",
 )
 @click.option(
