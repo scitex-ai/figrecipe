@@ -3,6 +3,7 @@
 """Data resolution utilities for declarative plot creation."""
 
 import io
+from itertools import chain
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -90,7 +91,13 @@ def _read_csv_with_numpy(csv_path: str) -> dict:
     """Read CSV headers and numeric data without pandas."""
     with open_named(csv_path, "r") as f:
         header = f.readline().strip().split(",")
-        return {"header": header, "data": np.genfromtxt(f, delimiter=",", ndmin=2)}
+        # Match NumPy's default comment handling when looking for the first row.
+        first_row = next((line for line in f if line.partition("#")[0].strip()), None)
+        if first_row is None:
+            data = np.empty((0, len(header)))
+        else:
+            data = np.genfromtxt(chain((first_row,), f), delimiter=",", ndmin=2)
+        return {"header": header, "data": data}
 
 
 def _load_csv_column(csv_path: str, column_name: str) -> np.ndarray:
