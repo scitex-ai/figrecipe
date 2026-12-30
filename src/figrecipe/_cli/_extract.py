@@ -41,6 +41,9 @@ def extract(
 
     SOURCE is the path to a .yaml recipe file.
 
+    For groups of different lengths, CSV uses a column per group and NPZ uses
+    an array per group. Names are numbered from zero, such as x_0 and x_1.
+
     \b
     Example:
       $ figrecipe extract figure.yaml
@@ -94,11 +97,28 @@ def _save_json(path: Path, data: dict) -> None:
     path.write_text(encoded, encoding="utf-8")
 
 
+def _export_fields(data: dict) -> dict:
+    """Give each group of a ragged plot argument its own export field."""
+    from .._serializer._utils import claim_data_name
+
+    fields = {}
+    names = set(data)
+    for name, value in data.items():
+        if isinstance(value, list):
+            # The extraction API represents unequal groups as a list of arrays.
+            for index, group in enumerate(value):
+                key = claim_data_name(f"{name}_{index}", names, "_")
+                fields[key] = group
+        else:
+            fields[name] = value
+    return fields
+
+
 def _save_npz(path: Path, data: dict) -> None:
     """Save data as NPZ."""
     import numpy as np
 
-    np.savez(path, **data)
+    np.savez(path, **_export_fields(data))
 
 
 def _save_csv(path: Path, data: dict) -> None:
@@ -107,7 +127,9 @@ def _save_csv(path: Path, data: dict) -> None:
 
     # Try to create a table from the data
     arrays = {
-        k: np.asarray(v).ravel() for k, v in data.items() if hasattr(v, "__len__")
+        name: np.asarray(value).ravel()
+        for name, value in _export_fields(data).items()
+        if hasattr(value, "__len__")
     }
 
     if not arrays:
