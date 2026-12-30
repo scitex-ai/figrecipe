@@ -22,8 +22,7 @@ import click
     "--format",
     "fmt",
     type=click.Choice(["png", "pdf", "svg"]),
-    default="png",
-    help="Output format (default: png).",
+    help="Output format. Inferred from the output extension, or PNG by default.",
 )
 @click.option(
     "--dpi",
@@ -50,7 +49,7 @@ import click
 def plot(
     spec: str,
     output: Optional[str],
-    fmt: str,
+    fmt: Optional[str],
     dpi: int,
     style: Optional[str],
     show: bool,
@@ -96,10 +95,18 @@ def plot(
         spec_data.setdefault("figure", {})["style"] = style
 
     # Determine output path
+    default_suffix = f".{fmt or 'png'}"
     if output:
         output_path = Path(output)
+        suffix = output_path.suffix.lower()
+        if not suffix:
+            output_path = output_path.with_suffix(default_suffix)
+        elif not show and fmt and suffix != default_suffix:
+            raise click.UsageError(
+                f"Output extension {suffix!r} does not match --format {fmt}."
+            )
     else:
-        output_path = spec_path.with_suffix(f".{fmt}")
+        output_path = spec_path.with_suffix(default_suffix)
         if save_recipe and spec_path.suffix.lower() == ".yaml":
             output_path = output_path.with_stem(f"{output_path.stem}.plot")
 
