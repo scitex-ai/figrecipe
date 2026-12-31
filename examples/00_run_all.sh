@@ -53,8 +53,9 @@ main() {
     log "========================================"
     log ""
 
-    # Skip patterns (interactive/special)
+    # Skip interactive examples and demos with special inputs or expected errors.
     local SKIP_PATTERNS="editor|gui|mcp|check_api|^13_diagram_icons\.py$"
+    SKIP_PATTERNS+="|^09b_diagram_NG_patterns\.py$|^10a_figrecipe_concept_diagram_error\.py$"
 
     local -a SCRIPTS=("$THIS_DIR"/[0-9][0-9]*.py)
     local TOTAL=${#SCRIPTS[@]}

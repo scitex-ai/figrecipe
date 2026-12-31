@@ -37,6 +37,34 @@ def test_runner_checks_arguments_before_creating_outputs(tmp_path, argument, sta
     ) == (status, True, False)
 
 
+def test_runner_skips_intentional_diagram_failures(tmp_path):
+    # Arrange
+    names = ("09b_diagram_NG_patterns.py", "10a_figrecipe_concept_diagram_error.py")
+    runner = shutil.copyfile(EXAMPLES / "00_run_all.sh", tmp_path / "00_run_all.sh")
+    for name in ("01_bundle_format.py", *names):
+        shutil.copyfile(EXAMPLES / name, tmp_path / name)
+
+    # Act
+    completed = subprocess.run(
+        ["bash", str(runner)],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHON": sys.executable},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    skipped = [
+        name for name in names if f"{name} (interactive/special)" in completed.stdout
+    ]
+
+    # Assert
+    assert (
+        completed.returncode,
+        skipped,
+        "1 passed, 0 failed, 2 skipped" in completed.stdout,
+    ) == (0, list(names), True), completed.stdout + completed.stderr
+
+
 @pytest.mark.parametrize("interpreter", ["absolute", "relative"])
 def test_runner_keeps_repeated_runs_in_separate_output_folders(tmp_path, interpreter):
     # Arrange
