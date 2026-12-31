@@ -193,6 +193,8 @@ def create_figure_from_spec(
     save_recipe: bool = False,
     show: bool = False,
     sources=None,
+    *,
+    data_directory: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Create a matplotlib figure from a declarative spec.
 
@@ -211,6 +213,8 @@ def create_figure_from_spec(
     sources : figrecipe._api._sources.Sources, optional
         Looked-up origins, written under the figure. Never read from *spec*:
         whoever writes the spec does not get to write the source.
+    data_directory : Path, optional
+        Local fallback directory for relative standalone data files.
 
     Returns
     -------
@@ -259,7 +263,7 @@ def create_figure_from_spec(
         if "plots" in spec:
             # Single axes mode - apply to first axes
             ax = axes_array[0, 0]
-            _draw_axes(ax, spec)
+            _draw_axes(ax, spec, data_directory)
 
         elif "axes" in spec or "subplots" in spec:
             # Multi-axes mode (support both "axes" and "subplots" keys)
@@ -267,7 +271,7 @@ def create_figure_from_spec(
             for ax_spec in axes_specs:
                 row, col = _parse_axes_position(ax_spec)
                 ax = axes_array[row, col]
-                _draw_axes(ax, ax_spec)
+                _draw_axes(ax, ax_spec, data_directory)
 
         # Add figure caption if specified
         caption = spec.get("caption")
@@ -303,14 +307,16 @@ def create_figure_from_spec(
     return result
 
 
-def _draw_axes(ax, spec: Dict[str, Any]) -> None:
+def _draw_axes(ax, spec: Dict[str, Any], data_directory: Optional[Path]) -> None:
     """Draw one axes: its plots, its decorations, then readable x ticks."""
     from ._plot_helpers import apply_decorations, apply_plots
 
     if "plots" not in spec:
         apply_decorations(ax, spec)
         return
-    x_axis = apply_plots(ax, spec["plots"], PLOT_TYPES, RESERVED_KEYS)
+    x_axis = apply_plots(
+        ax, spec["plots"], PLOT_TYPES, RESERVED_KEYS, data_directory=data_directory
+    )
     apply_decorations(ax, x_axis.place(spec))
     if "xticks" not in spec:
         x_axis.fit_ticks(ax)

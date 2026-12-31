@@ -151,6 +151,7 @@ def plot(
             dpi=dpi,
             save_recipe=save_recipe,
             show=show,
+            data_directory=spec_path.parent,
         )
     except Exception as e:
         raise click.ClickException(f"Failed to create figure: {e}") from e

@@ -2,7 +2,9 @@
 # -*- coding: utf-8 -*-
 """Helper functions for declarative plot creation."""
 
-from typing import Any, Dict, List
+from functools import partial
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
@@ -34,6 +36,7 @@ _FR_SHADED = _fr("shaded_line")
 _FR_FILLV = _fr("fillv")
 _FR_CONF_MAT = _fr("conf_mat")
 _FR_RECTANGLE = _fr("rectangle")
+_ERRORBAR_OPTIONS = {"xerr", "yerr"}
 
 register_x_types(_FR_LINE | _FR_SHADED, "x")
 register_x_types(_FR_LINE_XX, "y")
@@ -43,13 +46,19 @@ _COLORBAR_TYPES = {"imshow", "matshow", "heatmap", "pcolor", "pcolormesh", "cont
 
 
 def apply_plots(
-    ax, plots: List[Dict[str, Any]], plot_types: Dict, reserved_keys: set
+    ax,
+    plots: List[Dict[str, Any]],
+    plot_types: Dict,
+    reserved_keys: set,
+    *,
+    data_directory: Optional[Path] = None,
 ) -> TextAxis:
     """Apply plot elements to an axes; return what its x values mean."""
     from ..styles._internal import resolve_colors_in_kwargs
 
     boxplot_reserved_keys = {"color", "colors"}
     x_axis = TextAxis(as_labels=any(p.get("type") == "bar" for p in plots))
+    read_data = partial(resolve_data, data_directory=data_directory)
 
     for plot_spec in plots:
         plot_type = plot_spec.get("type", "line")
@@ -64,25 +73,30 @@ def apply_plots(
         data_file = plot_spec.get("data_file")
 
         if isinstance(data_spec, dict):
-            x = resolve_data(
-                plot_spec.get("x") or data_spec.get("x"), data_file=data_file
-            )
-            y = resolve_data(
-                plot_spec.get("y") or data_spec.get("y"), data_file=data_file
-            )
-            z = resolve_data(
-                plot_spec.get("z") or data_spec.get("z"), data_file=data_file
-            )
+            x = read_data(plot_spec.get("x") or data_spec.get("x"), data_file=data_file)
+            y_data = plot_spec.get("y") or data_spec.get("y")
+            z = read_data(plot_spec.get("z") or data_spec.get("z"), data_file=data_file)
             data = (
-                resolve_data(data_spec.get("dataset"), data_file=data_file)
+                read_data(data_spec.get("dataset"), data_file=data_file)
                 if "dataset" in data_spec
                 else None
             )
         else:
-            x = resolve_data(plot_spec.get("x"), data_file=data_file)
-            y = resolve_data(plot_spec.get("y"), data_file=data_file)
-            z = resolve_data(plot_spec.get("z"), data_file=data_file)
-            data = resolve_data(data_spec, data_file=data_file)
+            x = read_data(plot_spec.get("x"), data_file=data_file)
+            y_data = plot_spec.get("y")
+            z = read_data(plot_spec.get("z"), data_file=data_file)
+            data = read_data(data_spec, data_file=data_file)
+
+        # Plain two-coordinate lines otherwise interpret a file-like y as a format.
+        y = read_data(
+            y_data,
+            data_file=data_file,
+            require_file=(
+                x is not None
+                and plot_type in ("line", "plot")
+                and not _ERRORBAR_OPTIONS.intersection(plot_spec.keys() - reserved_keys)
+            ),
+        )
 
         # y2 and the shaded bounds travel under their own spec key and may
         # name a column too.
@@ -93,7 +107,7 @@ def apply_plots(
         }
         for k, v in bounds.items():
             if isinstance(v, str) and data_file is not None:
-                bounds[k] = resolve_data(v, data_file=data_file).tolist()
+                bounds[k] = read_data(v, data_file=data_file).tolist()
         raw_data = data_spec if isinstance(data_spec, dict) else {}
         raw = {k: plot_spec.get(k) or raw_data.get(k) for k in ("x", "y")}
         resolved = {"x": x, "y": y, "xerr": plot_spec.get("xerr"), **bounds}
@@ -214,7 +228,7 @@ def _call_plot_method(method, plot_type, x, y, z, data, kwargs, plot_spec, ax=No
             method(x, y, u, v, **ukw)
     elif plot_type in ("bar", "barh"):
         _apply_bar(method, plot_type, x, y, kwargs, plot_spec)
-    elif plot_type in ("line", "plot") and {"yerr", "xerr"} & kwargs.keys():
+    elif plot_type in ("line", "plot") and _ERRORBAR_OPTIONS.intersection(kwargs):
         # ax.plot takes no error bars; errorbar draws the same line with them.
         ax.errorbar(x, y, **kwargs)
     elif plot_type in _FR_SINGLE_ARG:

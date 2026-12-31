@@ -253,6 +253,89 @@ def test_plot_finds_relative_csv_data(tmp_path, csv_spec):
     assert (result.returncode, values) == (0, expected), result.stderr
 
 
+@pytest.mark.parametrize("suffix", [".npy", ".npz", ".csv"])
+def test_plot_identifies_missing_standalone_data_file(tmp_path, suffix):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    folder = tmp_path / "portable"
+    folder.mkdir()
+    spec = folder / "figure.yaml"
+    data_file = spec.with_name(f"values{suffix}")
+    spec.write_text(
+        f"plots: [{{type: line, x: [0, 1], y: {data_file.name}}}]\n",
+        encoding="utf-8",
+    )
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Plot data file was not found" in result.output,
+        str(data_file) in result.output,
+        spec.with_suffix(".png").exists(),
+    ) == (1, True, True, False), result.output
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "type: bar, x: sample.csv, y: 3",
+        "type: barh, x: sample.csv, y: 3",
+        "type: line, x: sample.csv, y: 3",
+        "type: line, x: 3, y: sample.csv, xerr: 0.1",
+    ],
+)
+def test_plot_accepts_a_filename_as_a_scalar_category(tmp_path, entry):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "figure.yaml"
+    spec.write_text(
+        f"plots: [{{{entry}}}]\n",
+        encoding="utf-8",
+    )
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec)])
+
+    # Assert
+    assert (result.exit_code, spec.with_suffix(".png").exists()) == (
+        0,
+        True,
+    ), result.output
+
+
+def test_plot_reads_standalone_data_beside_spec(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "figure.yaml"
+    data_file = spec.with_name("portable_plot_values.csv")
+    data_file.write_text("4\n7\n", encoding="utf-8")
+    spec.write_text(
+        f"plots: [{{type: line, x: [0, 1], y: {data_file.name}}}]\n",
+        encoding="utf-8",
+    )
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec)])
+
+    # Assert
+    assert (result.exit_code, spec.with_suffix(".png").exists()) == (
+        0,
+        True,
+    ), result.output
+
+
 @pytest.mark.parametrize("export", [False, True])
 def test_plot_preview_only_exports_when_requested(tmp_path, export):
     # Arrange

@@ -20,6 +20,9 @@ _csv_cache: Dict[str, tuple[tuple[int, ...], Any]] = {}
 def resolve_data(
     data: Any,
     data_file: Optional[str] = None,
+    *,
+    data_directory: Optional[Path] = None,
+    require_file: bool = False,
 ) -> Any:
     """Resolve data - could be inline list, column name (with data_file), or file path.
 
@@ -33,6 +36,10 @@ def resolve_data(
         - Other: returned as-is
     data_file : str, optional
         Path to CSV file. If provided, string `data` is treated as column name.
+    data_directory : Path, optional
+        Local fallback directory for relative standalone files.
+    require_file : bool, optional
+        Raise if a recognized filename is absent and cannot be a literal.
 
     Returns
     -------
@@ -66,8 +73,23 @@ def resolve_data(
             return _load_csv_column(data_file, data)
 
         # Otherwise, treat as file path
-        if Path(data).suffix in (".npy", ".csv", ".npz") and locate(data).exists():
-            with open_named(data) as stream:
+        if Path(data).suffix in (".npy", ".csv", ".npz"):
+            name = Path(data)
+            if data_directory is not None and not is_hosted():
+                if not name.is_absolute() and not name.is_file():
+                    name = data_directory / name
+            path = locate(name)
+            if not require_file and not path.exists():
+                return data
+            try:
+                stream = open_named(name)
+            except FileNotFoundError as exc:
+                if exc.filename is None:
+                    raise
+                raise FileNotFoundError(
+                    exc.errno, "Plot data file was not found", str(path.absolute())
+                ) from exc
+            with stream:
                 if data.endswith(".csv"):
                     return np.loadtxt(stream, delimiter=",")
                 loaded = np.load(io.BytesIO(stream.read()))
