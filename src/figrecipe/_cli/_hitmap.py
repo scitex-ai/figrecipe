@@ -16,8 +16,11 @@ from ._json_output import json_requested
 @click.option(
     "-o",
     "--output",
-    type=click.Path(),
-    help="Output path for hitmap image.",
+    type=click.Path(dir_okay=False),
+    help=(
+        "Output image filename, for example hitmap.png. Must differ from both inputs. "
+        "Required if the default path is occupied."
+    ),
 )
 @click.option(
     "--mode",
@@ -89,6 +92,20 @@ def hitmap(
     import json
 
     try:
+        if output_path.exists() and any(
+            output_path.samefile(input_path)
+            for input_path in (original_path, reproduced_path)
+        ):
+            raise click.ClickException(
+                f"Output '{output_path}' would overwrite an input image. "
+                "Choose a different --output."
+            )
+
+        if not output and (output_path.exists() or output_path.is_symlink()):
+            raise click.ClickException(
+                f"Default output '{output_path}' already exists. Choose a path with --output."
+            )
+
         _, stats = create_hitmap(
             original_path,
             reproduced_path,
@@ -108,5 +125,7 @@ def hitmap(
             click.echo(f"  Mode: {mode}")
             click.echo(f"  Diff regions: {stats['num_regions']}")
 
+    except click.ClickException:
+        raise
     except Exception as e:
         raise click.ClickException(f"Hitmap generation failed: {e}") from e
