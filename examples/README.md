@@ -24,6 +24,10 @@ without starting a run. Run the CLI demo with `./examples/11_cli_commands.sh`.
 It writes the figures, recipe, and extracted CSV to a fresh
 `11_cli_commands_out/run.*/` folder in your current directory.
 
+Run `09b_diagram_NG_patterns.py` and `10a_figrecipe_concept_diagram_error.py`
+individually to see intentionally invalid diagrams. The batch runner skips
+these validation demos.
+
 ## Examples
 
 | # | File | Description |
