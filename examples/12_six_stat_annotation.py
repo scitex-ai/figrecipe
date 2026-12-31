@@ -76,8 +76,9 @@ def main():
     ax.set_caption("Bars show means and error bars show one sample standard deviation.")
 
     # B: each simulation draw provides one bivariate observation.
-    x = rng.normal(12_000, 4_000, 600)
-    y = 0.42 * (x - x.mean()) / x.std() + rng.normal(0, 1, x.size)
+    intensity = rng.standard_normal(600)
+    x = 12_000 + 4_000 * intensity
+    y = 0.42 * intensity + rng.standard_normal(intensity.size)
     pearson = stats.run_test("pearson", data=x, data2=y)
     r = pearson["statistic"]
     df = pearson["df"]
