@@ -210,6 +210,32 @@ def test_compose_keeps_its_input_image_and_recipe(panels, output_name):
     ) == (2, True, True)
 
 
+@pytest.mark.parametrize("alias_path", ["alias.png", "alias_data/a_x.csv"])
+def test_compose_preserves_inputs_aliased_by_an_output_data_file(panels, alias_path):
+    # Arrange
+    source = panels / "a_data" / "a_x.csv"
+    destination = panels / alias_path
+    destination.parent.mkdir(exist_ok=True)
+    destination.hardlink_to(source)
+    before = source.read_bytes()
+    output = panels / "alias.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        ["compose", str(panels / "a.yaml"), str(panels / "b.yaml"), "-o", str(output)],
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "overwrite a source file" in result.output,
+        source.read_bytes() == before,
+        destination.samefile(source),
+        (panels / "alias.yaml").exists(),
+    ) == (2, True, True, True, False), result.output
+
+
 def test_compose_keeps_yml_source_data_separate(panels):
     # Arrange
     source = panels / "alternate.yml"
