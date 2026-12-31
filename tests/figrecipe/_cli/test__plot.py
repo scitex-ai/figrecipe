@@ -276,6 +276,38 @@ def test_fill_between_csv_first_bound_matches_inline_values(tmp_path):
     ), result.output
 
 
+@pytest.mark.parametrize(
+    "p_value", ["-0.003", "1.01", ".nan", ".inf", "true", '"0.003"']
+)
+def test_plot_rejects_invalid_p_values_without_writing(tmp_path, p_value):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text(
+        "plots: [{type: bar, x: [0, 1], y: [2, 3]}]\n"
+        f"stat_annotations: [{{x1: 0, x2: 1, y: 4, p_value: {p_value}}}]\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "figure.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "-o", str(output), "--save-recipe"]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "p_value must be a number between 0 and 1" in result.output,
+        output.exists(),
+        output.with_suffix(".yaml").exists(),
+        (tmp_path / "figure_data").exists(),
+    ) == (1, True, False, False, False), result.output
+
+
 @pytest.fixture
 def csv_spec(tmp_path, request):
     import json
