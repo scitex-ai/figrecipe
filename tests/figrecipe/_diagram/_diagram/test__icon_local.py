@@ -117,26 +117,51 @@ def _replay_in_fresh_process(recipe, output, cwd):
     )
 
 
-@pytest.mark.parametrize("archive_source", [False, True], ids=["yaml", "zip"])
-def test_replay_uses_the_copied_icon_without_pack_registration(setup, archive_source):
-    # Arrange
+@pytest.fixture
+def saved_diagram_with_icon(setup):
     diagram, _pack, cache, project = setup
     diagram.add_box(
         "host", "Workstation", x_mm=30, y_mm=24, width_mm=36, height_mm=10, padding_mm=2
     )
     diagram.save(project / "fig.png", save_debug=False)
-    source = project / "fig.yaml"
-    if archive_source:
-        source = project / "portable.zip"
-        with ZipFile(source, "w") as archive:
-            archive.write(project / "fig.yaml", "recipe.yaml")
-            for icon in (project / "fig_icons").rglob("*.svg"):
-                archive.write(icon, icon.relative_to(project))
+    return project, cache
+
+
+def _replay_icon_roundtrip(source, cache):
     output = cache / "export" / "replayed.svg"
     roundtrip = cache / "roundtrip" / "replayed.svg"
-    # Act
     result = _replay_in_fresh_process(source, output, cache)
     final = _replay_in_fresh_process(output.with_suffix(".yaml"), roundtrip, cache)
+    return result, final, roundtrip
+
+
+def test_yaml_replay_uses_the_copied_icon_without_pack_registration(
+    saved_diagram_with_icon,
+):
+    # Arrange
+    project, cache = saved_diagram_with_icon
+    # Act
+    result, final, roundtrip = _replay_icon_roundtrip(project / "fig.yaml", cache)
+    # Assert
+    assert (result.returncode, final.returncode, roundtrip.is_file()) == (
+        0,
+        0,
+        True,
+    ), result.stderr + final.stderr
+
+
+def test_zip_replay_uses_the_copied_icon_without_pack_registration(
+    saved_diagram_with_icon,
+):
+    # Arrange
+    project, cache = saved_diagram_with_icon
+    source = project / "portable.zip"
+    with ZipFile(source, "w") as archive:
+        archive.write(project / "fig.yaml", "recipe.yaml")
+        for icon in (project / "fig_icons").rglob("*.svg"):
+            archive.write(icon, icon.relative_to(project))
+    # Act
+    result, final, roundtrip = _replay_icon_roundtrip(source, cache)
     # Assert
     assert (result.returncode, final.returncode, roundtrip.is_file()) == (
         0,

@@ -188,8 +188,23 @@ if __name__ == "__main__":
 # EOF
 
 
-@pytest.mark.parametrize("mode", ["mm", "grid"])
-def test_composition_keeps_saved_view_limits(tmp_path, mode):
+@pytest.mark.parametrize(
+    "compose_options",
+    [
+        pytest.param(
+            lambda recipe: {
+                "sources": {recipe: {"xy_mm": (8, 8), "size_mm": (65, 45)}},
+                "canvas_size_mm": (85, 65),
+            },
+            id="mm",
+        ),
+        pytest.param(
+            lambda recipe: {"sources": {(0, 0): recipe}, "layout": (1, 1)},
+            id="grid",
+        ),
+    ],
+)
+def test_composition_keeps_saved_view_limits(tmp_path, compose_options):
     # Arrange
     import matplotlib.pyplot as plt
 
@@ -206,13 +221,7 @@ def test_composition_keeps_saved_view_limits(tmp_path, mode):
     standalone, _ = fr.reproduce(recipe)
 
     # Act
-    if mode == "mm":
-        figure, _ = fr.compose(
-            sources={recipe: {"xy_mm": (8, 8), "size_mm": (65, 45)}},
-            canvas_size_mm=(85, 65),
-        )
-    else:
-        figure, _ = fr.compose(sources={(0, 0): recipe}, layout=(1, 1))
+    figure, _ = fr.compose(**compose_options(recipe))
     panel = figure.fig.axes[0]
     composed_view = (*panel.get_xlim(), *panel.get_ylim())
     panel.set_xlim(0.75, 2.25)

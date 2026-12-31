@@ -98,10 +98,28 @@ def test_extract_csv_preserves_categorical_bar_labels(tmp_path):
     )
 
 
+def _read_json_data(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _read_csv_data(path):
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(csv.reader(stream))
+
+
+def _read_npz_data(path):
+    with np.load(path, allow_pickle=False) as archive:
+        return {key: archive[key].tolist() for key in archive.files}
+
+
 @pytest.mark.parametrize("data_format", ["csv", "inline"])
-@pytest.mark.parametrize("export_format", ["json", "csv", "npz"])
+@pytest.mark.parametrize(
+    ("export_format", "read_data"),
+    [("json", _read_json_data), ("csv", _read_csv_data), ("npz", _read_npz_data)],
+    ids=["json", "csv", "npz"],
+)
 def test_extract_preserves_boxplot_groups_of_different_lengths(
-    tmp_path, data_format, export_format
+    tmp_path, data_format, export_format, read_data
 ):
     # Arrange
     groups = [[1, 2, 3], [9, 5]]
@@ -117,16 +135,7 @@ def test_extract_preserves_boxplot_groups_of_different_lengths(
     result = CliRunner().invoke(main, ["extract", str(recipe), "-f", export_format])
 
     output = tmp_path / "figure_data" / f"groups.{export_format}"
-    exported = None
-    if result.exit_code == 0:
-        if export_format == "json":
-            exported = json.loads(output.read_text(encoding="utf-8"))
-        elif export_format == "csv":
-            with output.open(encoding="utf-8", newline="") as stream:
-                exported = list(csv.reader(stream))
-        else:
-            with np.load(output, allow_pickle=False) as archive:
-                exported = {key: archive[key].tolist() for key in archive.files}
+    exported = read_data(output) if result.exit_code == 0 else None
 
     # Assert
     expected = {
@@ -236,7 +245,9 @@ def test_extract_explains_blocked_output_directory(tmp_path, kind):
 
 
 @pytest.mark.parametrize("export_format", ["csv", "json", "npz"])
-def test_extract_identifies_blocked_output_file(tmp_path, two_panel_recipe, export_format):
+def test_extract_identifies_blocked_output_file(
+    tmp_path, two_panel_recipe, export_format
+):
     # Arrange
     output = tmp_path / "selected"
     blocked = output / f"trace.{export_format}"
@@ -261,7 +272,8 @@ def test_extract_identifies_blocked_output_file(tmp_path, two_panel_recipe, expo
 
 
 @pytest.mark.parametrize(
-    ("filename", "directory"), [("recipe.yaml", "chart.v1"), ("recipe.yml", "chart.yaml")]
+    ("filename", "directory"),
+    [("recipe.yaml", "chart.v1"), ("recipe.yml", "chart.yaml")],
 )
 def test_extract_accepts_bundle_directory_with_recipe_and_backing_data(
     tmp_path, filename, directory

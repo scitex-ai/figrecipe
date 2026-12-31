@@ -244,13 +244,11 @@ def test_convert_yaml_can_replay_from_its_destination(tmp_path, separate_folder)
     result = CliRunner().invoke(
         main, ["convert", str(source), "--format", "yaml", "--output", str(target)]
     )
-    values = None
-    if result.exit_code == 0:
-        replayed, ax = fr.reproduce(target)
-        try:
-            values = list(ax.lines[0].get_ydata())
-        finally:
-            plt.close(replayed.fig)
+    replayed, ax = fr.reproduce(target)
+    try:
+        values = list(ax.lines[0].get_ydata())
+    finally:
+        plt.close(replayed.fig)
 
     # Assert
     assert (

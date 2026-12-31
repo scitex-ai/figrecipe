@@ -10,21 +10,30 @@ from figrecipe._cli._mcp import _get_tools_dict
 from figrecipe._mcp.server import mcp
 
 
-@pytest.mark.parametrize(("filters", "prefix"), [
-    ([], ""), (["--module", "plt"], "plt_"),
-    (["--module", "diagram"], "diagram_"),
-])
+@pytest.mark.parametrize(
+    ("filters", "prefix"),
+    [
+        ([], ""),
+        (["--module", "plt"], "plt_"),
+        (["--module", "diagram"], "diagram_"),
+    ],
+)
 @pytest.mark.parametrize("position", ["root", "local", "both"])
 def test_mcp_json_names_match_native_registry(filters, prefix, position):
     # Arrange
     expected = {name for name in _get_tools_dict(mcp) if name.startswith(prefix)}
     args = ["mcp", "list-tools", *filters]
-    variants = {"root": ["--json", *args], "local": [*args, "--json"],
-                "both": ["--json", *args, "--json"]}
+    variants = {
+        "root": ["--json", *args],
+        "local": [*args, "--json"],
+        "both": ["--json", *args, "--json"],
+    }
     # Act
     result = CliRunner().invoke(main, variants[position])
     data = json.loads(result.stdout)
-    actual = {tool["name"] for module in data["modules"].values() for tool in module["tools"]}
+    actual = {
+        tool["name"] for module in data["modules"].values() for tool in module["tools"]
+    }
     # Assert
     assert (result.exit_code, data["total"], actual) == (0, len(expected), expected)
 
@@ -42,7 +51,9 @@ def test_mcp_unknown_module_fails():
     # Arrange
     runner = CliRunner()
     # Act
-    result = runner.invoke(main, ["--json", "mcp", "list-tools", "--module", "missing7f8a"])
+    result = runner.invoke(
+        main, ["--json", "mcp", "list-tools", "--module", "missing7f8a"]
+    )
     # Assert
     assert (result.exit_code, "Unknown module" in result.stderr) == (1, True)
 
@@ -187,8 +198,11 @@ def test_documented_mcp_crop_retains_margin(tmp_path, source):
 
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
 def test_documented_mcp_discovery_lists_styles(tmp_path, source):
+    # Arrange
+    tool = "plt_list_styles"
+
     # Act
-    response = _run_documented_json_tool(tmp_path, source, "plt_list_styles")
+    response = _run_documented_json_tool(tmp_path, source, tool)
 
     # Assert
     assert response == {"presets": ["MATPLOTLIB", "SCITEX"], "count": 2}
@@ -196,8 +210,11 @@ def test_documented_mcp_discovery_lists_styles(tmp_path, source):
 
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
 def test_documented_mcp_discovery_lists_plot_types(tmp_path, source):
+    # Arrange
+    tool = "plt_get_plot_types"
+
     # Act
-    response = _run_documented_json_tool(tmp_path, source, "plt_get_plot_types")
+    response = _run_documented_json_tool(tmp_path, source, tool)
 
     # Assert
     assert (
@@ -209,8 +226,11 @@ def test_documented_mcp_discovery_lists_plot_types(tmp_path, source):
 
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
 def test_documented_mcp_diagram_create(tmp_path, source):
+    # Arrange
+    tool = "diagram_create"
+
     # Act
-    response = _run_documented_json_tool(tmp_path, source, "diagram_create")
+    response = _run_documented_json_tool(tmp_path, source, tool)
 
     # Assert
     assert (
@@ -227,16 +247,20 @@ def test_documented_mcp_diagram_create(tmp_path, source):
     ) == (True, 2, 1, True, True, True)
 
 
-@pytest.mark.parametrize("source", ["sphinx", "bundled"])
-def test_documented_mcp_diagram_render(tmp_path, source):
-    # Arrange
-    from PIL import Image
-
+@pytest.fixture
+def local_diagram_renderer():
     from figrecipe._diagram import get_available_backends
 
     backends = get_available_backends()
     if not (backends["mermaid-cli"]["available"] or backends["graphviz"]["available"]):
         pytest.skip("A local diagram renderer is required")
+
+
+@pytest.mark.usefixtures("local_diagram_renderer")
+@pytest.mark.parametrize("source", ["sphinx", "bundled"])
+def test_documented_mcp_diagram_render(tmp_path, source):
+    # Arrange
+    from PIL import Image
 
     # Act
     response = _run_documented_json_tool(tmp_path, source, "diagram_render")
@@ -246,7 +270,12 @@ def test_documented_mcp_diagram_render(tmp_path, source):
         has_content = any(low != high for low, high in channel_extrema)
 
     # Assert
-    assert (response["success"], response["output_path"], image_format, has_content) == (
+    assert (
+        response["success"],
+        response["output_path"],
+        image_format,
+        has_content,
+    ) == (
         True,
         "diagram.png",
         "PNG",
@@ -284,12 +313,19 @@ def test_documented_mcp_diagram_export(tmp_path, source, backend, filename, edge
 
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
 def test_documented_mcp_diagram_discovery_lists_presets(tmp_path, source):
+    # Arrange
+    tool = "diagram_list_presets"
+
     # Act
-    response = _run_documented_json_tool(tmp_path, source, "diagram_list_presets")
+    response = _run_documented_json_tool(tmp_path, source, tool)
     presets = response["presets"]
 
     # Assert
-    assert (bool(presets["workflow"]), bool(presets["scientific"]), response["count"]) == (
+    assert (
+        bool(presets["workflow"]),
+        bool(presets["scientific"]),
+        response["count"],
+    ) == (
         True,
         True,
         len(presets),
@@ -298,8 +334,11 @@ def test_documented_mcp_diagram_discovery_lists_presets(tmp_path, source):
 
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
 def test_documented_mcp_diagram_discovery_lists_backends(tmp_path, source):
+    # Arrange
+    tool = "diagram_get_backends"
+
     # Act
-    response = _run_documented_json_tool(tmp_path, source, "diagram_get_backends")
+    response = _run_documented_json_tool(tmp_path, source, tool)
     backends = response["backends"]
     available = [info for info in backends.values() if info["available"]]
 
@@ -348,10 +387,11 @@ def test_mcp_start_stdout_is_jsonrpc():
 
 
 def test_mcp_start_dry_run_describes_stdio_with_legacy_options():
+    # Arrange
+    arguments = ["mcp", "start", "--dry-run", "--host", "localhost", "--port", "9000"]
+
     # Act
-    result = CliRunner().invoke(
-        main, ["mcp", "start", "--dry-run", "--host", "localhost", "--port", "9000"]
-    )
+    result = CliRunner().invoke(main, arguments)
 
     # Assert
     assert (result.exit_code, "stdio" in result.output) == (0, True)
@@ -361,8 +401,16 @@ def test_mcp_start_dry_run_describes_stdio_with_legacy_options():
     ("path", "start", "end"),
     [
         ("README.md", "<strong>MCP Server</strong>", "</details>"),
-        ("docs/sphinx/quickstart.rst", "\nMCP Server for AI Agents\n", "\nStatistical Annotations\n"),
-        ("docs/sphinx/mcp_spec.rst", "\nStarting the MCP Server\n", "\nBasic Specification Structure\n"),
+        (
+            "docs/sphinx/quickstart.rst",
+            "\nMCP Server for AI Agents\n",
+            "\nStatistical Annotations\n",
+        ),
+        (
+            "docs/sphinx/mcp_spec.rst",
+            "\nStarting the MCP Server\n",
+            "\nBasic Specification Structure\n",
+        ),
         (
             "src/figrecipe/_sphinx_html/_sources/quickstart.rst.txt",
             "\nMCP Server for AI Agents\n",
@@ -373,8 +421,16 @@ def test_mcp_start_dry_run_describes_stdio_with_legacy_options():
             "\nStarting the MCP Server\n",
             "\nBasic Specification Structure\n",
         ),
-        ("src/figrecipe/_sphinx_html/quickstart.html", 'id="mcp-server-for-ai-agents"', "</section>"),
-        ("src/figrecipe/_sphinx_html/mcp_spec.html", 'id="starting-the-mcp-server"', "</section>"),
+        (
+            "src/figrecipe/_sphinx_html/quickstart.html",
+            'id="mcp-server-for-ai-agents"',
+            "</section>",
+        ),
+        (
+            "src/figrecipe/_sphinx_html/mcp_spec.html",
+            'id="starting-the-mcp-server"',
+            "</section>",
+        ),
     ],
 )
 def test_documented_mcp_setup_starts_with_the_extra(path, start, end):
@@ -401,8 +457,11 @@ def test_documented_mcp_setup_starts_with_the_extra(path, start, end):
 
 
 def test_mcp_setup_prints_the_documented_client_command():
+    # Arrange
+    arguments = ["mcp", "install", "--claude-code"]
+
     # Act
-    result = CliRunner().invoke(main, ["mcp", "install", "--claude-code"])
+    result = CliRunner().invoke(main, arguments)
     fragment = result.output.split("\n\n", 1)[1].strip()
     config = json.loads("{" + fragment + "}")
 

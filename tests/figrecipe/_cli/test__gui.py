@@ -494,9 +494,13 @@ class TestGuiMissingEditorExtra:
         assert problems == [], f"auto-serve path not gated: {problems} | {r.output}"
 
 
-@pytest.mark.parametrize("kind", ["recipe", "project", "browse"])
+@pytest.mark.parametrize(
+    ("kind", "recipe_names"),
+    [("recipe", ["second.yaml"]), ("project", ["recipe.yaml"]), ("browse", [])],
+    ids=["recipe", "project", "browse"],
+)
 def test_gui_open_targets_second_source_without_changing_server(
-    runner, isolated_state, tmp_path, kind
+    runner, isolated_state, tmp_path, kind, recipe_names
 ):
     # Arrange
     from urllib.parse import parse_qs, urlsplit
@@ -505,9 +509,9 @@ def test_gui_open_targets_second_source_without_changing_server(
     original.touch()
     folder = tmp_path / "second & figures"
     folder.mkdir()
-    recipe = folder / ("recipe.yaml" if kind == "project" else "second.yaml")
-    if kind != "browse":
-        recipe.touch()
+    for name in recipe_names:
+        (folder / name).touch()
+    recipe = folder / recipe_names[0] if recipe_names else None
     source = recipe if kind == "recipe" else folder
     _gui_runtime.write_state(
         os.getpid(), 31983, "127.0.0.1", str(original), path=isolated_state
@@ -527,7 +531,7 @@ def test_gui_open_targets_second_source_without_changing_server(
         os.getpid(),
         str(source),
         {
-            "recipe": [str(recipe) if kind != "browse" else ""],
+            "recipe": [str(recipe) if recipe else ""],
             "working_dir": [str(folder)],
         },
         str(original),

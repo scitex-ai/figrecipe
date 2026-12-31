@@ -89,8 +89,17 @@ def test_runner_skips_intentional_diagram_failures(tmp_path):
     ) == (0, list(names), True), completed.stdout + completed.stderr
 
 
-@pytest.mark.parametrize("interpreter", ["absolute", "relative", "relative_path"])
-def test_runner_keeps_repeated_runs_in_separate_output_folders(tmp_path, interpreter):
+@pytest.mark.parametrize(
+    ("python", "path_prefix"),
+    [
+        pytest.param(sys.executable, "", id="absolute"),
+        pytest.param("./test-python", "", id="relative"),
+        pytest.param("test-python", f"example scripts{os.pathsep}", id="relative_path"),
+    ],
+)
+def test_runner_keeps_repeated_runs_in_separate_output_folders(
+    tmp_path, python, path_prefix
+):
     # Arrange
     copied_examples = tmp_path / "example scripts"
     copied_examples.mkdir()
@@ -100,24 +109,19 @@ def test_runner_keeps_repeated_runs_in_separate_output_folders(tmp_path, interpr
     shutil.copyfile(
         EXAMPLES / "01_bundle_format.py", copied_examples / "01_bundle_format.py"
     )
-    python = sys.executable
-    env = dict(os.environ)
-    if interpreter != "absolute":
-        launcher = copied_examples / "test-python"
-        launcher.write_text(
-            f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8"
-        )
-        launcher.chmod(0o755)
-        python = "./test-python"
-        if interpreter == "relative_path":
-            env["PATH"] = f"{copied_examples.name}{os.pathsep}{env['PATH']}"
-            python = launcher.name
+    launcher = copied_examples / "test-python"
+    launcher.write_text(
+        f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8"
+    )
+    launcher.chmod(0o755)
+    env = {**os.environ, "PATH": path_prefix + os.environ["PATH"], "PYTHON": python}
+
     # Act
     runs = [
         subprocess.run(
             ["bash", str(runner)],
             cwd=tmp_path,
-            env={**env, "PYTHON": python},
+            env=env,
             capture_output=True,
             text=True,
             timeout=60,

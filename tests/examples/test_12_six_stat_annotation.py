@@ -25,19 +25,23 @@ def output(tmp_path_factory):
 
 
 def test_recipe_explicitly_reports_independent_synthetic_samples(output):
-    recipe = (output / "synthetic_six_stat_annotation.yaml").read_text()
-    assert (
-        all(
-            text in recipe
-            for text in ("Synthetic data", "60 observations", "600 paired observations")
-        )
-        and "patients" not in recipe
-    )
+    # Arrange
+    recipe_path = output / "synthetic_six_stat_annotation.yaml"
+    expected = ("Synthetic data", "60 observations", "600 paired observations")
+
+    # Act
+    recipe = recipe_path.read_text(encoding="utf-8")
+
+    # Assert
+    assert all(text in recipe for text in expected) and "patients" not in recipe
 
 
-def test_replay_matches_original_pixels(output):
+def test_replay_matches_original_pixels(output, tmp_path):
+    # Arrange
     stem = output / "synthetic_six_stat_annotation"
-    replay = output / "replayed.png"
+    replay = tmp_path / "replayed.png"
+
+    # Act
     subprocess.run(
         [
             sys.executable,
@@ -53,8 +57,8 @@ def test_replay_matches_original_pixels(output):
         text=True,
     )
     with Image.open(stem.with_suffix(".png")) as original, Image.open(replay) as result:
-        assert (original.size, original.mode, original.tobytes()) == (
-            result.size,
-            result.mode,
-            result.tobytes(),
-        )
+        original_image = (original.size, original.mode, original.tobytes())
+        replayed_image = (result.size, result.mode, result.tobytes())
+
+    # Assert
+    assert replayed_image == original_image

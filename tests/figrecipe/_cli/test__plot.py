@@ -193,20 +193,11 @@ def test_plot_explains_a_malformed_specification(
     ) == (1, True, True, False), result.output
 
 
-@pytest.mark.parametrize(
-    ("section", "working_copy"),
-    [("plots", False), ("axes", False), ("subplots", False), ("plots", True)],
-)
-def test_plot_finds_relative_csv_data(tmp_path, section, working_copy):
-    # Arrange
+@pytest.fixture
+def csv_spec(tmp_path, request):
     import json
-    import subprocess
-    import sys
 
-    import matplotlib.pyplot as plt
-
-    import figrecipe as fr
-
+    section, working_copy = request.param
     spec_folder = tmp_path / "portable"
     spec_folder.mkdir()
     (spec_folder / "values.csv").write_text("time,value\n1,4\n2,9\n", encoding="utf-8")
@@ -217,6 +208,25 @@ def test_plot_finds_relative_csv_data(tmp_path, section, working_copy):
         {"plots": [plot]} if section == "plots" else {section: [{"plots": [plot]}]}
     )
     (spec_folder / "spec.json").write_text(json.dumps(contents), encoding="utf-8")
+    return "portable/spec.json", [7, 8] if working_copy else [4, 9]
+
+
+@pytest.mark.parametrize(
+    "csv_spec",
+    [("plots", False), ("axes", False), ("subplots", False), ("plots", True)],
+    ids=["plots", "axes", "subplots", "cwd-precedence"],
+    indirect=True,
+)
+def test_plot_finds_relative_csv_data(tmp_path, csv_spec):
+    # Arrange
+    import subprocess
+    import sys
+
+    import matplotlib.pyplot as plt
+
+    import figrecipe as fr
+
+    spec, expected = csv_spec
     # Act
     result = subprocess.run(
         [
@@ -224,7 +234,7 @@ def test_plot_finds_relative_csv_data(tmp_path, section, working_copy):
             "-m",
             "figrecipe",
             "plot",
-            "portable/spec.json",
+            spec,
             "-o",
             "output.png",
             "--save-recipe",
@@ -233,17 +243,14 @@ def test_plot_finds_relative_csv_data(tmp_path, section, working_copy):
         capture_output=True,
         text=True,
     )
-    values = None
-    if result.returncode == 0:
-        fig, ax = fr.reproduce(tmp_path / "output.yaml")
+    fig, ax = fr.reproduce(tmp_path / "output.yaml")
+    try:
         values = list(ax.lines[0].get_ydata())
+    finally:
         plt.close(fig.fig)
 
     # Assert
-    assert (result.returncode, values) == (
-        0,
-        [7, 8] if working_copy else [4, 9],
-    ), result.stderr
+    assert (result.returncode, values) == (0, expected), result.stderr
 
 
 @pytest.mark.parametrize("export", [False, True])

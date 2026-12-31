@@ -14,9 +14,9 @@ EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 EXAMPLE = EXAMPLES / "09_diagram.py"
 
 
-@pytest.fixture(scope="module")
-def gallery_output(tmp_path_factory):
-    workdir = tmp_path_factory.mktemp("diagram_gallery")
+@pytest.fixture
+def gallery_output(tmp_path):
+    workdir = tmp_path
     (workdir / "examples").mkdir()
     script = Path("examples") / EXAMPLE.name
     shutil.copyfile(EXAMPLE, workdir / script)

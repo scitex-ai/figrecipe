@@ -118,9 +118,7 @@ def test_composed_caption_grows_figure_height(tmp_path):
     plt.close(captioned_mpl)
 
 
-@pytest.mark.parametrize("position", ["bottom", "top"])
-def test_mm_composed_caption_keeps_panel_geometry_after_replay(tmp_path, position):
-    # Arrange
+def _compose_mm_panels(tmp_path, **keywords):
     import figrecipe as fr
 
     left, right = _two_source_recipes(tmp_path)
@@ -128,16 +126,15 @@ def test_mm_composed_caption_keeps_panel_geometry_after_replay(tmp_path, positio
         left: {"xy_mm": (10, 12), "size_mm": (45, 32)},
         right: {"xy_mm": (65, 12), "size_mm": (45, 32)},
     }
-    keywords = {"caption": "Synthetic traces.", "panel_captions": ["Left", "Right"]}
-    if position == "top":
-        keywords = {}
     figure, _ = fr.compose(sources=sources, canvas_size_mm=(120, 52), **keywords)
-    if position == "top":
-        fr.add_figure_caption(figure, "Synthetic traces.", position=position)
+    return figure
+
+
+def _panel_positions_before_and_after_replay(figure, tmp_path):
+    import figrecipe as fr
+
     output = tmp_path / "captioned.png"
     fr.save(figure, output, validate=False, verbose=False)
-
-    # Act
     replay, _ = fr.reproduce(output.with_suffix(".yaml"))
     original_positions = [
         value for axis in figure.fig.axes for value in axis.get_position().bounds
@@ -147,7 +144,32 @@ def test_mm_composed_caption_keeps_panel_geometry_after_replay(tmp_path, positio
     ]
     plt.close(figure.fig)
     plt.close(replay.fig)
+    return original_positions, replayed_positions
 
+
+def test_mm_composed_bottom_caption_keeps_panel_geometry_after_replay(tmp_path):
+    # Arrange
+    figure = _compose_mm_panels(
+        tmp_path, caption="Synthetic traces.", panel_captions=["Left", "Right"]
+    )
+    # Act
+    original_positions, replayed_positions = _panel_positions_before_and_after_replay(
+        figure, tmp_path
+    )
+    # Assert
+    assert replayed_positions == pytest.approx(original_positions)
+
+
+def test_mm_composed_top_caption_keeps_panel_geometry_after_replay(tmp_path):
+    # Arrange
+    import figrecipe as fr
+
+    figure = _compose_mm_panels(tmp_path)
+    fr.add_figure_caption(figure, "Synthetic traces.", position="top")
+    # Act
+    original_positions, replayed_positions = _panel_positions_before_and_after_replay(
+        figure, tmp_path
+    )
     # Assert
     assert replayed_positions == pytest.approx(original_positions)
 
@@ -191,16 +213,23 @@ def test_mm_caption_preserves_scatter_histogram_panel_sizes(tmp_path):
     assert captioned_sizes + replayed_sizes == pytest.approx(original_sizes * 2)
 
 
-@pytest.mark.parametrize("plot_kind", ["line", "scatter_hist"])
-def test_panel_caption_clears_rendered_title_on_save_and_replay(tmp_path, plot_kind):
+@pytest.mark.parametrize(
+    "plot_method, x, y",
+    [
+        pytest.param("plot", [0, 1, 2], [2, 0, 5], id="line"),
+        pytest.param(
+            "stx_scatter_hist", [0, 1, 2, 3, 5], [2, 0, 5, 1, 3], id="scatter_hist"
+        ),
+    ],
+)
+def test_panel_caption_clears_rendered_title_on_save_and_replay(
+    tmp_path, plot_method, x, y
+):
     # Arrange
     import figrecipe as fr
 
     source, ax = fr.subplots()
-    if plot_kind == "scatter_hist":
-        ax.stx_scatter_hist([0, 1, 2, 3, 5], [2, 0, 5, 1, 3])
-    else:
-        ax.plot([0, 1, 2], [2, 0, 5])
+    getattr(ax, plot_method)(x, y)
     ax.set_title("A two-line\nplot title")
     recipe = tmp_path / "source.yaml"
     fr.save(source, recipe, validate=False, verbose=False)

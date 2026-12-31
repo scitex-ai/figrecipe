@@ -18,7 +18,13 @@ def run_example(workdir, *args):
 
 
 def test_help_describes_icon_sources(tmp_path):
-    completed = run_example(tmp_path, "--help")
+    # Arrange
+    argument = "--help"
+
+    # Act
+    completed = run_example(tmp_path, argument)
+
+    # Assert
     assert (
         completed.returncode,
         "--archive" in completed.stdout,
@@ -27,7 +33,13 @@ def test_help_describes_icon_sources(tmp_path):
 
 
 def test_uncached_example_explains_how_to_provide_icons(tmp_path):
-    completed = run_example(tmp_path, "--cache-dir", tmp_path / "empty-cache")
+    # Arrange
+    cache = tmp_path / "empty-cache"
+
+    # Act
+    completed = run_example(tmp_path, "--cache-dir", cache)
+
+    # Assert
     assert (
         completed.returncode,
         "not cached" in completed.stderr,
@@ -38,10 +50,15 @@ def test_uncached_example_explains_how_to_provide_icons(tmp_path):
 
 
 def test_unverified_archive_does_not_render_or_populate_cache(tmp_path):
+    # Arrange
     archive = tmp_path / "incorrect.zip"
     archive.write_bytes(b"not the pinned ZIP")
     cache = tmp_path / "empty-cache"
+
+    # Act
     completed = run_example(tmp_path, "--archive", archive, "--cache-dir", cache)
+
+    # Assert
     assert (
         completed.returncode,
         "checksum mismatch" in completed.stderr,

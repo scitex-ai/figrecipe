@@ -14,9 +14,6 @@ EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "11_cli_commands.sh
 
 def test_cli_commands_shell_file_exists():
     # Arrange
-    # Arrange
-    # Act
-    # Assert
     target = EXAMPLE
     # Act
     actually_exists = target.exists()
@@ -26,9 +23,6 @@ def test_cli_commands_shell_file_exists():
 
 def test_cli_commands_passes_bash_syntax_check():
     # Arrange
-    # Arrange
-    # Act
-    # Assert
     target = EXAMPLE
     # Act
     completed = subprocess.run(
@@ -40,14 +34,13 @@ def test_cli_commands_passes_bash_syntax_check():
     assert completed.returncode == 0, completed.stderr.decode(errors="replace")
 
 
-@pytest.fixture(scope="module")
-def walkthrough(tmp_path_factory):
-    scratch = tmp_path_factory.mktemp("walkthrough")
-    checkout = scratch / "checkout"
+@pytest.fixture
+def walkthrough(tmp_path):
+    checkout = tmp_path / "checkout"
     checkout.mkdir()
     script = checkout / EXAMPLE.name
     copyfile(EXAMPLE, script)
-    workspace = scratch / "my figures"
+    workspace = tmp_path / "my figures"
     workspace.mkdir()
 
     completed = subprocess.run(
@@ -56,6 +49,7 @@ def walkthrough(tmp_path_factory):
         cwd=workspace,
         capture_output=True,
         text=True,
+        timeout=60,
     )
 
     return completed, checkout, workspace / "11_cli_commands_out"
