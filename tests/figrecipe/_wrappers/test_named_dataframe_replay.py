@@ -1,5 +1,7 @@
 """Replay Matplotlib calls that refer to DataFrame columns by name."""
 
+from datetime import timedelta, timezone
+
 import matplotlib.pyplot as plt
 import pandas as pd
 import pytest
@@ -96,3 +98,29 @@ def test_scatter_label_matching_a_column_does_not_store_the_column(
 
     # Assert
     assert "unused" not in data
+
+
+@pytest.mark.parametrize("plot", ["plot", "scatter"])
+@pytest.mark.parametrize(
+    "zone",
+    [
+        "America/New_York",
+        "dateutil/America/New_York",
+        timezone(timedelta(hours=5, minutes=30), "Local Time"),
+    ],
+    ids=["iana", "dateutil", "named-fixed-offset"],
+)
+def test_named_zoned_dates_replay_exactly(plot, zone, figure, tmp_path):
+    # Arrange
+    fig, ax = figure
+    dates = pd.date_range("2026-03-07 00:00", periods=8, freq="12h", tz=zone)
+    table = pd.DataFrame({"time": dates, "voltage": range(len(dates))})
+    table.loc[0, "time"] += pd.Timedelta(microseconds=1)
+    getattr(ax, plot)("time", "voltage", data=table)
+
+    # Act
+    fr.save(fig, tmp_path / "zoned.png", validate=False)
+    result = validate_recipe(fig, tmp_path / "zoned.yaml")
+
+    # Assert
+    assert result.mse == 0

@@ -131,6 +131,40 @@ def _all_datetime_like(value) -> bool:
     return True
 
 
+def _timezone_name(timezone) -> str:
+    """Encode an IANA name or fixed offset without storing a host path."""
+    from datetime import timezone as fixed_timezone
+    from pathlib import PurePath
+    from zoneinfo import TZPATH
+
+    name = getattr(timezone, "key", None) or getattr(timezone, "zone", None)
+    if (
+        isinstance(name, str)
+        and not PurePath(name).is_absolute()
+        and ".." not in PurePath(name).parts
+        and "\\" not in name
+    ):
+        return name
+
+    # dateutil tzfile objects created by gettz() carry the local zoneinfo file.
+    filename = getattr(timezone, "_filename", None)
+    if isinstance(filename, str):
+        path = PurePath(filename)
+        for root in TZPATH:
+            if ".." not in path.parts and path.is_relative_to(root):
+                return path.relative_to(root).as_posix()
+
+    offset = timezone.utcoffset(None)
+    if offset is not None:
+        return str(fixed_timezone(offset))
+
+    warnings.warn(
+        f"Cannot record timezone of type {type(timezone).__name__}; using UTC.",
+        stacklevel=2,
+    )
+    return "UTC"
+
+
 def _process_single_arg(
     name: str,
     value: Any,

@@ -235,10 +235,20 @@ def _snapshot_named_columns(table: Any, keys: Iterable[Any]) -> dict:
     """Snapshot the table columns a plotting call can look up by name."""
     import numpy as np
 
+    from .._recorder._utils import _timezone_name
+
     columns = {}
     for key in keys:
         if isinstance(key, str) and key in table.columns and key not in columns:
-            values = np.asarray(table[key])
+            column = table[key]
+            timezone = getattr(getattr(column, "dtype", None), "tz", None)
+            if timezone is not None:
+                columns[key] = {
+                    "__timezone__": _timezone_name(timezone),
+                    "timestamps": [value.isoformat() for value in column],
+                }
+                continue
+            values = np.asarray(column)
             if values.dtype.kind == "M":
                 # Nanosecond arrays otherwise become plain integers via tolist().
                 values = values.astype("datetime64[us]")
