@@ -7,8 +7,10 @@ set -euo pipefail
 shopt -s nullglob
 
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOG_DIR="$(mktemp -d "$THIS_DIR/.00_run_all.XXXXXX")"
-LOG_PATH="$LOG_DIR/run.log"
+OUTPUT_ROOT="$PWD/00_run_all_out"
+mkdir -p "$OUTPUT_ROOT"
+OUTPUT_DIR="$(mktemp -d "$OUTPUT_ROOT/run.XXXXXX")"
+LOG_PATH="$OUTPUT_DIR/run.log"
 PYTHON="${PYTHON:-python}"
 
 # Colors
@@ -20,7 +22,7 @@ NC='\033[0m'
 log() { echo -e "$1" | tee -a "$LOG_PATH"; }
 
 main() {
-    cd "$THIS_DIR"
+    cd "$OUTPUT_DIR"
 
     log "========================================"
     log "FigRecipe Examples Runner"
@@ -30,7 +32,7 @@ main() {
     # Skip patterns (interactive/special)
     local SKIP_PATTERNS="editor|gui|mcp|check_api|^13_diagram_icons\.py$"
 
-    local -a SCRIPTS=([0-9][0-9]*.py)
+    local -a SCRIPTS=("$THIS_DIR"/[0-9][0-9]*.py)
     local TOTAL=${#SCRIPTS[@]}
     local COUNT=0
     local PASSED=0
@@ -50,7 +52,7 @@ main() {
         log ""
         log "[$COUNT/$TOTAL] Running $name..."
 
-        if "$PYTHON" "$name" >>"$LOG_PATH" 2>&1; then
+        if SCITEX_SESSION_OUT_DIR="$OUTPUT_DIR" "$PYTHON" "$script" >>"$LOG_PATH" 2>&1; then
             log "${GREEN}[PASS]${NC} $name"
             PASSED=$((PASSED + 1))
         else
@@ -72,6 +74,7 @@ main() {
         log "(none)"
     fi
     log ""
+    log "Run directory: $OUTPUT_DIR"
     log "Log: $LOG_PATH"
     ((FAILED == 0))
 }
