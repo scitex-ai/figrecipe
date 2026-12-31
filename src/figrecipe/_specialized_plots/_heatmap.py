@@ -169,9 +169,10 @@ def conf_mat(
     # Plot heatmap
     im = mpl_ax.imshow(conf_mat_2d, cmap=cmap, vmin=0, **kwargs)
 
-    # Add annotations (integer format for counts)
+    # Add annotations without rounding proportions to integer counts.
     n_rows, n_cols = conf_mat_2d.shape
     light_cells = _light_cells(im)
+    fmt = ",d" if conf_mat_2d.dtype.kind in "iu" else "g"
 
     for i in range(n_rows):
         for j in range(n_cols):
@@ -180,7 +181,7 @@ def conf_mat(
             mpl_ax.text(
                 j,
                 i,
-                f"{int(val):,d}",
+                f"{val:{fmt}}",
                 ha="center",
                 va="center",
                 color=color,

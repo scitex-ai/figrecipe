@@ -52,15 +52,21 @@ def stx_conf_mat(
     if y_labels is None:
         y_labels = [str(i) for i in range(n_classes)]
 
-    # Calculate balanced accuracy
-    per_class = np.diag(conf_mat_2d) / conf_mat_2d.sum(axis=1).clip(min=1)
+    # Calculate recall by true class, treating empty rows as zero recall.
+    row_totals = conf_mat_2d.sum(axis=1)
+    per_class = np.divide(
+        np.diag(conf_mat_2d),
+        row_totals,
+        out=np.zeros_like(row_totals, dtype=float),
+        where=row_totals > 0,
+    )
     bacc = per_class.mean()
 
     df = pd.DataFrame(conf_mat_2d, index=y_labels, columns=x_labels)
     sns.heatmap(
         df,
         annot=True,
-        fmt="d",
+        fmt="d" if conf_mat_2d.dtype.kind in "biu" else "g",
         cmap=cmap,
         cbar=cbar,
         ax=ax,

@@ -63,6 +63,26 @@ def test_heatmap_annotation_contrast_respects_per_cell_transparency():
     assert actual == ["black", "white"]
 
 
+@pytest.mark.parametrize(
+    ("matrix", "expected"),
+    [
+        ([[0.875, 0.125], [0.0625, 0.9375]], ["0.875", "0.125", "0.0625", "0.9375"]),
+        ([[1000001, 0], [4, 2]], ["1,000,001", "0", "4", "2"]),
+    ],
+)
+def test_standalone_confusion_matrix_displays_values(matrix, expected):
+    # Arrange
+    fig, ax = fr.subplots()
+
+    # Act
+    conf_mat(ax, np.array(matrix), calc_bacc=False)
+    labels = [text.get_text() for text in ax.texts]
+    fr.close(fig)
+
+    # Assert
+    assert labels == expected
+
+
 def test_import__specialized_plots__heatmap_module():
     # Arrange
     # Arrange
