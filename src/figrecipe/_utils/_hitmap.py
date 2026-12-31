@@ -43,7 +43,8 @@ def create_hitmap(
         Visualization mode:
         - "diff": Red intensity shows magnitude of difference
         - "binary": Green = match, Red = mismatch
-        - "heatmap": Relative difference magnitude, with matches at the lowest color
+        - "heatmap": Relative difference magnitude, with matches at the lowest
+          color before drawing bounding boxes
     threshold : int
         Pixel difference threshold (0-255). Differences <= threshold
         are considered matches. Default 0 (exact match required).
