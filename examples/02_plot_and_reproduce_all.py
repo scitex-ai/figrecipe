@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-# Timestamp: "2026-01-25 04:26:38 (ywatanabe)"
-
-
-"""Generate all supported plot types.
+# stx-allow-file: STX-S001 (reason: standalone gallery using deterministic synthetic demo plotters)
+# stx-allow-file: STX-S003 (reason: standalone gallery command retains flags without a SciTeX session)
+"""Generate and replay a representative set of FigRecipe plots.
 
 Uses FigRecipe's demo plotters to generate individual plots with millimetre
 layout and automatic cropping.
@@ -12,78 +10,83 @@ Outputs are saved to ./02_plot_and_reproduce_all_out/plot_*.png.
 See 03_composition.py for arranging multiple plots on one page.
 """
 
-import matplotlib
-
-matplotlib.use("Agg")
-
+import argparse
+import sys
 from pathlib import Path
 
-import scitex as stx
 
-import figrecipe as fr
-from figrecipe._dev import list_plotters, run_all_demos
-
-
-@stx.session
-def main(
-    CONFIG=stx.session.INJECTED,
-    logger=stx.session.INJECTED,
-    pixel_perfect: bool = True,
-    tolerance: int = 0,
-    full: bool = False,
-):
-    """Generate demo plots and their reproduced versions.
-
-    Parameters
-    ----------
-    pixel_perfect : bool
-        If True, verify each plot is pixel-perfect reproduced before proceeding.
-        Stops immediately on first mismatch. Default: True.
-    tolerance : int
-        Maximum allowed pixel difference (0 = exact match). Default: 0.
-    full : bool
-        Run every registered demo. By default, run a representative subset.
-    """
-    output_dir = Path(CONFIG.SDIR_OUT)
-    output_dir.mkdir(exist_ok=True)
-
-    # Load SCITEX style (40x28mm axes, 1mm margins after crop)
-    fr.load_style("SCITEX")
-
-    plot_count = len(list_plotters(representative_only=not full))
-    mode = f"all {plot_count} plots" if full else f"{plot_count} representative plots"
-    logger.info(f"Generating {mode}...")
-    logger.info(f"Output directory: {output_dir}")
-    logger.info(f"Pixel-perfect mode: {pixel_perfect}, Tolerance: {tolerance}")
-    if not full:
-        logger.info("Use --full to run every registered demo.")
-
-    # Run demos with pixel-perfect verification
-    results = run_all_demos(
-        fr,
-        output_dir=output_dir,
-        show=False,
-        verbose=True,
-        reproduce=True,
-        pixel_perfect=pixel_perfect,
-        tolerance=tolerance,
-        representative_only=not full,
+def main():
+    """Parse gallery options and return the run status."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--no-pixel-perfect",
+        "-p",
+        "--pixel-perfect",
+        dest="pixel_perfect",
+        action="store_false",
+        help="Skip pixel comparison. The legacy -p and --pixel-perfect flags also skip it.",
     )
+    parser.add_argument(
+        "-t",
+        "--tolerance",
+        type=int,
+        default=0,
+        help="Maximum allowed pixel difference during comparison (default: 0).",
+    )
+    parser.add_argument(
+        "-f",
+        "--full",
+        action="store_true",
+        help="Run every registered demo instead of the representative subset.",
+    )
+    args = parser.parse_args()
+    if args.tolerance < 0:
+        parser.error("--tolerance must be nonnegative")
 
-    # Summary
-    successes = sum(1 for r in results.values() if r["success"])
-    failures = [name for name, r in results.items() if not r["success"]]
-    logger.info(f"Generated {successes}/{len(results)} plots successfully")
+    output_dir = Path("02_plot_and_reproduce_all_out")
+    try:
+        import matplotlib
 
+        import figrecipe as fr
+        from figrecipe._dev import list_plotters, run_all_demos
+
+        matplotlib.use("Agg")
+        if not list_plotters(representative_only=not args.full):
+            print(
+                "No plot demos selected. Check FIGRECIPE_DEV_REPRESENTATIVE_PLOTS.",
+                file=sys.stderr,
+            )
+            return 1
+
+        fr.load_style("SCITEX")
+        print(f"Output directory: {output_dir.resolve()}", flush=True)
+        results = run_all_demos(
+            fr,
+            output_dir=output_dir,
+            reproduce=True,
+            pixel_perfect=args.pixel_perfect,
+            tolerance=args.tolerance,
+            representative_only=not args.full,
+        )
+    except (ImportError, OSError, RuntimeError, AssertionError) as error:
+        print(f"Plot overview failed: {error}", file=sys.stderr)
+        return 1
+
+    failures = {
+        name: result["error"]
+        for name, result in results.items()
+        if not result["success"]
+    }
     if failures:
-        logger.warning(f"Failed plots ({len(failures)}):")
-        for name in failures:
-            logger.warning(f"  - {name}: {results[name]['error']}")
+        print(f"Failed plots ({len(failures)}):", file=sys.stderr)
+        for name, error in failures.items():
+            print(f"  {name}: {error}", file=sys.stderr)
+        return 1
 
     return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
 
 # EOF
