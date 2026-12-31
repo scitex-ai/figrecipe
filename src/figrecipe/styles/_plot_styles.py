@@ -3,7 +3,7 @@
 """Plot-specific style application for figrecipe."""
 
 import warnings
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from matplotlib.axes import Axes
 
@@ -11,7 +11,11 @@ from .._utils._units import mm_to_pt
 from ._fonts import font_family_chain
 
 
-def apply_boxplot_style(ax: Axes, style: Dict[str, Any]) -> None:
+def apply_boxplot_style(
+    ax: Axes,
+    style: Optional[Dict[str, Any]],
+    result: Optional[Dict[str, list]] = None,
+) -> None:
     """Apply boxplot line width styling to existing boxplot elements.
 
     Parameters
@@ -20,44 +24,50 @@ def apply_boxplot_style(ax: Axes, style: Dict[str, Any]) -> None:
         Target axes containing boxplot elements.
     style : dict
         Style dictionary with boxplot_* keys.
+    result : dict, optional
+        Artists returned by boxplot. Remember their roles for later restyling.
     """
-    from matplotlib.lines import Line2D
     from matplotlib.patches import PathPatch
 
-    box_lw = mm_to_pt(style.get("boxplot_line_mm", 0.2))
-    whisker_lw = mm_to_pt(style.get("boxplot_whisker_mm", 0.2))
-    cap_lw = mm_to_pt(style.get("boxplot_cap_mm", 0.2))
-    median_lw = mm_to_pt(style.get("boxplot_median_mm", 0.2))
-    median_color = style.get("boxplot_median_color", "black")
+    if result is not None:
+        for part, artists in result.items():
+            for artist in artists:
+                artist._figrecipe_boxplot_part = part
+        children = (artist for artists in result.values() for artist in artists)
+    else:
+        children = iter(ax.get_children())
+
+    if style is None:
+        return
+
     edge_color = style.get("boxplot_edge_color", "black")
-    flier_edge_lw = mm_to_pt(style.get("boxplot_flier_edge_mm", 0.2))
-
-    for child in ax.get_children():
-        if isinstance(child, PathPatch):
-            if child.get_edgecolor() is not None:
-                child.set_linewidth(box_lw)
+    widths = {
+        "boxes": mm_to_pt(style.get("boxplot_line_mm", 0.2)),
+        "whiskers": mm_to_pt(style.get("boxplot_whisker_mm", 0.2)),
+        "caps": mm_to_pt(style.get("boxplot_cap_mm", 0.2)),
+        "medians": mm_to_pt(style.get("boxplot_median_mm", 0.2)),
+        "fliers": mm_to_pt(style.get("boxplot_flier_edge_mm", 0.2)),
+    }
+    for child in children:
+        part = getattr(child, "_figrecipe_boxplot_part", None)
+        if part not in widths:
+            continue
+        if part == "fliers":
+            child.set_markeredgewidth(widths[part])
+            child.set_markeredgecolor(edge_color)
+        elif part == "boxes":
+            # The preset styles filled boxes. Keep native line-only boxprops.
+            if isinstance(child, PathPatch):
+                child.set_linewidth(widths[part])
                 child.set_edgecolor(edge_color)
-
-        elif isinstance(child, Line2D):
-            xdata = child.get_xdata()
-            ydata = child.get_ydata()
-
-            marker = child.get_marker()
-            linestyle = child.get_linestyle()
-            if marker and marker != "None" and linestyle in ("None", "", " "):
-                child.set_markeredgewidth(flier_edge_lw)
-                child.set_markeredgecolor(edge_color)
-            elif len(xdata) == 2 and len(ydata) == 2:
-                if ydata[0] == ydata[1]:
-                    if linestyle == "-":
-                        child.set_linewidth(median_lw)
-                        child.set_color(median_color)
-                    else:
-                        child.set_linewidth(cap_lw)
-                        child.set_color(edge_color)
-                elif xdata[0] == xdata[1]:
-                    child.set_linewidth(whisker_lw)
-                    child.set_color(edge_color)
+        else:
+            child.set_linewidth(widths[part])
+            color = (
+                style.get("boxplot_median_color", "black")
+                if part == "medians"
+                else edge_color
+            )
+            child.set_color(color)
 
 
 def apply_violinplot_style(ax: Axes, style: Dict[str, Any]) -> None:

@@ -352,7 +352,7 @@ def _apply_boxplot(method, plot_type, x, data, kwargs, plot_spec, ax=None):
 
                 mpl_ax = ax._ax if hasattr(ax, "_ax") else ax
                 style_dict = get_current_style_dict()
-                apply_boxplot_style(mpl_ax, style_dict)
+                apply_boxplot_style(mpl_ax, style_dict, result)
 
 
 def clear_csv_cache() -> None:

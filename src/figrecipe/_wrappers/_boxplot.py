@@ -58,9 +58,7 @@ def boxplot_plot(
                 box.set_facecolor(color)
 
     # Apply publication styling from loaded style
-    style = get_style()
-    if style:
-        apply_boxplot_style(ax, style)
+    apply_boxplot_style(ax, get_style() or None, result)
 
     # Record the call if tracking is enabled
     if track:
