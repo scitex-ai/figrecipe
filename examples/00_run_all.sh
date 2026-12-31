@@ -12,6 +12,10 @@ mkdir -p "$OUTPUT_ROOT"
 OUTPUT_DIR="$(mktemp -d "$OUTPUT_ROOT/run.XXXXXX")"
 LOG_PATH="$OUTPUT_DIR/run.log"
 PYTHON="${PYTHON:-python}"
+# Preserve relative interpreter paths from the examples directory.
+if [[ "$PYTHON" == */* && "$PYTHON" != /* ]]; then
+    PYTHON="$THIS_DIR/$PYTHON"
+fi
 
 # Colors
 GREEN='\033[0;32m'
