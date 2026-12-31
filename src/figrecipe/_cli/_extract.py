@@ -211,7 +211,7 @@ def _save_csv(path: Path, data: dict, mode: str) -> None:
     has_asymmetric_errors = False
     arrays = {}
     for name, value in fields.items():
-        if not hasattr(value, "__len__"):
+        if not hasattr(value, "__len__") and not (name == "bins" and value is not None):
             continue
         array = np.asarray(value)
         if name in {"xerr", "yerr"} and array.ndim == 2 and array.shape[0] == 2:

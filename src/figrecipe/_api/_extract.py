@@ -152,6 +152,14 @@ def extract_call_data(call) -> Dict[str, Any]:
                 if value is not None:
                     call_data[name] = value
 
+    if call.function == "hist" and len(call.args) > 1:
+        # Histogram bins describe the grouping, not a column in the input table.
+        bins = _recorded_value(call.args[1])
+        if isinstance(bins, np.ndarray) and bins.ndim == 0:
+            bins = bins.item()
+        if bins is not None:
+            call_data["bins"] = bins
+
     # Extract relevant kwargs
     for key in ("c", "s", "yerr", "xerr", "weights", "bins"):
         if key in call.kwargs and key not in names:

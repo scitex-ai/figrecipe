@@ -110,6 +110,109 @@ def test_extract_lists_available_axes_for_unknown_key(tmp_path, two_panel_recipe
     ) == (1, True, True, False)
 
 
+@pytest.mark.parametrize("positional_count", [0, 1, 2])
+def test_extract_csv_keeps_named_scatter_coordinates(tmp_path, positional_count):
+    # Arrange
+    coordinates = {"x": [0, 1], "y": [4, 7]}
+    args = list(coordinates.values())[:positional_count]
+    kwargs = dict(list(coordinates.items())[positional_count:])
+    recipe = tmp_path / "figure.yaml"
+    fig, ax = fr.subplots()
+    try:
+        ax.scatter(*args, **kwargs, id="points")
+        fig.save_recipe(recipe)
+    finally:
+        plt.close(fig.fig)
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(recipe)])
+    output = tmp_path / "figure_data" / "points.csv"
+    rows = (
+        list(csv.DictReader(output.read_text().splitlines())) if output.exists() else []
+    )
+
+    # Assert
+    assert (result.exit_code, rows) == (
+        0,
+        [{"x": "0", "y": "4"}, {"x": "1", "y": "7"}],
+    ), result.output
+
+
+@pytest.mark.parametrize(
+    ("plot_type", "coordinates", "positional_count"),
+    [
+        ("bar", {"x": ["A", "B"], "height": [4, 7]}, 0),
+        ("bar", {"x": ["A", "B"], "height": [4, 7]}, 1),
+        ("barh", {"y": ["A", "B"], "width": [4, 7]}, 0),
+        ("barh", {"y": ["A", "B"], "width": [4, 7]}, 1),
+        ("hist", {"x": [4, 7], "bins": [2, 5, 8]}, 0),
+        ("hist", {"x": [4, 7], "bins": [2, 5, 8]}, 1),
+        ("hist", {"x": [4, 7], "bins": [2, 5, 8]}, 2),
+        ("hist", {"x": [4, 7], "bins": 3}, 2),
+        ("hist", {"x": [4, 7], "bins": "auto"}, 2),
+    ],
+)
+def test_extract_keeps_named_bar_and_histogram_data(
+    tmp_path, plot_type, coordinates, positional_count
+):
+    # Arrange
+    args = list(coordinates.values())[:positional_count]
+    kwargs = dict(list(coordinates.items())[positional_count:])
+    recipe = tmp_path / "figure.yaml"
+    fig, ax = fr.subplots()
+    try:
+        getattr(ax, plot_type)(*args, **kwargs, id="trace")
+        fig.save_recipe(recipe)
+    finally:
+        plt.close(fig.fig)
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(recipe), "-f", "json"])
+    output = tmp_path / "figure_data" / "trace.json"
+    exported = _read_json_data(output) if output.exists() else None
+
+    # Assert
+    assert (result.exit_code, exported) == (0, coordinates), result.output
+
+
+@pytest.mark.parametrize(
+    ("args", "kwargs", "expected"),
+    [
+        (([2, 5, 8],), {}, ["2", "5", "8"]),
+        ((), {"bins": [2, 5, 8]}, ["2", "5", "8"]),
+        ((2,), {}, ["2"]),
+        ((), {"bins": 2}, ["2"]),
+        (("auto",), {}, ["auto"]),
+        ((), {"bins": "auto"}, ["auto"]),
+        ((None,), {}, []),
+        ((), {"bins": None}, []),
+    ],
+)
+def test_extract_csv_keeps_explicit_histogram_bins(tmp_path, args, kwargs, expected):
+    # Arrange
+    recipe = tmp_path / "figure.yaml"
+    fig, ax = fr.subplots()
+    try:
+        ax.hist([4, 7], *args, **kwargs, id="hist")
+        fig.save_recipe(recipe)
+    finally:
+        plt.close(fig.fig)
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(recipe)])
+    output = tmp_path / "figure_data" / "hist.csv"
+    with output.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+
+    # Assert
+    assert (
+        result.exit_code,
+        [row["x"] for row in rows if row["x"]],
+        [row["bins"] for row in rows if row.get("bins")],
+        "bins" in rows[0],
+    ) == (0, ["4", "7"], expected, bool(expected)), result.output
+
+
 def test_extract_csv_preserves_categorical_bar_labels(tmp_path):
     # Arrange
     labels = ["one, two", 'three "quoted"', "four\nfive", "café"]
@@ -179,7 +282,7 @@ def test_extract_csv_preserves_categorical_bar_labels(tmp_path):
             "hist",
             (),
             {"x": "value", "weights": "mass", "bins": 4},
-            [["x", "weights"], ["4", "2"], ["7", "3"]],
+            [["x", "weights", "bins"], ["4", "2", "4"], ["7", "3", ""]],
         ),
     ],
     ids=[
