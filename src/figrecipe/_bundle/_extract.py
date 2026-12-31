@@ -7,6 +7,7 @@ from typing import Any, Dict
 import numpy as np
 import pandas as pd
 
+from .._serializer._diagram_icons import ICON_COPIES
 from .._utils._reproducible import now_isoformat
 
 
@@ -75,7 +76,7 @@ def extract_spec_from_record(record) -> Dict[str, Any]:
             kwargs = {}
             if isinstance(call.kwargs, dict):
                 for name, value in call.kwargs.items():
-                    if name not in ("id",):
+                    if name not in ("id", ICON_COPIES):
                         kwargs[name] = value
             else:
                 for kwarg in call.kwargs:

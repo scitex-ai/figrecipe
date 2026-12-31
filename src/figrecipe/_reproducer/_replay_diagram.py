@@ -6,12 +6,10 @@ Handles reconstructing diagrams from serialized recipe data
 and redrawing them using the stored positions and styling.
 """
 
-from pathlib import Path
 from typing import Any
 
 from matplotlib.axes import Axes
 
-from .._host._project_files import locate
 from .._recorder import CallRecord
 
 
@@ -90,7 +88,7 @@ def replay_diagram_native_call(ax: Axes, call: CallRecord) -> Any:
         (figure, axes) after rendering.
     """
     from .._diagram._diagram._core import Diagram
-    from .._diagram._diagram._icon_packs import pack_of
+    from .._serializer._diagram_icons import ICON_COPIES
 
     kwargs = call.kwargs.copy()
     diagram_data = kwargs.pop("diagram_data", None) or kwargs.pop(
@@ -106,12 +104,7 @@ def replay_diagram_native_call(ax: Axes, call: CallRecord) -> Any:
 
     # Reconstruct diagram from serialized data
     info = Diagram.from_dict(diagram_data)
-    info._icon_local = {}
-    for icon_id, icon in info._icons.items():
-        if icon.local_file and icon.sha256 and pack_of(icon.source):
-            path = Path(icon.local_file)
-            if path.is_absolute():
-                info._icon_local[icon_id] = locate(path)
+    info._icon_local_copies = kwargs.get(ICON_COPIES, {})
 
     single_axis = len(ax.figure.get_axes()) <= 1
 

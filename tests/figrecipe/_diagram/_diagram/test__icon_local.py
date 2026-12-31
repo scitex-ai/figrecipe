@@ -3,6 +3,7 @@
 import os
 import sys
 import uuid
+from zipfile import ZipFile
 
 import pytest
 
@@ -116,15 +117,25 @@ def _replay_in_fresh_process(recipe, output, cwd):
     )
 
 
-def test_replay_uses_the_copied_icon_without_pack_registration(setup):
+@pytest.mark.parametrize("archive_source", [False, True], ids=["yaml", "zip"])
+def test_replay_uses_the_copied_icon_without_pack_registration(setup, archive_source):
     # Arrange
     diagram, _pack, cache, project = setup
-    diagram.add_box("host", "Workstation", x_mm=30, y_mm=24, width_mm=36, height_mm=10)
+    diagram.add_box(
+        "host", "Workstation", x_mm=30, y_mm=24, width_mm=36, height_mm=10, padding_mm=2
+    )
     diagram.save(project / "fig.png", save_debug=False)
+    source = project / "fig.yaml"
+    if archive_source:
+        source = project / "portable.zip"
+        with ZipFile(source, "w") as archive:
+            archive.write(project / "fig.yaml", "recipe.yaml")
+            for icon in (project / "fig_icons").rglob("*.svg"):
+                archive.write(icon, icon.relative_to(project))
     output = cache / "export" / "replayed.svg"
     roundtrip = cache / "roundtrip" / "replayed.svg"
     # Act
-    result = _replay_in_fresh_process(project / "fig.yaml", output, cache)
+    result = _replay_in_fresh_process(source, output, cache)
     final = _replay_in_fresh_process(output.with_suffix(".yaml"), roundtrip, cache)
     # Assert
     assert (result.returncode, final.returncode, roundtrip.is_file()) == (
