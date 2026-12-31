@@ -12,10 +12,16 @@ succeeds, while leaving genuine non-WebSocket requests rejected.
 
 import socket
 import time
+from base64 import b64encode
+from secrets import token_bytes
 
 import pytest
 
 from figrecipe._django import terminal
+
+
+def _websocket_nonce():
+    return b64encode(token_bytes(16)).decode("ascii")
 
 
 def _free_port():
@@ -63,7 +69,7 @@ def _send_handshake(port, connection_header, *, ws_upgrade=True, retries=1):
         if ws_upgrade:
             lines += [
                 "Upgrade: websocket",
-                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+                f"Sec-WebSocket-Key: {_websocket_nonce()}",
                 "Sec-WebSocket-Version: 13",
             ]
         lines.append(f"Connection: {connection_header}")
@@ -129,7 +135,7 @@ def test_repair_adds_upgrade_token_when_missing():
     req = _fake_request(
         {
             "Upgrade": "websocket",
-            "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+            "Sec-WebSocket-Key": _websocket_nonce(),
             "Connection": "keep-alive",
         }
     )
@@ -144,7 +150,7 @@ def test_repair_preserves_existing_connection_tokens():
     req = _fake_request(
         {
             "Upgrade": "websocket",
-            "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+            "Sec-WebSocket-Key": _websocket_nonce(),
             "Connection": "keep-alive",
         }
     )
