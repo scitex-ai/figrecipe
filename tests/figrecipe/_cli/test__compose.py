@@ -232,11 +232,20 @@ def test_a_file_that_is_no_figure_is_an_error(panels):
     assert (result.exit_code, "Composition failed" in result.output) == (1, True)
 
 
-@pytest.mark.parametrize("output_name", ["combined", "combined.png"])
-def test_reports_the_written_image_path(panels, output_name):
+@pytest.mark.parametrize(
+    ("output_name", "written_name"),
+    [
+        ("combined", "combined.png"),
+        ("combined.png", "combined.png"),
+        ("combined.yml", "combined.png"),
+        ("combined.plt.zip", "combined.plt.zip"),
+        ("combined.fig.zip", "combined.fig.zip"),
+    ],
+)
+def test_reports_the_written_output_path(panels, output_name, written_name):
     # Arrange
     output = panels / output_name
-    image = panels / "combined.png"
+    written_path = panels / written_name
 
     # Act
     result = CliRunner().invoke(
@@ -245,11 +254,34 @@ def test_reports_the_written_image_path(panels, output_name):
     )
 
     # Assert
-    assert (result.exit_code, image.is_file(), result.output.splitlines()[-1]) == (
+    assert (
+        result.exit_code,
+        written_path.is_file(),
+        result.output.splitlines()[-1],
+    ) == (
         0,
         True,
-        f"Composed 2 figures: {image}",
+        f"Composed 2 figures: {written_path}",
     )
+
+
+@pytest.mark.parametrize("suffix", [".pgn", ".zip"])
+def test_compose_rejects_unsupported_output_extensions_before_writing(panels, suffix):
+    # Arrange
+    output = panels / f"combined{suffix}"
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        ["compose", str(panels / "a.yaml"), str(panels / "b.yaml"), "-o", str(output)],
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        f"Unsupported output extension {suffix!r}" in result.output,
+        list(panels.glob("combined*")),
+    ) == (2, True, []), result.output
 
 
 @pytest.mark.parametrize("output_name", ["a.png", "a.pdf"])

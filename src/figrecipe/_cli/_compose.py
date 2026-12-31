@@ -15,7 +15,7 @@ import click
     "--output",
     type=click.Path(),
     required=True,
-    help="Output path for composed figure.",
+    help="Output filename for an image, YAML recipe, .plt.zip, or .fig.zip.",
 )
 @click.option(
     "--layout",
@@ -58,7 +58,11 @@ def compose(
 
     from .. import compose as fr_compose
     from .. import save
-    from .._api._save_config import YAML_EXTENSIONS, resolve_save_paths
+    from .._api._save_config import (
+        IMAGE_EXTENSIONS,
+        YAML_EXTENSIONS,
+        resolve_save_paths,
+    )
     from .._composition._layout_solver import solve_layout_to_mm
     from .._composition._source_parser import find_companion_recipe, is_image_file
     from .._reproducer._warnings import capture_replay_failures
@@ -90,6 +94,12 @@ def compose(
         if suffixes in {(".fig", ".zip"), (".plt", ".zip")}:
             destinations = (output_path,)
         else:
+            suffix = output_path.suffix.lower()
+            if suffix and suffix not in IMAGE_EXTENSIONS | YAML_EXTENSIONS:
+                raise click.UsageError(
+                    f"Unsupported output extension {suffix!r}. Choose an image filename, "
+                    "a YAML recipe, .plt.zip, or .fig.zip."
+                )
             image_path, recipe_path, _ = resolve_save_paths(output_path)
             destinations = (image_path, recipe_path, recipe_path.with_suffix(".tex"))
             output_data_dir = _data_directory(recipe_path).resolve()
