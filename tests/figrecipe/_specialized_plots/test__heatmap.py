@@ -68,6 +68,7 @@ def test_heatmap_annotation_contrast_respects_per_cell_transparency():
     [
         ([[0.875, 0.125], [0.0625, 0.9375]], ["0.875", "0.125", "0.0625", "0.9375"]),
         ([[1000001, 0], [4, 2]], ["1,000,001", "0", "4", "2"]),
+        ([[1000001.0, 0.0], [0.125, 2.0]], ["1,000,001", "0", "0.125", "2"]),
     ],
 )
 def test_standalone_confusion_matrix_displays_values(matrix, expected):

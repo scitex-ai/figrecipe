@@ -172,16 +172,18 @@ def conf_mat(
     # Add annotations without rounding proportions to integer counts.
     n_rows, n_cols = conf_mat_2d.shape
     light_cells = _light_cells(im)
-    fmt = ",d" if conf_mat_2d.dtype.kind in "iu" else "g"
+    integer_counts = conf_mat_2d.dtype.kind in "biu"
 
     for i in range(n_rows):
         for j in range(n_cols):
             val = conf_mat_2d[i, j]
             color = "black" if light_cells[i, j] else "white"
+            is_count = integer_counts or (np.isfinite(val) and val == np.trunc(val))
+            label = f"{int(val):,d}" if is_count else f"{val:g}"
             mpl_ax.text(
                 j,
                 i,
-                f"{val:{fmt}}",
+                label,
                 ha="center",
                 va="center",
                 color=color,
