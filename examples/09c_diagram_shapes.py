@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+# stx-allow-file: STX-S001 (reason: standalone core-package demo with illustrative diagram labels)
 """Diagram shapes showcase with fr.Diagram().
 
 Demonstrates all available diagram shapes:
@@ -13,27 +13,21 @@ Outputs:
     ./09c_diagram_shapes_out/software_arch.png
 """
 
-import matplotlib
-
-matplotlib.use("Agg")
-
 from pathlib import Path
 
-import scitex as stx
+import matplotlib
 
 import figrecipe as fr
 
 
-@stx.session
-def main(
-    CONFIG=stx.session.INJECTED,
-    logger=stx.session.INJECTED,
-):
+def main():
     """Run diagram shape demos."""
-    OUT = Path(CONFIG.SDIR_OUT)
+    matplotlib.use("Agg")
+    output = Path("09c_diagram_shapes_out")
+    output.mkdir(exist_ok=True)
 
     # --- 1. Shape gallery ---
-    logger.info("Demo 1: Shape gallery (all 7 shapes)")
+    print("Demo 1: Shape gallery (all 7 shapes)")
     s1 = fr.Diagram(width_mm=170, height_mm=55)
     shapes = [
         ("rounded", "rounded"),
@@ -59,10 +53,10 @@ def main(
         x += 24
     fig1, ax1 = fr.subplots()
     ax1.diagram(s1, id="gallery")
-    fr.save(fig1, OUT / "shape_gallery.png", validate=False)
+    fr.save(fig1, output / "shape_gallery.png", validate=False)
 
     # --- 2. Data pipeline with semantic node classes ---
-    logger.info("Demo 2: Data pipeline with node_class")
+    print("Demo 2: Data pipeline with node_class")
     s2 = fr.Diagram(
         title="Reproducible Analysis Pipeline",
         width_mm=170,
@@ -78,10 +72,10 @@ def main(
     s2.auto_layout(layout="lr", gap_mm=6, box_size_mm=(32, 22))
     fig2, ax2 = fr.subplots()
     ax2.diagram(s2, id="pipeline")
-    fr.save(fig2, OUT / "data_pipeline.png", validate=False)
+    fr.save(fig2, output / "data_pipeline.png", validate=False)
 
     # --- 3. Software architecture with codeblock ---
-    logger.info("Demo 3: Software architecture")
+    print("Demo 3: Software architecture")
     s3 = fr.Diagram(
         title="SciTeX Verification Architecture",
         width_mm=170,
@@ -152,10 +146,9 @@ def main(
     s3.add_arrow("hashes", "dag")
     fig3, ax3 = fr.subplots()
     ax3.diagram(s3, id="architecture")
-    fr.save(fig3, OUT / "software_arch.png", validate=False)
+    fr.save(fig3, output / "software_arch.png", validate=False)
 
-    logger.info(f"All outputs saved to: {OUT}/")
-    return 0
+    print(f"All outputs saved to: {output}/")
 
 
 if __name__ == "__main__":
