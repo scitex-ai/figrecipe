@@ -218,14 +218,25 @@ def test_reproduction_preserves_recipe_if_legend_destination_overlaps(series_ima
     ) == (2, True, before, False), result.output
 
 
-def _assert_legend_output_conflict(series_image, output):
+def _reproduce_series(series_image, output):
     from click.testing import CliRunner
 
     from figrecipe._cli import main
 
-    result = CliRunner().invoke(
+    return CliRunner().invoke(
         main, ["reproduce", str(series_image.with_suffix(".yaml")), "-o", str(output)]
     )
+
+
+def test_reproduction_rejects_legend_output_directory(series_image):
+    # Arrange
+    output = series_image.with_name("replay.png")
+    legend, _ = legend_paths_for_figure(output)
+    legend.mkdir()
+    # Act
+    result = _reproduce_series(series_image, output)
+
+    # Assert
     assert (result.exit_code, "Legend output" in result.output, output.exists()) == (
         2,
         True,
@@ -233,18 +244,62 @@ def _assert_legend_output_conflict(series_image, output):
     ), result.output
 
 
-def test_reproduction_rejects_legend_output_directory(series_image):
-    output = series_image.with_name("replay.png")
-    legend, _ = legend_paths_for_figure(output)
-    legend.mkdir()
-    _assert_legend_output_conflict(series_image, output)
-
-
 def test_reproduction_rejects_legend_output_alias(series_image):
+    # Arrange
     output = series_image.with_name("replay.png")
     legend, _ = legend_paths_for_figure(output)
     legend.symlink_to(output)
-    _assert_legend_output_conflict(series_image, output)
+    # Act
+    result = _reproduce_series(series_image, output)
+
+    # Assert
+    assert (result.exit_code, "Legend output" in result.output, output.exists()) == (
+        2,
+        True,
+        False,
+    ), result.output
+
+
+def test_reproduction_preserves_output_data_hardlinked_to_legend(series_image):
+    # Arrange
+    output = series_image.with_name("replay.png")
+    data_dir = output.with_name("replay_data")
+    data_dir.mkdir()
+    existing_data = data_dir / "measurements.csv"
+    before = b"x,y\n0,5\n"
+    existing_data.write_bytes(before)
+    legend, _ = legend_paths_for_figure(output)
+    legend.hardlink_to(existing_data)
+
+    # Act
+    result = _reproduce_series(series_image, output)
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Legend output" in result.output,
+        output.exists(),
+        existing_data.read_bytes(),
+    ) == (2, True, False, before), result.output
+
+
+def test_reproduction_rejects_new_legend_path_inside_output_data(series_image):
+    # Arrange
+    output = series_image.with_name("replay.png")
+    target = output.with_name("replay_data") / "sidecar.csv"
+    legend, _ = legend_paths_for_figure(output)
+    legend.symlink_to(target)
+
+    # Act
+    result = _reproduce_series(series_image, output)
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Legend output" in result.output,
+        output.exists(),
+        target.exists(),
+    ) == (2, True, False, False), result.output
 
 
 # EOF

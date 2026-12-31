@@ -130,8 +130,12 @@ def reproduce(
                     "This output would overwrite a source file. Choose a different --output."
                 )
             for index, path in enumerate(legend_paths):
-                if path.is_dir() or paths_overlap(
-                    (path,), (*destinations, *legend_paths[:index])
+                if (
+                    path.is_dir()
+                    or path.resolve().is_relative_to(data_dir)
+                    or paths_overlap(
+                        (path,), (*destinations, *existing_data, *legend_paths[:index])
+                    )
                 ):
                     raise click.UsageError(
                         f"Legend output conflicts with another path: {path}. "
