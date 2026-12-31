@@ -1,21 +1,25 @@
 """Run the public diagram gallery from a fresh working directory."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
-EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "09_diagram.py"
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+EXAMPLE = EXAMPLES / "09_diagram.py"
 
 
 @pytest.fixture(scope="module")
 def gallery_output(tmp_path_factory):
     workdir = tmp_path_factory.mktemp("diagram_gallery")
-    script = shutil.copyfile(EXAMPLE, workdir / EXAMPLE.name)
+    (workdir / "examples").mkdir()
+    script = Path("examples") / EXAMPLE.name
+    shutil.copyfile(EXAMPLE, workdir / script)
     completed = subprocess.run(
         [sys.executable, str(script)],
         cwd=workdir,
@@ -26,6 +30,42 @@ def gallery_output(tmp_path_factory):
     )
     assert completed.returncode == 0, completed.stderr
     return workdir / "09_diagram_out"
+
+
+def test_readme_shows_the_documented_command_outputs(gallery_output):
+    # Arrange
+    readme = (EXAMPLES / "README.md").read_text(encoding="utf-8")
+    command_documented = "\npython examples/09_diagram.py\n" in readme
+    links = re.findall(r'src="([^"]+/quickstart_diagram_(?:lr|tb)\.png)"', readme)
+    matches = []
+
+    # Act
+    for link in links:
+        output_name = Path(link).name.removeprefix("quickstart_")
+        with (
+            Image.open(EXAMPLES / link) as preview,
+            Image.open(gallery_output / output_name) as rendered,
+        ):
+            same_aspect = preview.width / preview.height == pytest.approx(
+                rendered.width / rendered.height, rel=0.03
+            )
+            # Downsample for comparison to absorb platform font rasterization.
+            preview_pixels = preview.convert("RGB").resize(
+                (256, 256), Image.Resampling.BOX
+            )
+            rendered_pixels = rendered.convert("RGB").resize(
+                (256, 256), Image.Resampling.BOX
+            )
+            difference = ImageChops.difference(preview_pixels, rendered_pixels)
+            matches.append(
+                (output_name, same_aspect, max(ImageStat.Stat(difference).mean) < 4)
+            )
+
+    # Assert
+    assert (command_documented, sorted(matches)) == (
+        True,
+        [("diagram_lr.png", True, True), ("diagram_tb.png", True, True)],
+    )
 
 
 def test_example_saves_documented_images_and_recipes(gallery_output):
