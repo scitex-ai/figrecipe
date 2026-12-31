@@ -27,10 +27,12 @@ def prepare_figure_for_save(
 
     # Finalize tick configuration and special plot types for all axes
     from ..styles._clipping import finalize_clipping
-    from ..styles._kwargs_converter import to_subplots_kwargs
     from ..styles._style_applier import finalize_special_plots, finalize_ticks
+    from ..styles._style_loader import get_current_style_dict
 
-    style_dict = to_subplots_kwargs()
+    # Looking up save options must not activate a style between the original
+    # render and validation. Native diagrams resolve their fonts at render time.
+    style_dict = get_current_style_dict()
 
     for ax in fig.fig.get_axes():
         finalize_ticks(ax)
