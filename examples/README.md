@@ -23,9 +23,6 @@ current directory. Run the CLI demo with `./examples/11_cli_commands.sh`.
 It writes the figures, recipe, and extracted CSV to a fresh
 `11_cli_commands_out/run.*/` folder in your current directory.
 
-The graph example exports Mermaid, Graphviz, and YAML source files. It also
-renders a PNG when Mermaid CLI or Graphviz is installed.
-
 ## Examples
 
 | # | File | Description |
@@ -156,6 +153,13 @@ Top-to-bottom architecture:
 <p align="center">
   <img src="../docs/sphinx/_static/quickstart_diagram_tb.png" alt="Top-to-bottom architecture" width="40%"/>
 </p>
+
+## Graph sources
+
+Run `python examples/08_diagram.py` from the repository root with FigRecipe
+installed. It writes Mermaid, Graphviz, and YAML sources to `08_diagram_out/`
+in your current directory. The pipeline also gets a PNG preview when a local
+Mermaid CLI or Graphviz renderer is available.
 
 ## Output Directories
 
