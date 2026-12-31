@@ -11,7 +11,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sources = parser.add_mutually_exclusive_group()
     sources.add_argument(
-        "--archive", type=Path, help="Verify a local Font Awesome release ZIP."
+        "--archive",
+        type=Path,
+        help="Use and verify a local release ZIP if the pack is absent.",
     )
     sources.add_argument(
         "--download",
