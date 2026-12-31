@@ -15,6 +15,11 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
 
+def _load_rgb_image(path: Union[str, Path]) -> np.ndarray:
+    with Image.open(path) as image:
+        return np.array(image.convert("RGB"))
+
+
 def create_hitmap(
     original: Union[str, Path, np.ndarray],
     reproduced: Union[str, Path, np.ndarray],
@@ -62,12 +67,12 @@ def create_hitmap(
     """
     # Load images
     if isinstance(original, (str, Path)):
-        img1 = np.array(Image.open(original).convert("RGB"))
+        img1 = _load_rgb_image(original)
     else:
         img1 = original
 
     if isinstance(reproduced, (str, Path)):
-        img2 = np.array(Image.open(reproduced).convert("RGB"))
+        img2 = _load_rgb_image(reproduced)
     else:
         img2 = reproduced
 
@@ -317,12 +322,12 @@ def compute_diff_stats(
     """
     # Load images
     if isinstance(original, (str, Path)):
-        img1 = np.array(Image.open(original).convert("RGB"))
+        img1 = _load_rgb_image(original)
     else:
         img1 = original
 
     if isinstance(reproduced, (str, Path)):
-        img2 = np.array(Image.open(reproduced).convert("RGB"))
+        img2 = _load_rgb_image(reproduced)
     else:
         img2 = reproduced
 

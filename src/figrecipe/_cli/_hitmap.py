@@ -30,7 +30,7 @@ from ._json_output import json_requested
 )
 @click.option(
     "--threshold",
-    type=int,
+    type=click.IntRange(0, 255),
     default=0,
     help="Pixel difference threshold (0-255). Default: 0 (exact match).",
 )
