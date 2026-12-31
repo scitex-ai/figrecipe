@@ -1,11 +1,14 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """Resolve and carry the local copies named by native diagram recipes."""
 
 from hashlib import sha256
-from pathlib import Path
 
 from .._diagram._diagram._icon_packs import pack_of
 from .._host._project_files import make_folder, open_named, replace_file
-from ._clew import record_output
+from ._clew import record_input, record_output
+
+ICON_COPIES = "_diagram_icon_copies"
 
 
 def _diagram_calls(data):
@@ -25,39 +28,52 @@ def _diagram_calls(data):
 
 
 def bind_diagram_icons(data, find_file):
-    """Resolve recipe-relative, checksummed pack icons for rendering."""
-    for _, diagram in _diagram_calls(data):
+    """Read verified icon copies while the recipe's backing files exist."""
+    for kwargs, diagram in _diagram_calls(data):
+        kwargs.pop(ICON_COPIES, None)
+        copies = {}
         for icon in diagram.get("icons", ()):
             local_file = icon.get("local_file")
-            if local_file and icon.get("sha256") and pack_of(icon.get("source", "")):
-                path = find_file(local_file)
-                if path.is_file():
-                    icon["local_file"] = str(path.resolve())
+            digest = icon.get("sha256")
+            if not (local_file and digest and pack_of(icon.get("source", ""))):
+                continue
+            path = find_file(local_file)
+            if not path.is_file():
+                continue
+            with open_named(path) as stream:
+                content = stream.read()
+            if sha256(content).hexdigest() != digest:
+                raise ValueError(
+                    f"Icon {icon['source']!r} does not match its recipe SHA-256"
+                )
+            record_input(path)
+            copies[icon["id"]] = (
+                icon["source"],
+                digest,
+                path.suffix.lower(),
+                content,
+            )
+        if copies:
+            kwargs[ICON_COPIES] = copies
 
 
 def save_diagram_icons(data, data_dir):
     """Copy verified icons beside the output and write portable references."""
     written = set()
     for kwargs, diagram in _diagram_calls(data):
+        copies = kwargs.pop(ICON_COPIES, {})
+        if not copies:
+            continue
         updated_icons = []
         adjusted_files = {}
         for icon in diagram.get("icons", ()):
             saved = dict(icon)
             updated_icons.append(saved)
-            local_file = icon.get("local_file")
-            digest = icon.get("sha256")
-            if not (local_file and digest and pack_of(icon.get("source", ""))):
+            copy = copies.get(icon["id"])
+            if copy is None or copy[:2] != (icon.get("source"), icon.get("sha256")):
                 continue
-            source = Path(local_file)
-            if not source.is_absolute():
-                continue
-            with open_named(source) as stream:
-                content = stream.read()
-            if sha256(content).hexdigest() != digest:
-                raise ValueError(
-                    f"Icon {icon['source']!r} does not match its recipe SHA-256"
-                )
-            target = data_dir / "icons" / f"{digest}{source.suffix.lower()}"
+            _, _, suffix, content = copy
+            target = data_dir / "icons" / f"{sha256(content).hexdigest()}{suffix}"
             if target not in written:
                 make_folder(target.parent)
                 replace_file(target, content)
