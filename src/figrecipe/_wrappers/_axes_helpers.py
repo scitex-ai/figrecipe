@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Helper functions for RecordingAxes."""
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterable, Optional
 
 # Methods that support clip_on parameter (plotting methods, not decoration methods)
 CLIP_ON_SUPPORTED_METHODS = {
@@ -231,6 +231,42 @@ def process_result_refs_in_args(
     return tuple(processed)
 
 
+def _snapshot_named_columns(table: Any, keys: Iterable[Any]) -> dict:
+    """Snapshot the table columns a plotting call can look up by name."""
+    import numpy as np
+
+    columns = {}
+    for key in keys:
+        if isinstance(key, str) and key in table.columns and key not in columns:
+            values = np.asarray(table[key])
+            if values.dtype.kind == "M":
+                # Nanosecond arrays otherwise become plain integers via tolist().
+                values = values.astype("datetime64[us]")
+            columns[key] = values.tolist()
+    return columns
+
+
+def _scatter_data_keys(args: tuple, kwargs: dict) -> Iterable[Any]:
+    """Select the scatter arguments Matplotlib can look up in its data mapping."""
+    from inspect import signature
+
+    from matplotlib.axes import Axes
+
+    positional = signature(Axes.scatter).bind_partial(None, *args).arguments
+    names = (
+        "x",
+        "y",
+        "s",
+        "c",
+        "linewidths",
+        "edgecolors",
+        "facecolor",
+        "facecolors",
+        "color",
+    )
+    return (kwargs.get(name, positional.get(name)) for name in names)
+
+
 def record_call_with_color_capture(
     recorder,
     position: tuple,
@@ -253,6 +289,14 @@ def record_call_with_color_capture(
     figrecipe-recipe-keeps-artists-removed-before-save-20260906).
     """
     recorded_kwargs = kwargs.copy()
+    table = kwargs.get("data")
+    if hasattr(table, "columns"):
+        if method_name == "plot":
+            recorded_kwargs["data"] = _snapshot_named_columns(table, args)
+        elif method_name == "scatter":
+            recorded_kwargs["data"] = _snapshot_named_columns(
+                table, _scatter_data_keys(args, kwargs)
+            )
 
     # Capture colors for methods using color cycle
     if method_name in (
