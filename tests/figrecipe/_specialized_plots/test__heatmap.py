@@ -4,8 +4,47 @@ Auto-generated subpackage mirror placeholder; replace with real tests
 as the module matures. Satisfies the src<->tests mirror audit rule.
 """
 
-
+import numpy as np
 import pytest
+
+import figrecipe as fr
+from figrecipe._specialized_plots import conf_mat, heatmap
+
+
+@pytest.mark.parametrize(
+    ("cmap", "expected"),
+    [("viridis", ["#fffdd0", "navy"]), ("Blues", ["navy", "#fffdd0"])],
+)
+def test_heatmap_annotation_colors_follow_the_cell(cmap, expected):
+    # Arrange
+    fig, ax = fr.subplots()
+    values = np.array([[0.0, 1.0]])
+    light_text = "#fffdd0"
+    dark_text = "navy"
+
+    # Act
+    heatmap(
+        ax, values, cmap=cmap, annot_color_light=dark_text, annot_color_dark=light_text
+    )
+    actual = [text.get_color() for text in ax.texts]
+    fr.close(fig)
+
+    # Assert
+    assert actual == expected
+
+
+def test_confusion_matrix_annotation_colors_follow_the_cell():
+    # Arrange
+    fig, ax = fr.subplots()
+    values = np.array([[0, 1], [1, 0]])
+
+    # Act
+    conf_mat(ax, values, cmap="viridis", calc_bacc=False)
+    actual = [text.get_color() for text in ax.texts]
+    fr.close(fig)
+
+    # Assert
+    assert actual == ["white", "black", "black", "white"]
 
 
 def test_import__specialized_plots__heatmap_module():
@@ -13,7 +52,7 @@ def test_import__specialized_plots__heatmap_module():
     # Arrange
     # Act
     # Assert
-    module_path = 'figrecipe._specialized_plots._heatmap'
+    module_path = "figrecipe._specialized_plots._heatmap"
     # Act
     mod = pytest.importorskip(module_path)
     # Assert

@@ -7,7 +7,6 @@ __all__ = ["heatmap", "conf_mat"]
 from typing import Any, List, Optional, Tuple, Union
 
 import matplotlib
-import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.colorbar import Colorbar
@@ -102,8 +101,9 @@ def heatmap(
 
     # Add annotations if requested
     if show_annot:
-        text_colors = _get_annotation_colors(cmap, annot_color_light, annot_color_dark)
-        _annotate_heatmap(im, values_2d, annot_format, text_colors)
+        _annotate_heatmap(
+            im, values_2d, annot_format, (annot_color_dark, annot_color_light)
+        )
 
     return ax, im, cbar
 
@@ -167,17 +167,16 @@ def conf_mat(
     display_title = f"{title} (bACC = {bacc_val:.3f})" if calc_bacc else title
 
     # Plot heatmap
-    mpl_ax.imshow(conf_mat_2d, cmap=cmap, vmin=0, **kwargs)
+    im = mpl_ax.imshow(conf_mat_2d, cmap=cmap, vmin=0, **kwargs)
 
     # Add annotations (integer format for counts)
     n_rows, n_cols = conf_mat_2d.shape
-    text_colors = _get_annotation_colors(cmap, "black", "white")
-    threshold = np.max(conf_mat_2d) * 0.7
+    light_cells = _light_cells(im)
 
     for i in range(n_rows):
         for j in range(n_cols):
             val = conf_mat_2d[i, j]
-            color = text_colors[1] if val > threshold else text_colors[0]
+            color = "black" if light_cells[i, j] else "white"
             mpl_ax.text(
                 j,
                 i,
@@ -259,25 +258,10 @@ def _configure_heatmap_axes(ax: Axes, data: np.ndarray) -> None:
     ax.tick_params(which="minor", bottom=False, left=False)
 
 
-def _get_annotation_colors(
-    cmap: str, color_light: str, color_dark: str
-) -> Tuple[str, str]:
-    """Determine annotation colors based on colormap brightness.
-
-    Uses ITU-R BT.709 coefficients for perceived brightness.
-    """
-    cmap_obj = plt.get_cmap(cmap)
-
-    # Sample at low value
-    dark_color = cmap_obj(0.1)
-    dark_brightness = (
-        0.2126 * dark_color[0] + 0.7152 * dark_color[1] + 0.0722 * dark_color[2]
-    )
-
-    if dark_brightness < 0.5:
-        return (color_light, color_dark)
-    else:
-        return (color_dark, color_light)
+def _light_cells(im: AxesImage) -> np.ndarray:
+    """Identify light cells using the image's color map and normalization."""
+    rgb = im.to_rgba(im.get_array())[..., :3]
+    return rgb @ np.array([0.2126, 0.7152, 0.0722]) > 0.5
 
 
 def _calc_annotation_fontsize(n_rows: int, n_cols: int) -> float:
@@ -299,13 +283,13 @@ def _annotate_heatmap(
 ) -> None:
     """Add value annotations to heatmap cells."""
     fontsize = _calc_annotation_fontsize(data.shape[0], data.shape[1])
-    threshold = im.norm(data.max()) * 0.7
+    light_cells = _light_cells(im)
 
     formatter = matplotlib.ticker.StrMethodFormatter(valfmt)
 
     for i in range(data.shape[0]):
         for j in range(data.shape[1]):
-            color = text_colors[int(im.norm(data[i, j]) > threshold)]
+            color = text_colors[int(light_cells[i, j])]
             im.axes.text(
                 j,
                 i,
