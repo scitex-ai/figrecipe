@@ -1,35 +1,62 @@
-"""Compile-only smoke for examples/09_diagram.py (PS303)."""
+"""Run the public diagram gallery from a fresh working directory."""
 
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+from PIL import Image
+
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "09_diagram.py"
 
 
-def test_example_file_exists_on_disk():
-    # Arrange
-    # Arrange
-    # Act
-    # Assert
-    target = EXAMPLE
-    # Act
-    actually_exists = target.exists()
-    # Assert
-    assert actually_exists, f"missing example: {target}"
-
-
-def test_example_compiles_under_py_compile():
-    # Arrange
-    # Arrange
-    # Act
-    # Assert
-    target = EXAMPLE
-    # Act
+@pytest.fixture(scope="module")
+def gallery_output(tmp_path_factory):
+    workdir = tmp_path_factory.mktemp("diagram_gallery")
+    script = shutil.copyfile(EXAMPLE, workdir / EXAMPLE.name)
     completed = subprocess.run(
-        [sys.executable, "-m", "py_compile", str(target)],
-        check=False,
+        [sys.executable, str(script)],
+        cwd=workdir,
+        env={**os.environ, "SCITEX_SESSION_OUT_DIR": str(workdir / "session")},
         capture_output=True,
+        text=True,
+        timeout=60,
     )
+    assert completed.returncode == 0, completed.stderr
+    return workdir / "09_diagram_out"
+
+
+def test_example_saves_documented_images_and_recipes(gallery_output):
+    # Arrange
+    names = {"diagram_lr", "diagram_tb", "roundtrip", "recipe", "reproduced"}
+    # Act
+    saved = {path.name for path in gallery_output.glob("*") if path.is_file()}
     # Assert
-    assert completed.returncode == 0, completed.stderr.decode(errors="replace")
+    assert {f"{name}.{ext}" for name in names for ext in ("png", "yaml")} <= saved
+
+
+@pytest.mark.parametrize(
+    ("name", "landscape"), [("diagram_lr", True), ("diagram_tb", False)]
+)
+def test_layout_has_expected_orientation(gallery_output, name, landscape):
+    # Arrange
+    path = gallery_output / f"{name}.png"
+    # Act
+    with Image.open(path) as image:
+        is_landscape = image.width > image.height
+    # Assert
+    assert is_landscape is landscape
+
+
+@pytest.mark.parametrize(
+    ("original", "replay"), [("diagram_lr", "roundtrip"), ("recipe", "reproduced")]
+)
+def test_replay_matches_original(gallery_output, original, replay):
+    # Arrange
+    path = gallery_output / f"{original}.png"
+    # Act
+    replayed = (gallery_output / f"{replay}.png").read_bytes()
+    # Assert
+    assert replayed == path.read_bytes()

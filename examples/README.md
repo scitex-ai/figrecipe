@@ -129,6 +129,18 @@ Keep `replay/architecture_data/` with the new YAML if you move it.
 
 ## Diagram layouts
 
+With FigRecipe installed, run the example from the repository root:
+
+```bash
+python examples/09_diagram.py
+figrecipe reproduce 09_diagram_out/diagram_tb.yaml -o 09_diagram_out/replayed_tb.png
+```
+
+The example writes PNG and YAML pairs to `09_diagram_out/` in your current
+directory. Open `diagram_lr.png` for the pipeline and `diagram_tb.png` for
+the architecture. The script also demonstrates copying a diagram through
+`to_dict()` and `from_dict()`, and replaying a saved recipe in Python.
+
 The documentation gallery shows smaller versions of the left-to-right and
 top-to-bottom layouts in `09_diagram.py`.
 
