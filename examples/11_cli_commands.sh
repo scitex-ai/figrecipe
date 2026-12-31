@@ -11,8 +11,13 @@ OUTPUT_DIR="$(mktemp -d "$OUTPUT_ROOT/run.XXXXXX")"
 
 show_command() {
     printf '   Command:'
-    printf ' %q' "$@"
+    printf ' %q' "${FIGRECIPE[@]}" "$@"
     printf '\n'
+}
+
+run_command() {
+    show_command "$@"
+    "${FIGRECIPE[@]}" "$@"
 }
 
 echo "========================================"
@@ -39,46 +44,40 @@ echo
 
 # 2. figrecipe info - Show recipe information
 echo "2. figrecipe info - Recipe information"
-show_command figrecipe info "$OUTPUT_DIR/demo.yaml"
-"${FIGRECIPE[@]}" info "$OUTPUT_DIR/demo.yaml"
+run_command info "$OUTPUT_DIR/demo.yaml"
 echo
 
 # 3. figrecipe reproduce - Reproduce from recipe
 echo "3. figrecipe reproduce - Reproduce figure from recipe"
-show_command figrecipe reproduce "$OUTPUT_DIR/demo.yaml" -o "$OUTPUT_DIR/reproduced.png"
-"${FIGRECIPE[@]}" reproduce "$OUTPUT_DIR/demo.yaml" -o "$OUTPUT_DIR/reproduced.png"
+run_command reproduce "$OUTPUT_DIR/demo.yaml" -o "$OUTPUT_DIR/reproduced.png"
 echo "   Created: $OUTPUT_DIR/reproduced.png"
 echo
 
 # 4. figrecipe validate - Compare two recipe replays
 echo "4. figrecipe validate - Compare two recipe replays"
-show_command figrecipe validate "$OUTPUT_DIR/demo.yaml"
-"${FIGRECIPE[@]}" validate "$OUTPUT_DIR/demo.yaml"
+run_command validate "$OUTPUT_DIR/demo.yaml"
 echo
 
 # 5. figrecipe crop - Crop whitespace
 echo "5. figrecipe crop - Crop whitespace from figure"
-show_command figrecipe crop "$OUTPUT_DIR/demo.png" -o "$OUTPUT_DIR/cropped.png"
-"${FIGRECIPE[@]}" crop "$OUTPUT_DIR/demo.png" -o "$OUTPUT_DIR/cropped.png"
+run_command crop "$OUTPUT_DIR/demo.png" -o "$OUTPUT_DIR/cropped.png"
 echo
 
 # 6. figrecipe extract - Extract data from recipe
 echo "6. figrecipe extract - Extract plotted data"
-show_command figrecipe extract "$OUTPUT_DIR/demo.yaml" -o "$OUTPUT_DIR/extracted"
-"${FIGRECIPE[@]}" extract "$OUTPUT_DIR/demo.yaml" -o "$OUTPUT_DIR/extracted"
+run_command extract "$OUTPUT_DIR/demo.yaml" -o "$OUTPUT_DIR/extracted"
 echo
 
 # 7. figrecipe mcp - MCP server commands
 echo "7. figrecipe mcp - MCP server (for AI integration)"
-echo "   Available subcommands:"
-echo "   - figrecipe mcp start                  Start the MCP server"
-echo "   - figrecipe mcp list-tools             List MCP tools"
-echo "   - figrecipe mcp install --claude-code  Print Claude Code configuration"
+show_command mcp start
+show_command mcp list-tools
+show_command mcp install --claude-code
 echo
 
 # 8. figrecipe gui open - GUI editor
 echo "8. figrecipe gui open - Launch GUI editor (interactive)"
-show_command figrecipe gui open "$OUTPUT_DIR/demo.yaml"
+show_command gui open "$OUTPUT_DIR/demo.yaml"
 echo
 
 # Summary
@@ -90,7 +89,7 @@ ls -la "$OUTPUT_DIR"/*.{png,yaml}
 echo "Extracted data: $OUTPUT_DIR/extracted/"
 echo
 echo "For help on any command:"
-echo "  figrecipe --help"
-echo "  figrecipe <command> --help"
+show_command --help
+show_command reproduce --help
 
 # EOF
