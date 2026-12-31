@@ -259,8 +259,18 @@ def _configure_heatmap_axes(ax: Axes, data: np.ndarray) -> None:
 
 
 def _light_cells(im: AxesImage) -> np.ndarray:
-    """Identify light cells using the image's color map and normalization."""
-    rgb = im.to_rgba(im.get_array())[..., :3]
+    """Identify light cells after blending the image onto the plot background."""
+    rgba = im.to_rgba(im.get_array())
+    opacity = rgba[..., 3]
+    artist_alpha = im.get_alpha()
+    if artist_alpha is not None:
+        opacity = opacity * artist_alpha
+
+    axes_color = np.array(im.axes.get_facecolor())
+    figure_rgb = np.array(im.axes.figure.get_facecolor()[:3])
+    background = axes_color[:3] * axes_color[3] + figure_rgb * (1 - axes_color[3])
+    opacity = opacity[..., None]
+    rgb = rgba[..., :3] * opacity + background * (1 - opacity)
     return rgb @ np.array([0.2126, 0.7152, 0.0722]) > 0.5
 
 

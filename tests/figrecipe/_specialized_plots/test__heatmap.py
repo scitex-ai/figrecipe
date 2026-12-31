@@ -47,6 +47,22 @@ def test_confusion_matrix_annotation_colors_follow_the_cell():
     assert actual == ["white", "black", "black", "white"]
 
 
+def test_heatmap_annotation_contrast_respects_per_cell_transparency():
+    # Arrange
+    fig, ax = fr.subplots()
+    ax.set_facecolor("white")
+    values = np.array([[0.0, 0.0]])
+    alpha = np.array([[0.0, 1.0]])
+
+    # Act
+    heatmap(ax, values, cmap="viridis", vmin=0, vmax=1, alpha=alpha)
+    actual = [text.get_color() for text in ax.texts]
+    fr.close(fig)
+
+    # Assert
+    assert actual == ["black", "white"]
+
+
 def test_import__specialized_plots__heatmap_module():
     # Arrange
     # Arrange
