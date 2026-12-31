@@ -18,7 +18,9 @@ python examples/01_bundle_format.py
 ```
 
 The runner skips interactive and special-purpose examples. Run the CLI demo
-with `./examples/11_cli_commands.sh`.
+with `./examples/11_cli_commands.sh`. It writes the figures, recipe, and
+extracted CSV to a fresh `11_cli_commands_out/run.*/` folder in your current
+directory.
 
 The graph example exports Mermaid, Graphviz, and YAML source files. It also
 renders a PNG when Mermaid CLI or Graphviz is installed. The diagram-icon example downloads its pinned icon pack if it
