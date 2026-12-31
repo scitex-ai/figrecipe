@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Source distributions omit the documentation tree so they unpack without symbolic links.
 - The README Quick Start and gallery commands run on a standalone FigRecipe installation.
   The diagram previews match the documented commands, and the gallery runner leaves
   previous outputs intact by using a fresh run directory.

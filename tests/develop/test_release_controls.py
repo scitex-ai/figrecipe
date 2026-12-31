@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -227,6 +228,21 @@ def test_sdist_ships_gallery_scripts_without_their_run_records():
 
     # Assert
     assert ("examples/09_diagram.py" in files, records) == (True, [])
+
+
+def test_built_sdist_contains_only_regular_files_and_directories(tmp_path):
+    # Arrange
+    builder = SdistBuilder(str(REPO))
+
+    # Act
+    archive_path = next(builder.build(directory=str(tmp_path), versions=["standard"]))
+    with tarfile.open(archive_path, "r:gz") as archive:
+        special_entries = sorted(
+            member.name for member in archive if not (member.isfile() or member.isdir())
+        )
+
+    # Assert
+    assert special_entries == []
 
 
 def test_tracked_embedded_editor_uses_the_package_version():
