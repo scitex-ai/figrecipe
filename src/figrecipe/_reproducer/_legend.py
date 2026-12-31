@@ -72,6 +72,8 @@ def replay_legend_call(
                 )
         kwargs["handles"] = handles
 
+    separate_axis_id = kwargs.pop("_separate_axis_id", None)
+
     # Drop figrecipe-internal metadata keys (underscore-prefixed) that
     # were recorded for provenance/debugging only and are NOT valid
     # matplotlib legend kwargs (e.g. ``_handler_map_summary``, the safe
@@ -81,6 +83,10 @@ def replay_legend_call(
 
     # Create legend
     legend = ax.legend(*args, **kwargs)
+    if separate_axis_id is not None:
+        from .._wrappers._legend_wrapper import _record_separate_legend
+
+        _record_separate_legend(ax, dict(kwargs), axis_id=separate_axis_id)
 
     # Apply SCITEX style frame settings
     if legend is not None:

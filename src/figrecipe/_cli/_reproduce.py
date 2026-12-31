@@ -69,6 +69,7 @@ def reproduce(
 
     from .. import reproduce as fr_reproduce
     from .._api._save_config import paths_overlap, resolve_save_paths
+    from .._api._separate_legend import separate_legend_paths
     from .._reproducer._warnings import capture_replay_failures
     from .._serializer._derived_sources import declared_sources
     from .._utils._bundle import resolve_recipe_path
@@ -117,10 +118,25 @@ def reproduce(
                     "Choose a different --output."
                 )
             existing_data = tuple(data_dir.iterdir()) if data_dir.is_dir() else ()
-            if paths_overlap((*destinations, *existing_data), inputs):
+            legend_paths = tuple(
+                path
+                for pair in separate_legend_paths(fig, output_image)
+                for path in pair
+            )
+            if paths_overlap(legend_paths, source_paths) or paths_overlap(
+                (*destinations, *existing_data, *legend_paths), inputs
+            ):
                 raise click.UsageError(
                     "This output would overwrite a source file. Choose a different --output."
                 )
+            for index, path in enumerate(legend_paths):
+                if path.is_dir() or paths_overlap(
+                    (path,), (*destinations, *legend_paths[:index])
+                ):
+                    raise click.UsageError(
+                        f"Legend output conflicts with another path: {path}. "
+                        "Choose a different --output."
+                    )
             saved = fig.savefig(output_path, dpi=dpi)
             image_path = saved[0] if isinstance(saved, tuple) else output_path
             click.echo(f"Saved: {image_path}")

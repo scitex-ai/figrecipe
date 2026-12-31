@@ -197,11 +197,12 @@ def _record_separate_legend(ax, kwargs: dict, axis_id=None) -> None:
     )
 
 
-def _resolve_loc_kwargs(ax, kwargs: dict, axis_id=None) -> None:
+def _resolve_loc_kwargs(ax, kwargs: dict, axis_id=None) -> Optional[str]:
     """Translate figrecipe-extended loc strings to matplotlib kwargs.
 
     Mutates *kwargs* in place. Falls back to ``loc='best'`` when the
-    caller specified neither ``loc`` nor ``bbox_to_anchor``.
+    caller specified neither ``loc`` nor ``bbox_to_anchor``. Returns the
+    separate legend's axis ID when a standalone export was requested.
     """
     user_loc = kwargs.get("loc")
     if isinstance(user_loc, str):
@@ -212,16 +213,19 @@ def _resolve_loc_kwargs(ax, kwargs: dict, axis_id=None) -> None:
             kwargs["loc"] = OUTER_VARIANTS[norm]["loc"]
             kwargs.setdefault("borderaxespad", 0.0)
         elif norm == "separate":
-            _record_separate_legend(ax, kwargs, axis_id=axis_id)
+            axis_id = _stable_axis_id(ax, axis_id)
+            _record_separate_legend(ax, dict(kwargs), axis_id=axis_id)
             outer = OUTER_VARIANTS["outer right"]
             kwargs["loc"] = outer["loc"]
             kwargs["bbox_to_anchor"] = outer["bbox_to_anchor"]
             kwargs.setdefault("borderaxespad", 0.0)
+            return axis_id
     elif "loc" not in kwargs and "bbox_to_anchor" not in kwargs:
         # matplotlib auto-pick. Earlier figrecipe versions defaulted
         # to outer right; that consistently shrank wide plots via
         # constrained_layout. Defer to matplotlib's heuristic.
         kwargs["loc"] = "best"
+    return None
 
 
 def _apply_frame_styling(legend) -> None:
@@ -324,7 +328,9 @@ def build_legend_wrapper(recording_ax) -> Any:
         _axis_id = (
             "_".join(str(p) for p in _pos) if isinstance(_pos, (tuple, list)) else _pos
         )
-        _resolve_loc_kwargs(recording_ax._ax, kwargs, axis_id=_axis_id)
+        separate_axis_id = _resolve_loc_kwargs(
+            recording_ax._ax, kwargs, axis_id=_axis_id
+        )
 
         # Step 3: call matplotlib.
         legend = original_legend(*args, **kwargs)
@@ -334,6 +340,8 @@ def build_legend_wrapper(recording_ax) -> Any:
 
         # Step 5: record for reproduction.
         if recording_ax._track and track:
+            if separate_axis_id is not None:
+                kwargs["_separate_axis_id"] = separate_axis_id
             _record_legend_call(
                 recording_ax._recorder,
                 recording_ax._position,
