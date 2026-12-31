@@ -1,15 +1,19 @@
 """Exercise the gallery runner with an actual standalone example."""
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
 
-def test_runner_keeps_repeated_runs_in_separate_output_folders(tmp_path):
+@pytest.mark.parametrize("interpreter", ["absolute", "relative"])
+def test_runner_keeps_repeated_runs_in_separate_output_folders(tmp_path, interpreter):
     # Arrange
     copied_examples = tmp_path / "example scripts"
     copied_examples.mkdir()
@@ -19,12 +23,20 @@ def test_runner_keeps_repeated_runs_in_separate_output_folders(tmp_path):
     shutil.copyfile(
         EXAMPLES / "01_bundle_format.py", copied_examples / "01_bundle_format.py"
     )
+    python = sys.executable
+    if interpreter == "relative":
+        launcher = copied_examples / "test-python"
+        launcher.write_text(
+            f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8"
+        )
+        launcher.chmod(0o755)
+        python = "./test-python"
     # Act
     runs = [
         subprocess.run(
             ["bash", str(runner)],
             cwd=tmp_path,
-            env={**os.environ, "PYTHON": sys.executable},
+            env={**os.environ, "PYTHON": python},
             capture_output=True,
             text=True,
             timeout=60,
