@@ -25,6 +25,7 @@ budget while keeping the colorbar recording rules in one cohesive place.
 
 from typing import TYPE_CHECKING, Any, List, Optional
 
+from .._recorder._call_artists import call_of
 from .._utils._grid import grid_id
 
 if TYPE_CHECKING:
@@ -127,13 +128,15 @@ def record_colorbar(wrapped_fig: "RecordingFigure", mappable, ax=None, **kwargs)
         record["ax_keys"] = ax_keys
     if mappable_ax_key is not None:
         record["mappable_ax_key"] = mappable_ax_key
+        call = call_of(mappable)
+        if call is not None:
+            record["mappable_call_id"] = call.id
     if cax_key is not None:
         record["cax_key"] = cax_key
     # Standalone mappable -> record enough to rebuild it on replay.
     spec = _mappable_spec(mappable)
     if spec is not None:
         record["mappable_spec"] = spec
-    wrapped_fig._recorder.figure_record.colorbars.append(record)
 
     # ``fig.colorbar`` accepts a single axes, a sequence, or ``cax=`` -- pass the
     # unwrapped forms so matplotlib never sees a RecordingAxes wrapper.
@@ -144,6 +147,7 @@ def record_colorbar(wrapped_fig: "RecordingFigure", mappable, ax=None, **kwargs)
         cbar = wrapped_fig._fig.colorbar(mappable, ax=cbar_ax, **kwargs)
     # Stash the live colorbar so the save path can read its resolved cax
     # position (index-aligned with ``colorbars``).
+    wrapped_fig._recorder.figure_record.colorbars.append(record)
     wrapped_fig._recorder.figure_record.live_colorbars.append(cbar)
     return cbar
 

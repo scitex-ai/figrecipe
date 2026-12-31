@@ -273,10 +273,11 @@ def _maybe_add_colorbar(mappable, ax, plot_spec):
         return
     try:
         from .._utils._colorbar import add_colorbar
+        from .._wrappers._figure_registry import get_recording_figure
 
         mpl_ax = ax._ax if hasattr(ax, "_ax") else ax
         fig = mpl_ax.get_figure()
-        add_colorbar(fig, mappable, ax=mpl_ax)
+        add_colorbar(get_recording_figure(fig) or fig, mappable, ax=mpl_ax)
     except Exception:
         pass  # Non-fatal: colorbar is a nicety
 

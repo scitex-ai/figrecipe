@@ -18,9 +18,9 @@ lives on a composed axes.
   its composed ``cax_bbox`` so the mm reproducer pins it identically.
 """
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Sequence, Tuple
 
-from .._reproducer._colorbars import _STEAL_ONLY_KWARGS, COLORBAR_METHODS
+from .._reproducer._colorbars import _STEAL_ONLY_KWARGS, find_mappable
 
 
 def colorbars_on(source_record: Any, ax_key: str) -> List[Dict[str, Any]]:
@@ -31,17 +31,6 @@ def colorbars_on(source_record: Any, ax_key: str) -> List[Dict[str, Any]]:
         if owner == ax_key:
             found.append(info)
     return found
-
-
-def find_mappable(ax_record: Any, result_cache: Dict[str, Any]) -> Optional[Any]:
-    """The first ScalarMappable replayed from ``ax_record``'s plot calls."""
-    for call in getattr(ax_record, "calls", []):
-        if call.function in COLORBAR_METHODS and call.id in result_cache:
-            mappable = result_cache[call.id]
-            if isinstance(mappable, tuple) and call.function in ("hist2d", "specgram"):
-                mappable = mappable[3]
-            return mappable
-    return None
 
 
 def _kwargs(info: Dict[str, Any], pinned: bool) -> Dict[str, Any]:
@@ -88,7 +77,7 @@ def replay_colorbars_grid(
 ) -> None:
     """Re-create the colorbars of source axes ``ax_key`` on grid cell ``target_ax``."""
     for info in colorbars_on(source_record, ax_key):
-        mappable = find_mappable(ax_record, result_cache)
+        mappable = find_mappable(ax_record, result_cache, info.get("mappable_call_id"))
         if mappable is None:
             continue
         cbar = fig.colorbar(mappable, ax=target_ax, **_kwargs(info, pinned=False))
@@ -128,7 +117,7 @@ def replay_colorbars_mm(
     caxes = []
     for src_key, mpl_ax, ax_record, cache, composed_key in replayed:
         for info in colorbars_on(source_record, src_key):
-            mappable = find_mappable(ax_record, cache)
+            mappable = find_mappable(ax_record, cache, info.get("mappable_call_id"))
             if mappable is None:
                 continue
             cax_bbox = info.get("cax_bbox")
@@ -148,7 +137,7 @@ def replay_colorbars_mm(
                 "mappable_ax_key": composed_key,
                 "kwargs": _kwargs(info, False),
             }
-            for field in ("cax_ticks", "cax_presentation"):
+            for field in ("cax_ticks", "cax_presentation", "mappable_call_id"):
                 if info.get(field) is not None:
                     entry[field] = info[field]
             pos = cbar.ax.get_position()
@@ -167,7 +156,9 @@ def replay_mm_composed_colorbars(fig: Any, record: Any, axes_by_key, caches) -> 
         cax_bbox = info.get("cax_bbox")
         if ax is None or ax_record is None or not cax_bbox or len(cax_bbox) != 4:
             continue
-        mappable = find_mappable(ax_record, caches.get(key, {}))
+        mappable = find_mappable(
+            ax_record, caches.get(key, {}), info.get("mappable_call_id")
+        )
         if mappable is None:
             continue
         cax = fig.add_axes(cax_bbox)

@@ -308,6 +308,57 @@ def test_plot_rejects_invalid_p_values_without_writing(tmp_path, p_value):
     ) == (1, True, False, False, False), result.output
 
 
+@pytest.mark.parametrize("kind", ["contour", "heatmap", "second-heatmap", "no-scale"])
+def test_declarative_color_scale_is_preserved_on_replay(tmp_path, kind):
+    # Arrange
+    import json
+
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    heatmap = {"type": "heatmap", "data": [[0, 1], [2, 3]], "cmap": "viridis"}
+    without_scale = dict(heatmap, colorbar=False)
+    contour = {
+        "type": "contourf",
+        "x": [0, 1, 2],
+        "y": [0, 1, 2],
+        "z": [[0, 1, 0], [1, 3, 2], [0, 2, 4]],
+        "levels": [0, 1, 2, 3, 4],
+        "cmap": "coolwarm",
+    }
+    second = {"type": "heatmap", "data": [[10, 20], [30, 40]], "cmap": "plasma"}
+    plots = {
+        "contour": [contour],
+        "heatmap": [heatmap],
+        "second-heatmap": [without_scale, second],
+        "no-scale": [without_scale],
+    }[kind]
+    spec = tmp_path / "spec.json"
+    spec.write_text(json.dumps({"plots": plots}), encoding="utf-8")
+    runner = CliRunner()
+    original, replay = tmp_path / "figure.png", tmp_path / "replay.png"
+    saved = runner.invoke(
+        main, ["plot", str(spec), "-o", str(original), "--save-recipe"]
+    )
+
+    # Act
+    result = runner.invoke(
+        main, ["reproduce", str(original.with_suffix(".yaml")), "-o", str(replay)]
+    )
+
+    # Assert
+    assert (
+        saved.exit_code,
+        result.exit_code,
+        replay.exists() and replay.read_bytes(),
+    ) == (
+        0,
+        0,
+        original.read_bytes(),
+    ), saved.output + result.output
+
+
 @pytest.fixture
 def csv_spec(tmp_path, request):
     import json
