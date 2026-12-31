@@ -14,7 +14,7 @@ from ._json_output import json_requested
     "--threshold",
     type=click.IntRange(0, 255),
     default=0,
-    help="Pixel difference threshold (0-255). Default: 0 (exact match).",
+    help="Maximum mean RGB difference per pixel (0-255). Default: 0.",
 )
 @click.option(
     "--json",
@@ -32,6 +32,10 @@ def diff(
 
     ORIGINAL is the path to the original image.
     REPRODUCED is the path to the reproduced image.
+
+    Each pixel difference is the mean absolute difference across the three RGB
+    channels. Alpha (transparency) is ignored. Render both images on the same
+    background to compare the visual effect of transparency.
 
     Images of different sizes are reported as a mismatch. For these images,
     pixel statistics cover the overlapping area from the top-left corner.

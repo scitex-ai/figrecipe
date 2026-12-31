@@ -32,7 +32,7 @@ from ._json_output import json_requested
     "--threshold",
     type=click.IntRange(0, 255),
     default=0,
-    help="Pixel difference threshold (0-255). Default: 0 (exact match).",
+    help="Maximum mean RGB difference per pixel (0-255). Default: 0.",
 )
 @click.option(
     "--no-bbox",
@@ -61,10 +61,18 @@ def hitmap(
     ORIGINAL is the path to the original image.
     REPRODUCED is the path to the reproduced image.
 
+    Each pixel difference is the mean absolute difference across the three RGB
+    channels. Alpha (transparency) is ignored. Render both images on the same
+    background to compare the visual effect of transparency.
+
+    When the image sizes differ, the hitmap and statistics cover the
+    overlapping area from the top-left corner.
+
     The hitmap shows pixel differences:
     - diff mode: Green=match, red intensity=difference magnitude
     - binary mode: Green=match, red=mismatch
-    - heatmap mode: Colormap showing difference magnitude
+    - heatmap mode: Colors show differences relative to the largest difference
+      in the comparison. Matches within the threshold use the lowest color.
 
     Examples:
         figrecipe show-hitmap original.png reproduced.png
