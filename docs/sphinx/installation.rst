@@ -4,11 +4,12 @@ Installation
 Basic Installation
 ------------------
 
-Install FigRecipe from PyPI:
+Use Python 3.10 or newer. Run the install command with the same Python
+interpreter you will use for the examples.
 
 .. code-block:: bash
 
-    pip install figrecipe
+    python -m pip install figrecipe
 
 Full Installation
 -----------------
@@ -17,7 +18,7 @@ Install with all optional dependencies:
 
 .. code-block:: bash
 
-    pip install figrecipe[all]
+    python -m pip install "figrecipe[all]"
 
 This includes:
 
@@ -33,13 +34,13 @@ Install specific extras:
 .. code-block:: bash
 
     # GUI editor only
-    pip install figrecipe[editor]
+    python -m pip install "figrecipe[editor]"
 
     # MCP server only
-    pip install figrecipe[mcp]
+    python -m pip install "figrecipe[mcp]"
 
     # Image processing only
-    pip install figrecipe[imaging]
+    python -m pip install "figrecipe[imaging]"
 
 Development Installation
 ------------------------
@@ -50,7 +51,7 @@ For development:
 
     git clone https://github.com/scitex-ai/figrecipe.git
     cd figrecipe
-    pip install -e ".[all,dev]"
+    python -m pip install -e ".[all,dev]"
 
 Requirements
 ------------

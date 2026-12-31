@@ -34,6 +34,25 @@ def test_first_install_command_uses_the_core_package():
     assert command == ["python", "-m", "pip", "install", "figrecipe"]
 
 
+def test_sphinx_install_commands_quote_extras_and_use_the_example_python():
+    # Arrange
+    docs = (README.parent / "docs/sphinx/installation.rst").read_text(encoding="utf-8")
+    commands = re.findall(r"^    (.*\bpip install .+)$", docs, re.M)
+
+    # Act
+    arguments = [shlex.split(command, posix=False) for command in commands]
+
+    # Assert
+    assert arguments == [
+        ["python", "-m", "pip", "install", "figrecipe"],
+        ["python", "-m", "pip", "install", '"figrecipe[all]"'],
+        ["python", "-m", "pip", "install", '"figrecipe[editor]"'],
+        ["python", "-m", "pip", "install", '"figrecipe[mcp]"'],
+        ["python", "-m", "pip", "install", '"figrecipe[imaging]"'],
+        ["python", "-m", "pip", "install", "-e", '".[all,dev]"'],
+    ]
+
+
 def test_quick_start_names_the_browser_editor_extra():
     # Arrange
     quick_start = _quick_start()
