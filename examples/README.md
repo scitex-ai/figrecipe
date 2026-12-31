@@ -43,6 +43,20 @@ It writes the figures, recipe, and extracted CSV to a fresh
 | 13 | `13_diagram_icons.py` | Vector diagram icons with caption credit |
 | 99 | `99_gui_editor.py` | Interactive Django+React visual editor |
 
+## Plot overview
+
+With `figrecipe[scitex]` installed, run this from the repository root to
+generate and replay just the line-plot example:
+
+```bash
+FIGRECIPE_DEV_REPRESENTATIVE_PLOTS=plot python examples/02_plot_and_reproduce_all.py
+```
+
+The script writes the original plot, its YAML recipe, and the reproduced
+image under `02_plot_and_reproduce_all_out/` in your current directory.
+Omit the environment variable to run the representative set. Use
+`--no-pixel-perfect` to generate replays without comparing their pixels.
+
 ## Style examples
 
 Run these from the repository root with FigRecipe installed.
