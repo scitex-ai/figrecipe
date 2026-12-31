@@ -134,7 +134,8 @@ FigRecipe creates different outputs depending on format:
 Reproducing a Figure
 --------------------
 
-Recreate any figure from its recipe:
+Keep ``trig_plot_data/`` next to ``trig_plot.yaml`` when moving or copying
+the recipe. Recreate the figure from its recipe:
 
 .. code-block:: python
 
@@ -172,8 +173,14 @@ FigRecipe provides a comprehensive CLI:
     # Compare two images
     figrecipe diff trig_plot.png reproduced.png
 
+    # Export one CSV per trace
+    figrecipe extract trig_plot.yaml -o exported/
+
     # Launch GUI editor
     figrecipe gui open trig_plot.yaml
+
+The export writes ``exported/sine.csv`` and ``exported/cosine.csv`` using the
+trace IDs in the first example.
 
 MCP Server for AI Agents
 ------------------------

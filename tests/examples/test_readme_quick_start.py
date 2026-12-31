@@ -1,12 +1,16 @@
 """Check the public README install path and run its starter recipe."""
 
+import csv
 import json
 import re
 import shlex
 import shutil
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
+
+import pytest
 
 README = Path(__file__).resolve().parents[2] / "README.md"
 
@@ -75,6 +79,62 @@ def test_quick_start_replays_the_recipe_in_a_separate_process(tmp_path):
         True,
         True,
     )
+
+
+@pytest.mark.parametrize(
+    ("path", "python_block", "stem", "traces"),
+    [
+        ("README.md", r"```python\n(.*?)\n```", "figure", ("sine",)),
+        (
+            "docs/sphinx/quickstart.rst",
+            r"\.\. code-block:: python\n\n(.*?)\n\n\.\.",
+            "trig_plot",
+            ("sine", "cosine"),
+        ),
+    ],
+    ids=["readme", "sphinx"],
+)
+def test_quick_start_exports_csvs_and_preserves_recipe_data(
+    tmp_path, path, python_block, stem, traces
+):
+    # Arrange
+    docs = (README.parent / path).read_text(encoding="utf-8")
+    script = re.search(python_block, docs, re.S)[1]
+    subprocess.run(
+        [sys.executable, "-c", textwrap.dedent(script)], cwd=tmp_path, check=True
+    )
+    recipe = f"{stem}.yaml"
+    data_dir = tmp_path / f"{stem}_data"
+    source_paths = [tmp_path / recipe, *data_dir.glob("*.csv")]
+    original = {path.name: path.read_bytes() for path in source_paths}
+
+    # Act
+    command = re.findall(
+        rf"^ *(figrecipe extract {re.escape(recipe)} -o .+)$", docs, re.M
+    )
+    subprocess.run(
+        [sys.executable, "-m", *shlex.split(command[0])], cwd=tmp_path, check=True
+    )
+    exported = {}
+    expected = {}
+    for trace in traces:
+        filename = f"exported/{trace}.csv"
+        expected[filename] = [
+            ("x", "y"),
+            *zip(
+                original[f"{trace}_x.csv"].decode().splitlines(),
+                original[f"{trace}_y.csv"].decode().splitlines(),
+            ),
+        ]
+        with (tmp_path / filename).open(newline="", encoding="utf-8") as stream:
+            exported[filename] = list(map(tuple, csv.reader(stream)))
+
+    # Assert
+    assert (
+        exported,
+        all(filename in docs for filename in exported),
+        {path.name: path.read_bytes() for path in source_paths},
+    ) == (expected, True, original)
 
 
 def test_quick_start_exports_a_pdf_and_preserves_source_files(tmp_path):

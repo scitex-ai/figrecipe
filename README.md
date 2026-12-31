@@ -96,6 +96,15 @@ figrecipe reproduce figure.yaml -o replayed.png
 
 In Python, `fr.reproduce("figure.yaml")` returns the figure and axes.
 
+### Export the plotted data as CSV
+
+```bash
+figrecipe extract figure.yaml -o exported/
+```
+
+Open `exported/sine.csv` for the `x` and `y` values. The filename comes from
+`id="sine"` in the plot call.
+
 ### Export a PDF for a manuscript
 
 ```bash
@@ -248,7 +257,7 @@ annotate statistical comparisons.
 ```bash
 figrecipe reproduce figure.yaml               # recreate a figure from its recipe
 figrecipe validate figure.yaml                # replay twice and compare
-figrecipe extract figure.yaml                 # plotted data as CSV
+figrecipe extract figure.yaml -o exported/    # plotted data as CSV
 figrecipe compose a.yaml b.yaml -o combined.png
 figrecipe crop figure.png
 figrecipe info figure.yaml

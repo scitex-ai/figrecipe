@@ -157,11 +157,11 @@ a YAML recipe.
 
 .. code-block:: bash
 
-   figrecipe extract recipe.yaml
+   figrecipe extract recipe.yaml -o extracted/
    figrecipe extract figure.zip -o extracted/
 
    # Options:
-   #   -o, --output PATH    Folder for the files (default: recipe_data)
+   #   -o, --output PATH    Export directory (YAML default: <stem>_data/)
    #   -f, --format TEXT    csv (default), npz, json
    #   --axes TEXT          Only these axes, such as ax_0_0
 
