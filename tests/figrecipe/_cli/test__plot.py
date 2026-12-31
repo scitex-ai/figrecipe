@@ -193,6 +193,50 @@ def test_plot_explains_a_malformed_specification(
     ) == (1, True, True, False), result.output
 
 
+@pytest.mark.parametrize(
+    ("position", "expected"),
+    [
+        ({"row": 0, "col": -1}, "row 0, col -1 is outside the 1 by 2 grid"),
+        ({"row": 0, "col": 2}, "row 0, col 2 is outside the 1 by 2 grid"),
+        ({"panel": "-1,0"}, "row -1, col 0 is outside the 1 by 2 grid"),
+        ({"row": 0, "col": True}, "row and col must be zero-based integers"),
+        ({"panel": "0,1,2"}, "panel must be a row or 'row,col' string"),
+    ],
+)
+def test_plot_rejects_invalid_panel_position_without_writing(
+    tmp_path, position, expected
+):
+    # Arrange
+    import yaml
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    image = tmp_path / "figure.png"
+    spec.write_text(
+        yaml.safe_dump(
+            {
+                "figure": {"nrows": 1, "ncols": 2},
+                "axes": [{**position, "plots": [{"type": "line", "y": [1, 3]}]}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "-o", str(image), "--save-recipe"]
+    )
+    # Assert
+    assert (
+        result.exit_code,
+        expected in result.output,
+        image.exists(),
+        image.with_suffix(".yaml").exists(),
+        (tmp_path / "figure_data").exists(),
+    ) == (1, True, False, False, False), result.output
+
+
 @pytest.fixture
 def csv_spec(tmp_path, request):
     import json

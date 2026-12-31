@@ -69,6 +69,7 @@ yticks:                  # Custom y-axis ticks (same format)
   labels: ["Low", "Med", "High"]
 """
 
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
@@ -269,7 +270,7 @@ def create_figure_from_spec(
             # Multi-axes mode (support both "axes" and "subplots" keys)
             axes_specs = spec.get("axes") or spec.get("subplots", [])
             for ax_spec in axes_specs:
-                row, col = _parse_axes_position(ax_spec)
+                row, col = _parse_axes_position(ax_spec, nrows, ncols)
                 ax = axes_array[row, col]
                 _draw_axes(ax, ax_spec, data_directory)
 
@@ -348,20 +349,34 @@ def _normalize_axes_array(axes, nrows: int, ncols: int) -> np.ndarray:
         return axes
 
 
-def _parse_axes_position(ax_spec: Dict) -> tuple:
-    """Parse axes position from spec (supports row/col or panel formats)."""
+def _parse_axes_position(ax_spec: Dict, nrows: int, ncols: int) -> tuple[int, int]:
+    """Resolve a zero-based panel position before indexing the axes array."""
     if "panel" in ax_spec:
-        # Parse panel like "0,0" or "0,1"
         panel = ax_spec["panel"]
-        if isinstance(panel, str):
-            parts = panel.split(",")
-            row = int(parts[0].strip())
-            col = int(parts[1].strip()) if len(parts) > 1 else 0
-        else:
-            row, col = 0, 0
+        parts = panel.split(",") if isinstance(panel, str) else []
+        try:
+            if len(parts) == 1:
+                parts.append("0")
+            row, col = map(int, parts)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid panel {panel!r}: panel must be a row or 'row,col' string."
+            ) from exc
     else:
         row = ax_spec.get("row", 0)
         col = ax_spec.get("col", 0)
+    if not all(
+        isinstance(index, Integral) and not isinstance(index, bool)
+        for index in (row, col)
+    ):
+        raise ValueError(
+            f"Panel row and col must be zero-based integers; got {row!r}, {col!r}."
+        )
+    if not (0 <= row < nrows and 0 <= col < ncols):
+        raise ValueError(
+            f"Panel at row {row}, col {col} is outside the {nrows} by {ncols} grid. "
+            "Count rows and columns from zero."
+        )
     return row, col
 
 

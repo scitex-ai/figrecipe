@@ -274,6 +274,9 @@ Multi-Panel Figures
 Using Axes Array
 ^^^^^^^^^^^^^^^^
 
+Count rows and columns from zero. In a one-row, two-column figure,
+use row 0 and column 0 or 1.
+
 .. code-block:: yaml
 
    # Define subplots structure
