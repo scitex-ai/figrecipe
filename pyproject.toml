@@ -240,6 +240,7 @@ Issues = "https://github.com/ywatanabe1989/figrecipe/issues"
 
 [tool.hatch.build.targets.sdist]
 exclude = [
+    "/examples/*_out/**",
     "src/figrecipe/_django/frontend/node_modules/**",
     "GITIGNORED/**",
 ]

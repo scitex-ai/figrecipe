@@ -183,6 +183,22 @@ def test_release_inputs_contain_no_machine_local_project_paths():
     assert scan.returncode == 1, scan.stdout + scan.stderr
 
 
+def test_sdist_ships_gallery_scripts_without_their_run_records():
+    # Arrange
+    builder = SdistBuilder(str(REPO))
+
+    # Act
+    files = {item.relative_path for item in builder.recurse_included_files()}
+    records = sorted(
+        name
+        for name in files
+        if name.startswith("examples/") and name.split("/", 2)[1].endswith("_out")
+    )
+
+    # Assert
+    assert ("examples/09_diagram.py" in files, records) == (True, [])
+
+
 def test_tracked_embedded_editor_uses_the_package_version():
     # Arrange
     bundle = REPO / "src/figrecipe/_django/static/figrecipe"
