@@ -27,15 +27,21 @@ if (($#)); then
 fi
 
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OUTPUT_ROOT="$PWD/00_run_all_out"
-mkdir -p "$OUTPUT_ROOT"
-OUTPUT_DIR="$(mktemp -d "$OUTPUT_ROOT/run.XXXXXX")"
-LOG_PATH="$OUTPUT_DIR/run.log"
 PYTHON="${PYTHON:-python}"
 # Preserve relative interpreter paths from the examples directory.
 if [[ "$PYTHON" == */* && "$PYTHON" != /* ]]; then
     PYTHON="$THIS_DIR/$PYTHON"
 fi
+if ! type -P -- "$PYTHON" >/dev/null; then
+    printf 'Python interpreter not found or not executable: %s\n' "$PYTHON" >&2
+    printf 'Set PYTHON to the executable in your FigRecipe environment.\n' >&2
+    exit 127
+fi
+
+OUTPUT_ROOT="$PWD/00_run_all_out"
+mkdir -p "$OUTPUT_ROOT"
+OUTPUT_DIR="$(mktemp -d "$OUTPUT_ROOT/run.XXXXXX")"
+LOG_PATH="$OUTPUT_DIR/run.log"
 
 # Colors
 GREEN='\033[0;32m'
