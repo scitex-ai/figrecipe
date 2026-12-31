@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-# Timestamp: "2026-01-25 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/examples/06_diagram.py
+# stx-allow-file: STX-S001 (reason: standalone core-package demo that exports illustrative graph sources)
 
 """Create diagrams with figrecipe.
 
 Demonstrates programmatic diagram creation and YAML specification loading.
-Outputs to Mermaid (.mmd) and Graphviz (.dot) formats.
+Writes Mermaid (.mmd), Graphviz (.dot), and YAML to 08_diagram_out/.
+An installed Mermaid CLI or Graphviz can also render a PNG of the pipeline.
 """
 
+import logging
 from pathlib import Path
-
-import scitex as stx
 
 from figrecipe.diagram import GraphDiagram, list_presets
 
@@ -168,7 +166,7 @@ edges:
     target: output
 """
     yaml_path = output_dir / "neural_net_spec.yaml"
-    yaml_path.write_text(yaml_content)
+    yaml_path.write_text(yaml_content, encoding="utf-8")
 
     # Load and convert
     d = GraphDiagram.from_yaml(yaml_path)
@@ -189,13 +187,12 @@ def show_presets(logger):
         logger.info(f"  {name}: {desc}")
 
 
-@stx.session
-def main(
-    CONFIG=stx.session.INJECTED,
-    logger=stx.session.INJECTED,
-):
+def main():
     """FigRecipe Diagram Examples."""
-    output_path = Path(CONFIG.SDIR_OUT)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logger = logging.getLogger(__name__)
+    output_path = Path("08_diagram_out")
+    output_path.mkdir(exist_ok=True)
 
     logger.info("FigRecipe Diagram Examples")
 
@@ -214,7 +211,6 @@ def main(
     example_from_yaml(output_path, logger)
 
     logger.info(f"All outputs saved to: {output_path}")
-    return 0
 
 
 if __name__ == "__main__":
