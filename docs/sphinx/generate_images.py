@@ -11,11 +11,15 @@ Usage:
 Images are saved to session output dir, then symlinked to _static/.
 Manual/external images (GUI demo, style anatomy) are not regenerated.
 
-Gallery images use the default save validation. The concept and Quick Start
-images are generated with validation disabled.
+Gallery images and the Quick Start diagrams use the default save validation.
+The concept image and Quick Start plots are generated with validation disabled.
 """
 
 import os
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 import matplotlib
@@ -232,29 +236,14 @@ def generate_quickstart_images(out):
     ax.bar(["A", "B"], [10, 15])
     fr.save(fig, out / "quickstart_panel_b.png", validate=False)
 
-    # Diagram LR
-    s = fr.Diagram(title="EEG Analysis Pipeline", width_mm=170, height_mm=100)
-    s.add_box("raw", "Raw EEG", subtitle="64 channels", emphasis="muted")
-    s.add_box("filter", "Bandpass Filter", subtitle="0.5-45 Hz", emphasis="primary")
-    s.add_box("ica", "ICA", subtitle="Artifact removal", emphasis="primary")
-    s.add_arrow("raw", "filter")
-    s.add_arrow("filter", "ica")
-    s.auto_layout(layout="lr", gap_mm=15)
-    fig, ax = fr.subplots()
-    ax.diagram(s, id="pipeline")
-    fr.save(fig, out / "quickstart_diagram_lr.png", validate=False)
-
-    # Diagram TB
-    s = fr.Diagram(title="Neural Network", width_mm=150, height_mm=250)
-    s.add_box("input", "Input Layer", subtitle="784 neurons", emphasis="muted")
-    s.add_box("conv", "Conv2D", subtitle="32 filters", emphasis="primary")
-    s.add_box("out", "Output", subtitle="10 classes", emphasis="warning")
-    s.add_arrow("input", "conv")
-    s.add_arrow("conv", "out")
-    s.auto_layout(layout="tb", gap_mm=10)
-    fig, ax = fr.subplots()
-    ax.diagram(s, id="nn")
-    fr.save(fig, out / "quickstart_diagram_tb.png", validate=False)
+    # The gallery README shows the two PNGs produced by example 09.
+    example = Path(__file__).resolve().parents[2] / "examples" / "09_diagram.py"
+    with tempfile.TemporaryDirectory(prefix="figrecipe-quickstart-") as workdir:
+        subprocess.run([sys.executable, str(example)], cwd=workdir, check=True)
+        for name in ("diagram_lr.png", "diagram_tb.png"):
+            shutil.copyfile(
+                Path(workdir) / "09_diagram_out" / name, out / f"quickstart_{name}"
+            )
 
 
 # ── Symlinking ───────────────────────────────────────────────────────────
