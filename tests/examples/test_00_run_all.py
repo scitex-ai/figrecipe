@@ -89,7 +89,7 @@ def test_runner_skips_intentional_diagram_failures(tmp_path):
     ) == (0, list(names), True), completed.stdout + completed.stderr
 
 
-@pytest.mark.parametrize("interpreter", ["absolute", "relative"])
+@pytest.mark.parametrize("interpreter", ["absolute", "relative", "relative_path"])
 def test_runner_keeps_repeated_runs_in_separate_output_folders(tmp_path, interpreter):
     # Arrange
     copied_examples = tmp_path / "example scripts"
@@ -101,19 +101,23 @@ def test_runner_keeps_repeated_runs_in_separate_output_folders(tmp_path, interpr
         EXAMPLES / "01_bundle_format.py", copied_examples / "01_bundle_format.py"
     )
     python = sys.executable
-    if interpreter == "relative":
+    env = dict(os.environ)
+    if interpreter != "absolute":
         launcher = copied_examples / "test-python"
         launcher.write_text(
             f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8"
         )
         launcher.chmod(0o755)
         python = "./test-python"
+        if interpreter == "relative_path":
+            env["PATH"] = f"{copied_examples.name}{os.pathsep}{env['PATH']}"
+            python = launcher.name
     # Act
     runs = [
         subprocess.run(
             ["bash", str(runner)],
             cwd=tmp_path,
-            env={**os.environ, "PYTHON": python},
+            env={**env, "PYTHON": python},
             capture_output=True,
             text=True,
             timeout=60,

@@ -32,10 +32,14 @@ PYTHON="${PYTHON:-python}"
 if [[ "$PYTHON" == */* && "$PYTHON" != /* ]]; then
     PYTHON="$THIS_DIR/$PYTHON"
 fi
-if ! type -P -- "$PYTHON" >/dev/null; then
+if ! PYTHON_EXECUTABLE="$(type -P -- "$PYTHON")"; then
     printf 'Python interpreter not found or not executable: %s\n' "$PYTHON" >&2
     printf 'Set PYTHON to the executable in your FigRecipe environment.\n' >&2
     exit 127
+fi
+# Keep the interpreter found from the invocation directory even after cd.
+if [[ "$PYTHON_EXECUTABLE" != /* ]]; then
+    PYTHON_EXECUTABLE="$PWD/$PYTHON_EXECUTABLE"
 fi
 
 OUTPUT_ROOT="$PWD/00_run_all_out"
@@ -83,7 +87,7 @@ main() {
         log ""
         log "[$COUNT/$TOTAL] Running $name..."
 
-        if SCITEX_SESSION_OUT_DIR="$OUTPUT_DIR" "$PYTHON" "$script" >>"$LOG_PATH" 2>&1; then
+        if SCITEX_SESSION_OUT_DIR="$OUTPUT_DIR" "$PYTHON_EXECUTABLE" "$script" >>"$LOG_PATH" 2>&1; then
             log "${GREEN}[PASS]${NC} $name"
             PASSED=$((PASSED + 1))
         else
