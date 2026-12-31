@@ -28,6 +28,12 @@ round trips and outside legends are in
 `tests/figrecipe/_wrappers/test__subplots.py`. This covers construction-time
 sharing, not arbitrary sharing changes made later through raw Matplotlib axes.
 
+`ax.twinx()` and `ax.twiny()` create Matplotlib axes whose plots and labels
+appear in image exports. Recipes and recipe-based data exports omit the twin.
+Use `fr.save(fig, "dual-axis.png", save_recipe=False)` for the complete image,
+or draw each series in a subplot and share the common axis for a reproducible
+recipe.
+
 ## Save / load / reproduce
 
 | Symbol | Purpose |

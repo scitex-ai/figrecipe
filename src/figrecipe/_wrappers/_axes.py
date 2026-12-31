@@ -125,8 +125,7 @@ class RecordingAxes(
         # Route add_line/add_artist/add_collection to wrappers that record a
         # serializable artist spec (raw artists otherwise vanish on replay;
         # card figrecipe-unrecorded-axes-artist-methods-20261005). Non-Line2D
-        # artists fail loud at call time; twinx/twiny stay unrouted (raw Axes
-        # needs its own secondary-axes design, same card).
+        # artists fail loud at call time.
         if callable(attr) and name in (
             "add_line",
             "add_artist",
