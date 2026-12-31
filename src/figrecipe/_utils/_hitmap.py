@@ -43,7 +43,7 @@ def create_hitmap(
         Visualization mode:
         - "diff": Red intensity shows magnitude of difference
         - "binary": Green = match, Red = mismatch
-        - "heatmap": Colormap showing diff magnitude
+        - "heatmap": Relative difference magnitude, with matches at the lowest color
     threshold : int
         Pixel difference threshold (0-255). Differences <= threshold
         are considered matches. Default 0 (exact match required).
@@ -116,7 +116,7 @@ def create_hitmap(
     if mode == "binary":
         hitmap = _create_binary_hitmap(match_mask, mismatch_mask, img1.shape)
     elif mode == "heatmap":
-        hitmap = _create_heatmap_hitmap(diff_gray, img1.shape)
+        hitmap = _create_heatmap_hitmap(diff_gray, match_mask)
     else:  # "diff" mode (default)
         hitmap = _create_diff_hitmap(diff_gray, match_mask, img1.shape)
 
@@ -224,15 +224,14 @@ def _draw_bbox_on_hitmap(
     return result
 
 
-def _create_heatmap_hitmap(diff_gray: np.ndarray, shape: tuple) -> np.ndarray:
-    """Create heatmap hitmap using colormap."""
+def _create_heatmap_hitmap(diff_gray: np.ndarray, match_mask: np.ndarray) -> np.ndarray:
+    """Color mismatches relative to the largest difference in the image."""
     import matplotlib.pyplot as plt
 
-    # Normalize diff to 0-1 range
-    max_val = np.max(diff_gray) if np.max(diff_gray) > 0 else 1
-    diff_normalized = diff_gray / max_val
+    max_val = np.max(diff_gray)
+    diff_normalized = diff_gray / (max_val if max_val > 0 else 1)
+    diff_normalized[match_mask] = 0
 
-    # Apply colormap (viridis or hot)
     cmap = plt.cm.hot
     colored = cmap(diff_normalized)[:, :, :3]  # Remove alpha
     hitmap = (colored * 255).astype(np.uint8)
