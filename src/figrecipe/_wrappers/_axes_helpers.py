@@ -314,6 +314,11 @@ def record_call_with_color_capture(
             recorded_kwargs["data"] = _snapshot_named_columns(
                 table, _scatter_data_keys(args, kwargs)
             )
+        elif method_name == "hist":
+            # Matplotlib looks up samples and weights, but keeps literal labels.
+            samples = args[0] if args else kwargs.get("x")
+            weights = args[4] if len(args) > 4 else kwargs.get("weights")
+            recorded_kwargs["data"] = _snapshot_named_columns(table, (samples, weights))
     if method_name == "barh":
         snapshot_named_bar_data(args, recorded_kwargs)
 

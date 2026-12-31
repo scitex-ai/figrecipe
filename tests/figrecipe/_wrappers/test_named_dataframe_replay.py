@@ -6,6 +6,8 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import pytest
 import yaml
+from matplotlib import __version__ as matplotlib_version
+from packaging.version import Version
 
 import figrecipe as fr
 from figrecipe._quality._validator import validate_recipe
@@ -126,15 +128,14 @@ def test_named_zoned_dates_replay_exactly(plot, zone, figure, tmp_path):
     assert result.mse == 0
 
 
-@pytest.mark.parametrize(
-    ("method", "coordinates"),
-    [
-        ("bar", {"x": "site", "height": "value"}),
-        ("barh", {"y": "site", "width": "value"}),
+@pytest.fixture(
+    params=[
+        pytest.param(("bar", {"x": "site", "height": "value"}), id="vertical"),
+        pytest.param(("barh", {"y": "site", "width": "value"}), id="horizontal"),
     ],
 )
-def test_named_dataframe_bars_replay_exactly(method, coordinates, figure, tmp_path):
-    # Arrange
+def named_bar_recipe(request, figure, tmp_path):
+    method, coordinates = request.param
     fig, ax = figure
     table = pd.DataFrame(
         {
@@ -145,17 +146,78 @@ def test_named_dataframe_bars_replay_exactly(method, coordinates, figure, tmp_pa
         }
     )
     getattr(ax, method)(**coordinates, color="fill", data=table)
-
-    # Act
     fr.save(fig, tmp_path / "bar.png", validate=False)
-    recipe = yaml.safe_load((tmp_path / "bar.yaml").read_text())
-    result = validate_recipe(fig, tmp_path / "bar.yaml")
+    return fig, tmp_path / "bar.yaml"
 
+
+def test_named_dataframe_bars_replay_exactly(named_bar_recipe):
+    # Arrange
+    fig, path = named_bar_recipe
+    # Act
+    result = validate_recipe(fig, path)
     # Assert
+    assert result.mse == 0
+
+
+def test_named_dataframe_bars_store_only_selected_columns(named_bar_recipe):
+    # Arrange
+    _, path = named_bar_recipe
+    # Act
+    recipe = yaml.safe_load(path.read_text())
     data = recipe["axes"]["r0c0"]["calls"][0]["kwargs"]["data"]
+    # Assert
     assert data == {
         "site": ["east", "north", "west"],
         "value": [1, 3, 2],
         "fill": ["red", "green", "blue"],
     }
+
+
+_HIST_CALLS = [
+    pytest.param((("value", 4), {"weights": "mass"}), id="positional-samples"),
+    pytest.param(
+        ((), {"x": "value", "bins": 4, "weights": "mass"}), id="keyword-samples"
+    ),
+]
+if Version(matplotlib_version).release[:2] < (3, 12):
+    # Matplotlib 3.12 makes weights keyword-only.
+    _HIST_CALLS.append(
+        pytest.param((("value", 4, None, False, "mass"), {}), id="positional-weights")
+    )
+
+
+@pytest.fixture(params=_HIST_CALLS)
+def named_hist_recipe(request, figure, tmp_path):
+    args, kwargs = request.param
+    fig, ax = figure
+    table = pd.DataFrame(
+        {
+            "value": [0, 1, 1, 2, 3],
+            "mass": [2, 1, 3, 1, 2],
+            "Sample": ["unused A", "unused B", "unused C", "unused D", "unused E"],
+        }
+    )
+    ax.hist(*args, **kwargs, label="Sample", data=table)
+    ax.legend()
+
+    fr.save(fig, tmp_path / "hist.png", validate=False)
+    return fig, tmp_path / "hist.yaml"
+
+
+def test_named_dataframe_histogram_replays_exactly(named_hist_recipe):
+    # Arrange
+    fig, path = named_hist_recipe
+    # Act
+    result = validate_recipe(fig, path)
+    # Assert
     assert result.mse == 0
+
+
+def test_named_dataframe_histogram_stores_only_samples_and_weights(named_hist_recipe):
+    # Arrange
+    _, path = named_hist_recipe
+    # Act
+    recipe = yaml.safe_load(path.read_text())
+    data = recipe["axes"]["r0c0"]["calls"][0]["kwargs"]["data"]
+    # Assert
+    assert data == {"value": [0, 1, 1, 2, 3], "mass": [2, 1, 3, 1, 2]}
