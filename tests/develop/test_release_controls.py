@@ -53,37 +53,13 @@ def release_repo(tmp_path):
     return repo
 
 
-@pytest.mark.parametrize(
-    "case, message",
-    [
-        ("valid", ""),
-        ("outside-main", "is not a step of main"),
-        ("version-mismatch", "pyproject.toml says"),
-        ("missing-release-notes", "CHANGELOG.md says nothing"),
-    ],
-)
-def test_release_source_requires_main_version_and_notes(
-    jobs, release_repo, tmp_path, case, message
-):
-    # Arrange
-    tag = f"v{VERSION}"
-    if case == "outside-main":
-        _git(release_repo, "commit", "--allow-empty", "-qm", "Unpromoted source")
-    elif case == "version-mismatch":
-        tag = "v9999.0.0"
-    elif case == "missing-release-notes":
-        (release_repo / "CHANGELOG.md").write_text(
-            f"## [{VERSION}]\n\n## [Older]\nOlder notes\n"
-        )
+def _prove_release_source(jobs, release_repo, tmp_path, tag):
     step = next(step for step in jobs["prove"]["steps"] if step.get("id") == "commit")
     output = tmp_path / "output"
     output.touch()
     env = dict(
         os.environ, TAG=tag, RUNNER_TEMP=str(tmp_path), GITHUB_OUTPUT=str(output)
     )
-    expected_commit = _git(release_repo, "rev-parse", "HEAD")
-
-    # Act
     result = subprocess.run(
         ["bash"],
         input=step["run"],
@@ -93,13 +69,67 @@ def test_release_source_requires_main_version_and_notes(
         capture_output=True,
         timeout=STALL_SECONDS,
     )
+    return result, output.read_text()
+
+
+def _unpromoted_source_tag(repo):
+    _git(repo, "commit", "--allow-empty", "-qm", "Unpromoted source")
+    return f"v{VERSION}"
+
+
+def _mismatched_version_tag(_repo):
+    return "v9999.0.0"
+
+
+def _missing_release_notes_tag(repo):
+    (repo / "CHANGELOG.md").write_text(f"## [{VERSION}]\n\n## [Older]\nOlder notes\n")
+    return f"v{VERSION}"
+
+
+def test_release_source_accepts_promoted_commit_with_version_and_notes(
+    jobs, release_repo, tmp_path
+):
+    # Arrange
+    expected_commit = _git(release_repo, "rev-parse", "HEAD")
+
+    # Act
+    result, output = _prove_release_source(jobs, release_repo, tmp_path, f"v{VERSION}")
+
+    # Assert
+    assert (result.returncode, output) == (0, f"commit={expected_commit}\n")
+
+
+@pytest.mark.parametrize(
+    "prepare_tag, message",
+    [
+        pytest.param(
+            _unpromoted_source_tag, "is not a step of main", id="outside-main"
+        ),
+        pytest.param(
+            _mismatched_version_tag, "pyproject.toml says", id="version-mismatch"
+        ),
+        pytest.param(
+            _missing_release_notes_tag,
+            "CHANGELOG.md says nothing",
+            id="missing-release-notes",
+        ),
+    ],
+)
+def test_release_source_rejects_invalid_source(
+    jobs, release_repo, tmp_path, prepare_tag, message
+):
+    # Arrange
+    tag = prepare_tag(release_repo)
+
+    # Act
+    result, output = _prove_release_source(jobs, release_repo, tmp_path, tag)
 
     # Assert
     assert (
         result.returncode == 0,
         message in result.stdout + result.stderr,
-        output.read_text(),
-    ) == (not message, True, "" if message else f"commit={expected_commit}\n")
+        output,
+    ) == (False, True, "")
 
 
 def test_release_build_checks_out_proven_commit(jobs):
