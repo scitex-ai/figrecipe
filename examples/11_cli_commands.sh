@@ -3,10 +3,9 @@
 # Run with FigRecipe installed in the active Python environment.
 set -euo pipefail
 
-THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PYTHON="${PYTHON:-python}"
 FIGRECIPE=("$PYTHON" -m figrecipe)
-OUTPUT_ROOT="$THIS_DIR/11_cli_commands_out"
+OUTPUT_ROOT="$PWD/11_cli_commands_out"
 mkdir -p "$OUTPUT_ROOT"
 OUTPUT_DIR="$(mktemp -d "$OUTPUT_ROOT/run.XXXXXX")"
 
@@ -88,6 +87,7 @@ echo "CLI Demo Complete"
 echo "========================================"
 echo "Output files:"
 ls -la "$OUTPUT_DIR"/*.{png,yaml}
+echo "Extracted data: $OUTPUT_DIR/extracted/"
 echo
 echo "For help on any command:"
 echo "  figrecipe --help"
