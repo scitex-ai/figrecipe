@@ -37,6 +37,30 @@ def test_runner_checks_arguments_before_creating_outputs(tmp_path, argument, sta
     ) == (status, True, False)
 
 
+def test_runner_reports_missing_python_before_creating_outputs(tmp_path):
+    # Arrange
+    runner = shutil.copyfile(EXAMPLES / "00_run_all.sh", tmp_path / "00_run_all.sh")
+    shutil.copyfile(EXAMPLES / "01_bundle_format.py", tmp_path / "01_bundle_format.py")
+    python = tmp_path / "missing python"
+
+    # Act
+    completed = subprocess.run(
+        ["bash", str(runner)],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHON": str(python)},
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+    # Assert
+    assert (
+        completed.returncode,
+        f"Python interpreter not found or not executable: {python}" in completed.stderr,
+        (tmp_path / "00_run_all_out").exists(),
+    ) == (127, True, False)
+
+
 def test_runner_skips_intentional_diagram_failures(tmp_path):
     # Arrange
     names = ("09b_diagram_NG_patterns.py", "10a_figrecipe_concept_diagram_error.py")
