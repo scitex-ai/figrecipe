@@ -1,6 +1,7 @@
 """Smoke tests for the standalone CLI walkthrough."""
 
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -89,3 +90,33 @@ def test_walkthrough_does_not_write_in_checkout(walkthrough):
     output = checkout / "11_cli_commands_out"
     # Assert
     assert not output.exists()
+
+
+def test_walkthrough_prints_commands_for_selected_python(walkthrough):
+    # Arrange
+    completed, _, _ = walkthrough
+    expected = [
+        "info",
+        "reproduce",
+        "validate",
+        "crop",
+        "extract",
+        "mcp",
+        "mcp",
+        "mcp",
+        "gui",
+        "--help",
+        "reproduce",
+    ]
+
+    # Act
+    commands = [
+        shlex.split(line.removeprefix("   Command: "))
+        for line in completed.stdout.splitlines()
+        if line.startswith("   Command: ")
+    ]
+
+    # Assert
+    assert [command[:4] for command in commands] == [
+        [sys.executable, "-m", "figrecipe", subcommand] for subcommand in expected
+    ]
