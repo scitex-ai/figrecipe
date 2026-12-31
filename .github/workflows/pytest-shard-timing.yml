@@ -1,0 +1,29 @@
+name: Pytest shard timing
+
+# Manual measurement alongside the existing required CI checks.
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: File groups per Python version
+        type: choice
+        options: ['1', '4']
+        default: '4'
+
+permissions:
+  contents: read
+
+jobs:
+  pytest-shard-timing:
+    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@main
+    with:
+      runs_on: '["ubuntu-latest"]'
+      shard_indices: ${{ inputs.shards == '1' && '[0]' || '[0,1,2,3]' }}
+      shard_count: ${{ fromJSON(inputs.shards) }}
+      timeout_minutes: 75
+      pre_test_command: |
+        owned=$(mktemp -d "${RUNNER_TEMP:?}/figrecipe-matrix-context.XXXXXXXX")
+        mkdir -p "$owned/tmp" "$owned/cache" "$owned/config" "$owned/scitex" "$owned/mpl"
+        for pair in "SCITEX_DIR=$owned/scitex" "TMPDIR=$owned/tmp" "XDG_CACHE_HOME=$owned/cache" "XDG_CONFIG_HOME=$owned/config" "MPLCONFIGDIR=$owned/mpl" "MPLBACKEND=Agg" "PIP_CACHE_DIR=$owned/cache/pip" "UV_CACHE_DIR=$owned/cache/uv" "PYTHONPYCACHEPREFIX=$owned/cache/pycache" "RUN_E2E=1"; do
+          printf '%s\n' "$pair" >> "${GITHUB_ENV:?}"
+        done
