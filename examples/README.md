@@ -17,10 +17,11 @@ python examples/01_bundle_format.py
 ./examples/00_run_all.sh
 ```
 
-The runner skips interactive and special-purpose examples. Run the CLI demo
-with `./examples/11_cli_commands.sh`. It writes the figures, recipe, and
-extracted CSV to a fresh `11_cli_commands_out/run.*/` folder in your current
-directory.
+The runner skips interactive and special-purpose examples. Each run keeps
+its outputs and `run.log` in a fresh `00_run_all_out/run.*/` folder in your
+current directory. Run the CLI demo with `./examples/11_cli_commands.sh`.
+It writes the figures, recipe, and extracted CSV to a fresh
+`11_cli_commands_out/run.*/` folder in your current directory.
 
 The graph example exports Mermaid, Graphviz, and YAML source files. It also
 renders a PNG when Mermaid CLI or Graphviz is installed.
@@ -158,15 +159,10 @@ Top-to-bottom architecture:
 
 ## Output Directories
 
-Each example creates an `*_out/` directory:
-```
-examples/
-  01_bundle_format_out/
-  02_plot_and_reproduce_all_out/
-  03_composition_out/
-  04_statistical_annotations_out/
-  ...
-```
+The runner puts each example's `*_out/` directory under its run directory.
+When run individually, the standalone examples write their `*_out/` directory
+in your current directory. Scripts using SciTeX sessions report their output
+directory in the session log.
 
 ## Requirements
 
