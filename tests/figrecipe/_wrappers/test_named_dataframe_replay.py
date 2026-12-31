@@ -124,3 +124,38 @@ def test_named_zoned_dates_replay_exactly(plot, zone, figure, tmp_path):
 
     # Assert
     assert result.mse == 0
+
+
+@pytest.mark.parametrize(
+    ("method", "coordinates"),
+    [
+        ("bar", {"x": "site", "height": "value"}),
+        ("barh", {"y": "site", "width": "value"}),
+    ],
+)
+def test_named_dataframe_bars_replay_exactly(method, coordinates, figure, tmp_path):
+    # Arrange
+    fig, ax = figure
+    table = pd.DataFrame(
+        {
+            "site": ["east", "north", "west"],
+            "value": [1, 3, 2],
+            "fill": ["red", "green", "blue"],
+            "unused": ["sample A", "sample B", "sample C"],
+        }
+    )
+    getattr(ax, method)(**coordinates, color="fill", data=table)
+
+    # Act
+    fr.save(fig, tmp_path / "bar.png", validate=False)
+    recipe = yaml.safe_load((tmp_path / "bar.yaml").read_text())
+    result = validate_recipe(fig, tmp_path / "bar.yaml")
+
+    # Assert
+    data = recipe["axes"]["r0c0"]["calls"][0]["kwargs"]["data"]
+    assert data == {
+        "site": ["east", "north", "west"],
+        "value": [1, 3, 2],
+        "fill": ["red", "green", "blue"],
+    }
+    assert result.mse == 0

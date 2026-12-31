@@ -277,6 +277,13 @@ def _scatter_data_keys(args: tuple, kwargs: dict) -> Iterable[Any]:
     return (kwargs.get(name, positional.get(name)) for name in names)
 
 
+def snapshot_named_bar_data(args: tuple, kwargs: dict) -> None:
+    """Keep columns that Matplotlib resolves through data, including styling."""
+    table = kwargs.get("data")
+    if hasattr(table, "columns"):
+        kwargs["data"] = _snapshot_named_columns(table, (*args, *kwargs.values()))
+
+
 def record_call_with_color_capture(
     recorder,
     position: tuple,
@@ -307,6 +314,8 @@ def record_call_with_color_capture(
             recorded_kwargs["data"] = _snapshot_named_columns(
                 table, _scatter_data_keys(args, kwargs)
             )
+    if method_name == "barh":
+        snapshot_named_bar_data(args, recorded_kwargs)
 
     # Capture colors for methods using color cycle
     if method_name in (
