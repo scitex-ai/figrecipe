@@ -146,6 +146,29 @@ def test_the_layout_places_the_panels(panels, options, columns, rows):
     assert places == (columns, rows)
 
 
+@pytest.mark.parametrize(
+    "options,columns,rows",
+    [
+        (("--layout", "horizontal"), 3, 1),
+        (("--layout", "vertical"), 1, 3),
+        (("--layout", "grid", "--cols", "2"), 2, 2),
+    ],
+)
+def test_compose_places_every_repeat_of_a_recipe(panels, options, columns, rows):
+    # Arrange
+    names = ["a.yaml", "b.yaml", "a.yaml"]
+
+    # Act
+    boxes = [info["axes_bbox_px"] for info in _compose(panels, names, *options)]
+
+    # Assert
+    assert (
+        len(boxes),
+        len({round(box["x0"], -1) for box in boxes}),
+        len({round(box["y0"], -1) for box in boxes}),
+    ) == (3, columns, rows)
+
+
 def test_a_file_that_is_no_figure_is_an_error(panels):
     # Arrange
     (panels / "x.yaml").write_text("a: [1", encoding="utf-8")

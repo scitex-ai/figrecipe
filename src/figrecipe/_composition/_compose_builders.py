@@ -282,7 +282,8 @@ def _compose_mm_once(
 
     sub_idx = 0  # global counter for ax_mm_* keys across all panels + subplots
     panel_groups: List[Dict[str, Any]] = []  # per source: its axes, for labels
-    for source_path, spec in sources.items():
+    for key, spec in sources.items():
+        source_path = spec.get("source", key)
         xy_mm = spec["xy_mm"]
         size_mm = spec["size_mm"]
 

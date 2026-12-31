@@ -62,6 +62,7 @@ def solve_layout_to_mm(
     -------
     dict
         Sources dict with mm positioning: {path: {"xy_mm": ..., "size_mm": ...}}
+        When a path repeats, keys identify placements and each spec carries its source.
     """
     # Get sizes of all sources
     sizes = []
@@ -86,24 +87,24 @@ def solve_layout_to_mm(
             sizes.append(_placed_size_mm(path) or size_mm)
 
     # Calculate positions based on layout
-    sources_mm = {}
+    placements = []
     x, y = 0.0, 0.0
 
     if layout == "horizontal":
-        for src, (w, h) in zip(sources, sizes):
-            sources_mm[src] = {"xy_mm": (x, 0.0), "size_mm": (w, h)}
+        for w, h in sizes:
+            placements.append({"xy_mm": (x, 0.0), "size_mm": (w, h)})
             x += w + gap_mm
     elif layout == "vertical":
-        for src, (w, h) in zip(sources, sizes):
-            sources_mm[src] = {"xy_mm": (0.0, y), "size_mm": (w, h)}
+        for w, h in sizes:
+            placements.append({"xy_mm": (0.0, y), "size_mm": (w, h)})
             y += h + gap_mm
     else:  # grid
         import math
 
         ncols = cols or max(1, int(math.ceil(math.sqrt(len(sources)))))
         col, row_height = 0, 0.0
-        for src, (w, h) in zip(sources, sizes):
-            sources_mm[src] = {"xy_mm": (x, y), "size_mm": (w, h)}
+        for w, h in sizes:
+            placements.append({"xy_mm": (x, y), "size_mm": (w, h)})
             row_height = max(row_height, h)
             col += 1
             x += w + gap_mm
@@ -112,7 +113,12 @@ def solve_layout_to_mm(
                 y += row_height + gap_mm
                 row_height = 0.0
 
-    return sources_mm
+    if len(set(sources)) == len(sources):
+        return dict(zip(sources, placements))
+    return {
+        f"panel_{index}": {**placement, "source": source}
+        for index, (source, placement) in enumerate(zip(sources, placements), start=1)
+    }
 
 
 __all__ = ["solve_layout_to_mm"]
