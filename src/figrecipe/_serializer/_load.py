@@ -65,6 +65,9 @@ def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
             ylim[0] if isinstance(ylim, list) else 0
         )
     figsize = [width_mm / 25.4, height_mm / 25.4]
+    diagram_kwargs = {"diagram_data": diagram_data}
+    if data.get("font_config") is not None:
+        diagram_kwargs["font_config"] = data["font_config"]
 
     return {
         "figrecipe": data.get("figrecipe", "1.0"),
@@ -74,6 +77,7 @@ def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
         "figure": {
             "figsize": figsize,
             "dpi": dpi,
+            "rcparams": data.get("rcparams"),
         },
         "axes": {
             "ax_0_0": {
@@ -82,7 +86,7 @@ def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
                         "id": "diagram_0",
                         "function": "diagram",
                         "args": [],
-                        "kwargs": {"diagram_data": diagram_data},
+                        "kwargs": diagram_kwargs,
                         "timestamp": data.get("created", ""),
                     }
                 ],
@@ -218,7 +222,9 @@ def _load_recipe(path: Path) -> Tuple[FigureRecord, Optional[str]]:
     # Convert standalone diagram recipes to figure recipe format
     if data.get("type") == "diagram":
         if not isinstance(data.get("diagram"), dict):
-            raise ValueError("Expected a FigRecipe YAML recipe with a 'diagram' mapping.")
+            raise ValueError(
+                "Expected a FigRecipe YAML recipe with a 'diagram' mapping."
+            )
         data = _convert_diagram_to_figure_recipe(data)
     else:
         axes = data.get("axes")

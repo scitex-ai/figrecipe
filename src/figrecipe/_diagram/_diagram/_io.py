@@ -262,6 +262,9 @@ def save_diagram_recipe(
 
     import yaml
 
+    from ...styles._rcparams import capture_rcparams_delta
+    from .._shared._styles_native import resolve_font_config
+
     path = Path(path)
     data = diagram_to_dict(diagram)
 
@@ -270,6 +273,8 @@ def save_diagram_recipe(
         "type": "diagram",
         "created": now_isoformat(),
         "dpi": dpi,
+        "font_config": resolve_font_config(warn_if_fallback=False),
+        "rcparams": capture_rcparams_delta(),
         "diagram": data,
     }
 
