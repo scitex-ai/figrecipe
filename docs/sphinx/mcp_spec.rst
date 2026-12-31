@@ -205,6 +205,8 @@ Fill Between
        alpha: 0.3
        color: "blue"
 
+With ``data_file``, ``x``, ``y1``, and ``y2`` can name columns in the same CSV.
+
 Error Bar
 ^^^^^^^^^
 

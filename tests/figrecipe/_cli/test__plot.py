@@ -237,6 +237,45 @@ def test_plot_rejects_invalid_panel_position_without_writing(
     ) == (1, True, False, False, False), result.output
 
 
+def test_fill_between_csv_first_bound_matches_inline_values(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    (tmp_path / "values.csv").write_text(
+        "time,signal,base\n0,0,0.0\n1,1,0.2\n2,2,0.4\n3,1,0.2\n4,0,0.0\n",
+        encoding="utf-8",
+    )
+    spec = tmp_path / "spec.yaml"
+    spec.write_text(
+        "plots: [{type: fill_between, data_file: values.csv, "
+        "x: time, y1: signal, y2: base}]\n",
+        encoding="utf-8",
+    )
+    reference = tmp_path / "reference.yaml"
+    reference.write_text(
+        "plots: [{type: fill_between, x: [0, 1, 2, 3, 4], "
+        "y1: [0, 1, 2, 1, 0], y2: [0.0, 0.2, 0.4, 0.2, 0.0]}]\n",
+        encoding="utf-8",
+    )
+    expected = tmp_path / "expected.png"
+    runner = CliRunner()
+    runner.invoke(
+        main, ["plot", str(reference), "-o", str(expected)], catch_exceptions=False
+    )
+
+    # Act
+    output = tmp_path / "figure.png"
+    result = runner.invoke(main, ["plot", str(spec), "-o", str(output)])
+
+    # Assert
+    assert (result.exit_code, output.read_bytes() if output.exists() else None) == (
+        0,
+        expected.read_bytes(),
+    ), result.output
+
+
 @pytest.fixture
 def csv_spec(tmp_path, request):
     import json

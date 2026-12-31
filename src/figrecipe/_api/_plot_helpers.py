@@ -98,11 +98,10 @@ def apply_plots(
             ),
         )
 
-        # y2 and the shaded bounds travel under their own spec key and may
-        # name a column too.
+        # Shaded bounds keep their spec keys and may name CSV columns.
         bounds = {
             k: plot_spec[k]
-            for k in ("y2", "y_lower", "y_middle", "y_upper")
+            for k in ("y1", "y2", "y_lower", "y_middle", "y_upper")
             if k in plot_spec
         }
         for k, v in bounds.items():
