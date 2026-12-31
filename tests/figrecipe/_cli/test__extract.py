@@ -9,6 +9,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import pytest
 from click.testing import CliRunner
 
@@ -132,6 +133,86 @@ def test_extract_csv_preserves_categorical_bar_labels(tmp_path):
         0,
         [{"x": label, "height": str(height)} for label, height in zip(labels, heights)],
     )
+
+
+@pytest.mark.parametrize(
+    ("method", "args", "kwargs", "expected"),
+    [
+        ("plot", ("time", "value"), {}, [["x", "y"], ["0", "4"], ["1", "7"]]),
+        (
+            "scatter",
+            (),
+            {"x": "time", "y": "value", "s": "mass"},
+            [["x", "y", "s"], ["0", "4", "2"], ["1", "7", "3"]],
+        ),
+        (
+            "scatter",
+            ("time", "value", "mass"),
+            {},
+            [["x", "y", "s"], ["0", "4", "2"], ["1", "7", "3"]],
+        ),
+        (
+            "scatter",
+            ("time", "value", None, "mass"),
+            {},
+            [["x", "y", "c"], ["0", "4", "2"], ["1", "7", "3"]],
+        ),
+        (
+            "scatter",
+            (),
+            {"x": "time", "y": "value", "s": None, "c": "mass"},
+            [["x", "y", "c"], ["0", "4", "2"], ["1", "7", "3"]],
+        ),
+        (
+            "bar",
+            (),
+            {"x": "label", "height": "value"},
+            [["x", "height"], ["one", "4"], ["two", "7"]],
+        ),
+        (
+            "barh",
+            (),
+            {"y": "label", "width": "value"},
+            [["y", "width"], ["one", "4"], ["two", "7"]],
+        ),
+        (
+            "hist",
+            (),
+            {"x": "value", "weights": "mass", "bins": 4},
+            [["x", "weights"], ["4", "2"], ["7", "3"]],
+        ),
+    ],
+    ids=[
+        "plot",
+        "scatter-keywords",
+        "scatter-size",
+        "scatter-color",
+        "scatter-color-keywords",
+        "bar",
+        "barh",
+        "hist",
+    ],
+)
+def test_extract_csv_resolves_table_columns(tmp_path, method, args, kwargs, expected):
+    # Arrange
+    table = pd.DataFrame(
+        {"time": [0, 1], "value": [4, 7], "mass": [2, 3], "label": ["one", "two"]}
+    )
+    recipe = tmp_path / "figure.yaml"
+    fig, ax = fr.subplots()
+    try:
+        getattr(ax, method)(*args, data=table, id="samples", **kwargs)
+        fig.save_recipe(recipe)
+    finally:
+        plt.close(fig.fig)
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(recipe)])
+    output = tmp_path / "figure_data" / "samples.csv"
+    rows = _read_csv_data(output) if output.exists() else None
+
+    # Assert
+    assert (result.exit_code, rows) == (0, expected), result.output
 
 
 def _read_json_data(path):

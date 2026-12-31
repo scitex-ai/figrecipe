@@ -34,6 +34,10 @@ ARG_NAMES: Dict[str, Tuple[str, ...]] = {
     "hist": ("x",),
 }
 
+_TABLE_COORDINATES = {"plot", "scatter", "bar", "barh", "hist"}
+_KEYWORD_COORDINATES = {"scatter", "bar", "barh", "hist"}
+_TABLE_OPTION_NAMES = {"scatter": {"c", "s"}, "hist": {"weights"}}
+
 
 def _recorded_value(arg: Any) -> Any:
     """The data of one recorded argument, wherever the record keeps it.
@@ -53,6 +57,8 @@ def _recorded_value(arg: Any) -> Any:
             return None
         else:
             arg = arg.get("data")
+    if arg is None:
+        return None
     if isinstance(arg, (list, tuple)):
         groups = [m for m in arg if np.iterable(m) and not isinstance(m, (str, bytes))]
         if len({len(group) for group in groups}) > 1:
@@ -83,6 +89,19 @@ def to_array(data: Any) -> np.ndarray:
     )
 
 
+def _resolve_table_column(value: Any, table: dict) -> Any:
+    """Resolve a recorded column name while preserving ordinary argument values."""
+    name = value
+    if isinstance(value, np.ndarray) and value.ndim == 0:
+        name = value.item()
+    if not isinstance(name, str) or name not in table:
+        return value
+    column = table[name]
+    if isinstance(column, dict) and column.keys() == {"__timezone__", "timestamps"}:
+        column = column["timestamps"]
+    return np.asarray(column)
+
+
 def extract_call_data(call) -> Dict[str, Any]:
     """Extract data arrays from a single call record.
 
@@ -99,20 +118,38 @@ def extract_call_data(call) -> Dict[str, Any]:
     call_data = {}
 
     names = ARG_NAMES.get(call.function, ())
+    table = call.kwargs.get("data")
+    if not isinstance(table, dict) or call.function not in _TABLE_COORDINATES:
+        table = {}
+    positional_names = (
+        (*names, "s", "c") if table and call.function == "scatter" else names
+    )
+
     for index, arg in enumerate(call.args):
-        name = names[index] if index < len(names) else None
+        name = positional_names[index] if index < len(positional_names) else None
         if name is None:
             if call.function in ARG_NAMES or not isinstance(arg, dict):
                 continue
             name = arg.get("name", f"arg{index}")
-        value = _recorded_value(arg)
+        value = _resolve_table_column(_recorded_value(arg), table)
         if value is not None:
             call_data[name] = value
+
+    if call.function in _KEYWORD_COORDINATES:
+        for name in names[len(call.args) :]:
+            if name in call.kwargs:
+                value = _resolve_table_column(_recorded_value(call.kwargs[name]), table)
+                if value is not None:
+                    call_data[name] = value
 
     # Extract relevant kwargs
     for key in ("c", "s", "yerr", "xerr", "weights", "bins"):
         if key in call.kwargs:
             val = call.kwargs[key]
+            if key in _TABLE_OPTION_NAMES.get(call.function, ()):
+                if val is None and table:
+                    continue
+                val = _resolve_table_column(val, table)
             if (
                 isinstance(val, (list, tuple))
                 or hasattr(val, "__iter__")
