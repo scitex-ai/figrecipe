@@ -1,4 +1,4 @@
-"""Compile-only smoke for examples/13_diagram_icons.py (PS303)."""
+"""Exercise the public diagram-icons script without fetching assets."""
 
 import subprocess
 import sys
@@ -7,23 +7,44 @@ from pathlib import Path
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "13_diagram_icons.py"
 
 
-def test_example_file_exists_on_disk():
-    # Arrange
-    target = EXAMPLE
-    # Act
-    actually_exists = target.exists()
-    # Assert
-    assert actually_exists, f"missing example: {target}"
-
-
-def test_example_compiles_under_py_compile():
-    # Arrange
-    target = EXAMPLE
-    # Act
-    completed = subprocess.run(
-        [sys.executable, "-m", "py_compile", str(target)],
-        check=False,
+def run_example(workdir, *args):
+    return subprocess.run(
+        [sys.executable, str(EXAMPLE), *map(str, args)],
+        cwd=workdir,
         capture_output=True,
+        text=True,
+        timeout=30,
     )
-    # Assert
-    assert completed.returncode == 0, completed.stderr.decode(errors="replace")
+
+
+def test_help_describes_icon_sources(tmp_path):
+    completed = run_example(tmp_path, "--help")
+    assert (
+        completed.returncode,
+        "--archive" in completed.stdout,
+        "--download" in completed.stdout,
+    ) == (0, True, True)
+
+
+def test_uncached_example_explains_how_to_provide_icons(tmp_path):
+    completed = run_example(tmp_path, "--cache-dir", tmp_path / "empty-cache")
+    assert (
+        completed.returncode,
+        "not cached" in completed.stderr,
+        "--archive" in completed.stderr,
+        "Traceback" in completed.stderr,
+        (tmp_path / "13_diagram_icons_out").exists(),
+    ) == (2, True, True, False, False)
+
+
+def test_unverified_archive_does_not_render_or_populate_cache(tmp_path):
+    archive = tmp_path / "incorrect.zip"
+    archive.write_bytes(b"not the pinned ZIP")
+    cache = tmp_path / "empty-cache"
+    completed = run_example(tmp_path, "--archive", archive, "--cache-dir", cache)
+    assert (
+        completed.returncode,
+        "checksum mismatch" in completed.stderr,
+        cache.exists(),
+        (tmp_path / "13_diagram_icons_out").exists(),
+    ) == (2, True, False, False)

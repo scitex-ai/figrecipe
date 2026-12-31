@@ -28,7 +28,7 @@ main() {
     log ""
 
     # Skip patterns (interactive/special)
-    local SKIP_PATTERNS="editor|gui|mcp|check_api"
+    local SKIP_PATTERNS="editor|gui|mcp|check_api|^13_diagram_icons\.py$"
 
     local -a SCRIPTS=([0-9][0-9]*.py)
     local TOTAL=${#SCRIPTS[@]}

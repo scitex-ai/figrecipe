@@ -23,8 +23,7 @@ extracted CSV to a fresh `11_cli_commands_out/run.*/` folder in your current
 directory.
 
 The graph example exports Mermaid, Graphviz, and YAML source files. It also
-renders a PNG when Mermaid CLI or Graphviz is installed. The diagram-icon example downloads its pinned icon pack if it
-is absent from the cache.
+renders a PNG when Mermaid CLI or Graphviz is installed.
 
 ## Examples
 
@@ -43,6 +42,7 @@ is absent from the cache.
 | 11 | `11_cli_commands.sh` | CLI: info, reproduce, validate, crop, extract |
 | 11 | `11_complete_figure.py` | Two plots and a pipeline in a two-column PDF |
 | 12 | `12_six_stat_annotation.py` | Rendering computed results with `StatResult` |
+| 13 | `13_diagram_icons.py` | Vector diagram icons with caption credit |
 | 99 | `99_gui_editor.py` | Interactive Django+React visual editor |
 
 ## Style examples
@@ -100,6 +100,24 @@ figrecipe reproduce 12_six_stat_annotation_out/synthetic_six_stat_annotation.yam
 The example passes computed statistics to `StatResult` and saves a PNG and
 replay recipe in `12_six_stat_annotation_out/`. The data are simulated, with
 one independent observation per draw.
+
+## Diagram icons
+
+Run with a previously cached Font Awesome Free pack or a local copy of the
+6.7.2 desktop release ZIP.
+
+```bash
+python examples/13_diagram_icons.py --archive /path/to/fontawesome-free-6.7.2-desktop.zip
+```
+
+Use `--download` to fetch the pinned pack explicitly if it is missing. For
+subsequent runs, `python examples/13_diagram_icons.py` uses the verified cache
+offline. The general examples runner skips this script because it requires
+the icon pack.
+
+The example writes a vector PDF, a YAML recipe with copies of its two icons,
+and `icon_credits.txt` in `13_diagram_icons_out/`. Use the credit in the
+figure caption and keep the `architecture_icons/` folder with the recipe.
 
 ## Diagram layouts
 
