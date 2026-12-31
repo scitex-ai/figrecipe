@@ -41,6 +41,7 @@ def diff(
     pixel statistics cover the overlapping area from the top-left corner.
     For visualization, use 'figrecipe show-hitmap'.
 
+    \b
     Examples:
         figrecipe diff original.png reproduced.png
         figrecipe diff original.png reproduced.png --threshold 5

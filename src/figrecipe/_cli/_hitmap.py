@@ -68,6 +68,7 @@ def hitmap(
     When the image sizes differ, the hitmap and statistics cover the
     overlapping area from the top-left corner.
 
+    \b
     The hitmap shows pixel differences:
     - diff mode: Green=match, red intensity=difference magnitude
     - binary mode: Green=match, red=mismatch
@@ -75,6 +76,7 @@ def hitmap(
       in the comparison. Matches use the lowest color before region boxes are
       drawn.
 
+    \b
     Examples:
         figrecipe show-hitmap original.png reproduced.png
         figrecipe show-hitmap original.png reproduced.png -o hitmap.png --mode binary
