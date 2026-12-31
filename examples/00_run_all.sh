@@ -6,6 +6,26 @@
 set -euo pipefail
 shopt -s nullglob
 
+usage() {
+    cat <<'EOF'
+Usage: ./examples/00_run_all.sh [-h | --help]
+
+Run the non-interactive gallery examples. Each run saves its outputs and
+run.log under 00_run_all_out/ in the current directory.
+Set PYTHON to use a different interpreter (default: python).
+EOF
+}
+
+if (($#)); then
+    if [[ $# -eq 1 && ( $1 == -h || $1 == --help ) ]]; then
+        usage
+        exit 0
+    fi
+    printf 'Unexpected arguments. Run without arguments to start the gallery.\n' >&2
+    usage >&2
+    exit 2
+fi
+
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT_ROOT="$PWD/00_run_all_out"
 mkdir -p "$OUTPUT_ROOT"
