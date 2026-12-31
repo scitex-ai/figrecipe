@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.58.1] - 2026-12-31
+
 ### Fixed
+
+- The README Quick Start and gallery commands run on a standalone FigRecipe installation.
+  The diagram previews match the documented commands, and the gallery runner leaves
+  previous outputs intact by using a fresh run directory.
+- Replayed diagrams preserve their typography and bundled icons. Composed figures keep
+  their saved axis limits and place captions above the plot titles.
+- The CLI reports unequal image sizes and invalid comparison thresholds. Hitmaps use the
+  documented colors and refuse output paths that would overwrite an input image.
 
 - **`save_html`: the value between two points is that of the drawn line on a log axis too**, and
   on symlog and function scales. The page joined the values of the points instead of their places:
