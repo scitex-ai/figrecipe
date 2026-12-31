@@ -69,6 +69,7 @@ def main():
     ax.set_title("Synthetic two-group comparison")
     ax.set_ylabel("Simulated rate [Hz]")
     ax.set_ylim(0, 8.4)
+    ax.set_yticks([0, 2.5, 5, 7.5])
     for position, group in enumerate(groups):
         ax.text(position, 0.5, rf"$n={len(group)}$", color="white", ha="center")
     ax.add_stat_annotation(0, 1, stat=result, y=4.6, sep=",\n", stars=True, id="stat_a")
