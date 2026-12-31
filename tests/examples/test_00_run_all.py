@@ -12,6 +12,31 @@ import pytest
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
 
+@pytest.mark.parametrize(
+    ("argument", "status"), [("--help", 0), ("-h", 0), ("--unknown", 2)]
+)
+def test_runner_checks_arguments_before_creating_outputs(tmp_path, argument, status):
+    # Arrange
+    runner = shutil.copyfile(EXAMPLES / "00_run_all.sh", tmp_path / "00_run_all.sh")
+
+    # Act
+    completed = subprocess.run(
+        ["bash", str(runner), argument],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    usage_output = completed.stdout if status == 0 else completed.stderr
+
+    # Assert
+    assert (
+        completed.returncode,
+        "Usage:" in usage_output,
+        (tmp_path / "00_run_all_out").exists(),
+    ) == (status, True, False)
+
+
 @pytest.mark.parametrize("interpreter", ["absolute", "relative"])
 def test_runner_keeps_repeated_runs_in_separate_output_folders(tmp_path, interpreter):
     # Arrange

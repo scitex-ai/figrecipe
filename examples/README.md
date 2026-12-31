@@ -19,7 +19,8 @@ python examples/01_bundle_format.py
 
 The runner skips interactive and special-purpose examples. Each run keeps
 its outputs and `run.log` in a fresh `00_run_all_out/run.*/` folder in your
-current directory. Run the CLI demo with `./examples/11_cli_commands.sh`.
+current directory. Use `./examples/00_run_all.sh --help` to see the usage
+without starting a run. Run the CLI demo with `./examples/11_cli_commands.sh`.
 It writes the figures, recipe, and extracted CSV to a fresh
 `11_cli_commands_out/run.*/` folder in your current directory.
 
