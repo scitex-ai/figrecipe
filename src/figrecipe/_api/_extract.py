@@ -27,16 +27,18 @@ DECORATION_FUNCS: Set[str] = {
 ARG_NAMES: Dict[str, Tuple[str, ...]] = {
     "plot": ("x", "y"),
     "scatter": ("x", "y"),
-    "fill_between": ("x", "y"),
-    "errorbar": ("x", "y"),
+    "fill_between": ("x", "y", "y2", "where"),
+    "fill_betweenx": ("y", "x1", "x2", "where"),
+    "errorbar": ("x", "y", "yerr", "xerr"),
     "bar": ("x", "height"),
     "barh": ("y", "width"),
     "hist": ("x",),
 }
 
-_TABLE_COORDINATES = {"plot", "scatter", "bar", "barh", "hist"}
-_KEYWORD_COORDINATES = {"scatter", "bar", "barh", "hist"}
+_TABLE_COORDINATES = ARG_NAMES.keys()
+_KEYWORD_COORDINATES = _TABLE_COORDINATES - {"plot"}
 _TABLE_OPTION_NAMES = {"scatter": {"c", "s"}, "hist": {"weights"}}
+_KEYWORD_NAMES = {"fill_between": {"y": "y1"}}
 
 
 def _recorded_value(arg: Any) -> Any:
@@ -125,26 +127,34 @@ def extract_call_data(call) -> Dict[str, Any]:
         (*names, "s", "c") if table and call.function == "scatter" else names
     )
 
+    keep_extra_args = call.function not in ARG_NAMES or call.function == "fill_betweenx"
     for index, arg in enumerate(call.args):
-        name = positional_names[index] if index < len(positional_names) else None
-        if name is None:
-            if call.function in ARG_NAMES or not isinstance(arg, dict):
-                continue
+        if index < len(positional_names):
+            name = positional_names[index]
+            value = _resolve_table_column(_recorded_value(arg), table)
+        elif keep_extra_args and isinstance(arg, dict):
+            # Keep legacy literal arguments, such as fill_betweenx's step.
             name = arg.get("name", f"arg{index}")
-        value = _resolve_table_column(_recorded_value(arg), table)
+            value = _recorded_value(arg)
+        else:
+            continue
         if value is not None:
             call_data[name] = value
 
     if call.function in _KEYWORD_COORDINATES:
+        keyword_names = _KEYWORD_NAMES.get(call.function, {})
         for name in names[len(call.args) :]:
-            if name in call.kwargs:
-                value = _resolve_table_column(_recorded_value(call.kwargs[name]), table)
+            keyword = keyword_names.get(name, name)
+            if keyword in call.kwargs:
+                value = _resolve_table_column(
+                    _recorded_value(call.kwargs[keyword]), table
+                )
                 if value is not None:
                     call_data[name] = value
 
     # Extract relevant kwargs
     for key in ("c", "s", "yerr", "xerr", "weights", "bins"):
-        if key in call.kwargs:
+        if key in call.kwargs and key not in names:
             val = call.kwargs[key]
             if key in _TABLE_OPTION_NAMES.get(call.function, ()):
                 if val is None and table:
