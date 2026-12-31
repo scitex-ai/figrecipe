@@ -284,6 +284,15 @@ def snapshot_named_bar_data(args: tuple, kwargs: dict) -> None:
         kwargs["data"] = _snapshot_named_columns(table, (*args, *kwargs.values()))
 
 
+# Matplotlib resolves only these arguments through the data mapping, in
+# positional order. Labels and styling are passed through as literals.
+_UNCERTAINTY_DATA_ARGS = {
+    "errorbar": ("x", "y", "yerr", "xerr"),
+    "fill_between": ("x", "y1", "y2", "where"),
+    "fill_betweenx": ("y", "x1", "x2", "where"),
+}
+
+
 def record_call_with_color_capture(
     recorder,
     position: tuple,
@@ -319,6 +328,10 @@ def record_call_with_color_capture(
             samples = args[0] if args else kwargs.get("x")
             weights = args[4] if len(args) > 4 else kwargs.get("weights")
             recorded_kwargs["data"] = _snapshot_named_columns(table, (samples, weights))
+        elif method_name in _UNCERTAINTY_DATA_ARGS:
+            names = _UNCERTAINTY_DATA_ARGS[method_name]
+            keys = (*args[: len(names)], *(kwargs.get(name) for name in names))
+            recorded_kwargs["data"] = _snapshot_named_columns(table, keys)
     if method_name == "barh":
         snapshot_named_bar_data(args, recorded_kwargs)
 

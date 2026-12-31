@@ -262,3 +262,65 @@ def test_legacy_histogram_replays_without_passing_deprecated_positionals(
 
     # Assert
     assert result.mse == 0
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(
+            (
+                ("errorbar", ("time", "voltage", "spread"), {"xerr": "spread"}),
+                {"time", "voltage", "spread"},
+            ),
+            id="errorbar",
+        ),
+        pytest.param(
+            (
+                ("fill_between", ("time", "voltage"), {"y2": "lower", "where": "mask"}),
+                {"time", "voltage", "lower", "mask"},
+            ),
+            id="fill-between",
+        ),
+        pytest.param(
+            (
+                (
+                    "fill_betweenx",
+                    (),
+                    {"y": "time", "x1": "voltage", "x2": "lower", "where": "mask"},
+                ),
+                {"time", "voltage", "lower", "mask"},
+            ),
+            id="fill-betweenx",
+        ),
+    ],
+)
+def named_uncertainty_recipe(request, figure, table, tmp_path):
+    (method, args, kwargs), expected_columns = request.param
+    fig, ax = figure
+    table["spread"] = [0.1, 0.2, 0.4]
+    table["lower"] = [0.5, 1.5, 1.0]
+    table["mask"] = [True, True, False]
+    getattr(ax, method)(*args, label="unused", data=table, **kwargs)
+    ax.legend()
+    fr.save(fig, tmp_path / "uncertainty.png", validate=False)
+    return fig, tmp_path / "uncertainty.yaml", expected_columns
+
+
+def test_named_dataframe_uncertainty_replays_exactly(named_uncertainty_recipe):
+    # Arrange
+    fig, path, _ = named_uncertainty_recipe
+    # Act
+    result = validate_recipe(fig, path)
+    # Assert
+    assert result.mse == 0
+
+
+def test_named_dataframe_uncertainty_stores_only_selected_columns(
+    named_uncertainty_recipe,
+):
+    # Arrange
+    _, path, expected_columns = named_uncertainty_recipe
+    # Act
+    recipe = yaml.safe_load(path.read_text())
+    data = recipe["axes"]["r0c0"]["calls"][0]["kwargs"]["data"]
+    # Assert
+    assert set(data) == expected_columns
