@@ -6,6 +6,8 @@ Derives all colors from the SCITEX preset palette defined in
 ``styles/presets/SCITEX.yaml`` rather than hardcoding hex values.
 """
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Dict, List, Tuple
 
 # ---------------------------------------------------------------------------
@@ -113,6 +115,17 @@ MIN_TEXT_PT = 6.0
 # Emit the "no active style, using fallback fonts" warning at most once so a
 # render loop does not spam the log (no-silent-fallback: still surfaced once).
 _FALLBACK_WARNED = False
+_REPLAY_FONTS = ContextVar("figrecipe_diagram_fonts", default=None)
+
+
+@contextmanager
+def replay_fonts(config):
+    """Scope the saved font choices to one diagram render."""
+    token = _REPLAY_FONTS.set(config)
+    try:
+        yield
+    finally:
+        _REPLAY_FONTS.reset(token)
 
 
 def _with_cjk_fallback(family):
@@ -126,7 +139,7 @@ def _with_cjk_fallback(family):
     return chain
 
 
-def resolve_font_config() -> Dict[str, object]:
+def resolve_font_config(*, warn_if_fallback=True) -> Dict[str, object]:
     """Resolve diagram font sizes from the *active* figrecipe style.
 
     Diagrams share ONE source of truth with regular figures: the active style's
@@ -162,6 +175,10 @@ def resolve_font_config() -> Dict[str, object]:
     """
     global _FALLBACK_WARNED
 
+    saved = _REPLAY_FONTS.get()
+    if saved is not None:
+        return saved
+
     import matplotlib as mpl
 
     config = dict(FONT_CONFIG)
@@ -178,7 +195,7 @@ def resolve_font_config() -> Dict[str, object]:
     # No style loaded -> intentional fallback to FONT_CONFIG constants. Surface
     # it once instead of silently shrinking/keeping the wrong size.
     if _STYLE_CACHE is None:
-        if not _FALLBACK_WARNED:
+        if warn_if_fallback and not _FALLBACK_WARNED:
             import warnings
 
             warnings.warn(
