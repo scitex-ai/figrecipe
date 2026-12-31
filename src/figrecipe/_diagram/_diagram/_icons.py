@@ -229,7 +229,8 @@ def render_icon(
     from ._icon_local import local_icon_path
 
     # A localized icon is drawn (and recorded) from its in-project copy.
-    named_asset = local_icon_path(diagram, iid) or resolve_named_icon(str(icon.source))
+    local_asset = local_icon_path(diagram, iid)
+    named_asset = local_asset or resolve_named_icon(str(icon.source))
     # A pack's icon ships with the installation; any other source is a file the
     # figure names.
     fpath = named_asset if named_asset is not None else locate(icon.source)
@@ -242,10 +243,10 @@ def render_icon(
             stacklevel=2,
         )
         return
-    if named_asset is not None:
+    if named_asset is not None and local_asset is None:
         asset_bytes = fpath.read_bytes()
     else:
-        with open_named(icon.source) as stream:
+        with open_named(local_asset or icon.source) as stream:
             asset_bytes = stream.read()
     if named_asset is not None:
         digest = sha256(asset_bytes).hexdigest()

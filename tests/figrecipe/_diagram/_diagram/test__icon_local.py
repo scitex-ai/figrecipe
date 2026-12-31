@@ -94,3 +94,58 @@ def test_copy_icons_false_draws_from_the_cache(setup):
     d.save(project / "fig.png", save_debug=False, copy_icons=False)
     # Assert
     assert not (project / "fig_icons").exists()
+
+
+def _replay_in_fresh_process(recipe, output, cwd):
+    import subprocess
+
+    return subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "figrecipe",
+            "reproduce",
+            str(recipe),
+            "-o",
+            str(output),
+        ],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+def test_replay_uses_the_copied_icon_without_pack_registration(setup):
+    # Arrange
+    diagram, _pack, cache, project = setup
+    diagram.add_box("host", "Workstation", x_mm=30, y_mm=24, width_mm=36, height_mm=10)
+    diagram.save(project / "fig.png", save_debug=False)
+    output = cache / "export" / "replayed.svg"
+    roundtrip = cache / "roundtrip" / "replayed.svg"
+    # Act
+    result = _replay_in_fresh_process(project / "fig.yaml", output, cache)
+    final = _replay_in_fresh_process(output.with_suffix(".yaml"), roundtrip, cache)
+    # Assert
+    assert (result.returncode, final.returncode, roundtrip.is_file()) == (
+        0,
+        0,
+        True,
+    ), result.stderr + final.stderr
+
+
+def test_replay_still_verifies_the_copied_icon(setup):
+    # Arrange
+    diagram, pack, cache, project = setup
+    diagram.save(project / "fig.png", save_debug=False)
+    icon = project / "fig_icons" / pack / "solid" / "server.svg"
+    icon.write_text(_SVG.replace("16V16", "15V15"))
+    output = cache / "replayed.svg"
+    # Act
+    result = _replay_in_fresh_process(project / "fig.yaml", output, cache)
+    # Assert
+    assert (
+        result.returncode,
+        "does not match its recipe SHA-256" in result.stderr,
+        output.exists(),
+    ) == (1, True, False)

@@ -19,6 +19,7 @@ from .._utils._numpy_io import (
     DataFormat,
 )
 from ._clew import is_tracking, record_font_environment, record_output
+from ._diagram_icons import save_diagram_icons
 from ._reproducible_id import assign_content_id, recipe_yaml
 from ._save_single_csv import process_arrays_for_single_csv
 from ._tick_faithfulness import (
@@ -138,6 +139,7 @@ def save_recipe(
 
     # Convert record to dict
     data = record.to_dict()
+    save_diagram_icons(data, data_dir)
 
     # Check if we can use symlinks for composed figures
     source_data_dirs = getattr(record, "source_data_dirs", None)

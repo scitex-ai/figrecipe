@@ -26,6 +26,7 @@ from .._utils._numpy_io import (
     load_single_csv,
 )
 from ._clew import record_input
+from ._diagram_icons import bind_diagram_icons
 from ._utils import iter_csv_calls
 
 
@@ -232,7 +233,9 @@ def _load_recipe(path: Path) -> Tuple[FigureRecord, Optional[str]]:
             raise ValueError("Expected a FigRecipe YAML recipe with an 'axes' mapping.")
 
     # Resolve data file references
-    data = _resolve_data_references(data, _data_base_dirs(path))
+    base_dirs = _data_base_dirs(path)
+    bind_diagram_icons(data, lambda ref: _find_data_file(base_dirs, ref))
+    data = _resolve_data_references(data, base_dirs)
 
     return FigureRecord.from_dict(data), str(version) if version is not None else None
 

@@ -119,6 +119,14 @@ The example writes a vector PDF, a YAML recipe with copies of its two icons,
 and `icon_credits.txt` in `13_diagram_icons_out/`. Use the credit in the
 figure caption and keep the `architecture_icons/` folder with the recipe.
 
+To replay the recipe offline from those copies:
+
+```bash
+figrecipe reproduce 13_diagram_icons_out/architecture.yaml -o replay/architecture.pdf
+```
+
+Keep `replay/architecture_data/` with the new YAML if you move it.
+
 ## Diagram layouts
 
 The documentation gallery shows smaller versions of the left-to-right and
