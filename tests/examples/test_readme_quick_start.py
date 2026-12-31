@@ -118,7 +118,11 @@ def test_python_api_example_shares_a_figure_from_an_empty_directory(tmp_path):
     )
     shutil.copyfile(sender / "figure.plt.zip", recipient / "figure.plt.zip")
     replay = re.findall(r"```python\n(.*?)\n```", section, re.DOTALL)[-1]
-    points = "import json\nprint(json.dumps(ax.lines[0].get_xydata().tolist()))"
+    points = (
+        "import json\n"
+        "fr.save(fig, 'received.png')\n"
+        "print(json.dumps(ax.lines[0].get_xydata().tolist()))"
+    )
     # Act
     result = subprocess.run(
         [sys.executable, "-c", f"{replay}\n{points}"],
@@ -127,5 +131,14 @@ def test_python_api_example_shares_a_figure_from_an_empty_directory(tmp_path):
         capture_output=True,
         text=True,
     )
+    data_files = sorted((recipient / "received_data").glob("*.csv"))
     # Assert
-    assert json.loads(result.stdout.splitlines()[-1]) == [[0, 1], [1, 3], [2, 2]]
+    assert (
+        json.loads(result.stdout.splitlines()[-1]),
+        [(path.name, path.is_file() and not path.is_symlink()) for path in data_files],
+        "source data file for call" in result.stderr,
+    ) == (
+        [[0, 1], [1, 3], [2, 2]],
+        [("measurements_x.csv", True), ("measurements_y.csv", True)],
+        False,
+    )

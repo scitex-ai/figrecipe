@@ -169,7 +169,9 @@ def clear_recipe_parse_cache() -> None:
     _PARSE_STATS.update(hits=0, misses=0)
 
 
-def load_recipe(path: Union[str, Path]) -> FigureRecord:
+def load_recipe(
+    path: Union[str, Path], *, temporary_data_dir: Optional[Path] = None
+) -> FigureRecord:
     """Load a figure record from YAML file.
 
     Handles both standard figure recipes and standalone diagram recipes
@@ -181,18 +183,20 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
     ----------
     path : str or Path
         Path to .yaml recipe file.
+    temporary_data_dir : Path, optional
+        Backing files under this directory must be re-saved from memory.
 
     Returns
     -------
     FigureRecord
         Loaded figure record.
     """
-    record, _ = load_recipe_with_version(path)
+    record, _ = load_recipe_with_version(path, temporary_data_dir=temporary_data_dir)
     return record
 
 
 def load_recipe_with_version(
-    path: Union[str, Path],
+    path: Union[str, Path], *, temporary_data_dir: Optional[Path] = None
 ) -> Tuple[FigureRecord, Optional[str]]:
     """Load a figure record and the schema version declared by its source."""
     path = Path(path)
@@ -204,10 +208,12 @@ def load_recipe_with_version(
     record_input(path)
 
     with recipe_files(path):
-        return _load_recipe(path)
+        return _load_recipe(path, temporary_data_dir)
 
 
-def _load_recipe(path: Path) -> Tuple[FigureRecord, Optional[str]]:
+def _load_recipe(
+    path: Path, temporary_data_dir: Optional[Path] = None
+) -> Tuple[FigureRecord, Optional[str]]:
     with open_named(path, "r") as f:
         text = f.read()
     check_bytes(len(text), path, MAX_RECIPE_BYTES)
@@ -241,7 +247,7 @@ def _load_recipe(path: Path) -> Tuple[FigureRecord, Optional[str]]:
     # Resolve data file references
     base_dirs = _data_base_dirs(path)
     bind_diagram_icons(data, lambda ref: _find_data_file(base_dirs, ref))
-    data = _resolve_data_references(data, base_dirs)
+    data = _resolve_data_references(data, base_dirs, temporary_data_dir)
 
     return FigureRecord.from_dict(data), str(version) if version is not None else None
 
@@ -298,6 +304,7 @@ def _drop_memory_keys(arg: Dict[str, Any]) -> int:
 def _resolve_data_references(
     data: Dict[str, Any],
     base_dir,
+    temporary_data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Resolve file references to actual array data.
 
@@ -405,8 +412,17 @@ def _resolve_data_references(
                             arg["data"] = arr.tolist()
                             arg["_loaded_array"] = arr
 
-                        # Store source file path for symlink support
-                        arg["_source_file"] = str(file_path.resolve())
+                        source_file = file_path.resolve()
+                        if (
+                            temporary_data_dir is not None
+                            and source_file.is_relative_to(temporary_data_dir)
+                        ):
+                            # The extraction is removed once replay returns.
+                            # Keep the packed array so ragged columns can also
+                            # be filed with their existing length metadata.
+                            arg["_array"] = arr
+                        else:
+                            arg["_source_file"] = str(source_file)
                         record_input(file_path)  # clew: data file as input
                     else:
                         # Fail loud: a referenced data file that does not

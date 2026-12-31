@@ -9,18 +9,18 @@ import numpy as np
 from matplotlib.axes import Axes
 
 from .._host._hosting import HostRefusal, is_hosted
-from .._host._project_files import open_named, recipe_files, scratch_folder
-from .._recorder import CallRecord, FigureRecord
-from .._recorder._call_artists import note_call
-from .._serializer import load_recipe
-from .._serializer._clew import collecting_inputs, record_input
-from .._serializer._derived_sources import snapshot_sources
 from .._host._limits import check_calls, check_panels
+from .._host._project_files import open_named, recipe_files, scratch_folder
 from .._host._size import fitting_dpi
 from .._host._tex import check_offered
 from .._host._tex_choice import check_recipe_tex
 from .._host._turn import drawing
 from .._host._work import check_call
+from .._recorder import CallRecord, FigureRecord
+from .._recorder._call_artists import note_call
+from .._serializer import load_recipe
+from .._serializer._clew import collecting_inputs, record_input
+from .._serializer._derived_sources import snapshot_sources
 from .._utils._bundle import resolve_recipe_path
 from .._utils._grid import grid_id, parse_grid_id
 from ._colorbars import _replay_colorbars
@@ -76,7 +76,11 @@ def reproduce(
         path, from_zip = resolve_recipe_path(path, unpacked)
         with collecting_inputs() as sources:
             fig_axes = _reproduce_from_path(
-                path, calls, skip_decorations, apply_overrides
+                path,
+                calls,
+                skip_decorations,
+                apply_overrides,
+                temporary_data_dir=from_zip.resolve() if from_zip else None,
             )
     fig = fig_axes[0]
     if from_zip is None and getattr(fig, "record", None) is not None:
@@ -84,9 +88,11 @@ def reproduce(
     return fig_axes
 
 
-def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
+def _reproduce_from_path(
+    path, calls, skip_decorations, apply_overrides, *, temporary_data_dir
+):
     """Load the recipe at ``path`` (+ overrides) and rebuild the figure."""
-    record = load_recipe(path)
+    record = load_recipe(path, temporary_data_dir=temporary_data_dir)
     manual_overrides = {}
 
     # Check for override file and merge if exists
@@ -154,9 +160,7 @@ def reproduce_from_record(
     """
     check_offered(record)
     check_recipe_tex(record)
-    check_calls(
-        sum(len(a.calls) + len(a.decorations) for a in record.axes.values())
-    )
+    check_calls(sum(len(a.calls) + len(a.decorations) for a in record.axes.values()))
 
     # mm-based composed figures (plt.compose) key their panels "ax_mm_*" and
     # position each via add_axes(bbox); the grid model below can't represent that

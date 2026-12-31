@@ -88,7 +88,12 @@ def in_place_array_sources(data: dict, data_dir: Path) -> dict[str, Path | None]
 
 def save_claimed_array(data, path: Path, data_format: str, claimed: dict) -> Path:
     """Write an array under a name unused by any array or link in this save."""
-    if data_format == "csv" and data.ndim > 2:
+    # CSV cannot preserve byte strings verbatim or round-trip these shapes.
+    if data_format == "csv" and (
+        data.dtype.kind == "S"
+        or data.ndim not in (1, 2)
+        or (data.ndim == 2 and (data.size == 0 or data.shape[1] == 1))
+    ):
         data_format = "npz"
     suffix = {"csv": ".csv", "npz": ".npz"}.get(data_format, ".npy")
     stem = path.stem

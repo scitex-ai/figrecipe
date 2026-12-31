@@ -252,6 +252,51 @@ def incomplete_recipe(recorded_line):
     return recipe
 
 
+@pytest.mark.parametrize("data", [1, [[0], [1], [2]], [b"aa", b"bc", b"cd"]])
+def test_reproduce_zip_preserves_arrays(tmp_path, data):
+    # Arrange
+    from zipfile import ZipFile
+
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from click.testing import CliRunner
+
+    import figrecipe as fr
+    from figrecipe._cli import main
+    from figrecipe._serializer import load_recipe
+
+    values = np.asarray(data)
+    fig, ax = fr.subplots()
+    ax.plot(values, values, id="line")
+    call = next(iter(fig.record.axes.values())).calls[0]
+    for arg in call.args:
+        arg["_array"] = values
+    try:
+        recipe = fig.save_recipe(tmp_path / "recipe.yaml", data_format="npz")
+    finally:
+        plt.close(fig.fig)
+    bundle = tmp_path / "figure.zip"
+    with ZipFile(bundle, "w") as archive:
+        archive.write(recipe, recipe.name)
+        for path in (tmp_path / "recipe_data").glob("*.npz"):
+            archive.write(path, path.relative_to(tmp_path))
+    output = tmp_path / "received.png"
+    # Act
+    result = CliRunner().invoke(main, ["reproduce", str(bundle), "-o", str(output)])
+    output_recipe = output.with_suffix(".yaml")
+    loaded = load_recipe(output_recipe) if result.exit_code == 0 else None
+    saved_arrays = (
+        [arg["_loaded_array"] for arg in next(iter(loaded.axes.values())).calls[0].args]
+        if loaded
+        else []
+    )
+    # Assert
+    assert (
+        result.exit_code,
+        [(array.shape, array.dtype, array.tobytes()) for array in saved_arrays],
+    ) == (0, [(values.shape, values.dtype, values.tobytes())] * 2), result.output
+
+
 @pytest.mark.parametrize(
     "variant", ["current", "legacy", "trace", "decoration", "colorbars", "panels"]
 )
