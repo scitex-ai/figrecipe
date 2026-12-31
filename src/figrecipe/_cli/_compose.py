@@ -43,7 +43,8 @@ def compose(
 ) -> None:
     """Compose multiple figures into one.
 
-    SOURCES are paths to .yaml recipe files, images or bundle directories.
+    SOURCES are paths to YAML recipe files, images or recipe directories.
+    A directory can contain recipe.yaml, recipe.yml, or a single YAML file.
     Panels keep the size they were saved with.
 
     \b
@@ -60,6 +61,7 @@ def compose(
     from .._composition._layout_solver import solve_layout_to_mm
     from .._composition._source_parser import find_companion_recipe, is_image_file
     from .._reproducer._warnings import capture_replay_failures
+    from .._utils._bundle import resolve_recipe_path
 
     if len(sources) < 2:
         raise click.ClickException("At least 2 source figures required.")
@@ -70,7 +72,7 @@ def compose(
     # Every panel keeps the size it was saved with.
     try:
         paths = [Path(s) for s in sources]
-        paths = [p / "recipe.yaml" if p.is_dir() else p for p in paths]
+        paths = [resolve_recipe_path(p)[0] if p.is_dir() else p for p in paths]
         source_files = set(paths)
         for path in paths:
             if is_image_file(path) and (recipe := find_companion_recipe(path)):

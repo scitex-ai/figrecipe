@@ -6,14 +6,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .._host._pictures import open_picture
+from .._utils._bundle import find_companion_recipe
+from ._source_parser import VECTOR_EXTENSIONS, is_image_file
 
 
 def _placed_size_mm(image: Path):
     """The size of a picture's panel when notes stand below it, from its recipe."""
     import yaml
 
-    recipe = image.with_suffix(".yaml")
-    if not recipe.is_file():
+    recipe = find_companion_recipe(image)
+    if recipe is None:
         return None
     try:
         figure = (yaml.safe_load(recipe.read_text(encoding="utf-8")) or {})["figure"]
@@ -65,15 +67,23 @@ def solve_layout_to_mm(
     sizes = []
     for src in sources:
         path = Path(src)
-        if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".gif"}:
-            with open_picture(path) as img:
-                # Assume 300 dpi, convert to mm
-                w_mm = img.width / 300 * 25.4
-                h_mm = img.height / 300 * 25.4
-                sizes.append(_placed_size_mm(path) or (w_mm, h_mm))
-        else:
+        if not is_image_file(path):
             recorded = _recorded_size_mm(path) if recorded_sizes else None
             sizes.append(recorded or (60.0, 45.0))
+            continue
+
+        is_vector = path.suffix.lower() in VECTOR_EXTENSIONS
+        if is_vector and (recipe := find_companion_recipe(path)) is not None:
+            # The editable recipe can supply the size without rendering the SVG.
+            recorded = _recorded_size_mm(recipe) if recorded_sizes else None
+            sizes.append(recorded or (60.0, 45.0))
+            continue
+
+        with open_picture(path) as img:
+            # SVG is drawn at 96 dpi. Keep the 300 dpi convention for rasters.
+            dpi = 96 if is_vector else 300
+            size_mm = (img.width / dpi * 25.4, img.height / dpi * 25.4)
+            sizes.append(_placed_size_mm(path) or size_mm)
 
     # Calculate positions based on layout
     sources_mm = {}

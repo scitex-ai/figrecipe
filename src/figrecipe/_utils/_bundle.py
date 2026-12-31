@@ -48,7 +48,7 @@ def resolve_recipe_path(
 
     Handles multiple input formats:
     - Direct YAML file: Returns as-is
-    - Image file (.png, etc.): Finds associated .yaml
+    - Image file (.png, etc.): Finds associated .yaml or .yml
     - Directory: Looks for recipe.yaml inside
     - ZIP file: Extracts and finds recipe.yaml
 
@@ -112,19 +112,23 @@ def resolve_recipe_path(
     )
 
 
+def find_companion_recipe(image_path: Path) -> Optional[Path]:
+    """Find a same-stem recipe for an image, preferring .yaml over .yml."""
+    for suffix in (".yaml", ".yml"):
+        candidate = image_path.with_suffix(suffix)
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def _resolve_from_image(path: Path) -> Path:
-    """Find YAML recipe associated with an image file."""
-    yaml_path = path.with_suffix(".yaml")
-    if yaml_path.is_file():
-        return yaml_path
-
-    yml_path = path.with_suffix(".yml")
-    if yml_path.is_file():
-        return yml_path
-
+    """Find the YAML recipe associated with an image or explain what's missing."""
+    recipe = find_companion_recipe(path)
+    if recipe is not None:
+        return recipe
     raise FileNotFoundError(
         f"Recipe file not found for {path.name}. "
-        f"Expected {yaml_path.name} or {yml_path.name}"
+        f"Expected {path.with_suffix('.yaml').name} or {path.with_suffix('.yml').name}"
     )
 
 
@@ -151,12 +155,13 @@ def _resolve_from_directory(path: Path) -> Path:
     if yaml_files:
         raise FileNotFoundError(
             f"Multiple YAML files found in {path}. "
-            f"Expected {RECIPE_FILENAME} or a single .yaml file."
+            f"Expected {RECIPE_FILENAME}, {RECIPE_FILENAME_ALT}, or a single YAML file. "
+            "Pass the recipe file directly to choose one."
         )
 
     raise FileNotFoundError(
         f"No recipe found in directory {path}. "
-        f"Expected {RECIPE_FILENAME} or a .yaml file."
+        f"Expected {RECIPE_FILENAME}, {RECIPE_FILENAME_ALT}, or a single .yaml or .yml file."
     )
 
 

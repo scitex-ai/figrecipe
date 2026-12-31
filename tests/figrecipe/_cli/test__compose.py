@@ -43,6 +43,88 @@ def test_each_panel_keeps_its_size(panels):
     )
 
 
+@pytest.mark.parametrize("recipe_name", ["figure.yaml", "recipe.yml"])
+def test_compose_accepts_the_same_recipe_directory_as_replay(panels, recipe_name):
+    # Arrange
+    import matplotlib.pyplot as plt
+
+    folder = panels / "first-figure"
+    folder.mkdir()
+    fig, ax = fr.subplots(axes_width_mm=30, axes_height_mm=20)
+    ax.plot([0, 1, 2], [3, 1, 2], id="first")
+    try:
+        fr.save(fig, folder / recipe_name, validate=False, verbose=False)
+    finally:
+        plt.close(fig.fig)
+    # Act
+    sizes = [info["axes_size_mm"] for info in _compose(panels, [folder, "b.yaml"])]
+    # Assert
+    assert [value for size in sizes for value in size] == pytest.approx(
+        [30, 20, 45, 20], abs=0.2
+    )
+
+
+def test_compose_names_an_ambiguous_source_directory(panels):
+    # Arrange
+    output = panels / "combined.png"
+    # Act
+    result = CliRunner().invoke(
+        main, ["compose", str(panels), str(panels / "b.yaml"), "-o", str(output)]
+    )
+    # Assert
+    assert (
+        result.exit_code,
+        "Multiple YAML files" in result.output,
+        "Pass the recipe file directly" in result.output,
+        str(panels) in result.output,
+        output.exists(),
+    ) == (1, True, True, True, False), result.output
+
+
+def test_compose_keeps_lines_from_an_image_with_a_yml_recipe(panels):
+    # Arrange
+    import shutil
+
+    folder = panels / "shared-panel"
+    folder.mkdir()
+    image = folder / "a.png"
+    shutil.copyfile(panels / "a.png", image)
+    shutil.copyfile(panels / "a.yaml", image.with_suffix(".yml"))
+    shutil.copytree(panels / "a_data", folder / "a_data")
+    output = panels / "combined.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["compose", str(image), str(panels / "b.yaml"), "-o", str(output)]
+    )
+    fig, _ = fr.reproduce(output.with_suffix(".yaml"))
+    lines = [[list(line.get_ydata()) for line in ax.lines] for ax in fig.fig.axes]
+
+    # Assert
+    assert (result.exit_code, lines) == (0, [[[1, 4, 9]], [[1, 4, 9]]]), result.output
+
+
+@pytest.mark.parametrize("suffix", [".svg", ".tif"])
+def test_compose_accepts_exported_figure_paths(panels, suffix):
+    # Arrange
+    image = panels / f"export{suffix}"
+    fig, _ = fr.reproduce(panels / "a.yaml")
+    fr.save(fig, image, validate=False, verbose=False)
+    output = panels / "combined.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["compose", str(image), str(panels / "b.yaml"), "-o", str(output)]
+    )
+    lines = []
+    if result.exit_code == 0:
+        reproduced, _ = fr.reproduce(output.with_suffix(".yaml"))
+        lines = [len(ax.lines) for ax in reproduced.fig.axes]
+
+    # Assert
+    assert (result.exit_code, lines) == (0, [1, 1]), result.output
+
+
 @pytest.mark.parametrize(
     "options,columns,rows",
     [
