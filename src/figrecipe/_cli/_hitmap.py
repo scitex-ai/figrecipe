@@ -72,7 +72,8 @@ def hitmap(
     - diff mode: Green=match, red intensity=difference magnitude
     - binary mode: Green=match, red=mismatch
     - heatmap mode: Colors show differences relative to the largest difference
-      in the comparison. Matches within the threshold use the lowest color.
+      in the comparison. Matches use the lowest color before region boxes are
+      drawn.
 
     Examples:
         figrecipe show-hitmap original.png reproduced.png
