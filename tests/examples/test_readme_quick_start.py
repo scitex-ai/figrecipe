@@ -1,7 +1,9 @@
 """Check the public README install path and run its starter recipe."""
 
+import json
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -97,3 +99,33 @@ def test_quick_start_exports_a_pdf_and_preserves_source_files(tmp_path):
         b"%PDF",
         original,
     )
+
+
+def test_python_api_example_shares_a_figure_from_an_empty_directory(tmp_path):
+    # Arrange
+    readme = README.read_text(encoding="utf-8")
+    section = readme.split("<strong>Python API</strong>", 1)[1].split("</details>", 1)[
+        0
+    ]
+    sender = tmp_path / "sender"
+    recipient = tmp_path / "recipient"
+    sender.mkdir()
+    recipient.mkdir()
+    subprocess.run(
+        [sys.executable, "-c", _command_block(section, "python")],
+        cwd=sender,
+        check=True,
+    )
+    shutil.copyfile(sender / "figure.plt.zip", recipient / "figure.plt.zip")
+    replay = re.findall(r"```python\n(.*?)\n```", section, re.DOTALL)[-1]
+    points = "import json\nprint(json.dumps(ax.lines[0].get_xydata().tolist()))"
+    # Act
+    result = subprocess.run(
+        [sys.executable, "-c", f"{replay}\n{points}"],
+        cwd=recipient,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    # Assert
+    assert json.loads(result.stdout.splitlines()[-1]) == [[0, 1], [1, 3], [2, 2]]

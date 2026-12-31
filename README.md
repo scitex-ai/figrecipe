@@ -218,17 +218,23 @@ provenance (see [Lint Rules](#lint-rules)).
 <br>
 
 ```python
+import figrecipe as fr
+
 fig, ax = fr.subplots()
-fr.save(fig, "figure.png")              # image + recipe + data, replay-checked
-fr.save(fig, "figure.plt.zip")          # self-contained single-plot bundle
-fig, ax = fr.reproduce("figure.yaml")
-fig, axes = fr.compose(
-    sources={"A": "panel_a.yaml", "B": "panel_b.yaml"},
-    layout=[["A", "B"]],
-    panel_labels=True,
-)
-ax.add_stat_annotation(x1=0, x2=1, p_value=0.01, style="stars")
+ax.plot([0, 1, 2], [1, 3, 2], id="measurements")
+fr.save(fig, "figure.plt.zip")
 ```
+
+Send `figure.plt.zip`. The recipient can replay it in a new Python session.
+
+```python
+import figrecipe as fr
+
+fig, ax = fr.reproduce("figure.plt.zip")
+```
+
+Use `fr.compose()` to arrange saved panels and `ax.add_stat_annotation()` to
+annotate statistical comparisons.
 
 **[Full API reference](https://figrecipe.readthedocs.io/en/latest/api/figrecipe.html)**
 
