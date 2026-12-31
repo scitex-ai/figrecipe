@@ -27,8 +27,9 @@ from ._json_output import json_requested
 def info(source: str, as_json: bool, verbose: bool) -> None:
     """Show information about a recipe.
 
-    SOURCE is a YAML recipe file, an unpacked bundle directory, or a ZIP bundle
-    containing a YAML recipe.
+    SOURCE is a YAML recipe file, an image with a same-stem YAML recipe beside
+    it, an unpacked bundle directory, or a ZIP bundle containing a YAML recipe.
+    You can inspect the metadata even when the recipe's data files are missing.
 
     \b
     Example:

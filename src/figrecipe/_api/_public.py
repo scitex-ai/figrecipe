@@ -276,7 +276,7 @@ def reproduce(
 
 
 def info(path: Union[str, Path]) -> Dict[str, Any]:
-    """Get information about a recipe without reproducing."""
+    """Get recipe metadata without loading its referenced data files."""
     return get_recipe_info(path)
 
 

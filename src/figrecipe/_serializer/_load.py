@@ -27,74 +27,8 @@ from .._utils._numpy_io import (
 )
 from ._clew import record_input
 from ._diagram_icons import bind_diagram_icons
+from ._diagram_recipe import convert_diagram_to_figure_recipe
 from ._utils import iter_csv_calls
-
-
-def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
-    """Convert standalone diagram YAML to figure recipe format.
-
-    Standalone diagram recipes have ``type: diagram`` with the diagram
-    specification under the ``diagram`` key.  This wraps them into the
-    standard figure recipe structure so that the editor, composer, and
-    reproducer can handle them uniformly.
-
-    Parameters
-    ----------
-    data : dict
-        Raw YAML data with ``type: diagram``.
-
-    Returns
-    -------
-    dict
-        Figure recipe data with embedded diagram call.
-    """
-    diagram_data = dict(data.get("diagram", {}))
-    dpi = data.get("dpi", 200)
-
-    # Compute figsize from diagram dimensions (mm -> inches)
-    width_mm = diagram_data.get("width_mm", 200.0)
-    height_mm = diagram_data.get("height_mm", 120.0)
-    if "xlim" in diagram_data:
-        xlim = diagram_data["xlim"]
-        width_mm = (xlim[1] if isinstance(xlim, list) else xlim) - (
-            xlim[0] if isinstance(xlim, list) else 0
-        )
-    if "ylim" in diagram_data:
-        ylim = diagram_data["ylim"]
-        height_mm = (ylim[1] if isinstance(ylim, list) else ylim) - (
-            ylim[0] if isinstance(ylim, list) else 0
-        )
-    figsize = [width_mm / 25.4, height_mm / 25.4]
-    diagram_kwargs = {"diagram_data": diagram_data}
-    if data.get("font_config") is not None:
-        diagram_kwargs["font_config"] = data["font_config"]
-
-    return {
-        "figrecipe": data.get("figrecipe", "1.0"),
-        "id": data.get("id", "fig_diagram"),
-        "created": data.get("created", ""),
-        "matplotlib_version": "",
-        "figure": {
-            "figsize": figsize,
-            "dpi": dpi,
-            "rcparams": data.get("rcparams"),
-        },
-        "axes": {
-            "ax_0_0": {
-                "calls": [
-                    {
-                        "id": "diagram_0",
-                        "function": "diagram",
-                        "args": [],
-                        "kwargs": diagram_kwargs,
-                        "timestamp": data.get("created", ""),
-                    }
-                ],
-                "decorations": [],
-            }
-        },
-    }
-
 
 # Parsed-recipe cache, keyed by the SHA-256 of the recipe TEXT (never by path or
 # mtime, so an edited file can never be served stale). One compose call reads
@@ -196,9 +130,12 @@ def load_recipe(
 
 
 def load_recipe_with_version(
-    path: Union[str, Path], *, temporary_data_dir: Optional[Path] = None
+    path: Union[str, Path],
+    *,
+    temporary_data_dir: Optional[Path] = None,
+    resolve_data: bool = True,
 ) -> Tuple[FigureRecord, Optional[str]]:
-    """Load a figure record and the schema version declared by its source."""
+    """Load a recipe and its declared version, optionally for metadata only."""
     path = Path(path)
 
     # Record the recipe as a clew input of the active session (no-op without
@@ -208,11 +145,11 @@ def load_recipe_with_version(
     record_input(path)
 
     with recipe_files(path):
-        return _load_recipe(path, temporary_data_dir)
+        return _load_recipe(path, temporary_data_dir, resolve_data=resolve_data)
 
 
 def _load_recipe(
-    path: Path, temporary_data_dir: Optional[Path] = None
+    path: Path, temporary_data_dir: Optional[Path], *, resolve_data: bool
 ) -> Tuple[FigureRecord, Optional[str]]:
     with open_named(path, "r") as f:
         text = f.read()
@@ -231,7 +168,7 @@ def _load_recipe(
             raise ValueError(
                 "Expected a FigRecipe YAML recipe with a 'diagram' mapping."
             )
-        data = _convert_diagram_to_figure_recipe(data)
+        data = convert_diagram_to_figure_recipe(data)
     else:
         axes = data.get("axes")
         if "plots" in data or isinstance(axes, list):
@@ -244,10 +181,10 @@ def _load_recipe(
         ):
             raise ValueError("Expected a FigRecipe YAML recipe with an 'axes' mapping.")
 
-    # Resolve data file references
-    base_dirs = _data_base_dirs(path)
-    bind_diagram_icons(data, lambda ref: _find_data_file(base_dirs, ref))
-    data = _resolve_data_references(data, base_dirs, temporary_data_dir)
+    if resolve_data:
+        base_dirs = _data_base_dirs(path)
+        bind_diagram_icons(data, lambda ref: _find_data_file(base_dirs, ref))
+        data = _resolve_data_references(data, base_dirs, temporary_data_dir)
 
     return FigureRecord.from_dict(data), str(version) if version is not None else None
 

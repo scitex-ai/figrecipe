@@ -17,7 +17,7 @@ def get_recipe_info(
     path: Union[str, Path], *, include_recipe_version: bool = False
 ) -> Dict[str, Any]:
     """Get recipe metadata without reproducing, optionally with the source version."""
-    record, version = load_recipe_with_version(path)
+    record, version = load_recipe_with_version(path, resolve_data=False)
 
     all_calls = []
     for ax_record in record.axes.values():
