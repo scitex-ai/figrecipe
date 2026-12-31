@@ -96,6 +96,7 @@ def resolve_recipe_path(
         ".jpg",
         ".jpeg",
         ".pdf",
+        ".eps",
         ".svg",
         ".tif",
         ".tiff",

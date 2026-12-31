@@ -45,6 +45,7 @@ def compose(
 
     SOURCES are paths to YAML recipe files, images or recipe directories.
     A directory can contain recipe.yaml, recipe.yml, or a single YAML file.
+    PDF and EPS inputs use a same-stem YAML recipe beside the export.
     Panels keep the size they were saved with.
 
     \b
@@ -72,9 +73,14 @@ def compose(
 
     # Every panel keeps the size it was saved with.
     try:
-        paths = [Path(s) for s in sources]
-        paths = [resolve_recipe_path(p)[0] if p.is_dir() else p for p in paths]
-        source_files = set(paths)
+        supplied_paths = [Path(source) for source in sources]
+        paths = [
+            resolve_recipe_path(path)[0]
+            if path.is_dir() or path.suffix.lower() in {".pdf", ".eps"}
+            else path
+            for path in supplied_paths
+        ]
+        source_files = set(supplied_paths + paths)
         for path in paths:
             if is_image_file(path) and (recipe := find_companion_recipe(path)):
                 source_files.add(recipe)

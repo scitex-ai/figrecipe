@@ -104,7 +104,7 @@ def test_compose_keeps_lines_from_an_image_with_a_yml_recipe(panels):
     assert (result.exit_code, lines) == (0, [[[1, 4, 9]], [[1, 4, 9]]]), result.output
 
 
-@pytest.mark.parametrize("suffix", [".svg", ".tif"])
+@pytest.mark.parametrize("suffix", [".svg", ".tif", ".pdf", ".eps"])
 def test_compose_accepts_exported_figure_paths(panels, suffix):
     # Arrange
     image = panels / f"export{suffix}"
@@ -123,6 +123,51 @@ def test_compose_accepts_exported_figure_paths(panels, suffix):
 
     # Assert
     assert (result.exit_code, lines) == (0, [1, 1]), result.output
+
+
+def test_compose_explains_a_missing_pdf_recipe(panels):
+    # Arrange
+    fig, _ = fr.reproduce(panels / "a.yaml")
+    fr.save(fig, panels / "saved.pdf", validate=False, verbose=False)
+    image = panels / "shared.pdf"
+    image.write_bytes((panels / "saved.pdf").read_bytes())
+    output = panels / "combined.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["compose", str(image), str(panels / "b.yaml"), "-o", str(output)]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Recipe file not found for shared.pdf" in result.output,
+        "shared.yaml or shared.yml" in result.output,
+        output.exists(),
+    ) == (1, True, True, False), result.output
+
+
+def test_compose_preserves_the_pdf_input_when_output_is_a_hard_link(panels):
+    # Arrange
+    fig, _ = fr.reproduce(panels / "a.yaml")
+    source = panels / "saved.pdf"
+    fr.save(fig, source, validate=False, verbose=False)
+    output = panels / "alias.pdf"
+    output.hardlink_to(source)
+    before = source.read_bytes()
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["compose", str(source), str(panels / "b.yaml"), "-o", str(output)]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "overwrite a source file" in result.output,
+        source.read_bytes() == before,
+        output.samefile(source),
+    ) == (2, True, True, True), result.output
 
 
 @pytest.mark.parametrize(
