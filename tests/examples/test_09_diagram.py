@@ -60,3 +60,31 @@ def test_replay_matches_original(gallery_output, original, replay):
     replayed = (gallery_output / f"{replay}.png").read_bytes()
     # Assert
     assert replayed == path.read_bytes()
+
+
+@pytest.mark.parametrize("name", ["diagram_lr", "diagram_tb"])
+def test_cli_replays_layout_from_a_fresh_process(gallery_output, name):
+    # Arrange
+    recipe = gallery_output / f"{name}.yaml"
+    replayed = gallery_output / f"cli_{name}.png"
+    # Act
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "figrecipe",
+            "reproduce",
+            str(recipe),
+            "-o",
+            str(replayed),
+        ],
+        cwd=gallery_output.parent,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    # Assert
+    assert (
+        completed.returncode == 0
+        and replayed.read_bytes() == recipe.with_suffix(".png").read_bytes()
+    ), completed.stderr
