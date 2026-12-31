@@ -1,11 +1,13 @@
 """Replay Matplotlib calls that refer to DataFrame columns by name."""
 
+import warnings
 from datetime import timedelta, timezone
 
 import matplotlib.pyplot as plt
 import pandas as pd
 import pytest
 import yaml
+from matplotlib import MatplotlibDeprecationWarning
 from matplotlib import __version__ as matplotlib_version
 from packaging.version import Version
 
@@ -221,3 +223,42 @@ def test_named_dataframe_histogram_stores_only_samples_and_weights(named_hist_re
     data = recipe["axes"]["r0c0"]["calls"][0]["kwargs"]["data"]
     # Assert
     assert data == {"value": [0, 1, 1, 2, 3], "mass": [2, 1, 3, 1, 2]}
+
+
+def test_legacy_histogram_replays_without_passing_deprecated_positionals(
+    figure, tmp_path
+):
+    # Arrange
+    fig, ax = figure
+    table = pd.DataFrame({"values": [0, 1, 1, 2, 3], "mass": [2, 1, 3, 1, 2]})
+    legacy = {
+        "range": (0, 4),
+        "density": True,
+        "weights": "mass",
+        "cumulative": True,
+        "bottom": 0.25,
+        "histtype": "stepfilled",
+        "align": "mid",
+        "orientation": "horizontal",
+    }
+    ax.hist("values", 4, data=table, **legacy)
+    fr.save(fig, tmp_path / "legacy.png", validate=False)
+    path = tmp_path / "legacy.yaml"
+    recipe = yaml.safe_load(path.read_text())
+    call = recipe["axes"]["r0c0"]["calls"][0]
+    for name, value in legacy.items():
+        call["kwargs"].pop(name, None)
+        call["args"].append({"name": name, "data": value})
+    path.write_text(yaml.safe_dump(recipe))
+
+    # Act
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "error",
+            message="Passing the range parameter",
+            category=MatplotlibDeprecationWarning,
+        )
+        result = validate_recipe(fig, path)
+
+    # Assert
+    assert result.mse == 0
