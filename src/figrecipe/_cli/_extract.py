@@ -49,6 +49,8 @@ def extract(
 
     For groups of different lengths, CSV uses a column per group and NPZ uses
     an array per group. Names are numbered from zero, such as x_0 and x_1.
+    CSV puts asymmetric errors in separate columns, such as yerr_lower
+    and yerr_upper, on the same rows as their plotted points.
 
     \b
     Example:
@@ -198,17 +200,38 @@ def _save_csv(path: Path, data: dict, mode: str) -> None:
     """Save data as CSV."""
     import numpy as np
 
-    # Try to create a table from the data
-    arrays = {
-        name: np.asarray(value).ravel()
-        for name, value in _export_fields(data).items()
-        if hasattr(value, "__len__")
-    }
+    from .._serializer._utils import claim_data_name
+
+    fields = _export_fields(data)
+    names = set(fields)
+    coordinate_sizes = [
+        np.size(fields[key]) for key in ("x", "y", "width", "height") if key in fields
+    ]
+    point_count = 0 if 0 in coordinate_sizes else max(coordinate_sizes, default=1)
+    has_asymmetric_errors = False
+    arrays = {}
+    for name, value in fields.items():
+        if not hasattr(value, "__len__"):
+            continue
+        array = np.asarray(value)
+        if name in {"xerr", "yerr"} and array.ndim == 2 and array.shape[0] == 2:
+            has_asymmetric_errors = True
+            if array.shape[1] == 1:
+                # Matplotlib broadcasts a single lower/upper pair to all points.
+                array = np.broadcast_to(array, (2, point_count))
+            for bound, values in zip(("lower", "upper"), array):
+                key = claim_data_name(f"{name}_{bound}", names, "_")
+                arrays[key] = values
+        else:
+            arrays[name] = array.ravel()
 
     if not arrays:
         return
 
     max_len = max(len(array) for array in arrays.values())
+    if has_asymmetric_errors and point_count == 0:
+        # A scalar bar extent with an empty position still plots zero bars.
+        max_len = 0
     with path.open(mode, encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(arrays)
