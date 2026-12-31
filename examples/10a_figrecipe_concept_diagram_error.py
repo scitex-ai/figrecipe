@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-07 17:18:19 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/examples/10a_figrecipe_concept_diagram_error.py
 
 
 """FigRecipe concept diagram using fr.Diagram.

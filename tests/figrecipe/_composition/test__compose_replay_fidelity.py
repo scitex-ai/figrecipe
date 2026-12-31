@@ -186,3 +186,115 @@ if __name__ == "__main__":
     pytest.main([__file__, "-v"])
 
 # EOF
+
+
+@pytest.mark.parametrize(
+    "compose_options",
+    [
+        pytest.param(
+            lambda recipe: {
+                "sources": {recipe: {"xy_mm": (8, 8), "size_mm": (65, 45)}},
+                "canvas_size_mm": (85, 65),
+            },
+            id="mm",
+        ),
+        pytest.param(
+            lambda recipe: {"sources": {(0, 0): recipe}, "layout": (1, 1)},
+            id="grid",
+        ),
+    ],
+)
+def test_composition_keeps_saved_view_limits(tmp_path, compose_options):
+    # Arrange
+    import matplotlib.pyplot as plt
+
+    source, ax = fr.subplots()
+    ax.plot([0, 1, 2, 3], [1, 4, 2, 3])
+    ax.set_xticks([0, 1, 2, 3])
+    ax.set_yticks([1, 2, 3, 4])
+    # Use the underlying axes as a toolbar zoom would. Save captures the
+    # resulting view in the recipe even though there is no recorded setter.
+    ax.ax.set_xlim(0.5, 2.5)
+    ax.ax.set_ylim(1.5, 3.5)
+    recipe = tmp_path / "source.yaml"
+    fr.save(source, recipe, validate=False, verbose=False)
+    standalone, _ = fr.reproduce(recipe)
+
+    # Act
+    figure, _ = fr.compose(**compose_options(recipe))
+    panel = figure.fig.axes[0]
+    composed_view = (*panel.get_xlim(), *panel.get_ylim())
+    panel.set_xlim(0.75, 2.25)
+    output = tmp_path / "composed.png"
+    fr.save(figure, output, validate=False, verbose=False)
+    replay, _ = fr.reproduce(output.with_suffix(".yaml"))
+
+    # Assert
+    views = [composed_view]
+    for rendered in (source, standalone, replay):
+        axis = rendered.fig.axes[0]
+        views.append((*axis.get_xlim(), *axis.get_ylim()))
+        plt.close(rendered.fig)
+    plt.close(figure.fig)
+    assert views == [(0.5, 2.5, 1.5, 3.5)] * 3 + [(0.75, 2.25, 1.5, 3.5)]
+
+
+def test_legacy_mm_replay_ignores_inherited_view_limits(tmp_path):
+    # Arrange
+    import yaml
+
+    source, ax = fr.subplots()
+    ax.plot([0, 1, 2, 3], [0, 2, 1, 3])
+    ax.set_xlim(0, 3)
+    recipe = tmp_path / "source.yaml"
+    fr.save(source, recipe, validate=False, verbose=False)
+    figure, _ = fr.compose(sources={recipe: {"xy_mm": (8, 8), "size_mm": (65, 45)}})
+    composed_path = tmp_path / "composed.yaml"
+    fr.save(figure, composed_path, validate=False, verbose=False)
+    legacy = yaml.safe_load(composed_path.read_text())
+    legacy["figure"]["mm_layout"].pop("captured_view_limits", None)
+    decorations = legacy["axes"]["ax_mm_0"]["decorations"]
+    limits = next(call for call in decorations if call["function"] == "set_xlim")
+    limits["args"][0]["data"] = 1
+    limits["args"][1]["data"] = 2
+    composed_path.write_text(yaml.safe_dump(legacy))
+
+    # Act
+    replay, _ = fr.reproduce(composed_path)
+    recomposed, _ = fr.compose(sources={(0, 0): (composed_path, "ax_mm_0")})
+
+    # Assert
+    assert [
+        axis.get_xlim() for axis in (replay.fig.axes[0], recomposed.fig.axes[0])
+    ] == [
+        (1, 2),
+        (1, 2),
+    ]
+
+
+def test_mm_replay_save_keeps_limits_under_sparse_panel_key(tmp_path):
+    # Arrange
+    import yaml
+
+    from figrecipe._serializer import load_recipe
+
+    source, ax = fr.subplots()
+    ax.plot([0, 1, 2, 3], [0, 2, 1, 3])
+    recipe = tmp_path / "source.yaml"
+    fr.save(source, recipe, validate=False, verbose=False)
+    figure, _ = fr.compose(sources={recipe: {"xy_mm": (8, 8), "size_mm": (65, 45)}})
+    composed_path = tmp_path / "composed.yaml"
+    fr.save(figure, composed_path, validate=False, verbose=False)
+    recipe_data = yaml.safe_load(composed_path.read_text())
+    records = recipe_data["axes"]
+    records["ax_mm_3"] = records.pop("ax_mm_0")
+    composed_path.write_text(yaml.safe_dump(recipe_data))
+
+    # Act
+    replay, _ = fr.reproduce(composed_path)
+    replay.fig.axes[0].set_xlim(1, 2)
+    saved = tmp_path / "sparse.yaml"
+    fr.save(replay, saved, validate=False, verbose=False)
+
+    # Assert
+    assert load_recipe(saved).axes["ax_mm_3"].final_xlim == (1, 2)

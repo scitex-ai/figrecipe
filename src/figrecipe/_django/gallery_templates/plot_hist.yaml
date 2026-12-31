@@ -240,7 +240,7 @@ axes:
             - 0.0
             - 0.5019607843137255
             - 0.7529411764705882
-          clip_on: false
+          clip_on: true
         timestamp: '2026-08-16T10:33:15.154806'
       - id: hist_Shifted
         function: hist
@@ -256,7 +256,7 @@ axes:
             - 1.0
             - 0.27450980392156865
             - 0.19607843137254902
-          clip_on: false
+          clip_on: true
         timestamp: '2026-08-16T10:33:15.161842'
       - id: hist_Wide
         function: hist
@@ -272,7 +272,7 @@ axes:
             - 0.0784313725490196
             - 0.7058823529411765
             - 0.0784313725490196
-          clip_on: false
+          clip_on: true
         timestamp: '2026-08-16T10:33:15.168770'
     decorations:
       - id: set_xlabel_000
@@ -312,7 +312,7 @@ axes:
       - 4.993161150853793
     final_ylim:
       - 0.0
-      - 46.2
+      - 54.6
     final_spines:
       top: false
       right: false

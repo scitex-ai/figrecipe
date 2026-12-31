@@ -23,6 +23,9 @@ type silences nothing that was previously visible.
 
 from __future__ import annotations
 
+import warnings
+from contextlib import contextmanager
+
 
 class ReplayFailureWarning(UserWarning):
     """A recorded call could not be replayed, so the figure will differ.
@@ -32,6 +35,22 @@ class ReplayFailureWarning(UserWarning):
     """
 
 
-__all__ = ["ReplayFailureWarning"]
+@contextmanager
+def capture_replay_failures():
+    """Collect skipped operations while forwarding other rendering warnings."""
+    failures = []
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always", ReplayFailureWarning)
+        yield failures
+    for warning in recorded:
+        if issubclass(warning.category, ReplayFailureWarning):
+            failures.append(str(warning.message))
+        else:
+            warnings.warn_explicit(
+                warning.message, warning.category, warning.filename, warning.lineno
+            )
+
+
+__all__ = ["ReplayFailureWarning", "capture_replay_failures"]
 
 # EOF

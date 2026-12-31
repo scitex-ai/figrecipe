@@ -1,0 +1,99 @@
+"""Check the public README install path and run its starter recipe."""
+
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+README = Path(__file__).resolve().parents[2] / "README.md"
+
+
+def _command_block(section, language):
+    match = re.search(rf"```{language}\n(.*?)\n```", section, re.DOTALL)
+    return match[1]
+
+
+def _quick_start():
+    readme = README.read_text(encoding="utf-8")
+    return readme.split("## Quick Start\n", 1)[1].split("\n## ", 1)[0]
+
+
+def test_first_install_command_uses_the_core_package():
+    # Arrange
+    readme = README.read_text(encoding="utf-8")
+    # Act
+    command = shlex.split(_command_block(readme, "bash"))
+    # Assert
+    assert command == ["python", "-m", "pip", "install", "figrecipe"]
+
+
+def test_quick_start_names_the_browser_editor_extra():
+    # Arrange
+    quick_start = _quick_start()
+    # Act
+    editor = quick_start.split("### Optional editor\n", 1)[-1]
+    # Assert
+    assert "python -m pip install" in editor and "figrecipe[editor]" in editor
+
+
+def test_quick_start_runs_from_an_empty_directory(tmp_path):
+    # Arrange
+    quick_start = _quick_start()
+    script = tmp_path / "make_figure.py"
+    script.write_text(_command_block(quick_start, "python"), encoding="utf-8")
+    # Act
+    subprocess.run([sys.executable, script.name], cwd=tmp_path, check=True)
+    # Assert
+    assert (
+        _command_block(quick_start, "bash"),
+        (tmp_path / "figure.png").is_file(),
+        (tmp_path / "figure.yaml").is_file(),
+        bool(list((tmp_path / "figure_data").glob("*.csv"))),
+    ) == ("python make_figure.py", True, True, True)
+
+
+def test_quick_start_replays_the_recipe_in_a_separate_process(tmp_path):
+    # Arrange
+    quick_start = _quick_start()
+    subprocess.run(
+        [sys.executable, "-c", _command_block(quick_start, "python")],
+        cwd=tmp_path,
+        check=True,
+    )
+    replay_command = "figrecipe reproduce figure.yaml -o replayed.png"
+    # Act
+    subprocess.run(
+        [sys.executable, "-m", *shlex.split(replay_command)],
+        cwd=tmp_path,
+        check=True,
+    )
+    # Assert
+    assert (replay_command in quick_start, (tmp_path / "replayed.png").is_file()) == (
+        True,
+        True,
+    )
+
+
+def test_quick_start_exports_a_pdf_and_preserves_source_files(tmp_path):
+    # Arrange
+    quick_start = _quick_start()
+    subprocess.run(
+        [sys.executable, "-c", _command_block(quick_start, "python")],
+        cwd=tmp_path,
+        check=True,
+    )
+    source_paths = [tmp_path / "figure.yaml", *(tmp_path / "figure_data").glob("*.csv")]
+    original = {path.name: path.read_bytes() for path in source_paths}
+
+    # Act
+    export_section = quick_start.split("### Export a PDF for a manuscript\n", 1)[1]
+    command = shlex.split(_command_block(export_section, "bash"))
+    subprocess.run([sys.executable, "-m", *command], cwd=tmp_path, check=True)
+    actual = {path.name: path.read_bytes() for path in source_paths}
+
+    # Assert
+    assert ((tmp_path / "manuscript.pdf").read_bytes()[:4], actual) == (
+        b"%PDF",
+        original,
+    )

@@ -3,6 +3,7 @@
 """Main CLI entry point for figrecipe."""
 
 import os
+from dataclasses import replace
 
 import click
 from rich.console import Console
@@ -215,12 +216,47 @@ main.add_command(validate)
 main.add_command(version_cmd)
 main.add_command(show_version)
 
+
+def _set_docs_help(docs_group):
+    """Describe the page IDs and formats available in the bundled docs."""
+    docs_get = docs_group.commands["get"]
+    if not hasattr(docs_group, "_help_spec") or not hasattr(docs_get, "_help_spec"):
+        return
+
+    from scitex_dev._ecosystem.help_spec import Example
+
+    api_example = Example(
+        "{prog} docs get api/figrecipe --format html", "Show the Python API reference."
+    )
+    docs_group._help_spec = replace(
+        docs_group._help_spec,
+        examples=(Example("{prog} docs list", "List page IDs."), api_example),
+    )
+    docs_get_help = replace(
+        docs_get._help_spec,
+        summary="Show a documentation page or list page IDs.",
+        description=(
+            "Use a page ID from 'docs list'. Request HTML for a page, or JSON for the page list.",
+        ),
+        examples=(
+            Example("{prog} docs get", "List page IDs."),
+            Example("{prog} docs get --json", "List page IDs as JSON."),
+            api_example,
+        ),
+    )
+    docs_get._help_spec = docs_get_help
+    docs_get.short_help = docs_get_help.summary
+
+
 try:
     from scitex_dev.cli import docs_click_group
-
-    main.add_command(docs_click_group(package="figrecipe"))
 except ImportError:
     pass
+else:
+    docs_group = docs_click_group(package="figrecipe")
+    _set_docs_help(docs_group)
+    main.add_command(docs_group)
+
 
 # audit-cli §13 — self-maintenance commands live under `dev`, not at the top
 # level, so `figrecipe --help` stays a list of things a USER does with figures

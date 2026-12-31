@@ -1,7 +1,6 @@
 <!-- ---
 !-- Timestamp: 2026-02-22 20:35:53
 !-- Author: ywatanabe
-!-- File: /home/ywatanabe/proj/figrecipe/docs/03_TERMINOLOGY.md
 !-- --- -->
 
 # FigRecipe Terminology

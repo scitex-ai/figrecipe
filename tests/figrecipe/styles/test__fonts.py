@@ -20,12 +20,14 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib as mpl
+import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import pytest
 
 from figrecipe.styles import _fonts
 from figrecipe.styles._fonts import (
     CJK_FONT_ENV,
+    check_font,
     cjk_font,
     ensure_font_family,
     font_family_chain,
@@ -139,6 +141,19 @@ def test_loud_warning_fires_once_when_preferred_font_absent():
     fr_warnings = [w for w in caught if "figrecipe: font" in str(w.message)]
     # Assert
     assert len(fr_warnings) == 1
+
+
+@pytest.mark.skipif(
+    font_is_available("Arial") or not font_is_available("Liberation Sans"),
+    reason="requires missing Arial and installed Liberation Sans",
+)
+def test_missing_arial_uses_the_same_face_for_explicit_and_generic_text(_arial_applied):
+    # Arrange
+    generic_family = fm.FontProperties(family=["sans-serif"])
+    # Act
+    explicit = check_font("Arial")
+    # Assert
+    assert explicit == generic_family.get_name()
 
 
 # ── font_family_chain ─────────────────────────────────────────────────────────

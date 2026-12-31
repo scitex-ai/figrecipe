@@ -5,17 +5,19 @@
 import json
 import warnings
 from io import StringIO
+from math import prod
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
 import pandas as pd
 
-from ._paths import DATA_FILENAME, SPEC_FILENAME, STYLE_FILENAME
 from .._host._hosting import HostRefusal
 from .._host._project_files import named_path, open_named, recipe_files
 from .._host._tex import check_offered
 from .._host._zip import read_zip
 from .._reproducer._warnings import ReplayFailureWarning
+from ._extract import INTEGER_CSV_DTYPES
+from ._paths import DATA_FILENAME, SPEC_FILENAME, STYLE_FILENAME
 
 
 def load_bundle(
@@ -88,7 +90,7 @@ def _load_from_zip(path: Path) -> Tuple[Dict, Dict, Optional[pd.DataFrame]]:
         data = None
         try:
             with zf.open(f"{prefix}{DATA_FILENAME}") as f:
-                data = pd.read_csv(StringIO(f.read().decode("utf-8")))
+                data = _read_bundle_data(StringIO(f.read().decode("utf-8")), spec)
         except KeyError:
             pass  # data.csv is optional
 
@@ -114,9 +116,24 @@ def _load_from_directory(path: Path) -> Tuple[Dict, Dict, Optional[pd.DataFrame]
     data_path = path / DATA_FILENAME
     if data_path.exists():
         with open_named(data_path) as f:
-            data = pd.read_csv(f)
+            data = _read_bundle_data(f, spec)
 
     return spec, style, data
+
+
+def _read_bundle_data(file, spec):
+    # Restrict dtype declarations to the nullable integer types emitted by the writer.
+    declared = spec.get("data_dtypes")
+    dtypes = (
+        {
+            column: dtype
+            for column, dtype in declared.items()
+            if isinstance(dtype, str) and dtype in INTEGER_CSV_DTYPES
+        }
+        if isinstance(declared, dict)
+        else {}
+    )
+    return pd.read_csv(file, dtype=dtypes)
 
 
 def reproduce_bundle(
@@ -127,7 +144,8 @@ def reproduce_bundle(
 
     Shows edits to these files. The axes size in mm is not kept and the traces of
     several axes are drawn into one: use ``fr.reproduce(path)``, which replays the
-    recipe in the bundle, for the figure as it was saved.
+    recipe in the bundle, for recipe-based reconstruction. The bundled export
+    shows the original rendering.
 
     Parameters
     ----------
@@ -142,6 +160,20 @@ def reproduce_bundle(
         (fig, axes) reproduced from bundle.
     """
     spec, style, data = load_bundle(path)
+    recipe_only = spec.get("recipe_only")
+    if isinstance(recipe_only, list):
+        omitted = [
+            feature
+            for feature in ("colorbars", "insets", "panel labels")
+            if feature in recipe_only
+        ]
+        if omitted:
+            warnings.warn(
+                f"figrecipe: spec-based bundle replay omits {', '.join(omitted)}. "
+                "See the bundled export for the original rendering.",
+                UserWarning,
+                stacklevel=2,
+            )
 
     # Create figure
     from .. import subplots
@@ -203,14 +235,6 @@ def _replay_traces(spec, style, data, axes, apply_style):
                 warnings.warn(f"Unknown function: {func_name}")
                 continue
 
-            # Get data from DataFrame
-            data_cols = trace.get("data_columns", {})
-            args = []
-            for arg_name, col_name in data_cols.items():
-                if data is not None and col_name in data.columns:
-                    arr = data[col_name].dropna().values
-                    args.append(arr)
-
             # Get kwargs
             kwargs = trace.get("kwargs", {})
 
@@ -228,6 +252,19 @@ def _replay_traces(spec, style, data, axes, apply_style):
             kwargs["id"] = trace["id"]
 
             try:
+                args = []
+                data_shapes = trace.get("data_shapes", {})
+                for arg_name, col_name in trace.get("data_columns", {}).items():
+                    if data is None or col_name not in data:
+                        continue
+                    column = data[col_name]
+                    if arg_name in data_shapes:
+                        shape = data_shapes[arg_name]
+                        dtype = getattr(column.dtype, "numpy_dtype", None)
+                        values = column.iloc[: prod(shape)].to_numpy(dtype=dtype)
+                        args.append(values.reshape(shape))
+                    else:
+                        args.append(column.dropna().to_numpy())
                 func(*args, **kwargs)
             except HostRefusal:
                 raise

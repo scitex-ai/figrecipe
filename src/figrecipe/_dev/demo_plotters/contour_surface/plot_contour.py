@@ -4,6 +4,8 @@
 
 import numpy as np
 
+from figrecipe.styles import STYLE
+
 
 def plot_contour(plt, rng, ax=None):
     """Contour plot demo.
@@ -20,13 +22,13 @@ def plot_contour(plt, rng, ax=None):
     X, Y = np.meshgrid(x, y)
     Z = np.exp(-(X**2 + Y**2))
     cs = ax.contour(X, Y, Z, id="contour")
-    ax.clabel(cs)
+    ax.clabel(cs, cs.levels[1::2], fmt="%.2f", fontsize=STYLE.fonts.legend_pt)
     ax.set_xlabel("X")
     ax.set_ylabel("Y")
     ax.set_title("contour")
     from figrecipe._utils._colorbar import add_colorbar
 
-    add_colorbar(fig, cs, ax=ax)
+    add_colorbar(fig, cs, ax=ax, label="Value")
     return fig, ax
 
 

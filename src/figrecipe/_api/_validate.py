@@ -10,6 +10,7 @@ import numpy as np
 from .._host._project_files import recipe_files, scratch_folder
 from .._quality._validator import ValidationResult
 from .._reproducer import reproduce
+from .._reproducer._warnings import capture_replay_failures
 from .._serializer._clew import not_recording
 from .._utils._image_diff import compare_images
 
@@ -23,7 +24,7 @@ def validate_recipe(
     It does not compare with the original figure; `save` does that.
 
     For standalone validation, we reproduce twice and compare
-    (This validates the recipe is self-consistent).
+    A skipped recorded operation fails validation even if both partial renders agree.
 
     Parameters
     ----------
@@ -37,24 +38,27 @@ def validate_recipe(
     ValidationResult
         Detailed comparison results.
     """
+    import matplotlib.pyplot as plt
+
     path = Path(path)
 
     with not_recording(), recipe_files(path), scratch_folder() as tmpdir:
+        images = (tmpdir / "render1.png", tmpdir / "render2.png")
+        with capture_replay_failures() as failures:
+            for image in images:
+                fig, _ = reproduce(path)
+                try:
+                    fig.savefig(image, dpi=150, save_recipe=False)
+                finally:
+                    plt.close(fig.fig)
 
-        # Reproduce twice
-        fig1, _ = reproduce(path)
-        img1_path = tmpdir / "render1.png"
-        fig1.savefig(img1_path, dpi=150)
-
-        fig2, _ = reproduce(path)
-        img2_path = tmpdir / "render2.png"
-        fig2.savefig(img2_path, dpi=150)
-
-        # Compare
-        diff = compare_images(img1_path, img2_path)
-
+        diff = compare_images(*images)
+        replay_warnings = tuple(dict.fromkeys(failures))
         mse = diff["mse"]
-        if np.isnan(mse):
+        if replay_warnings:
+            valid = False
+            message = f"Replay was incomplete: {replay_warnings[0]}"
+        elif np.isnan(mse):
             valid = False
             message = f"Image dimensions differ: {diff['size1']} vs {diff['size2']}"
         elif mse > mse_threshold:
@@ -76,6 +80,7 @@ def validate_recipe(
             same_size=diff["same_size"],
             file_size_diff=diff["file_size2"] - diff["file_size1"],
             message=message,
+            replay_warnings=replay_warnings,
         )
 
 

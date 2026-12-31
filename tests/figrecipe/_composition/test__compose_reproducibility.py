@@ -21,12 +21,16 @@ Three mechanisms are guarded:
    panel) reproduces within the MSE threshold and does not raise.
 """
 
+from io import BytesIO
+from zipfile import ZipFile
+
 import matplotlib
 
 matplotlib.use("Agg")
 
 import numpy as np
 import pytest
+from PIL import Image
 
 import figrecipe as fr
 
@@ -139,6 +143,150 @@ def test_composite_with_divider_passes_validate_on_save(tmp_path):
     fr.save(comp, out, validate=True, verbose=False)
     # Assert
     assert out.exists()
+
+
+def test_mm_composition_saves_explicit_canvas_through_replay(tmp_path):
+    # Arrange
+    panel = _panel_recipe(tmp_path, "panel", "plain")
+    sources = {str(panel): {"xy_mm": (15, 15), "size_mm": (50, 35)}}
+    canvas = (100, 75)
+    dpi = 300
+    # Act
+    with matplotlib.rc_context(
+        {"figure.constrained_layout.use": True, "savefig.bbox": "tight"}
+    ):
+        fig, _ = fr.compose(sources, canvas_size_mm=canvas)
+        image, recipe, _ = fr.save(fig, tmp_path / "fixed.png", dpi=dpi)
+        replay, _ = fr.reproduce(recipe)
+        replay_image, _, _ = fr.save(replay, tmp_path / "replay.png", dpi=dpi)
+    saved_sizes = []
+    for path in (image, replay_image):
+        with Image.open(path) as png:
+            saved_sizes.append(png.size)
+
+    # Assert
+    expected_size = tuple(int(mm / 25.4 * dpi) for mm in canvas)
+    assert saved_sizes == [expected_size, expected_size]
+
+
+def test_mm_composition_keeps_svg_viewbox_for_explicit_canvas(tmp_path):
+    # Arrange
+    from xml.etree import ElementTree
+
+    panel = _panel_recipe(tmp_path, "panel", "plain")
+    sources = {str(panel): {"xy_mm": (15, 15), "size_mm": (50, 35)}}
+    canvas = (100, 75)
+    fig, _ = fr.compose(sources, canvas_size_mm=canvas)
+
+    # Act
+    image, _, _ = fr.save(fig, tmp_path / "fixed.svg", validate=False)
+    viewbox = ElementTree.parse(image).getroot().attrib["viewBox"].split()
+
+    # Assert
+    assert list(map(float, viewbox)) == pytest.approx(
+        [0, 0, *(mm / 25.4 * 72 for mm in canvas)]
+    )
+
+
+def test_mm_composition_still_crops_an_inferred_canvas(tmp_path):
+    # Arrange
+    panel = _panel_recipe(tmp_path, "panel", "plain")
+    sources = {str(panel): {"xy_mm": (15, 15), "size_mm": (50, 35)}}
+    fig, _ = fr.compose(sources)
+    dpi = 300
+
+    # Act
+    image, _, _ = fr.save(fig, tmp_path / "inferred.png", dpi=dpi)
+    with Image.open(image) as png:
+        saved_size = png.size
+
+    # Assert
+    assert all(
+        saved < full for saved, full in zip(saved_size, fig.get_size_inches() * dpi)
+    )
+
+
+def test_mm_composition_warns_when_ink_overflows_explicit_canvas(tmp_path):
+    # Arrange
+    panel = _panel_recipe(tmp_path, "panel", "plain")
+    sources = {str(panel): {"xy_mm": (-10, 15), "size_mm": (50, 35)}}
+    canvas = (100, 75)
+
+    # Act
+    # Assert
+    with pytest.warns(UserWarning, match="extends outside the explicit canvas"):
+        fr.compose(sources, canvas_size_mm=canvas)
+
+
+def test_hitmap_keeps_the_explicit_canvas_at_its_render_dpi(tmp_path):
+    # Arrange
+    panel = _panel_recipe(tmp_path, "panel", "plain")
+    sources = {str(panel): {"xy_mm": (15, 15), "size_mm": (50, 35)}}
+    fig, _ = fr.compose(sources, canvas_size_mm=(100, 75))
+
+    # Act
+    with matplotlib.rc_context({"savefig.bbox": "tight"}):
+        fr.save(fig, tmp_path / "fixed.png", dpi=100, save_hitmap=True)
+    with Image.open(tmp_path / "fixed_hitmap.png") as hitmap:
+        hitmap_size = hitmap.size
+
+    # Assert
+    assert hitmap_size == (393, 295)
+
+
+@pytest.mark.parametrize("savefig_bbox", [None, "tight"])
+def test_explicit_crop_margin_is_shared_by_image_and_hitmap(tmp_path, savefig_bbox):
+    # Arrange
+    from figrecipe._api._save import save_figure
+
+    panel = _panel_recipe(tmp_path, "panel", "plain")
+    sources = {str(panel): {"xy_mm": (15, 15), "size_mm": (50, 35)}}
+    fig, _ = fr.compose(sources, canvas_size_mm=(100, 75))
+
+    # Act
+    with matplotlib.rc_context({"savefig.bbox": savefig_bbox}):
+        image, _, _ = save_figure(
+            fig,
+            tmp_path / "cropped.png",
+            dpi=100,
+            crop_margin_mm=1,
+            save_hitmap=True,
+            validate=False,
+        )
+    with (
+        Image.open(image) as png,
+        Image.open(tmp_path / "cropped_hitmap.png") as hitmap,
+    ):
+        image_size, hitmap_size = png.size, hitmap.size
+
+    # Assert
+    assert (image_size == hitmap_size, image_size[0] < 393, image_size[1] < 295) == (
+        True,
+        True,
+        True,
+    )
+
+
+def test_bundle_exports_keep_the_explicit_canvas(tmp_path):
+    # Arrange
+    panel = _panel_recipe(tmp_path, "panel", "plain")
+    sources = {str(panel): {"xy_mm": (15, 15), "size_mm": (50, 35)}}
+    fig, _ = fr.compose(sources, canvas_size_mm=(100, 75))
+
+    # Act
+    with matplotlib.rc_context({"savefig.bbox": "tight"}):
+        bundle = fr.save_bundle(fig, tmp_path / "fixed.zip", dpi=100, save_hitmap=True)
+    with ZipFile(bundle) as archive:
+        with (
+            Image.open(BytesIO(archive.read("fixed/exports/figure.png"))) as preview,
+            Image.open(
+                BytesIO(archive.read("fixed/exports/figure_hitmap.png"))
+            ) as hitmap,
+        ):
+            sizes = (preview.size, hitmap.size)
+
+    # Assert
+    assert sizes == ((393, 295), (393, 295))
 
 
 if __name__ == "__main__":

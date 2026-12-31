@@ -17,6 +17,7 @@ downward — see ``_tile.py``, which relies on that convention.
 
 from __future__ import annotations
 
+import warnings
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from numpy.typing import NDArray
@@ -116,7 +117,9 @@ def _compose_grid_based(
             )
 
         target_ax = _get_axes_at(axes, row, col, nrows, ncols)
-        cache = _replay_axes_record(target_ax, ax_record, fig.record, row, col)
+        cache = _replay_axes_record(
+            target_ax, ax_record, fig.record, row, col, source_record
+        )
         # Colorbars are figure-level records: re-create the ones drawn from
         # this axes, or the composed panel silently loses them.
         replay_colorbars_grid(fig, target_ax, source_record, ax_key, ax_record, cache)
@@ -189,15 +192,14 @@ def _compose_mm_based(
     label_style: str,
     caption: Optional[str],
     panel_captions: Optional[List[str]],
+    *,
+    preserve_canvas: bool = False,
     **kwargs,
 ) -> Tuple[RecordingFigure, List[RecordingAxes]]:
     """Mm-based composition using fig.add_axes() for precise positioning.
 
-    The canvas always contains all ink: when a first build reaches past an
-    edge (a panel label left of the leftmost tick labels, decorations of a
-    scaled panel), every panel is shifted and the canvas grown by exactly the
-    overflow, and the figure is rebuilt. Panels keep their mm size; the save
-    crop then trims the canvas to the ink.
+    An inferred canvas grows to include overflow, then save crops it to the
+    ink. An explicit canvas keeps its size and panel positions.
     """
     import matplotlib.pyplot
 
@@ -212,9 +214,21 @@ def _compose_mm_based(
         canvas_size_mm = (max_x + 5, max_y + 5)
 
     args = (dpi, panel_labels, label_style, caption, panel_captions)
-    fig, axes = _compose_mm_once(sources, canvas_size_mm, *args, **kwargs)
+    fig, axes = _compose_mm_once(
+        sources, canvas_size_mm, *args, preserve_canvas=preserve_canvas, **kwargs
+    )
     left, top, right, bottom = _ink_overflow_mm(fig.fig)
-    if max(left, top, right, bottom) <= _OVERFLOW_TOL_MM:
+    overflow = max(left, top, right, bottom)
+    if preserve_canvas:
+        if overflow > _OVERFLOW_TOL_MM:
+            warnings.warn(
+                "Figure content extends outside the explicit canvas and may be "
+                "clipped. Increase canvas_size_mm or move the panels inward.",
+                UserWarning,
+                stacklevel=3,
+            )
+        return fig, axes
+    if overflow <= _OVERFLOW_TOL_MM:
         return fig, axes
     matplotlib.pyplot.close(fig.fig)
     shifted = {
@@ -233,6 +247,8 @@ def _compose_mm_once(
     label_style: str,
     caption: Optional[str],
     panel_captions: Optional[List[str]],
+    *,
+    preserve_canvas: bool = False,
     **kwargs,
 ) -> Tuple[RecordingFigure, List[RecordingAxes]]:
     """One mm-based build at a fixed canvas (see ``_compose_mm_based``)."""
@@ -247,7 +263,11 @@ def _compose_mm_once(
     width_inch = _mm_to_inch(canvas_size_mm[0])
     height_inch = _mm_to_inch(canvas_size_mm[1])
 
-    mpl_fig = matplotlib.pyplot.figure(figsize=(width_inch, height_inch), dpi=dpi)
+    mpl_fig = matplotlib.pyplot.figure(
+        figsize=(width_inch, height_inch),
+        dpi=dpi,
+        constrained_layout=False if preserve_canvas else None,
+    )
 
     recorder = Recorder()
     recorder.start_figure(figsize=(width_inch, height_inch), dpi=dpi)
@@ -349,7 +369,7 @@ def _compose_mm_once(
             axes_list.append(target_ax)
 
             cache = _replay_axes_record_mm(
-                mpl_ax, ax_record, recorder.figure_record, sub_idx, spec
+                mpl_ax, ax_record, recorder.figure_record, sub_idx, spec, source_record
             )
             replayed.append((src_key, mpl_ax, ax_record, cache, f"ax_mm_{sub_idx}"))
 
@@ -382,13 +402,16 @@ def _compose_mm_once(
     if source_data_dirs:
         fig.record.source_data_dirs = source_data_dirs
 
-    # Mark composition figure for auto-crop on save (1mm margin, all sides)
-    fig._mm_layout = {
-        "crop_margin_left_mm": 1,
-        "crop_margin_right_mm": 1,
-        "crop_margin_top_mm": 1,
-        "crop_margin_bottom_mm": 1,
-    }
+    if preserve_canvas:
+        fig.record.mm_layout = fig._mm_layout = {"preserve_canvas": True}
+    else:
+        # Mark an inferred canvas for auto-crop on save (1 mm on each side).
+        fig._mm_layout = {
+            "crop_margin_left_mm": 1,
+            "crop_margin_right_mm": 1,
+            "crop_margin_top_mm": 1,
+            "crop_margin_bottom_mm": 1,
+        }
 
     # Carry source panel captions forward when the caller didn't pass any
     # (only when each source contributed exactly one axes — see helper).
@@ -411,9 +434,7 @@ def _compose_mm_once(
 
     # Panel labels last: they are placed from the rendered decorations.
     if panel_labels:
-        _add_panel_labels_mm(
-            mpl_fig, panel_groups, numbers, label_style, fig.record
-        )
+        _add_panel_labels_mm(mpl_fig, panel_groups, numbers, label_style, fig.record)
 
     return fig, axes_list
 

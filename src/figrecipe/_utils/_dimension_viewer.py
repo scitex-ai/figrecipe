@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-11-19 12:30:00 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/plt/utils/_dimension_viewer.py
 
 """
 Visual dimension viewer/debugger for matplotlib figures.

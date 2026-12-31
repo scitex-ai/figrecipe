@@ -29,10 +29,41 @@ from typing import Optional
 
 from ._save_helpers import _crop_to_recorded_content_bbox
 
-__all__ = ["wants_content_crop", "dispatch_crop"]
+__all__ = [
+    "fixed_canvas_bbox",
+    "keeps_canvas",
+    "uses_constrained_layout",
+    "wants_content_crop",
+    "dispatch_crop",
+]
 
 
-def wants_content_crop(is_croppable: bool, use_constrained: bool, mm_layout) -> bool:
+def keeps_canvas(mm_layout, crop_margin_mm: Optional[float] = None) -> bool:
+    """Return whether a fixed canvas is saved without a requested crop."""
+    return crop_margin_mm is None and bool((mm_layout or {}).get("preserve_canvas"))
+
+
+def fixed_canvas_bbox(fig):
+    """Use the full canvas even when Matplotlib defaults to a tight save."""
+    if keeps_canvas(getattr(fig, "_mm_layout", None)):
+        return fig.fig.bbox_inches
+    return None
+
+
+def uses_constrained_layout(fig) -> bool:
+    """Fixed canvas positions and dimensions take precedence over the engine."""
+    return (
+        not keeps_canvas(getattr(fig, "_mm_layout", None))
+        and fig.fig.get_constrained_layout()
+    )
+
+
+def wants_content_crop(
+    is_croppable: bool,
+    use_constrained: bool,
+    mm_layout,
+    crop_margin_mm: Optional[float] = None,
+) -> bool:
     """True when the figure should be cropped to its recorded ``content_bbox``.
 
     Covers exactly the two raster cases whose saved SIZE is otherwise
@@ -48,6 +79,8 @@ def wants_content_crop(is_croppable: bool, use_constrained: bool, mm_layout) -> 
     """
     if not is_croppable:
         return False
+    if keeps_canvas(mm_layout):
+        return crop_margin_mm is not None
     if use_constrained:
         return True
     return mm_layout is not None and "crop_margin_left_mm" in mm_layout
@@ -81,6 +114,9 @@ def dispatch_crop(
     ``use_tight`` figures were already cropped by ``bbox_inches="tight"`` at save
     time, so (2) is skipped for them (unless the collapse fallback cleared it).
     """
+    if keeps_canvas(mm_layout, crop_margin_mm):
+        return None
+
     ml, mr, mt, mb = crop_margins_mm
 
     if use_content_crop:

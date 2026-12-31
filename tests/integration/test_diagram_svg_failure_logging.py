@@ -7,7 +7,6 @@ from scitex_logging import SUCCESS
 
 import figrecipe as fr
 
-
 LOGGER = "figrecipe._diagram._diagram._io"
 
 
@@ -50,6 +49,27 @@ def test_valid_diagram_still_logs_success_and_writes_recipe(tmp_path, caplog, me
                   for r in records), any(r.levelno >= logging.ERROR for r in records))
     # Assert
     assert actual == ("valid.png", True, True, True, False)
+
+
+def test_diagram_recipe_writes_a_quoted_style_color_as_plain_string(tmp_path):
+    # Arrange
+    import matplotlib as mpl
+    import yaml
+    from ruamel.yaml.scalarstring import DoubleQuotedScalarString
+
+    fr.load_style("SCITEX")
+    diagram = fr.Diagram(width_mm=120, height_mm=60)
+    diagram.add_box("single", "Single", x_mm=60, y_mm=30, width_mm=30, height_mm=18)
+    color = DoubleQuotedScalarString("black")
+
+    # Act
+    with mpl.rc_context({"legend.edgecolor": color}):
+        path = diagram.save(tmp_path / "quoted-style.png", save_debug=False)
+
+    # Assert
+    recipe = yaml.safe_load(path.with_suffix(".yaml").read_text(encoding="utf-8"))
+    recorded = recipe["rcparams"]["legend.edgecolor"]
+    assert (type(recorded), recorded) == (str, "black")
 
 
 def test_failed_file_write_does_not_log_export_success(tmp_path, caplog):

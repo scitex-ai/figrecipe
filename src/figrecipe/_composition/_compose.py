@@ -95,8 +95,10 @@ def compose(
         - list of rows of labels (``[["A","B"],["C"]]``) or a multiline string
           (``"A B\\nC"``) for tiled composition.
     canvas_size_mm : tuple, optional
-        (width_mm, height_mm) for mm-based composition. Computed from the
-        panels when omitted. No effect in grid mode.
+        (width_mm, height_mm) for mm-based composition. An explicit size is
+        preserved on save. When omitted, the canvas is computed from the
+        panels and the saved image is cropped to the content. No effect in
+        grid mode.
     width_mm : float, optional
         Overall content width (mm) for TILED composition. When omitted the
         default width is the widest row at its true content size, i.e.
@@ -211,6 +213,7 @@ def compose(
             label_style,
             caption=caption,
             panel_captions=panel_captions,
+            preserve_canvas=canvas_size_mm is not None,
             **kwargs,
         )
     else:
@@ -256,8 +259,6 @@ def _tiled_to_mm_sources(
     if effective_width is None and canvas_size_mm is not None:
         effective_width = canvas_size_mm[0]
     return build_tiled_sources(layout, sources, width_mm=effective_width, gap_mm=gap_mm)
-
-
 
 
 __all__ = ["compose"]

@@ -122,8 +122,8 @@ def run_all_demos(
     save_hitmap : bool
         If True (default), save GUI editor hitmaps alongside each figure.
     representative_only : bool
-        If True, run only 18 representative plot types for faster testing.
-        If False (default), run all 47 plot types.
+        If True, run a representative subset for faster testing.
+        If False (default), run every registered plot type.
 
     Returns
     -------

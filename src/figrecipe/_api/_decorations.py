@@ -20,8 +20,9 @@ def apply_decorations(ax, spec: Dict[str, Any]) -> None:
 
     _apply_tick_customization(ax, spec)
 
-    if spec.get("legend"):
-        ax.legend()
+    legend = spec.get("legend")
+    if legend:
+        ax.legend(**(legend if isinstance(legend, dict) else {}))
     if spec.get("grid"):
         ax.grid(True)
     if "aspect" in spec:

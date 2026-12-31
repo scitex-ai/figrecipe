@@ -56,8 +56,9 @@ def test_the_layout_places_the_panels(panels, options, columns, rows):
     names = ["a.yaml", "b.yaml", "c.yaml"]
     # Act
     boxes = [i["axes_bbox_px"] for i in _compose(panels, names, *options)]
-    places = len({round(b["x0"], -1) for b in boxes}), len(
-        {round(b["y0"], -1) for b in boxes}
+    places = (
+        len({round(b["x0"], -1) for b in boxes}),
+        len({round(b["y0"], -1) for b in boxes}),
     )
     # Assert
     assert places == (columns, rows)
@@ -69,11 +70,151 @@ def test_a_file_that_is_no_figure_is_an_error(panels):
     # Act
     result = CliRunner().invoke(
         main,
-        ["compose", str(panels / "a.yaml"), str(panels / "x.yaml"), "-o",
-         str(panels / "o.png")],
+        [
+            "compose",
+            str(panels / "a.yaml"),
+            str(panels / "x.yaml"),
+            "-o",
+            str(panels / "o.png"),
+        ],
     )
     # Assert
     assert (result.exit_code, "Composition failed" in result.output) == (1, True)
+
+
+@pytest.mark.parametrize("output_name", ["combined", "combined.png"])
+def test_reports_the_written_image_path(panels, output_name):
+    # Arrange
+    output = panels / output_name
+    image = panels / "combined.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        ["compose", str(panels / "a.yaml"), str(panels / "b.yaml"), "-o", str(output)],
+    )
+
+    # Assert
+    assert (result.exit_code, image.is_file(), result.output.splitlines()[-1]) == (
+        0,
+        True,
+        f"Composed 2 figures: {image}",
+    )
+
+
+@pytest.mark.parametrize("output_name", ["a.png", "a.pdf"])
+def test_compose_keeps_its_input_image_and_recipe(panels, output_name):
+    # Arrange
+    sources = [panels / "a.png", panels / "a.yaml"]
+    before = [path.read_bytes() for path in sources]
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        [
+            "compose",
+            str(sources[0]),
+            str(panels / "b.yaml"),
+            "-o",
+            str(panels / output_name),
+        ],
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "overwrite a source file" in result.output,
+        [path.read_bytes() for path in sources] == before,
+    ) == (2, True, True)
+
+
+def test_compose_keeps_yml_source_data_separate(panels):
+    # Arrange
+    source = panels / "alternate.yml"
+    fig, ax = fr.subplots()
+    ax.plot([1, 2, 3], [1, 4, 9], id="b")
+    fr.save(fig, source, validate=False, verbose=False)
+    data_dir = panels / "alternate_data"
+    before = {path.name: path.read_bytes() for path in data_dir.iterdir()}
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        [
+            "compose",
+            str(source),
+            str(panels / "b.yaml"),
+            "-o",
+            str(panels / "alternate.svg"),
+        ],
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "source data directory" in result.output,
+        {path.name: path.read_bytes() for path in data_dir.iterdir()} == before,
+    ) == (2, True, True)
+
+
+@pytest.mark.parametrize("dpi", ["0", "-10"])
+def test_compose_rejects_non_positive_dpi(panels, dpi):
+    # Arrange
+    output = panels / "combined.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        [
+            "compose",
+            str(panels / "a.yaml"),
+            str(panels / "b.yaml"),
+            "-o",
+            str(output),
+            "--dpi",
+            dpi,
+        ],
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Invalid value for '--dpi'" in result.output,
+        output.exists(),
+    ) == (
+        2,
+        True,
+        False,
+    )
+
+
+def test_compose_rejects_an_incomplete_panel_replay(panels):
+    # Arrange
+    import matplotlib.pyplot as plt
+
+    source = panels / "b.yaml"
+    recipe = source.read_text(encoding="utf-8")
+    source.write_text(
+        recipe.replace("function: plot", "function: unavailable_plot_tool", 1),
+        encoding="utf-8",
+    )
+    output = panels / "combined.png"
+    open_figures = plt.get_fignums()
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["compose", str(panels / "a.yaml"), str(source), "-o", str(output)]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Replay was incomplete" in result.output,
+        "unavailable_plot_tool" in result.output,
+        output.exists(),
+        output.with_suffix(".yaml").exists(),
+        plt.get_fignums(),
+    ) == (1, True, True, False, False, open_figures), result.output
 
 
 # EOF

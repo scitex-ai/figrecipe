@@ -11,6 +11,10 @@ project-type:
 # positive for this package. Opt out of the §6 parity/orphan-tool check.
 # Read by scitex-dev >= 0.12.0's audit-mcp-tools / audit-all.
 audit:
+  # FigRecipe's core pip install does not require the SciTeX umbrella.
+  # Standalone examples cover that install. The batch gallery also includes
+  # optional examples that demonstrate the SciTeX session integration.
+  capabilities: [no-umbrella]
   mcp-parity-exempt: true
   # Belt-and-suspenders with the CI fd-install step: scitex-dev's
   # audit-project orphan-hinter prefers fd and, when absent, warns + falls

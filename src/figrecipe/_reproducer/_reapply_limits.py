@@ -49,7 +49,9 @@ def _last_limit_args(
     return [coerce_axis_value(reconstruct_value(a, {})) for a in last.args]
 
 
-def reapply_recorded_limits(ax, ax_record, calls: Optional[List[str]] = None) -> None:
+def reapply_recorded_limits(
+    ax, ax_record, calls: Optional[List[str]] = None, *, captured_only: bool = False
+) -> None:
     """Re-apply this axes' recorded final view limits so they override autoscale.
 
     Prefers the FINAL rendered limits captured at save time
@@ -69,29 +71,19 @@ def reapply_recorded_limits(ax, ax_record, calls: Optional[List[str]] = None) ->
         (mirrors the same filter ``replay_axes_calls`` applies during replay).
         Captured final limits reflect the FULL render, so they are used only when
         no ``calls`` filter is active; a filtered replay uses the decoration args.
+    captured_only : bool, optional
+        Keep the replayed view on axes whose recipe has no captured final limits.
     """
     # The captured final limits describe the whole-figure render, so honor them
     # only for an unfiltered reproduce; a partial (calls-filtered) replay must
     # defer to the per-decoration args, which respect the same id filter.
-    use_final = calls is None
-    final_xlim = getattr(ax_record, "final_xlim", None) if use_final else None
-    final_ylim = getattr(ax_record, "final_ylim", None) if use_final else None
-
-    xlim = (
-        list(final_xlim)
-        if final_xlim is not None
-        else _last_limit_args(ax_record, "set_xlim", calls)
-    )
-    if xlim:
-        _safe_set_lim(ax.set_xlim, xlim)
-
-    ylim = (
-        list(final_ylim)
-        if final_ylim is not None
-        else _last_limit_args(ax_record, "set_ylim", calls)
-    )
-    if ylim:
-        _safe_set_lim(ax.set_ylim, ylim)
+    for axis in ("x", "y"):
+        limits = getattr(ax_record, f"final_{axis}lim", None) if calls is None else None
+        method = f"set_{axis}lim"
+        if limits is None and not captured_only:
+            limits = _last_limit_args(ax_record, method, calls)
+        if limits is not None and len(limits) > 0:
+            _safe_set_lim(getattr(ax, method), list(limits))
 
 
 def _safe_set_lim(setter, args: list) -> Any:

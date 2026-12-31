@@ -2,14 +2,14 @@
 
 <p align="center">
   <a href="https://scitex.ai">
-    <img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="80">
+    <img src="https://raw.githubusercontent.com/scitex-ai/figrecipe/v0.58.0/docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="80">
   </a>
 </p>
 
 <p align="center"><b>Reproducible scientific figures as first-class objects: recipe, data and style saved with every plot.</b></p>
 
 <p align="center">
-  <a href="https://figrecipe.readthedocs.io/">Full Documentation</a> · <code>uv pip install "figrecipe[all]"</code>
+  <a href="https://figrecipe.readthedocs.io/">Full Documentation</a> · <code>python -m pip install figrecipe</code>
 </p>
 
 <!-- scitex-badges:start -->
@@ -30,11 +30,40 @@
 
 | # | Problem | Solution |
 |---|---------|----------|
-| 1 | **Figures drift from data** — `plt.savefig(...)` writes a PNG whose source data is gone once the notebook closes. | **Recipe + data + image together** — each `ax.plot(..., id=...)` call is recorded; `fr.save(fig)` writes `.png + .yaml + _data/*.csv` and checks that the recipe replays to the same image. |
+| 1 | **Figures drift from data** — a PNG alone cannot recover the plotted values. | **Recipe + data + image together** — `fr.save(fig, "figure.png")` saves the plot and checks the replay against the original within a tolerance. |
 | 2 | **Costly restyling** — changing fonts, colours or layout rebuilds the figure from scratch. | **Replay from the recipe** — `fr.reproduce("figure.yaml")` rebuilds the figure without the analysis code; the GUI editor restyles it in place. |
 | 3 | **Inch-based sizing** — journals specify millimetres, but matplotlib sizes figures in inches and fractions. | **Native mm layout** — `fr.subplots(axes_width_mm=..., axes_height_mm=...)` and `fr.compose(..., canvas_size_mm=...)` place axes and panels in millimetres. |
 
+## Installation
+
+Use Python 3.10 or newer. Install into the Python environment where you will
+run the examples.
+
+```bash
+python -m pip install figrecipe
+```
+
+<details>
+<summary>Requirements and frontend debugging</summary>
+
+For all optional features, including desktop and development tools, use
+`python -m pip install "figrecipe[all]"`. The core package requires
+`scitex-sdk>=0.5.36`. The developer extra requires
+`scitex-dev>=0.62.16` and `scitex-logging>=0.2.5`.
+
+On Python 3.10, a failed recipe save in a hosted project can leave its new
+data directory behind. Automatic rollback of that directory requires
+Python 3.11 or newer.
+
+The frontend build pins SDK source version 0.5.35. Production source maps
+carry paths and mappings. To debug with source, use the matching checkout
+or source distribution and the pinned SDK source.
+
+</details>
+
 ## Quick Start
+
+Save this script as `make_figure.py`.
 
 ```python
 import figrecipe as fr
@@ -44,47 +73,64 @@ x = np.linspace(0, 2 * np.pi, 100)
 
 fig, ax = fr.subplots()
 ax.plot(x, np.sin(x), id="sine")
+ax.set_xlabel("Phase (rad)")
+ax.set_ylabel("Amplitude")
 fr.save(fig, "figure.png")
-# Produces: figure.png, figure.yaml, figure_data/sine_x.csv, figure_data/sine_y.csv
 ```
 
-Replay the figure from its recipe, or open it in the editor:
-
-```python
-fig, ax = fr.reproduce("figure.yaml")
-fr.gui(fig)  # editor at http://127.0.0.1:31296
+```bash
+python make_figure.py
 ```
 
-Committing recipes to git? Set the standard
-[`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/)
-(e.g. `SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)`) and an unchanged redraw
-writes a byte-identical recipe: fixed time stamps and a content-derived
-figure id.
+The script writes the image `figure.png`, the recipe `figure.yaml`, and the
+plotted data in `figure_data/`.
+
+### Replay the recipe
+
+Keep `figure_data/` beside `figure.yaml`. From the directory containing the
+recipe, run this command to write `replayed.png`.
+
+```bash
+figrecipe reproduce figure.yaml -o replayed.png
+```
+
+In Python, `fr.reproduce("figure.yaml")` returns the figure and axes.
+
+### Export a PDF for a manuscript
+
+```bash
+figrecipe reproduce figure.yaml -o manuscript.pdf
+```
+
+The output extension selects PDF. Reproduction also writes a recipe and
+data for the new output, so give the PDF a different stem from the source
+recipe. Use `manuscript.pdf` in the manuscript and keep `figure.yaml` with
+`figure_data/` to reproduce the original plot.
+
+### Optional editor
+
+Install the editor extra before opening the saved recipe in your browser.
+
+```bash
+python -m pip install "figrecipe[editor]"
+figrecipe gui open figure.yaml
+```
+
+From Python, use `fr.gui("figure.yaml", port=31296)`.
+
+### Stable recipe bytes
+
+Set [`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/)
+to a fixed value before running your plotting script. With the same data,
+settings, and environment, rerunning the script with that value writes
+byte-identical YAML. Saving a figure loaded with `fr.reproduce` can change
+the recipe bytes even when the rendered image matches.
 
 <p align="center">
-  <img src="examples/10b_figrecipe_concept_diagram_fixed_out/figrecipe_concept.png" alt="FigRecipe: recipe, data and style as figure attributes" width="100%"/>
+  <img src="https://raw.githubusercontent.com/scitex-ai/figrecipe/v0.58.0/examples/10b_figrecipe_concept_diagram_fixed_out/figrecipe_concept.png" alt="FigRecipe: recipe, data and style as figure attributes" width="100%"/>
 </p>
 
 <p align="center"><sub><b>Figure 1.</b> FigRecipe keeps recipe, data and style as attributes of every figure (drawn with <code>figrecipe.Diagram</code>).</sub></p>
-
-## Installation
-
-Requires Python >= 3.10.
-
-The core package and its extras require `scitex-sdk>=0.5.36`. The frontend build
-uses the immutable SDK 0.5.35 source and lock. Production main-bundle source
-maps retain paths and mappings without embedded sources; debugging requires the
-matching source checkout or sdist and the pinned SDK source.
-
-Exact content output requires `scitex-logging>=0.2.3`. The developer extra also
-requires `scitex-dev>=0.62.4.dev0` to activate the package-owned logging auditor.
-Install the extras below to resolve their declared dependencies together.
-
-```bash
-uv pip install "figrecipe[all]"
-```
-
-Requires Python >= 3.10. Plain `pip install "figrecipe[all]"` also works.
 
 ## Architecture
 
@@ -103,29 +149,30 @@ flowchart LR
 
 ### Styling
 
-The `SCITEX` preset is applied by default and sizes every element in millimetres.
+The default `SCITEX` preset uses millimetres for geometry and points for font sizes.
 
 ```python
+fr.load_style("SCITEX")           # publication defaults
 fig, ax = fr.subplots(axes_width_mm=60, axes_height_mm=40, margin_left_mm=15)
-fr.load_style("SCITEX")       # publication defaults
-fr.load_style("SCITEX_DARK")  # dark theme
-fr.load_style("MATPLOTLIB")   # plain matplotlib
 ```
 
+Use `SCITEX_DARK` or `MATPLOTLIB` as the preset name to change the style of
+figures you create afterwards.
+
 <p align="center">
-  <img src="docs/scitex_style_anatomy_out/scitex_style_anatomy.jpg" alt="SCITEX style anatomy" width="100%"/>
+  <img src="https://raw.githubusercontent.com/scitex-ai/figrecipe/v0.58.0/docs/scitex_style_anatomy_out/scitex_style_anatomy.jpg" alt="SCITEX style anatomy" width="100%"/>
 </p>
 
-<p align="center"><sub><b>Figure 3.</b> SCITEX style anatomy: millimetre control over every visual element.</sub></p>
+<p align="center"><sub><b>Figure 3.</b> SCITEX controls layout and line dimensions in millimetres.</sub></p>
 
 ### GUI editor
 
 The editor adjusts a figure visually and saves the change back to its recipe.
-The Data page supports [direct entry in an editable worksheet](docs/data-worksheet.md),
+The Data page supports [direct entry in an editable worksheet](https://github.com/scitex-ai/figrecipe/blob/v0.58.0/docs/data-worksheet.md),
 CSV import and plotting from selected columns.
 
 <p align="center">
-  <img src="docs/figrecipe-gui-demo.png" alt="FigRecipe GUI editor" width="100%"/>
+  <img src="https://raw.githubusercontent.com/scitex-ai/figrecipe/v0.58.0/docs/figrecipe-gui-demo.png" alt="FigRecipe GUI editor" width="100%"/>
 </p>
 
 <p align="center"><sub><b>Figure 4.</b> GUI editor for precise visual adjustments.</sub></p>
@@ -135,9 +182,10 @@ CSV import and plotting from selected columns.
 Box-and-arrow diagrams with mm coordinates and layout validation; Figure 1 was drawn this way.
 
 ```python
-from figrecipe import Diagram
+import figrecipe as fr
 
-d = Diagram(title="EEG Pipeline", gap_mm=10)
+fr.load_style("SCITEX")
+d = fr.Diagram(title="EEG Pipeline", gap_mm=10)
 d.add_box("raw", "Raw EEG", subtitle="64 ch", emphasis="muted", shape="cylinder")
 d.add_box("filter", "Bandpass", subtitle="0.5-45 Hz", emphasis="primary")
 d.add_arrow("raw", "filter")
@@ -145,7 +193,7 @@ d.save("pipeline.png")  # -> pipeline.png + pipeline.yaml + pipeline_debug.png
 ```
 
 Shapes, containers and the validation rules are in the
-[diagram skill](src/figrecipe/_skills/figrecipe/07_diagram.md).
+[diagram skill](https://github.com/scitex-ai/figrecipe/blob/v0.58.0/src/figrecipe/_skills/figrecipe/07_diagram.md).
 
 ### Migrating from matplotlib
 
@@ -212,9 +260,21 @@ Run `figrecipe --help` or `figrecipe <command> --help` for options.
 <br>
 
 Agents create, compose, crop and validate figures through the
-[Model Context Protocol](https://modelcontextprotocol.io/). List the tools with
-`figrecipe mcp list-tools`; `figrecipe mcp install` prints the client
-configuration. **[Full MCP specification](https://figrecipe.readthedocs.io/en/latest/mcp_spec.html)**
+[Model Context Protocol](https://modelcontextprotocol.io/).
+
+Install the MCP extra in the Python environment your client will use.
+
+```bash
+python -m pip install "figrecipe[mcp]"
+figrecipe mcp list-tools
+figrecipe mcp install --claude-code
+```
+
+The last command prints a configuration fragment for Claude Code.
+The client starts `figrecipe mcp start` and communicates with it over
+standard input and output (stdio).
+
+**[Full MCP specification](https://figrecipe.readthedocs.io/en/latest/mcp_spec.html)**
 
 </details>
 
@@ -226,7 +286,7 @@ configuration. **[Full MCP specification](https://figrecipe.readthedocs.io/en/la
 Workflow pages for agents: quick start, plot types, composition, styles,
 bundles, diagrams and the figure-preparation playbook. Read one with
 `figrecipe dev skills get <name>`; start at
-[SKILL.md](src/figrecipe/_skills/figrecipe/SKILL.md).
+[SKILL.md](https://github.com/scitex-ai/figrecipe/blob/v0.58.0/src/figrecipe/_skills/figrecipe/SKILL.md).
 
 </details>
 
@@ -274,5 +334,5 @@ The SciTeX system follows the Four Freedoms for Scientific Research below, inspi
 ---
 
 <p align="center">
-  <a href="https://scitex.ai" target="_blank"><img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="40"/></a>
+  <a href="https://scitex.ai" target="_blank"><img src="https://raw.githubusercontent.com/scitex-ai/figrecipe/v0.58.0/docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="40"/></a>
 </p>

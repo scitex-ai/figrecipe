@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-01-10 (ywatanabe)"
-# File: /home/ywatanabe/proj/.claude-worktree/figrecipe-feature-graph-support/src/figrecipe/_graph_presets.py
 
 """Graph visualization presets for common use cases.
 

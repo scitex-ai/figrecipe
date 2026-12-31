@@ -48,6 +48,7 @@ import time
 import webbrowser
 from pathlib import Path
 from typing import Optional, Tuple
+from urllib.parse import urlencode
 
 import click
 
@@ -330,6 +331,19 @@ def gui_open(source, port, host, no_browser, desktop, dry_run, as_json):
             # mode (it only exits non-zero via ctx.exit(code)/SystemExit),
             # so raise explicitly to make the failure observable to scripts.
             raise SystemExit(1)
+    elif source is not None:
+        if working_dir is not None:
+            # An explicit blank recipe bypasses the startup recipe redirect.
+            recipe = ""
+            folder = working_dir.resolve()
+        else:
+            target = source_path.resolve()
+            if target.is_dir():
+                target /= "recipe.yaml"
+            recipe = target.as_posix()
+            folder = target.parent
+        query = urlencode({"recipe": recipe, "working_dir": folder.as_posix()})
+        current = {**current, "source": source, "url": f"{current['url']}/?{query}"}
     url = current["url"]
     if not no_browser:
         webbrowser.open(url)

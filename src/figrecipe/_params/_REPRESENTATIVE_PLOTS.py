@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-01-26 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/src/figrecipe/_params/_REPRESENTATIVE_PLOTS.py
 
 """Representative plot types for development demos and testing.
 

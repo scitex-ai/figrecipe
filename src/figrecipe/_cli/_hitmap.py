@@ -16,8 +16,11 @@ from ._json_output import json_requested
 @click.option(
     "-o",
     "--output",
-    type=click.Path(),
-    help="Output path for hitmap image.",
+    type=click.Path(dir_okay=False),
+    help=(
+        "Output image filename, for example hitmap.png. Must differ from both inputs. "
+        "Required if the default path is occupied."
+    ),
 )
 @click.option(
     "--mode",
@@ -27,9 +30,9 @@ from ._json_output import json_requested
 )
 @click.option(
     "--threshold",
-    type=int,
+    type=click.IntRange(0, 255),
     default=0,
-    help="Pixel difference threshold (0-255). Default: 0 (exact match).",
+    help="Maximum mean RGB difference per pixel (0-255). Default: 0.",
 )
 @click.option(
     "--no-bbox",
@@ -58,11 +61,22 @@ def hitmap(
     ORIGINAL is the path to the original image.
     REPRODUCED is the path to the reproduced image.
 
+    Each pixel difference is the mean absolute difference across the three RGB
+    channels. Alpha (transparency) is ignored. Render both images on the same
+    background to compare the visual effect of transparency.
+
+    When the image sizes differ, the hitmap and statistics cover the
+    overlapping area from the top-left corner.
+
+    \b
     The hitmap shows pixel differences:
     - diff mode: Green=match, red intensity=difference magnitude
     - binary mode: Green=match, red=mismatch
-    - heatmap mode: Colormap showing difference magnitude
+    - heatmap mode: Colors show differences relative to the largest difference
+      in the comparison. Matches use the lowest color before region boxes are
+      drawn.
 
+    \b
     Examples:
         figrecipe show-hitmap original.png reproduced.png
         figrecipe show-hitmap original.png reproduced.png -o hitmap.png --mode binary
@@ -89,6 +103,20 @@ def hitmap(
     import json
 
     try:
+        if output_path.exists() and any(
+            output_path.samefile(input_path)
+            for input_path in (original_path, reproduced_path)
+        ):
+            raise click.ClickException(
+                f"Output '{output_path}' would overwrite an input image. "
+                "Choose a different --output."
+            )
+
+        if not output and (output_path.exists() or output_path.is_symlink()):
+            raise click.ClickException(
+                f"Default output '{output_path}' already exists. Choose a path with --output."
+            )
+
         _, stats = create_hitmap(
             original_path,
             reproduced_path,
@@ -108,5 +136,7 @@ def hitmap(
             click.echo(f"  Mode: {mode}")
             click.echo(f"  Diff regions: {stats['num_regions']}")
 
+    except click.ClickException:
+        raise
     except Exception as e:
         raise click.ClickException(f"Hitmap generation failed: {e}") from e

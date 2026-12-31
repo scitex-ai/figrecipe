@@ -486,4 +486,41 @@ def test_an_unwritable_workspace_reports_no_recipe(client, locked_workspace):
     assert json.loads(response.content)["recipe_path"] is None
 
 
+def test_gallery_graph_draws_the_karate_club_network():
+    # Arrange
+    pytest.importorskip("networkx")
+    from matplotlib import pyplot as plt
+    from matplotlib.collections import PathCollection
+
+    from figrecipe import reproduce
+    from figrecipe._django.handlers.gallery import TEMPLATES_DIR
+
+    # Act
+    fig, ax = reproduce(TEMPLATES_DIR / "plot_graph.yaml")
+    node_counts = [
+        len(collection.get_offsets())
+        for collection in ax.collections
+        if isinstance(collection, PathCollection)
+    ]
+    plt.close(fig.fig)
+    # Assert
+    assert node_counts == [34]
+
+
+def test_gallery_histogram_keeps_its_bins_inside_the_plot():
+    # Arrange
+    from matplotlib import pyplot as plt
+
+    from figrecipe import reproduce
+    from figrecipe._django.handlers.gallery import TEMPLATES_DIR
+
+    # Act
+    fig, ax = reproduce(TEMPLATES_DIR / "plot_hist.yaml")
+    peak = max(bar.get_y() + bar.get_height() for bar in ax.patches)
+    inside_plot = peak < ax.get_ylim()[1] and all(bar.get_clip_on() for bar in ax.patches)
+    plt.close(fig.fig)
+    # Assert
+    assert inside_plot
+
+
 # EOF

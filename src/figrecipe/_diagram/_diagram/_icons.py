@@ -212,9 +212,6 @@ def render_icon(
     from hashlib import sha256
 
     from ..._host._hosting import HostRefusal, is_hosted
-    from ..._host._project_files import locate, open_named
-    from ..._serializer._clew import record_input
-    from ._icon_packs import resolve_named_icon
 
     pos = diagram._positions[iid]
     alpha = icon.opacity
@@ -226,15 +223,16 @@ def render_icon(
         _BUILTINS[icon.source](ax, cx, cy, w, h, icon.color or "#333333", alpha)
         return
 
-    from ._icon_local import local_icon_path
-
-    # A localized icon is drawn (and recorded) from its in-project copy.
-    named_asset = local_icon_path(diagram, iid) or resolve_named_icon(str(icon.source))
-    # A pack's icon ships with the installation; any other source is a file the
-    # figure names.
-    fpath = named_asset if named_asset is not None else locate(icon.source)
-    suffix = fpath.suffix.lower()
-    if not fpath.is_file() or suffix not in _IMAGE_SUFFIXES | {".svg"}:
+    copy = getattr(diagram, "_icon_local_copies", {}).get(iid)
+    if copy is not None and copy[:2] != (icon.source, icon.sha256):
+        copy = None
+    if copy is not None:
+        _, _, suffix, asset_bytes = copy
+        fpath = None
+        is_pack = True
+    else:
+        fpath, suffix, asset_bytes, is_pack = _read_icon_asset(diagram, iid, icon)
+    if asset_bytes is None or suffix not in _IMAGE_SUFFIXES | {".svg"}:
         warnings.warn(
             f"Icon {icon.id!r}: {icon.source!r} is not a built-in icon or a "
             "readable PNG/JPEG/SVG file; nothing drawn",
@@ -242,17 +240,12 @@ def render_icon(
             stacklevel=2,
         )
         return
-    if named_asset is not None:
-        asset_bytes = fpath.read_bytes()
-    else:
-        with open_named(icon.source) as stream:
-            asset_bytes = stream.read()
-    if named_asset is not None:
+
+    if is_pack:
         digest = sha256(asset_bytes).hexdigest()
         if icon.sha256 is not None and icon.sha256 != digest:
             raise ValueError(f"Icon {icon.source!r} does not match its recipe SHA-256")
         icon.sha256 = digest
-    record_input(fpath)
 
     if suffix in _IMAGE_SUFFIXES:
         _render_image_icon(ax, asset_bytes, suffix[1:], cx, cy, w, alpha)
@@ -261,16 +254,14 @@ def render_icon(
     from ._svg_vector import UnsupportedSVGError, draw_svg_vector
 
     # Pack icons follow the diagram palette; plain SVGs keep SVG's black default.
-    current = icon.color or (
-        _style_icon_color() if named_asset is not None else "black"
-    )
+    current = icon.color or (_style_icon_color() if is_pack else "black")
     try:
         draw_svg_vector(ax, asset_bytes, cx, cy, w, h, current, alpha)
     except UnsupportedSVGError as exc:
         if is_hosted():
             # The rasteriser follows references out of the SVG file.
             raise HostRefusal(
-                f"The icon '{fpath.name}' uses SVG features that cannot be drawn "
+                f"The icon {icon.source!r} uses SVG features that cannot be drawn "
                 f"here ({exc}). Save it as PNG and use that file."
             ) from exc
         warnings.warn(
@@ -279,7 +270,38 @@ def render_icon(
             UserWarning,
             stacklevel=2,
         )
-        _render_svg_icon(ax, fpath, cx, cy, w, alpha, strict=named_asset is not None)
+        _render_svg_icon(
+            ax,
+            fpath,
+            cx,
+            cy,
+            w,
+            alpha,
+            strict=is_pack,
+            content=asset_bytes if copy is not None else None,
+        )
+
+
+def _read_icon_asset(diagram, iid, icon):
+    from ..._host._project_files import locate, open_named
+    from ..._serializer._clew import record_input
+    from ._icon_local import local_icon_path
+    from ._icon_packs import resolve_named_icon
+
+    local_asset = local_icon_path(diagram, iid)
+    named_asset = local_asset or resolve_named_icon(str(icon.source))
+    fpath = named_asset if named_asset is not None else locate(icon.source)
+    suffix = fpath.suffix.lower()
+    is_pack = named_asset is not None
+    if not fpath.is_file() or suffix not in _IMAGE_SUFFIXES | {".svg"}:
+        return fpath, suffix, None, is_pack
+    if is_pack and local_asset is None:
+        asset_bytes = fpath.read_bytes()
+    else:
+        with open_named(local_asset or icon.source) as stream:
+            asset_bytes = stream.read()
+    record_input(fpath)
+    return fpath, suffix, asset_bytes, is_pack
 
 
 def _render_image_icon(ax, content, kind, cx, cy, w, alpha):
@@ -309,7 +331,7 @@ def _place_raster(ax, img, cx, cy, w, alpha):
     )
 
 
-def _render_svg_icon(ax, fpath, cx, cy, w, alpha, *, strict=False):
+def _render_svg_icon(ax, fpath, cx, cy, w, alpha, *, strict=False, content=None):
     """Rasterise an SVG icon (fallback; requires svglib + reportlab)."""
     try:
         from io import BytesIO
@@ -343,7 +365,8 @@ def _render_svg_icon(ax, fpath, cx, cy, w, alpha, *, strict=False):
         )
         return
     bio = BytesIO()
-    renderPM.drawToFile(svg2rlg(str(fpath)), bio, fmt="PNG", dpi=300)
+    source = BytesIO(content) if content is not None else str(fpath)
+    renderPM.drawToFile(svg2rlg(source), bio, fmt="PNG", dpi=300)
     bio.seek(0)
     _place_raster(ax, mpimg.imread(bio, format="png"), cx, cy, w, alpha)
 
