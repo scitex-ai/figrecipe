@@ -5,6 +5,8 @@
 import string
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from matplotlib.text import Annotation
+
 if TYPE_CHECKING:
     from ._axes import RecordingAxes
 
@@ -84,11 +86,7 @@ def add_panel_labels(
     # Add labels to each axes
     text_objects = []
     for ax, label in zip(all_axes, labels[:n_axes]):
-        text = ax.ax.text(
-            x,
-            y,
-            label,
-            transform=ax.ax.transAxes,
+        properties = dict(
             fontsize=fontsize,
             fontweight=fontweight,
             color=text_color,
@@ -97,93 +95,56 @@ def add_panel_labels(
             **kwargs,
         )
         if title_aware:
-            # Tag the label so the save-time finalizer can lift it clear of
-            # the axes title. We tag (rather than position now) because
-            # ``panel_labels=True`` adds labels BEFORE the user sets titles via
-            # ``set_xyt``; the title height is only known at draw/save time.
-            text._figrecipe_panel_label_base_y = y
+            fontdict = properties.pop("fontdict", None) or {}
+            properties = {
+                "clip_on": False,
+                **fontdict,
+                **properties,
+                "transform": ax.ax.transAxes,
+            }
+            text = _TitleAwarePanelLabel(
+                label,
+                (x, y),
+                xycoords=ax.ax.transAxes,
+                annotation_clip=False,
+                **properties,
+            )
+            ax.ax.add_artist(text)
+        else:
+            text = ax.ax.text(x, y, label, transform=ax.ax.transAxes, **properties)
         text_objects.append(text)
 
     return text_objects
 
 
+class _TitleAwarePanelLabel(Annotation):
+    """Measure title clearance in the renderer used for layout and export."""
+
+    def update_positions(self, renderer):
+        super().update_positions(renderer)
+        base_y = self.xy[1]
+        # A position set by the caller or the editor takes precedence over
+        # automatic placement. Updating x alone still allows title clearance.
+        if self.get_position()[1] != getattr(self, "_last_auto_y", base_y):
+            return
+
+        ax = self.axes
+        bbox = ax.get_window_extent(renderer)
+        y = base_y
+        if ax.get_title() and bbox.height > 0:
+            title_top = ax.title.get_window_extent(renderer).y1
+            y = max(base_y, (title_top - bbox.y0) / bbox.height + 0.02)
+        self.set_y(y)
+        self._last_auto_y = y
+
+
 def finalize_panel_labels(mpl_fig: Any) -> None:
-    """Lift title-aware panel labels above titles for a whole figure.
-
-    Save-time entry point: draws the figure once (so titles exist and extents
-    are measurable), then adjusts every axes' panel labels. Safe to call when
-    no title-aware labels are present (it is a no-op then).
-
-    Parameters
-    ----------
-    mpl_fig : matplotlib.figure.Figure
-        The figure whose axes' panel labels to finalize.
-    """
+    """Prepare the canvas and update decoration-aware composition labels."""
     mpl_fig.canvas.draw()
-    renderer = mpl_fig.canvas.get_renderer()
-    for mpl_ax in mpl_fig.get_axes():
-        clear_panel_labels_above_titles(mpl_ax, renderer)
 
-    # Composed-figure labels: re-measure every panel's decorations so a label
-    # stays clear of them after any edit made since compose (no-op otherwise).
     from .._composition._panel_labels import layout_compose_panel_labels
 
     layout_compose_panel_labels(mpl_fig)
-
-
-def clear_panel_labels_above_titles(mpl_ax: Any, renderer: Any) -> None:
-    """Lift title-aware panel labels above their axes title.
-
-    Called at save/finalize time (when titles exist and a renderer is
-    available) for every axes. For each panel label tagged title-aware (see
-    ``add_panel_labels``), if the axes has a non-empty title the label's y is
-    raised to sit ABOVE the title by the title's height in axes-fraction plus a
-    small pad, so it never renders on the title. When the axes has no title the
-    label keeps its original base y -- preserving the default placement
-    (back-compat). Idempotent: re-running recomputes from the stored base y.
-
-    Parameters
-    ----------
-    mpl_ax : matplotlib.axes.Axes
-        The axes whose panel-label texts to adjust.
-    renderer : RendererBase
-        An active renderer for measuring title/axes extents.
-    """
-    pad_fraction = 0.02  # gap between title top and label, in axes-fraction
-
-    fig = mpl_ax.figure
-    title = mpl_ax.get_title()
-
-    ax_bbox = mpl_ax.get_window_extent(renderer)
-    ax_height_pt = ax_bbox.height * 72.0 / fig.dpi
-
-    for text in list(mpl_ax.texts):
-        base_y = getattr(text, "_figrecipe_panel_label_base_y", None)
-        if base_y is None:
-            continue
-
-        if not title or ax_height_pt <= 0:
-            # No title -> restore default placement.
-            _set_label_y(text, base_y)
-            continue
-
-        # Measure where the title's TOP actually is, in axes-fraction. Adding
-        # only the title's height to 1.0 ignored the title pad (axes top ->
-        # title baseline), so the label was lifted by too little and still sat
-        # in the title's band whenever the pad exceeded ``pad_fraction`` of the
-        # axes height -- i.e. on every exact-mm axes of ordinary size.
-        title_bbox = mpl_ax.title.get_window_extent(renderer)
-        title_top_frac = (title_bbox.y1 - ax_bbox.y0) / ax_bbox.height
-
-        target_y = max(base_y, title_top_frac + pad_fraction)
-        _set_label_y(text, target_y)
-
-
-def _set_label_y(text: Any, y: float) -> None:
-    """Set a Text's y position (axes-fraction) without disturbing its x."""
-    x, cur_y = text.get_position()
-    if cur_y != y:
-        text.set_position((x, y))
 
 
 def _calculate_position(
@@ -218,7 +179,6 @@ def _calculate_position(
 __all__ = [
     "add_panel_labels",
     "panel_label",
-    "clear_panel_labels_above_titles",
     "finalize_panel_labels",
 ]
 

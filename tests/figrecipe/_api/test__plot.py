@@ -103,6 +103,43 @@ def test_documented_mcp_spec_draws_both_panels(tmp_path, source):
     ]
 
 
+def test_documented_cli_panels_replay_at_the_same_pixels(tmp_path):
+    # Arrange
+    import subprocess
+    import sys
+
+    import yaml
+    from PIL import Image
+
+    spec = _read_documented_mcp_spec("sphinx", "Using Axes Array")
+    (tmp_path / "spec.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+    command = [sys.executable, "-m", "figrecipe"]
+
+    # Act
+    subprocess.run(
+        [*command, "plot", "spec.yaml", "-o", "figure.png", "--save-recipe"],
+        cwd=tmp_path,
+        check=True,
+    )
+    subprocess.run(
+        [*command, "reproduce", "figure.yaml", "-o", "replay.png"],
+        cwd=tmp_path,
+        check=True,
+    )
+    with (
+        Image.open(tmp_path / "figure.png") as original,
+        Image.open(tmp_path / "replay.png") as replay,
+    ):
+        # The top-left corner contains the A label, clear of the title and axes.
+        label = original.crop((0, 0, original.width // 10, original.height // 12))
+        has_label_ink = label.convert("L").getextrema()[0] < 128
+        actual = (replay.size, replay.convert("RGBA").tobytes())
+        expected = (original.size, original.convert("RGBA").tobytes())
+
+    # Assert
+    assert (has_label_ink, actual) == (True, expected)
+
+
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
 def test_documented_mcp_panels_export_without_overlaps(tmp_path, source):
     # Arrange

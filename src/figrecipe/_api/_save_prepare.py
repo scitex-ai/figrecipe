@@ -39,8 +39,8 @@ def prepare_figure_for_save(
         finalize_special_plots(ax, style_dict)
         finalize_clipping(ax)
 
-    # Lift auto panel labels above their axes titles (titles set via set_xyt
-    # exist by now; panel_labels=True added the labels before them).
+    # Draw the current layout and place the composition labels. Standard
+    # subplot labels resolve title clearance against the active renderer.
     from .._wrappers._panel_labels import finalize_panel_labels
 
     finalize_panel_labels(fig.fig)
