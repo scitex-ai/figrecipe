@@ -239,8 +239,30 @@ Repository = "https://github.com/ywatanabe1989/figrecipe.git"
 Issues = "https://github.com/ywatanabe1989/figrecipe/issues"
 
 [tool.hatch.build.targets.sdist]
+# A "!docs/..." line in .gitignore beats exclude, so docs/ (links to pictures) is left out by naming what goes in.
+only-include = [
+    ".dockerignore",
+    ".env.example",
+    ".gitattributes",
+    ".github",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    ".readthedocs.yaml",
+    ".scitex",
+    "CHANGELOG.md",
+    "CLA.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "Makefile",
+    "README.md",
+    "codecov.yml",
+    "examples",
+    "pyproject.toml",
+    "scripts",
+    "src",
+    "tests",
+]
 exclude = [
-    "/docs",
     "/examples/*_out/**",
     "src/figrecipe/_django/frontend/node_modules/**",
     "GITIGNORED/**",
