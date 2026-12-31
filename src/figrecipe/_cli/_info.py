@@ -27,24 +27,32 @@ from ._json_output import json_requested
 def info(source: str, as_json: bool, verbose: bool) -> None:
     """Show information about a recipe.
 
-    SOURCE is the path to a .yaml recipe file.
+    SOURCE is a YAML recipe file, an unpacked bundle directory, or a ZIP bundle
+    containing a YAML recipe.
 
     \b
     Example:
       $ figrecipe info figure.yaml
+      $ figrecipe info figure.zip
       $ figrecipe info figure.yaml --verbose
       $ figrecipe info figure.yaml --json
     """
     as_json = json_requested(as_json)
 
     from .._reproducer import get_recipe_info
+    from .._utils._bundle import bundle_recipe_source
 
     source_path = Path(source)
 
     try:
-        recipe_info = get_recipe_info(source_path, include_recipe_version=not as_json)
+        with bundle_recipe_source(source_path) as recipe_path:
+            recipe_info = get_recipe_info(
+                recipe_path, include_recipe_version=not as_json
+            )
     except Exception as e:
-        raise click.ClickException(f"Failed to load recipe: {e}") from e
+        raise click.ClickException(
+            f"Failed to load recipe from {source_path}: {e}"
+        ) from e
 
     if as_json:
         click.echo(json.dumps(recipe_info, indent=2, default=str))

@@ -2,6 +2,10 @@
 
 import csv
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -10,6 +14,38 @@ from click.testing import CliRunner
 
 import figrecipe as fr
 from figrecipe._cli import main
+
+
+def test_extract_zip_help_example_writes_the_documented_default(tmp_path):
+    # Arrange
+    fig, ax = fr.subplots()
+    try:
+        ax.plot([0, 2], [3, 7], id="line")
+        bundle = fr.save_bundle(fig, tmp_path / "figure.plt.zip")
+    finally:
+        plt.close(fig.fig)
+    runner = CliRunner()
+    destination = tmp_path / "figure.plt_data" / "line.csv"
+
+    # Act
+    help_result = runner.invoke(main, ["extract", "--help"])
+    result = runner.invoke(main, ["extract", str(bundle)])
+    with destination.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+
+    # Assert
+    assert (
+        result.exit_code,
+        rows,
+        help_result.exit_code,
+        "figrecipe extract figure.plt.zip" in help_result.output,
+        f"{destination.parent.name}/" in help_result.output,
+        "Existing exports there may be replaced when you set --output."
+        in " ".join(help_result.output.split()),
+    ) == (0, [{"x": "0", "y": "3"}, {"x": "2", "y": "7"}], 0, True, True, True), (
+        result.output,
+        help_result.output,
+    )
 
 
 @pytest.fixture
@@ -110,6 +146,73 @@ def _read_csv_data(path):
 def _read_npz_data(path):
     with np.load(path, allow_pickle=False) as archive:
         return {key: archive[key].tolist() for key in archive.files}
+
+
+@pytest.mark.parametrize("hard_link", [False, True])
+def test_extract_refuses_to_overwrite_a_recipe_data_file(tmp_path, hard_link):
+    # Arrange
+    recipe = tmp_path / "figure.yaml"
+    fig, ax = fr.subplots()
+    try:
+        ax.plot([0, 2], [3, 7], id="line")
+        ax.plot([0, 5], [2, 9], id="line_x")
+        fig.save_recipe(recipe)
+    finally:
+        plt.close(fig.fig)
+    inputs = tmp_path / "figure_data"
+    backing = inputs / "line_x.csv"
+    original = backing.read_bytes()
+    export = tmp_path / "extracted"
+    destination = inputs
+    options = []
+    if hard_link:
+        destination = tmp_path / "linked"
+        destination.mkdir()
+        (destination / backing.name).hardlink_to(backing)
+        options = ["-o", str(destination)]
+
+    # Act
+    runner = CliRunner()
+    blocked = runner.invoke(main, ["extract", str(recipe), *options])
+    partial_output = (destination / "line.csv").exists()
+    alternate = runner.invoke(main, ["extract", str(recipe), "-o", str(export)])
+    result = export / "line_x.csv"
+
+    # Assert
+    assert (
+        blocked.exit_code,
+        str(destination / backing.name) in blocked.output,
+        "--output" in blocked.output,
+        backing.read_bytes(),
+        partial_output,
+        alternate.exit_code,
+        result.read_text(encoding="utf-8") if result.exists() else None,
+    ) == (2, True, True, original, False, 0, "x,y\n0,2\n5,9\n"), (
+        blocked.output + alternate.output
+    )
+
+
+def test_extract_refuses_to_overwrite_single_csv_backing_data(tmp_path):
+    # Arrange
+    recipe = tmp_path / "figure.yaml"
+    fig, ax = fr.subplots()
+    try:
+        ax.plot([0, 2], [3, 7], id="figure")
+        fig.save_recipe(recipe, csv_format="single")
+    finally:
+        plt.close(fig.fig)
+    backing = recipe.with_suffix(".csv")
+    original = backing.read_bytes()
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(recipe), "-o", str(tmp_path)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        str(backing) in result.output,
+        backing.read_bytes(),
+    ) == (2, True, original), result.output
 
 
 @pytest.mark.parametrize("data_format", ["csv", "inline"])
@@ -311,3 +414,196 @@ def test_extract_reports_missing_recipe_in_bundle_directory(tmp_path):
         f"No recipe found in directory {bundle}." in result.output,
         (tmp_path / "empty_bundle_data").exists(),
     ) == (1, True, False)
+
+
+def test_recipe_commands_read_yaml_and_backing_data_from_shared_zip(tmp_path):
+    # Arrange
+    from pathlib import Path
+    from zipfile import ZipFile
+
+    fig, ax = fr.subplots()
+    try:
+        ax.plot([0, 2, 4], [3, 7, 9], id="trace")
+        bundle = fr.save_bundle(fig, tmp_path / "shared.figure.zip")
+    finally:
+        plt.close(fig.fig)
+    original = bundle.read_bytes()
+    with ZipFile(bundle) as archive:
+        members = [Path(name) for name in archive.namelist()]
+
+    # Act
+    runner = CliRunner()
+    info = runner.invoke(main, ["info", str(bundle), "--json"])
+    extraction = runner.invoke(main, ["extract", str(bundle), "-f", "json"])
+    target = tmp_path / "shared.figure_data" / "trace.json"
+    metadata = json.loads(info.output) if info.exit_code == 0 else {}
+    data = json.loads(target.read_text(encoding="utf-8")) if target.exists() else None
+
+    # Assert
+    assert (
+        any(member.name == "recipe.yaml" for member in members),
+        any("recipe_data" in member.parts for member in members),
+        info.exit_code,
+        [call["id"] for call in metadata.get("calls", [])],
+        extraction.exit_code,
+        data,
+        bundle.read_bytes() == original,
+    ) == (True, True, 0, ["trace"], 0, {"x": [0, 2, 4], "y": [3, 7, 9]}, True), (
+        info.output + extraction.output
+    )
+
+
+@pytest.mark.parametrize("command", ["info", "extract"])
+def test_recipe_commands_name_missing_recipe_in_legacy_zip(tmp_path, command):
+    # Arrange
+    from zipfile import ZipFile
+
+    source = tmp_path / "legacy.zip"
+    with ZipFile(source, "w") as archive:
+        archive.writestr("spec.json", '{"axes": {}}')
+
+    # Act
+    result = CliRunner().invoke(main, [command, str(source)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Expected recipe.yaml" in result.output,
+        (tmp_path / "legacy_data").exists(),
+    ) == (1, True, False), result.output
+
+
+@pytest.mark.parametrize("command", ["info", "extract"])
+def test_recipe_commands_name_source_zip_after_recipe_parse_failure(tmp_path, command):
+    # Arrange
+    from zipfile import ZipFile
+
+    source = tmp_path / "incomplete.zip"
+    with ZipFile(source, "w") as archive:
+        archive.writestr("recipe.yaml", "title: An unrelated document")
+
+    # Act
+    result = CliRunner().invoke(main, [command, str(source)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        str(source) in result.output,
+        "Expected a FigRecipe YAML recipe" in result.output,
+    ) == (1, True, True), result.output
+
+
+@pytest.mark.parametrize("export_format", ["csv", "json", "npz"])
+def test_extract_keeps_existing_default_export(
+    tmp_path, two_panel_recipe, export_format
+):
+    # Arrange
+    output = tmp_path / "figure_data"
+    output.mkdir(exist_ok=True)
+    occupied = output / f"trace-2.{export_format}"
+    occupied.write_bytes(b"existing export")
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["extract", str(two_panel_recipe), "-f", export_format]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        str(occupied) in result.output,
+        "--output" in result.output,
+        occupied.read_bytes(),
+        (output / f"trace.{export_format}").exists(),
+    ) == (1, True, True, b"existing export", False)
+
+
+@pytest.mark.parametrize("existing_target", [False, True])
+def test_extract_keeps_target_of_default_output_symlink(
+    tmp_path, two_panel_recipe, existing_target
+):
+    # Arrange
+    output = tmp_path / "figure_data"
+    output.mkdir(exist_ok=True)
+    target = tmp_path / "other report.json"
+    if existing_target:
+        target.write_bytes(b"other report")
+    link = output / "trace.json"
+    link.symlink_to(target)
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(two_panel_recipe), "-f", "json"])
+
+    # Assert
+    content = target.read_bytes() if target.is_file() else None
+    assert (result.exit_code, link.is_symlink(), content) == (
+        1,
+        True,
+        b"other report" if existing_target else None,
+    )
+
+
+def test_extract_replaces_export_in_explicit_directory(tmp_path, two_panel_recipe):
+    # Arrange
+    output = tmp_path / "chosen"
+    output.mkdir()
+    existing = output / "trace.json"
+    existing.write_bytes(b"old report")
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["extract", str(two_panel_recipe), "-f", "json", "-o", str(output)]
+    )
+
+    # Assert
+    actual = json.loads(existing.read_text(encoding="utf-8"))
+    assert (result.exit_code, actual) == (0, {"x": [0, 1], "y": [4, 7]})
+
+
+@pytest.mark.parametrize("bundled", [False, True])
+def test_extract_identifies_malformed_yaml(tmp_path, bundled):
+    # Arrange
+    source = tmp_path / ("chart bundle" if bundled else "chart recipe.yml")
+    if bundled:
+        source.mkdir()
+    recipe = source / "recipe.yaml" if bundled else source
+    recipe.write_text("axes: [", encoding="utf-8")
+    output = tmp_path / "extracted"
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(source), "--output", str(output)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        str(recipe) in result.output,
+        "line 1" in result.output,
+        output.exists(),
+    ) == (1, True, True, False)
+
+
+@pytest.mark.parametrize("source", [".", ".."])
+def test_extract_uses_bundle_name_for_dot_directories(tmp_path, source):
+    # Arrange
+    bundle = tmp_path / "chart.v1"
+    child = bundle / "subdir"
+    child.mkdir(parents=True)
+    fig, ax = fr.subplots()
+    try:
+        ax.plot([0, 1], [4, 7], id="trace")
+        fig.save_recipe(bundle / "recipe.yaml")
+    finally:
+        plt.close(fig.fig)
+    # Act
+    result = subprocess.run(
+        [sys.executable, "-m", "figrecipe", "extract", source, "-f", "json"],
+        cwd=bundle if source == "." else child,
+        env={**os.environ, "PYTHONPATH": str(Path(fr.__file__).resolve().parents[1])},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    exported = tmp_path / "chart.v1_data" / "trace.json"
+    data = json.loads(exported.read_text()) if exported.is_file() else None
+    # Assert
+    assert (result.returncode, data) == (0, {"x": [0, 1], "y": [4, 7]}), result.stderr

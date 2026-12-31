@@ -14,14 +14,16 @@ import click
     "-o",
     "--output",
     type=click.Path(),
-    help="Output path for the reproduced figure.",
+    help="Output path. By default, replace the last suffix of a file, "
+    "or append to the full name of a directory, using .reproduced.png.",
 )
 @click.option(
     "-f",
     "--format",
     "fmt",
     type=click.Choice(["png", "pdf", "svg"]),
-    help="Output format. Inferred from the output extension, or PNG by default.",
+    help="Output format. Inferred from the output extension, or PNG by default. "
+    "With no --output, use this format in the default filename.",
 )
 @click.option(
     "--dpi",
@@ -47,21 +49,28 @@ def reproduce(
     show: bool,
     allow_tex: bool,
 ) -> None:
-    """Reproduce a figure from a YAML recipe.
+    """Reproduce a figure from a saved recipe or bundle.
 
-    SOURCE is the path to a .yaml recipe file or bundle directory.
+    SOURCE is a YAML recipe file, an image with an accompanying YAML recipe,
+    an unpacked bundle directory, or a ZIP bundle.
+
+    Use a different output stem to preserve the source recipe and its data.
 
     \b
     Example:
       $ figrecipe reproduce figure.yaml
+      $ figrecipe reproduce figure.plt.zip
+        Saves figure.plt.reproduced.png next to the bundle.
+      $ figrecipe reproduce figure.zip -o replayed.png
       $ figrecipe reproduce figure.yaml -o out.pdf -f pdf --dpi 600
       $ figrecipe reproduce figure.yaml --show
     """
     import matplotlib.pyplot as plt
 
     from .. import reproduce as fr_reproduce
-    from .._api._save_config import resolve_save_paths
+    from .._api._save_config import paths_overlap, resolve_save_paths
     from .._reproducer._warnings import capture_replay_failures
+    from .._serializer._derived_sources import declared_sources
     from .._utils._bundle import resolve_recipe_path
 
     source_path = Path(source)
@@ -72,9 +81,18 @@ def reproduce(
             source_paths = {source_path.resolve()}
             if source_path.suffix.lower() != ".zip" or source_path.is_dir():
                 recipe_path, _ = resolve_recipe_path(source_path)
-                source_paths.add(recipe_path.resolve())
-            destinations = resolve_save_paths(output_path)[:2]
-            if any(path.resolve() in source_paths for path in destinations):
+                resolved_recipe = recipe_path.resolve()
+                source_paths.add(resolved_recipe)
+                # Protect the shared output stems beside a recipe and its alias.
+                source_paths.add(recipe_path.with_suffix(".yaml").resolve())
+                source_paths.add(resolved_recipe.with_suffix(".yaml").resolve())
+            output_image, output_recipe, _ = resolve_save_paths(output_path)
+            destinations = (
+                output_image,
+                output_recipe,
+                output_recipe.with_suffix(".tex"),
+            )
+            if paths_overlap(destinations, source_paths):
                 raise click.UsageError(
                     "This output would overwrite a source file. Choose a different --output."
                 )
@@ -91,6 +109,18 @@ def reproduce(
         if show:
             plt.show()
         else:
+            inputs = declared_sources(fig) or ()
+            data_dir = output_recipe.with_name(f"{output_recipe.stem}_data").resolve()
+            if any(Path(input_path).is_relative_to(data_dir) for input_path in inputs):
+                raise click.UsageError(
+                    "This output would write into a source data directory. "
+                    "Choose a different --output."
+                )
+            existing_data = tuple(data_dir.iterdir()) if data_dir.is_dir() else ()
+            if paths_overlap((*destinations, *existing_data), inputs):
+                raise click.UsageError(
+                    "This output would overwrite a source file. Choose a different --output."
+                )
             saved = fig.savefig(output_path, dpi=dpi)
             image_path = saved[0] if isinstance(saved, tuple) else output_path
             click.echo(f"Saved: {image_path}")
@@ -106,7 +136,14 @@ def _image_output(source: Path, output: Optional[str], fmt: Optional[str]) -> Pa
     from .._api._save_config import IMAGE_EXTENSIONS
 
     if output is None:
-        return source.with_suffix(f".reproduced.{fmt or 'png'}")
+        suffix = f".reproduced.{fmt or 'png'}"
+        if source.is_dir():
+            if source.name in ("", ".."):
+                source = source.resolve()
+            if not source.name:
+                return source / f"recipe{suffix}"
+            return source.with_name(f"{source.name}{suffix}")
+        return source.with_suffix(suffix)
     path = Path(output)
     suffix = path.suffix.lower()
     if not suffix:

@@ -81,6 +81,11 @@ For sharing reproducible figures, use the **ZIP bundle format**:
     # Or reproduce directly
     fig, ax = fr.reproduce("figure.zip")
 
+Older ZIPs without a YAML recipe can draw
+traces from multiple panels into one. Look for the original figure under
+``exports/``. To reproduce its editable panel layout, use a bundle containing
+``recipe.yaml`` or the original YAML recipe and its data.
+
 Saving Figures
 --------------
 

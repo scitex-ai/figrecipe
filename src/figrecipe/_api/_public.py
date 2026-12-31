@@ -251,6 +251,7 @@ def reproduce(
         with _tex_choice.allow_tex():
             return reproduce(path, calls, skip_decorations, apply_style)
 
+    from .._bundle._paths import is_spec_member
     from .._host._project_files import recipe_files
     from .._host._zip import is_zip, read_zip
 
@@ -259,12 +260,10 @@ def reproduce(
     # Check if this is a new-format bundle (ZIP with spec.json)
     if path.suffix.lower() == ".zip" and is_zip(path):
         with recipe_files(path), read_zip(path) as zf:
-            namelist = zf.namelist()
-            # Check for spec.json (new bundle format)
-            has_spec = any(n.endswith("spec.json") for n in namelist)
-            has_recipe = any(
-                n.endswith("recipe.yaml") or n.endswith("recipe.yml") for n in namelist
-            )
+            members = zf.namelist()
+            names = {name.rsplit("/", 1)[-1] for name in members}
+            has_spec = any(is_spec_member(name) for name in members)
+            has_recipe = bool({"recipe.yaml", "recipe.yml"} & names)
 
             if has_spec and not has_recipe:
                 # Use new bundle reproduction
@@ -347,7 +346,7 @@ def validate(
     Parameters
     ----------
     path : str or Path
-        Path to .yaml recipe file.
+        Path to a saved recipe or ZIP bundle.
     mse_threshold : float
         Maximum acceptable MSE for validation to pass (default: 100).
 

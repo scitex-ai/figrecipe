@@ -461,6 +461,7 @@ def _resolve_single_csv_references(
 
     # Load all arrays from single CSV
     arrays_by_trace = load_single_csv(csv_path)
+    record_input(csv_path)
     unique_trace_ids = data_info.get("unique_trace_ids", False)
 
     # Map loaded arrays back to args

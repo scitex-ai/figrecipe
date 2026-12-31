@@ -9,7 +9,6 @@ import numpy as np
 
 from .._host._project_files import recipe_files, scratch_folder
 from .._quality._validator import ValidationResult
-from .._reproducer import reproduce
 from .._reproducer._warnings import capture_replay_failures
 from .._serializer._clew import not_recording
 from .._utils._image_diff import compare_images
@@ -23,13 +22,15 @@ def validate_recipe(
 
     It does not compare with the original figure; `save` does that.
 
-    For standalone validation, we reproduce twice and compare
+    Standalone validation compares two renders of the recipe.
     A skipped recorded operation fails validation even if both partial renders agree.
 
     Parameters
     ----------
     path : str or Path
-        Path to .yaml recipe file.
+        Path to a .yaml or .yml recipe, an unpacked bundle containing a recipe,
+        a ZIP containing a YAML recipe or replayable spec.json, or an image
+        with a same-name YAML recipe beside it.
     mse_threshold : float
         Maximum acceptable MSE for validation to pass (default: 100).
 
@@ -39,6 +40,8 @@ def validate_recipe(
         Detailed comparison results.
     """
     import matplotlib.pyplot as plt
+
+    from ._public import reproduce
 
     path = Path(path)
 

@@ -16,6 +16,11 @@ EXPORTS_DIR = "exports"
 CACHE_DIR = "cache"
 
 
+def is_spec_member(name: str) -> bool:
+    """Match the bundle manifest at the archive root or in a subdirectory."""
+    return name.rsplit("/", 1)[-1] == SPEC_FILENAME
+
+
 def is_bundle_path(path: Union[str, Path]) -> bool:
     """Check if path represents a bundle.
 
@@ -38,7 +43,7 @@ def is_bundle_path(path: Union[str, Path]) -> bool:
                 with read_zip(path) as zf:
                     namelist = zf.namelist()
                     # Check for spec.json at root or in subdirectory
-                    return any(n.endswith(SPEC_FILENAME) for n in namelist)
+                    return any(is_spec_member(name) for name in namelist)
             except zipfile.BadZipFile:
                 return False
         return True  # Assume valid if doesn't exist yet
@@ -74,7 +79,7 @@ def bundle_exists(path: Union[str, Path]) -> bool:
             with read_zip(path) as zf:
                 namelist = zf.namelist()
                 # Check for spec.json at root or in subdirectory
-                return any(n.endswith(SPEC_FILENAME) for n in namelist)
+                return any(is_spec_member(name) for name in namelist)
         except zipfile.BadZipFile:
             return False
 

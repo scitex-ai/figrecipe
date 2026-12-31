@@ -43,6 +43,7 @@ Reproduce a figure from its saved recipe.
 .. code-block:: bash
 
    figrecipe reproduce recipe.yaml -o reproduced.png
+   figrecipe reproduce figure.zip -o reproduced.png
    figrecipe reproduce recipe.yaml -o manuscript.pdf
 
    # Options:
@@ -151,39 +152,49 @@ Data & Validation
 extract
 ^^^^^^^
 
-Extract plotted data from a recipe file.
+Extract plotted data from a recipe file, unpacked bundle, or ZIP containing
+a YAML recipe.
 
 .. code-block:: bash
 
    figrecipe extract recipe.yaml
+   figrecipe extract figure.zip -o extracted/
 
    # Options:
    #   -o, --output PATH    Folder for the files (default: recipe_data)
    #   -f, --format TEXT    csv (default), npz, json
    #   --axes TEXT          Only these axes, such as ax_0_0
 
+Existing files at default export paths are preserved. An explicit
+``--output`` directory allows existing exports there to be replaced.
+
 validate
 ^^^^^^^^
 
-Check that two replays of a recipe agree. It does not compare with the original
-figure.
+Check that two replays of a recipe agree. This check uses the two replayed
+renders for comparison. Use a YAML recipe, ZIP bundle, unpacked bundle
+directory, or image with a same-name YAML recipe. An incomplete replay fails
+validation even if both renders agree.
 
 .. code-block:: bash
 
    figrecipe validate recipe.yaml
+   figrecipe validate figure.zip
 
    # Options:
-   #   --threshold FLOAT    MSE threshold (default: 100)
+   #   --threshold FLOAT    Finite, non-negative MSE threshold (default: 100)
    #   --strict             Fail on any difference
 
 info
 ^^^^
 
-Show information about a recipe file.
+Show information about a recipe file, unpacked bundle, or ZIP containing
+a YAML recipe.
 
 .. code-block:: bash
 
    figrecipe info recipe.yaml
+   figrecipe info figure.zip
 
    # Options:
    #   -v, --verbose        Show detailed call information

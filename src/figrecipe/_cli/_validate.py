@@ -2,9 +2,20 @@
 # -*- coding: utf-8 -*-
 """validate command - Verify recipe reproducibility."""
 
+from math import isfinite
 from pathlib import Path
 
 import click
+
+
+def _validate_threshold(
+    ctx: click.Context, param: click.Parameter, value: float
+) -> float:
+    if not isfinite(value) or value < 0:
+        raise click.BadParameter(
+            "Use a finite, non-negative MSE threshold.", ctx=ctx, param=param
+        )
+    return value
 
 
 @click.command()
@@ -13,7 +24,8 @@ import click
     "--threshold",
     type=float,
     default=100.0,
-    help="MSE threshold for validation (default: 100).",
+    callback=_validate_threshold,
+    help="Finite, non-negative MSE threshold for validation (default: 100).",
 )
 @click.option(
     "--strict",
@@ -34,13 +46,17 @@ def validate(
 ) -> None:
     """Check recipe self-consistency by comparing two replayed renders.
 
-    SOURCE is the path to a .yaml recipe file.
+    SOURCE can be a .yaml or .yml recipe file, an unpacked bundle directory
+    containing a recipe, a .zip bundle containing a YAML recipe or replayable
+    spec.json, or an image with a same-name YAML recipe beside it (for example,
+    figure.png and figure.yaml).
     Incomplete replays fail the check. This standalone check does not compare
     against the original image.
 
     \b
     Example:
       $ figrecipe validate figure.yaml
+      $ figrecipe validate figure.zip
       $ figrecipe validate figure.yaml --threshold 10 --quiet
       $ figrecipe validate figure.yaml --strict
     """
@@ -54,7 +70,7 @@ def validate(
     try:
         result = fr_validate(source_path, mse_threshold=threshold)
     except Exception as e:
-        raise click.ClickException(f"Validation failed: {e}") from e
+        raise click.ClickException(f"Validation failed for '{source_path}': {e}") from e
 
     if quiet:
         if result.valid:

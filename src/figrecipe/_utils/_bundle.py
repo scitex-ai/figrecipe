@@ -13,15 +13,31 @@ This enables integration with FTS (Figure Transfer Specification) bundles.
 
 import tempfile
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional, Tuple, Union
 
-from .._host._project_files import named_path, open_named
+from .._host._project_files import named_path, open_named, recipe_files, scratch_folder
 from .._host._zip import read_zip
 
 # Standard recipe filename in bundles
 RECIPE_FILENAME = "recipe.yaml"
 RECIPE_FILENAME_ALT = "recipe.yml"
+
+
+@contextmanager
+def bundle_recipe_source(path: Path):
+    """Keep a bundle's resolved recipe and backing data available while in use."""
+    if path.is_dir():
+        with recipe_files(path):
+            recipe_path, _ = resolve_recipe_path(path)
+            yield recipe_path
+    elif path.suffix.lower() == ".zip":
+        with recipe_files(path), scratch_folder("figrecipe_bundle_") as unpacked:
+            recipe_path, _ = resolve_recipe_path(path, unpacked)
+            yield recipe_path
+    else:
+        yield path
 
 
 def resolve_recipe_path(
@@ -99,11 +115,11 @@ def resolve_recipe_path(
 def _resolve_from_image(path: Path) -> Path:
     """Find YAML recipe associated with an image file."""
     yaml_path = path.with_suffix(".yaml")
-    if yaml_path.exists():
+    if yaml_path.is_file():
         return yaml_path
 
     yml_path = path.with_suffix(".yml")
-    if yml_path.exists():
+    if yml_path.is_file():
         return yml_path
 
     raise FileNotFoundError(
@@ -115,15 +131,20 @@ def _resolve_from_image(path: Path) -> Path:
 def _resolve_from_directory(path: Path) -> Path:
     """Find recipe.yaml inside a directory (FTS bundle)."""
     recipe_path = path / RECIPE_FILENAME
-    if recipe_path.exists():
+    if recipe_path.is_file():
         return recipe_path
 
     recipe_alt = path / RECIPE_FILENAME_ALT
-    if recipe_alt.exists():
+    if recipe_alt.is_file():
         return recipe_alt
 
     # Also check for any .yaml file as fallback
-    yaml_files = list(path.glob("*.yaml")) + list(path.glob("*.yml"))
+    yaml_files = [
+        candidate
+        for pattern in ("*.yaml", "*.yml")
+        for candidate in path.glob(pattern)
+        if candidate.is_file()
+    ]
     if len(yaml_files) == 1:
         return yaml_files[0]
 
