@@ -7,7 +7,10 @@ from PIL import Image
 from figrecipe._cli._crop import crop
 
 
-@pytest.mark.parametrize("margin", ["badmm", "badpx", "mm", "px", "1.2px", "bad"])
+@pytest.mark.parametrize(
+    "margin",
+    ["badmm", "badpx", "mm", "px", "1.2px", "bad", "nanmm", "infmm", "-inf", "1e999"],
+)
 @pytest.mark.parametrize("options", [[], ["--overwrite"]])
 def test_invalid_margin_reports_click_error_without_writing(tmp_path, margin, options):
     # Arrange
@@ -31,7 +34,6 @@ def test_invalid_margin_reports_click_error_without_writing(tmp_path, margin, op
         "input": original,
         "files": [source],
     }
-
 
 
 @pytest.mark.parametrize("margin,side", [("2px", 14), ("2mm", 58), ("0", 10)])
@@ -64,3 +66,229 @@ def test_valid_margin_crops_actual_pixels_and_preserves_input(tmp_path, margin, 
         "pixels": expected.tobytes(),
         "input": original,
     }
+
+
+@pytest.fixture
+def crop_input_alias(tmp_path, request):
+    kind = request.param
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    original = source.read_bytes()
+    output = source
+    if kind == "hard link":
+        output = tmp_path / "hard-link.png"
+        output.hardlink_to(source)
+    elif kind in {"symlink", "default symlink"}:
+        output = tmp_path / "figure_cropped.png"
+        output.symlink_to(source.name)
+    options = [] if kind == "default symlink" else ["-o", str(output)]
+    return source, original, options
+
+
+@pytest.mark.parametrize(
+    "crop_input_alias",
+    ["same path", "symlink", "hard link", "default symlink"],
+    indirect=True,
+)
+def test_crop_requires_overwrite_for_input_alias(crop_input_alias):
+    # Arrange
+    source, original, options = crop_input_alias
+
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--margin", "0", *options])
+
+    # Assert
+    assert (
+        result.exit_code,
+        "would overwrite the input" in result.output,
+        source.read_bytes(),
+    ) == (1, True, original)
+
+
+@pytest.mark.parametrize("explicit_output", [False, True])
+def test_crop_can_overwrite_when_requested(tmp_path, explicit_output):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    options = ["-o", str(source)] if explicit_output else []
+
+    # Act
+    result = CliRunner().invoke(
+        crop, [str(source), "--margin", "0", "--overwrite", *options]
+    )
+    with Image.open(source) as cropped:
+        dimensions = cropped.size
+
+    # Assert
+    assert (result.exit_code, dimensions) == (0, (10, 10))
+
+
+@pytest.mark.parametrize("directory_argument", ["image", "--output"])
+def test_crop_rejects_directory_arguments(tmp_path, directory_argument):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    original = source.read_bytes()
+    folder = tmp_path / "folder.png"
+    folder.mkdir()
+    arguments, parameter = {
+        "image": ([str(folder)], "'IMAGE'"),
+        "--output": ([str(source), "--output", str(folder)], "'-o' / '--output'"),
+    }[directory_argument]
+
+    # Act
+    result = CliRunner().invoke(crop, arguments)
+
+    # Assert
+    assert (
+        result.exit_code,
+        f"Invalid value for {parameter}:" in result.output,
+        f"File '{folder}' is a directory." in result.output,
+        source.read_bytes(),
+        list(folder.iterdir()),
+    ) == (2, True, True, original, [])
+
+
+@pytest.fixture
+def unreadable_image(tmp_path, request):
+    suffix = request.param
+    source = tmp_path / f"figure{suffix}"
+    if suffix == ".pdf":
+        with Image.new("RGB", (20, 20), "white") as image:
+            image.save(source)
+    elif suffix == ".svg":
+        source.write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>'
+        )
+    else:
+        source.write_bytes(b"invalid PNG data")
+    return source
+
+
+@pytest.mark.parametrize("unreadable_image", [".pdf", ".svg", ".png"], indirect=True)
+def test_crop_suggests_raster_formats_for_unreadable_input(tmp_path, unreadable_image):
+    # Arrange
+    source = unreadable_image
+    original = source.read_bytes()
+
+    # Act
+    result = CliRunner().invoke(crop, [str(source)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        str(source) in result.output,
+        "Use a raster image such as PNG or JPEG." in result.output,
+        source.read_bytes(),
+        list(tmp_path.iterdir()),
+    ) == (1, True, True, original, [source])
+
+
+@pytest.fixture
+def occupied_crop_destination(tmp_path, request):
+    kind = request.param
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    original = source.read_bytes()
+    output = tmp_path / "figure_cropped.png"
+    target = tmp_path / "missing.png"
+    existing_bytes = b"keep this existing output"
+    if kind == "file":
+        output.write_bytes(existing_bytes)
+    elif kind == "directory":
+        output.mkdir()
+    else:
+        output.symlink_to(target.name)
+    return source, original, output
+
+
+def _destination_state(path):
+    if path.is_symlink():
+        return "symlink", path.readlink(), path.exists()
+    if path.is_dir():
+        return "directory", list(path.iterdir())
+    return "file", path.read_bytes()
+
+
+@pytest.mark.parametrize(
+    "occupied_crop_destination",
+    ["file", "directory", "dangling symlink"],
+    indirect=True,
+)
+def test_crop_requires_explicit_output_when_default_is_occupied(
+    occupied_crop_destination,
+):
+    # Arrange
+    source, original, output = occupied_crop_destination
+    before = _destination_state(output)
+
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--margin", "0"])
+
+    # Assert
+    assert (
+        result.exit_code,
+        result.output,
+        source.read_bytes(),
+        _destination_state(output),
+    ) == (
+        1,
+        f"Error: Default output '{output}' already exists. Choose a path with --output.\n",
+        original,
+        before,
+    )
+
+
+def test_crop_replaces_existing_file_at_explicit_output(tmp_path):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    original = source.read_bytes()
+    output = tmp_path / "figure_cropped.png"
+    output.write_bytes(b"existing output")
+
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--margin", "0", "-o", str(output)])
+
+    # Assert
+    with Image.open(output) as cropped:
+        dimensions = cropped.size
+    assert (result.exit_code, dimensions, source.read_bytes()) == (
+        0,
+        (10, 10),
+        original,
+    )
+
+
+@pytest.mark.parametrize("name", ["trimmed", "trimmed.pgn"])
+def test_crop_suggests_output_extension(tmp_path, name):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source)
+    original = source.read_bytes()
+    output = tmp_path / name
+
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--output", str(output)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        str(output) in result.output,
+        "Use a filename ending in an image extension such as .png or .jpg."
+        in result.output,
+        source.read_bytes(),
+        list(tmp_path.iterdir()),
+    ) == (1, True, True, original, [source])

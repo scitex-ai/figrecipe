@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-12-27 01:50:03 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/examples/movie/process_all_demos.py
 
 """Process all demo videos with TTS, BGM, and timing from recorded metadata.
 

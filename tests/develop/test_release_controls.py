@@ -1,159 +1,247 @@
-"""Development workflow controls preserve release admission and source identity."""
+"""Local verification of release admission and promoted artifact handoff."""
 
+import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 import pytest
 import yaml
+from hatchling.builders.sdist import SdistBuilder
+from hatchling.builders.wheel import WheelBuilder
 
-# A stall guard, not a performance bound. Git has taken over 5 s on a loaded runner.
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
+
+REPO = Path(__file__).resolve().parents[2]
+WORKFLOW = REPO / ".github/workflows/pypi-publish-and-github-release-on-tag.yml"
+VERSION = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]["version"]
 STALL_SECONDS = 60
-WORKFLOW = (
-    Path(__file__).resolve().parents[2]
-    / ".github/workflows/pypi-publish-and-github-release-on-tag.yml"
-)
-ACCEPTED_TAG = "v0.49.0"
 
 
 def _git(repo, *args):
     return subprocess.run(
-        [
-            "git", "-C", str(repo), "-c", "user.name=Release fixture",
-            "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
-            "-c", "core.hooksPath=/dev/null", *args,
-        ],
+        ["git", "-C", str(repo), *args],
         check=True,
         capture_output=True,
         text=True,
         timeout=STALL_SECONDS,
-    )
+    ).stdout.strip()
+
+
+@pytest.fixture
+def jobs():
+    return yaml.safe_load(WORKFLOW.read_text())["jobs"]
 
 
 @pytest.fixture
 def release_repo(tmp_path):
-    """Create real tags for a promoted source and an independent newer commit."""
-    _git(tmp_path, "init", "-q")
-    (tmp_path / "proof").write_text("accepted", encoding="utf-8")
-    _git(tmp_path, "add", "proof")
-    _git(tmp_path, "commit", "-qm", "accepted fixture")
-    _git(tmp_path, "tag", ACCEPTED_TAG)
-    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
-    promoted_commit = _git(tmp_path, "rev-parse", "HEAD").stdout.strip()
-    (tmp_path / "proof").write_text("not promoted", encoding="utf-8")
-    _git(tmp_path, "commit", "-qam", "unpromoted fixture")
-    _git(tmp_path, "tag", "v0.49.1")
-    newer_commit = _git(tmp_path, "rev-parse", "HEAD").stdout.strip()
-    return tmp_path, {"promoted": promoted_commit, "newer": newer_commit}
+    """Create a promoted source commit from the package release metadata."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.name", "Release fixture")
+    _git(repo, "config", "user.email", "fixture@example.invalid")
+    _git(repo, "config", "commit.gpgsign", "false")
+    for name in ("pyproject.toml", "CHANGELOG.md"):
+        (repo / name).write_bytes((REPO / name).read_bytes())
+    _git(repo, "add", "pyproject.toml", "CHANGELOG.md")
+    _git(repo, "commit", "-qm", "Promoted source")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    return repo
 
 
-@pytest.mark.parametrize(
-    "event, ref, tag, event_source, accepted",
-    [
-        ("workflow_dispatch", "refs/heads/main", ACCEPTED_TAG, "promoted", True),
-        ("workflow_dispatch", "refs/heads/develop", ACCEPTED_TAG, "promoted", False),
-        ("workflow_dispatch", "refs/heads/main", "v00.49.0", "promoted", False),
-        ("workflow_dispatch", "refs/heads/main", "0.49.0", "promoted", False),
-        ("workflow_dispatch", "refs/heads/main", "v0.49.2", "promoted", False),
-        ("workflow_dispatch", "refs/heads/main", "v0.49.1", "promoted", False),
-        ("push", "refs/tags/v0.49.0", ACCEPTED_TAG, "promoted", True),
-        ("push", "refs/tags/v0.49.0", ACCEPTED_TAG, "newer", False),
-        ("push", "refs/tags/v0.49.1", "v0.49.1", "newer", False),
-    ],
-)
-def test_resolve_checks_canonical_tag_event_and_main_ancestry(
-    release_repo, event, ref, tag, event_source, accepted
-):
-    # Arrange
-    repo, commits = release_repo
-    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
-    step = next(step for step in jobs["resolve"]["steps"] if step.get("id") == "release-source")
-    output = repo / "output"
-    output.write_text("", encoding="utf-8")
+def _prove_release_source(jobs, release_repo, tmp_path, tag):
+    step = next(step for step in jobs["prove"]["steps"] if step.get("id") == "commit")
+    output = tmp_path / "output"
+    output.touch()
     env = dict(
-        os.environ,
-        GITHUB_EVENT_NAME=event,
-        GITHUB_REF=ref,
-        GITHUB_SHA=commits[event_source],
-        GITHUB_OUTPUT=str(output),
-        RELEASE_TAG=tag,
+        os.environ, TAG=tag, RUNNER_TEMP=str(tmp_path), GITHUB_OUTPUT=str(output)
     )
-    expected = f"version={tag}\ncommit={commits['promoted']}\n" if accepted else ""
-
-    # Act
     result = subprocess.run(
-        ["bash", "-euo", "pipefail"],
+        ["bash"],
         input=step["run"],
         text=True,
-        cwd=repo,
+        cwd=release_repo,
         env=env,
         capture_output=True,
         timeout=STALL_SECONDS,
     )
-
-    # Assert
-    assert (result.returncode == 0, output.read_text(encoding="utf-8")) == (
-        accepted, expected
-    )
+    return result, output.read_text()
 
 
-@pytest.mark.parametrize("job", ["frontend", "test", "build", "publish", "release"])
-def test_every_native_release_job_requires_admitted_organization_cpu_destination(job):
+def _unpromoted_source_tag(repo):
+    _git(repo, "commit", "--allow-empty", "-qm", "Unpromoted source")
+    return f"v{VERSION}"
+
+
+def _mismatched_version_tag(_repo):
+    return "v9999.0.0"
+
+
+def _missing_release_notes_tag(repo):
+    (repo / "CHANGELOG.md").write_text(f"## [{VERSION}]\n\n## [Older]\nOlder notes\n")
+    return f"v{VERSION}"
+
+
+def test_release_source_accepts_promoted_commit_with_version_and_notes(
+    jobs, release_repo, tmp_path
+):
     # Arrange
-    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    expected_commit = _git(release_repo, "rev-parse", "HEAD")
 
     # Act
-    route = str(jobs[job]["runs-on"])
+    result, output = _prove_release_source(jobs, release_repo, tmp_path, f"v{VERSION}")
+
+    # Assert
+    assert (result.returncode, output) == (0, f"commit={expected_commit}\n")
+
+
+@pytest.mark.parametrize(
+    "prepare_tag, message",
+    [
+        pytest.param(
+            _unpromoted_source_tag, "is not a step of main", id="outside-main"
+        ),
+        pytest.param(
+            _mismatched_version_tag, "pyproject.toml says", id="version-mismatch"
+        ),
+        pytest.param(
+            _missing_release_notes_tag,
+            "CHANGELOG.md says nothing",
+            id="missing-release-notes",
+        ),
+    ],
+)
+def test_release_source_rejects_invalid_source(
+    jobs, release_repo, tmp_path, prepare_tag, message
+):
+    # Arrange
+    tag = prepare_tag(release_repo)
+
+    # Act
+    result, output = _prove_release_source(jobs, release_repo, tmp_path, tag)
 
     # Assert
     assert (
-        "runner-admission" in jobs[job]["needs"],
-        "native_authorized" in route,
-        '"group":"Organization"' in route,
-        "scitex-org-cpu" in route,
-        jobs["runner-admission"]["permissions"],
-    ) == (True, True, True, True, {})
+        result.returncode == 0,
+        message in result.stdout + result.stderr,
+        output,
+    ) == (False, True, "")
 
 
-@pytest.mark.parametrize("job", ["frontend", "test", "build"])
-def test_qualification_uses_the_commit_resolved_by_the_main_ancestry_gate(job):
+def test_release_build_checks_out_proven_commit(jobs):
     # Arrange
-    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    build = jobs["build"]
 
     # Act
-    checkout = next(step for step in jobs[job]["steps"] if step.get("uses") == "actions/checkout@v4")
-
-    # Assert
-    assert ("resolve" in jobs[job]["needs"], checkout["with"]["ref"]) == (
-        True, "${{ needs.resolve.outputs.commit }}"
+    checkout = next(
+        step
+        for step in build["steps"]
+        if step.get("uses", "").startswith("actions/checkout@")
     )
 
+    # Assert
+    assert (
+        build["needs"],
+        checkout["with"]["ref"],
+        checkout["with"]["persist-credentials"],
+    ) == ("prove", "${{ needs.prove.outputs.commit }}", False)
 
-def test_publisher_is_bound_to_the_build_source_and_runs_on_tag_push():
+
+@pytest.mark.parametrize("name", ["inspect", "install", "publish", "github-release"])
+def test_release_consumers_download_the_build_artifact_by_id(jobs, name):
     # Arrange
-    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    steps = jobs[name]["steps"]
+
+    # Act
+    download = next(
+        step
+        for step in steps
+        if step.get("uses", "").startswith("actions/download-artifact@")
+    )
+
+    # Assert
+    assert download["with"]["artifact-ids"] == "${{ needs.build.outputs.artifact }}"
+
+
+def test_pypi_publication_requires_proof_inspection_and_install(jobs):
+    # Arrange
     publish = jobs["publish"]
 
     # Act
-    checkout = next(step for step in publish["steps"] if step.get("uses") == "actions/checkout@v4")
+    upload = next(
+        step
+        for step in publish["steps"]
+        if step.get("uses", "").startswith("pypa/gh-action-pypi-publish@")
+    )
 
     # Assert
     assert (
-        checkout["with"]["ref"],
-        jobs["build"]["needs"],
         publish["needs"],
         publish["permissions"],
         publish["environment"]["name"],
-        "if" in publish,
-        "authorize-publication" in jobs,
-        "sync-main" in jobs,
+        upload["with"]["packages-dir"],
     ) == (
-        "${{ needs.build.outputs.source_sha }}",
-        ["resolve", "test", "frontend", "runner-admission"],
-        ["build", "runner-admission"],
-        {"id-token": "write", "contents": "read"},
+        ["prove", "build", "inspect", "install"],
+        {"contents": "read", "id-token": "write"},
         "pypi",
-        False,
-        False,
-        False,
+        "dist/",
     )
+
+
+def test_release_inputs_contain_no_machine_local_project_paths():
+    # Arrange
+    files = {
+        item.relative_path
+        for builder in (SdistBuilder(str(REPO)), WheelBuilder(str(REPO)))
+        for item in builder.recurse_included_files()
+    }
+
+    # Act
+    scan = subprocess.run(
+        ["grep", "-IlE", "/home/[[:alnum:]_-]+/proj/", "--", *sorted(files)],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        timeout=STALL_SECONDS,
+    )
+
+    # Assert
+    assert scan.returncode == 1, scan.stdout + scan.stderr
+
+
+def test_sdist_ships_gallery_scripts_without_their_run_records():
+    # Arrange
+    builder = SdistBuilder(str(REPO))
+
+    # Act
+    files = {item.relative_path for item in builder.recurse_included_files()}
+    records = sorted(
+        name
+        for name in files
+        if name.startswith("examples/") and name.split("/", 2)[1].endswith("_out")
+    )
+
+    # Assert
+    assert ("examples/09_diagram.py" in files, records) == (True, [])
+
+
+def test_tracked_embedded_editor_uses_the_package_version():
+    # Arrange
+    bundle = REPO / "src/figrecipe/_django/static/figrecipe"
+    manifest = json.loads((bundle / ".vite/manifest.json").read_text())
+    workspace = manifest["src/workspace.ts"]
+    mobile = next(
+        manifest[name]
+        for name in workspace["imports"]
+        if manifest[name]["name"] == "mobile"
+    )
+
+    # Act
+    bundled = [(bundle / entry["file"]).read_text() for entry in (workspace, mobile)]
+
+    # Assert
+    assert all(json.dumps(VERSION) in code for code in bundled)

@@ -205,13 +205,15 @@ class TestInfoCommand:
         result = runner.invoke(main, ["info", str(sample_recipe)])
         assert result.exit_code == 0
 
-    def test_info_basic_part_2(self, runner, sample_recipe):
-        """Test basic info output."""
+    @pytest.mark.parametrize(
+        "expected", ["Recipe Version: 1.0", "Figure Size:", "DPI:", "Axes Count: 1"]
+    )
+    def test_info_displays_recipe_metadata(self, runner, sample_recipe, expected):
         # Arrange
         # Act
-        # Assert
         result = runner.invoke(main, ["info", str(sample_recipe)])
-        assert "Recipe Version" in result.output
+        # Assert
+        assert expected in result.output
 
     def test_info_basic_part_3(self, runner, sample_recipe):
         """Test basic info output."""
@@ -229,14 +231,22 @@ class TestInfoCommand:
         result = runner.invoke(main, ["info", "--json", str(sample_recipe)])
         assert result.exit_code == 0
 
-    def test_info_json_part_2(self, runner, sample_recipe):
-        """Test info --json outputs valid JSON."""
+    @pytest.mark.parametrize("args", [("--json", "info"), ("info", "--json")])
+    def test_info_json_retains_metadata_keys(self, runner, sample_recipe, args):
         # Arrange
+        expected = {
+            "id",
+            "created",
+            "matplotlib_version",
+            "figsize",
+            "dpi",
+            "n_axes",
+            "calls",
+        }
         # Act
+        result = runner.invoke(main, [*args, str(sample_recipe)])
         # Assert
-        result = runner.invoke(main, ["info", "--json", str(sample_recipe)])
-        data = json.loads(result.output)
-        assert "figrecipe_version" in data or "id" in data
+        assert json.loads(result.output).keys() == expected
 
     def test_info_verbose_part_1(self, runner, sample_recipe):
         """Test info -v shows detailed info."""
@@ -246,13 +256,32 @@ class TestInfoCommand:
         result = runner.invoke(main, ["info", "-v", str(sample_recipe)])
         assert result.exit_code == 0
 
-    def test_info_verbose_part_2(self, runner, sample_recipe):
-        """Test info -v shows detailed info."""
+    @pytest.mark.parametrize("expected", ["Calls:", "- plot (", "- set_xlabel ("])
+    def test_info_verbose_displays_calls(self, runner, sample_recipe, expected):
         # Arrange
         # Act
-        # Assert
         result = runner.invoke(main, ["info", "-v", str(sample_recipe)])
-        assert "Figure ID" in result.output or "Matplotlib" in result.output
+        # Assert
+        assert expected in result.output
+
+    def test_info_legacy_recipe_defaults_to_unknown_version(
+        self, runner, sample_recipe
+    ):
+        # Arrange
+        source = sample_recipe.with_name("legacy.yaml")
+        recipe_text = sample_recipe.read_text()
+        source.write_text(
+            "".join(
+                line
+                for line in recipe_text.splitlines(keepends=True)
+                if not line.startswith("figrecipe:")
+            )
+        )
+
+        # Act
+        result = runner.invoke(main, ["info", str(source)])
+        # Assert
+        assert "Recipe Version: unknown" in result.output
 
 
 class TestReproduceCommand:

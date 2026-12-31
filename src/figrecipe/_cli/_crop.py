@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """crop command - Crop image to content."""
 
+from math import isfinite
 from pathlib import Path
 from typing import Optional
 
@@ -9,12 +10,15 @@ import click
 
 
 @click.command()
-@click.argument("image", type=click.Path(exists=True))
+@click.argument("image", type=click.Path(exists=True, dir_okay=False))
 @click.option(
     "-o",
     "--output",
-    type=click.Path(),
-    help="Output path for cropped image.",
+    type=click.Path(dir_okay=False),
+    help=(
+        "Output image filename (e.g., trimmed.png). Required if the default path is occupied. "
+        "Use --overwrite to replace the input."
+    ),
 )
 @click.option(
     "--margin",
@@ -45,6 +49,8 @@ def crop(
       $ figrecipe crop figure.png --overwrite --margin 5px
     """
     try:
+        from PIL import UnidentifiedImageError
+
         from .. import crop as fr_crop
     except ImportError:
         raise click.ClickException(
@@ -65,6 +71,8 @@ def crop(
         else:
             # Default to mm
             margin_mm = float(margin)
+        if margin_mm is not None and not isfinite(margin_mm):
+            raise ValueError
     except ValueError:
         raise click.ClickException(f"Invalid margin format: {margin}") from None
 
@@ -76,6 +84,26 @@ def crop(
     else:
         output_path = image_path.with_stem(f"{image_path.stem}_cropped")
 
+    if (
+        not overwrite
+        and output_path is not None
+        and output_path.exists()
+        and output_path.samefile(image_path)
+    ):
+        raise click.ClickException(
+            "This output would overwrite the input. "
+            "Use --overwrite or choose a different --output."
+        )
+
+    if (
+        not output
+        and output_path is not None
+        and (output_path.exists() or output_path.is_symlink())
+    ):
+        raise click.ClickException(
+            f"Default output '{output_path}' already exists. Choose a path with --output."
+        )
+
     try:
         result = fr_crop(
             image_path,
@@ -85,5 +113,9 @@ def crop(
             overwrite=overwrite,
         )
         click.echo(f"Cropped: {result}")
+    except UnidentifiedImageError:
+        raise click.ClickException(
+            f"Could not read '{image_path}'. Use a raster image such as PNG or JPEG."
+        ) from None
     except Exception as e:
         raise click.ClickException(f"Crop failed: {e}") from e

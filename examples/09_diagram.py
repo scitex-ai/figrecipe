@@ -1,41 +1,35 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""Diagram diagrams with fr.Diagram().
+# stx-allow-file: STX-S001 (reason: standalone core-package demo with illustrative diagram labels)
+"""Draw and replay box-and-arrow diagrams with fr.Diagram().
 
 Demonstrates box-and-arrow diagrams with mm-based coordinates:
 1. Left-to-right pipeline layout
 2. Top-to-bottom architecture layout
 3. Serialization roundtrip (to_dict / from_dict)
-4. Reproduction validation (fr.save + fr.reproduce pixel match)
+4. Recipe replay (fr.save + fr.reproduce)
 
 Outputs:
     ./09_diagram_out/diagram_lr.{png,yaml}
     ./09_diagram_out/diagram_tb.{png,yaml}
     ./09_diagram_out/roundtrip.{png,yaml}
+    ./09_diagram_out/recipe.{png,yaml}
     ./09_diagram_out/reproduced.{png,yaml}
 """
 
-import matplotlib
-
-matplotlib.use("Agg")
-
 from pathlib import Path
 
-import scitex as stx
+import matplotlib
 
 import figrecipe as fr
 
 
-@stx.session
-def main(
-    CONFIG=stx.session.INJECTED,
-    logger=stx.session.INJECTED,
-):
+def main():
     """Run diagram demos."""
-    OUT = Path(CONFIG.SDIR_OUT)
+    matplotlib.use("Agg")
+    output = Path("09_diagram_out")
+    output.mkdir(exist_ok=True)
 
     # --- 1. Left-to-Right pipeline ---
-    logger.info("Demo 1: Left-to-Right pipeline")
     s = fr.Diagram(title="EEG Analysis Pipeline", width_mm=350, height_mm=100)
     s.add_box("raw", "Raw EEG", subtitle="64 channels", emphasis="muted")
     s.add_box("filter", "Bandpass Filter", subtitle="0.5-45 Hz", emphasis="primary")
@@ -49,10 +43,9 @@ def main(
     s.auto_layout(layout="lr", gap_mm=15)
     fig1, ax1 = fr.subplots()
     ax1.diagram(s, id="eeg_pipeline")
-    fr.save(fig1, OUT / "diagram_lr.png", validate=False)
+    fr.save(fig1, output / "diagram_lr.png")
 
     # --- 2. Top-to-Bottom architecture ---
-    logger.info("Demo 2: Top-to-Bottom architecture")
     s2 = fr.Diagram(title="Neural Network", width_mm=150, height_mm=250)
     s2.add_box("input", "Input Layer", subtitle="784 neurons", emphasis="muted")
     s2.add_box("conv1", "Conv2D", subtitle="32 filters", emphasis="primary")
@@ -66,19 +59,16 @@ def main(
     s2.auto_layout(layout="tb", gap_mm=10)
     fig2, ax2 = fr.subplots()
     ax2.diagram(s2, id="neural_net")
-    fr.save(fig2, OUT / "diagram_tb.png", validate=False)
+    fr.save(fig2, output / "diagram_tb.png")
 
     # --- 3. Serialization roundtrip ---
-    logger.info("Demo 3: Serialization roundtrip")
     data = s.to_dict()
     s_loaded = fr.Diagram.from_dict(data)
     fig3, ax3 = fr.subplots()
     ax3.diagram(s_loaded, id="roundtrip")
-    fr.save(fig3, OUT / "roundtrip.png", validate=False)
-    logger.info(f"  Boxes: {len(data['boxes'])}, Arrows: {len(data['arrows'])}")
+    fr.save(fig3, output / "roundtrip.png")
 
     # --- 4. Reproduction validation ---
-    logger.info("Demo 4: Reproduction validation")
     fig4, ax4 = fr.subplots()
     s4 = fr.Diagram(title="Simple Flow")
     s4.add_box("a", "Step A", emphasis="primary")
@@ -86,14 +76,10 @@ def main(
     s4.add_arrow("a", "b")
     s4.auto_layout(layout="lr")
     ax4.diagram(s4, id="my_diagram")
-    fr.save(fig4, OUT / "recipe.yaml", validate=False)
+    fr.save(fig4, output / "recipe.yaml")
 
-    fig5, axes5 = fr.reproduce(OUT / "recipe.yaml")
-    fr.save(fig5, OUT / "reproduced.png", validate=False)
-    logger.info("  Saved recipe.yaml and reproduced.png")
-
-    logger.info(f"All outputs saved to: {OUT}/")
-    return 0
+    fig5, _ = fr.reproduce(output / "recipe.yaml")
+    fr.save(fig5, output / "reproduced.png")
 
 
 if __name__ == "__main__":

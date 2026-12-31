@@ -1,7 +1,6 @@
 <!-- ---
 !-- Timestamp: 2026-02-15 01:00:00
 !-- Author: ywatanabe
-!-- File: /home/ywatanabe/proj/figrecipe/src/figrecipe/_diagram/_diagram/README.md
 !-- --- -->
 
 # Diagram Module

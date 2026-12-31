@@ -44,7 +44,7 @@ jobs:
   pytest-matrix:
     uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@main
     with:
-      timeout_minutes: 45  # the suite takes 26 to 30 minutes on two cores
+      timeout_minutes: 75  # the suite takes 29 to 45 minutes on two cores
       pre_test_command: |
         owned=$(mktemp -d "${RUNNER_TEMP:?}/figrecipe-matrix-context.XXXXXXXX")
         mkdir -p "$owned/tmp" "$owned/cache" "$owned/config" "$owned/scitex" "$owned/mpl"
@@ -116,11 +116,12 @@ jobs:
           uv venv --managed-python --python 3.12 "$owned/venv"
           uv pip install --python "$owned/venv/bin/python" -e . pytest playwright
           PLAYWRIGHT_BROWSERS_PATH="$owned/browsers" "$owned/venv/bin/python" -m playwright install chromium
-      - name: The editor in Chromium
+      - name: The editor and the interactive page in Chromium
         run: |
           "$OWNED/venv/bin/python" -m pytest -q -p no:cacheprovider \
             tests/figrecipe/_django/test_views_chooser_keyboard.py \
-            tests/figrecipe/_django/test_views_mobile_workflow.py
+            tests/figrecipe/_django/test_views_mobile_workflow.py \
+            tests/figrecipe/_interactive/test__export.py
       - name: Remove what this job made
         if: always()
         run: rm -rf "${OWNED:-${RUNNER_TEMP:?}/figrecipe-browser.none}"

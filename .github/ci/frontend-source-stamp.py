@@ -3,9 +3,9 @@
 
 The built editor (``src/figrecipe/_django/static/figrecipe``) is tracked so a
 source checkout -- an editable install, or a host that mounts this repository
--- serves a working editor without Node. The release job rebuilds it for the
-wheel, so a source change that skips ``npm run build`` still ships on PyPI yet
-leaves every source checkout serving the old editor, silently.
+-- serves a working editor without Node. The release workflow packages the
+tracked bundle from the approved commit. Run ``npm run build`` and commit the
+updated bundle whenever its frontend source changes.
 
 ``npm run build`` runs ``stamp`` as its ``postbuild`` step: it writes the SHA-256 of the frontend
 source inputs next to the bundle. ``check`` (and the test suite) recompute it

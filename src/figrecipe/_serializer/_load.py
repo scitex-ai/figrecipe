@@ -6,27 +6,28 @@ import copy
 import hashlib
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Dict, Union
+from typing import Any, Dict, Optional, Tuple, Union
 
 import numpy as np
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
-from .._host._project_files import locate, open_named, recipe_files
-from .._recorder import FigureRecord
 from .._host._limits import (
     MAX_RECIPE_BYTES,
     check_bytes,
     check_text_type,
     check_values,
 )
+from .._host._project_files import locate, open_named, recipe_files
 from .._host._tex import check_offered
+from .._recorder import FigureRecord
 from .._utils._numpy_io import (
-    _sanitize_trace_id,
     load_array,
     load_single_csv,
 )
 from ._clew import record_input
+from ._diagram_icons import bind_diagram_icons
+from ._utils import iter_csv_calls
 
 
 def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -64,6 +65,9 @@ def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
             ylim[0] if isinstance(ylim, list) else 0
         )
     figsize = [width_mm / 25.4, height_mm / 25.4]
+    diagram_kwargs = {"diagram_data": diagram_data}
+    if data.get("font_config") is not None:
+        diagram_kwargs["font_config"] = data["font_config"]
 
     return {
         "figrecipe": data.get("figrecipe", "1.0"),
@@ -73,6 +77,7 @@ def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
         "figure": {
             "figsize": figsize,
             "dpi": dpi,
+            "rcparams": data.get("rcparams"),
         },
         "axes": {
             "ax_0_0": {
@@ -81,7 +86,7 @@ def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
                         "id": "diagram_0",
                         "function": "diagram",
                         "args": [],
-                        "kwargs": {"diagram_data": diagram_data},
+                        "kwargs": diagram_kwargs,
                         "timestamp": data.get("created", ""),
                     }
                 ],
@@ -182,6 +187,14 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
     FigureRecord
         Loaded figure record.
     """
+    record, _ = load_recipe_with_version(path)
+    return record
+
+
+def load_recipe_with_version(
+    path: Union[str, Path],
+) -> Tuple[FigureRecord, Optional[str]]:
+    """Load a figure record and the schema version declared by its source."""
     path = Path(path)
 
     # Record the recipe as a clew input of the active session (no-op without
@@ -194,22 +207,43 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
         return _load_recipe(path)
 
 
-def _load_recipe(path: Path) -> FigureRecord:
+def _load_recipe(path: Path) -> Tuple[FigureRecord, Optional[str]]:
     with open_named(path, "r") as f:
         text = f.read()
     check_bytes(len(text), path, MAX_RECIPE_BYTES)
     data = parse_recipe_text(text)
 
+    if not isinstance(data, dict):
+        raise ValueError("Expected a FigRecipe YAML recipe as a mapping.")
+
     check_offered(data)
+    version = data.get("figrecipe")
 
     # Convert standalone diagram recipes to figure recipe format
     if data.get("type") == "diagram":
+        if not isinstance(data.get("diagram"), dict):
+            raise ValueError(
+                "Expected a FigRecipe YAML recipe with a 'diagram' mapping."
+            )
         data = _convert_diagram_to_figure_recipe(data)
+    else:
+        axes = data.get("axes")
+        if "plots" in data or isinstance(axes, list):
+            raise ValueError(
+                "This is a plot specification. Use 'figrecipe plot' to render it "
+                "or pass a YAML recipe saved by FigRecipe."
+            )
+        if not isinstance(axes, dict) or not all(
+            isinstance(axis, dict) for axis in axes.values()
+        ):
+            raise ValueError("Expected a FigRecipe YAML recipe with an 'axes' mapping.")
 
     # Resolve data file references
-    data = _resolve_data_references(data, _data_base_dirs(path))
+    base_dirs = _data_base_dirs(path)
+    bind_diagram_icons(data, lambda ref: _find_data_file(base_dirs, ref))
+    data = _resolve_data_references(data, base_dirs)
 
-    return FigureRecord.from_dict(data)
+    return FigureRecord.from_dict(data), str(version) if version is not None else None
 
 
 def _data_base_dirs(path: Path):
@@ -427,31 +461,31 @@ def _resolve_single_csv_references(
 
     # Load all arrays from single CSV
     arrays_by_trace = load_single_csv(csv_path)
+    unique_trace_ids = data_info.get("unique_trace_ids", False)
 
     # Map loaded arrays back to args
     inline = 0
     for ax_key, ax_data in data.get("axes", {}).items():
         trace_data = arrays_by_trace.get(ax_key, {})
 
-        for call_list in [ax_data.get("calls", []), ax_data.get("decorations", [])]:
-            for call in call_list:
-                call_id = call.get("id", "unknown")
-                sanitized_id = _sanitize_trace_id(call_id)
-                trace_arrays = trace_data.get(sanitized_id, {})
+        for call, trace_id, legacy_id in iter_csv_calls(ax_data):
+            trace_arrays = trace_data.get(
+                trace_id if unique_trace_ids else legacy_id, {}
+            )
 
-                for arg in call.get("args", []):
-                    inline += _drop_memory_keys(arg)
-                    check_values(inline)
-                    var_name = arg.get("name", "").lower()
+            for arg in call.get("args", []):
+                inline += _drop_memory_keys(arg)
+                check_values(inline)
+                var_name = arg.get("name", "").lower()
 
-                    if var_name in trace_arrays:
-                        arr = trace_arrays[var_name]
-                        dtype = arg.get("dtype")
-                        if dtype is not None:
-                            check_text_type(str(dtype), arr)
-                            arr = arr.astype(dtype)
-                        arg["data"] = arr.tolist()
-                        arg["_loaded_array"] = arr
+                if var_name in trace_arrays:
+                    arr = trace_arrays[var_name]
+                    dtype = arg.get("dtype")
+                    if dtype is not None:
+                        check_text_type(str(dtype), arr)
+                        arr = arr.astype(dtype)
+                    arg["data"] = arr.tolist()
+                    arg["_loaded_array"] = arr
 
     return data
 

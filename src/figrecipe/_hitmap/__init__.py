@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-01-24 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-python/src/scitex/plt/utils/_hitmap/__init__.py
 
 """
 Hit map generation utilities for interactive element selection.

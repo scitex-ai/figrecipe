@@ -24,7 +24,6 @@ import figrecipe as fr
 from figrecipe._dev import PLOTTERS, list_plotters
 from figrecipe._utils._image_diff import compare_images
 
-
 # Per-plot-type MSE thresholds. Plots with auto-positioned text labels
 # (pie, etc.) have higher inter-render variation, so they get a looser
 # bound than the 1.0 default we apply elsewhere.
@@ -33,62 +32,37 @@ _PIXEL_MATCH_THRESHOLDS = {
 }
 
 
-def _skip_if_collapsed(plot_type: str, caught_warnings) -> None:
-    """Skip the roundtrip test when constrained_layout collapsed an
-    axes to zero. `fig2.fig.savefig(bbox_inches="tight")` would then
-    hang for ~60s, so we bail before reaching it.
-
-    Lifted out of the parametrized test body so the conditional skip
-    isn't a top-level `if` (TQ006) or a counted assertion (TQ007)
-    inside the test function itself.
-    """
-    if any("collapsed to zero" in str(w.message) for w in caught_warnings):
-        pytest.skip(f"{plot_type}: constrained_layout collapsed axes to zero")
-
-
-def _skip_if_size_mismatch(plot_type: str, comparison: dict) -> None:
-    """Skip when `bbox_inches='tight'` cropping produced different
-    image sizes for original vs reproduced (e.g. matshow with
-    `axis('off')`). Same TQ006/TQ007 motivation as `_skip_if_collapsed`.
-    """
-    if not comparison.get("same_size", True):
-        pytest.skip(
-            f"{plot_type}: Size mismatch {comparison['size1']} vs {comparison['size2']}"
-        )
-
-
-def _save_reproduced_or_skip(
-    plot_type: str, fig2, reproduced_path: Path
-) -> None:
-    """Call `fig2.fig.savefig(...)` and translate the "image too large"
-    failure mode into a `pytest.skip`. Other `ValueError`/`MemoryError`s
-    re-raise. Extracted so the test body has one explicit Act + Assert
-    rather than mixing skip-cases and the real comparison call.
-    """
+def _export_for_pixel_match(fig, path: Path, *, save_recipe: bool) -> None:
+    """Export with FigRecipe and check the resulting drawing areas."""
     try:
-        fig2.fig.savefig(
-            reproduced_path, dpi=100, bbox_inches="tight", facecolor="white"
+        fr.save(
+            fig,
+            path,
+            dpi=100,
+            facecolor="white",
+            save_recipe=save_recipe,
+            validate=False,
+            verbose=False,
         )
-    except (ValueError, MemoryError) as exc:
-        plt.close(fig2.fig)
-        if "too large" in str(exc):
-            pytest.skip(f"{plot_type}: {exc}")
-        raise
+        # A layout solver warning can be followed by a successful fallback.
+        for ax in fig.fig.axes:
+            bounds = ax.get_position()
+            if ax.get_visible() and (bounds.width <= 0 or bounds.height <= 0):
+                pytest.fail(f"{path.name}: a visible axes has zero drawing area")
+    finally:
+        plt.close(fig.fig)
 
 
-def _compare_or_skip(
+def _compare_same_size(
     plot_type: str, original_path: Path, reproduced_path: Path
 ) -> dict:
-    """Run `compare_images` and translate the "too large" failure
-    surface into `pytest.skip`. Other ValueErrors re-raise. Returns
-    the comparison dict on success.
-    """
-    try:
-        return compare_images(original_path, reproduced_path)
-    except ValueError as exc:
-        if "too large" in str(exc):
-            pytest.skip(f"{plot_type}: {exc}")
-        raise
+    """Compare pixels and report dimension changes as failures."""
+    comparison = compare_images(original_path, reproduced_path)
+    if not comparison["same_size"]:
+        h1, w1 = comparison["size1"]
+        h2, w2 = comparison["size2"]
+        pytest.fail(f"{plot_type}: original {w1}×{h1} px, replay {w2}×{h2} px")
+    return comparison
 
 
 class TestRoundtripAllPlotters:
@@ -191,31 +165,17 @@ class TestRoundtripAllPlotters:
         # Arrange
         plotter = PLOTTERS[plot_type]
         fig, ax = plotter(fr, rng)
-        original_path = tmpdir / f"{plot_type}_original.png"
+        original_path = tmpdir / f"{plot_type}.png"
         recipe_path = tmpdir / f"{plot_type}.yaml"
         reproduced_path = tmpdir / f"{plot_type}_reproduced.png"
         threshold = _PIXEL_MATCH_THRESHOLDS.get(plot_type, 1.0)
-        import warnings as _warnings
-        with _warnings.catch_warnings(record=True) as _caught:
-            _warnings.simplefilter("always")
-            fig.savefig(
-                original_path,
-                save_recipe=False,
-                verbose=False,
-                dpi=100,
-                bbox_inches="tight",
-                facecolor="white",
-            )
-        _skip_if_collapsed(plot_type, _caught)
-        fr.save(fig, recipe_path, validate=False)
-        plt.close(fig.fig)
-        fig2, ax2 = fr.reproduce(recipe_path)
-        _save_reproduced_or_skip(plot_type, fig2, reproduced_path)
-        plt.close(fig2.fig)
-        comparison = _compare_or_skip(plot_type, original_path, reproduced_path)
-        _skip_if_size_mismatch(plot_type, comparison)
+        _export_for_pixel_match(fig, original_path, save_recipe=True)
+        fig2, _ = fr.reproduce(recipe_path)
         # Act
-        observed_mse = comparison["mse"]
+        _export_for_pixel_match(fig2, reproduced_path, save_recipe=False)
+        observed_mse = _compare_same_size(plot_type, original_path, reproduced_path)[
+            "mse"
+        ]
         # Assert
         assert observed_mse < threshold, (
             f"{plot_type}: MSE {observed_mse:.4f} exceeds threshold {threshold}"
@@ -483,9 +443,9 @@ class TestSavefigConsistency:
 
         # Compare image dimensions (should be identical)
         with Image.open(savefig_path) as img1, Image.open(frsave_path) as img2:
-            assert (
-                img1.size == img2.size
-            ), f"savefig() produced {img1.size}, fr.save() produced {img2.size}"
+            assert img1.size == img2.size, (
+                f"savefig() produced {img1.size}, fr.save() produced {img2.size}"
+            )
 
         import matplotlib.pyplot as plt
 
@@ -514,9 +474,9 @@ class TestSavefigConsistency:
             # roughly 40mm wide * 300/25.4 ≈ 472px, plus margins
             # Just check it's not too large (uncropped would be ~2k px)
             if not (img.width < 1000):
-                raise AssertionError(f'Image seems uncropped: {img.width}px wide')
+                raise AssertionError(f"Image seems uncropped: {img.width}px wide")
             if not (img.height < 800):
-                raise AssertionError(f'Image seems uncropped: {img.height}px tall')
+                raise AssertionError(f"Image seems uncropped: {img.height}px tall")
 
         import matplotlib.pyplot as plt
 
@@ -567,6 +527,7 @@ class TestSavefigRecording:
         # Act
         # Assert
         from ruamel.yaml import YAML
+
         fig, ax = fig_ax
         output = tmp_path / "test.png"
         fig.savefig(output, verbose=False, validate=False)
@@ -582,6 +543,7 @@ class TestSavefigRecording:
         # Act
         # Assert
         from ruamel.yaml import YAML
+
         fig, ax = fig_ax
         output = tmp_path / "test.png"
         fig.savefig(output, verbose=False, validate=False)
@@ -598,6 +560,7 @@ class TestSavefigRecording:
         # Act
         # Assert
         from ruamel.yaml import YAML
+
         fig, ax = fig_ax
         output = tmp_path / "test.png"
         fig.savefig(output, verbose=False, validate=False)
@@ -614,6 +577,7 @@ class TestSavefigRecording:
         # Act
         # Assert
         from ruamel.yaml import YAML
+
         fig, ax = fig_ax
         output = tmp_path / "test.png"
         fig.savefig(output, verbose=False, validate=False)

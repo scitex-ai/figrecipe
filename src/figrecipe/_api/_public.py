@@ -286,26 +286,52 @@ def load_record(path: Union[str, Path]) -> FigureRecord:
     return load_recipe(path)
 
 
-def extract_data(path: Union[str, Path]) -> Dict[str, Dict[str, Any]]:
+def extract_data(
+    path: Union[str, Path], *, axes: Optional[str] = None
+) -> Dict[str, Dict[str, Any]]:
     """Extract data arrays from a saved recipe.
+
+    Parameters
+    ----------
+    path : str or Path
+        Path to the saved recipe.
+    axes : str, optional
+        Select an axes key such as ``r0c0`` or its legacy spelling ``ax_0_0``.
 
     Returns
     -------
     dict
-        Nested dictionary: {call_id: {'x': array, 'y': array, ...}}
+        Data keyed by call ID, with unused numeric suffixes such as "-2"
+        added to repeated IDs.
     """
+    from .._serializer._utils import claim_data_name
+    from .._utils._grid import grid_id, parse_grid_id
     from ._extract import DECORATION_FUNCS, extract_call_data
 
-    record = load_recipe(path)
-    result = {}
+    records = load_recipe(path).axes
+    if axes is not None:
+        position = parse_grid_id(axes)
+        key = grid_id(*position) if position is not None else axes
+        if key not in records:
+            available = ", ".join(records) or "none"
+            raise ValueError(f"Unknown axes {axes!r}. Available axes: {available}.")
+        records = {key: records[key]}
 
-    for ax_key, ax_record in record.axes.items():
-        for call in ax_record.calls:
-            if call.function in DECORATION_FUNCS:
-                continue
-            call_data = extract_call_data(call)
-            if call_data:
-                result[call.id] = call_data
+    calls = [
+        call
+        for ax_record in records.values()
+        for call in ax_record.calls
+        if call.function not in DECORATION_FUNCS
+    ]
+    reserved = {call.id for call in calls}
+    result = {}
+    for call in calls:
+        call_data = extract_call_data(call)
+        if call_data:
+            key = call.id
+            if key in result:
+                key = claim_data_name(key, reserved, "-")
+            result[key] = call_data
 
     return result
 
@@ -400,9 +426,9 @@ def gui(
 
     Parameters
     ----------
-    source : RecordingFigure, str, Path, or None
-        Either a live RecordingFigure object, path to a .yaml recipe file,
-        or None to create a new blank figure.
+    source : str, Path, or None
+        Path to a saved recipe, bundle, or directory. Use None to start blank.
+        To edit a live figure, save it first and pass the recipe path.
     style : str or dict, optional
         Style preset name or style dict.
     port : int, optional
@@ -421,8 +447,7 @@ def gui(
 
     Returns
     -------
-    dict
-        Final style overrides after editing session.
+    None
     """
     from .._editor import gui as _gui
 

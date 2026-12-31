@@ -4,7 +4,6 @@ Auto-generated subpackage mirror placeholder; replace with real tests
 as the module matures. Satisfies the src<->tests mirror audit rule.
 """
 
-
 import pytest
 
 
@@ -13,8 +12,290 @@ def test_import__cli__plot_module():
     # Arrange
     # Act
     # Assert
-    module_path = 'figrecipe._cli._plot'
+    module_path = "figrecipe._cli._plot"
     # Act
     mod = pytest.importorskip(module_path)
     # Assert
     assert mod.__name__ == module_path
+
+
+def test_save_recipe_keeps_the_default_input_spec(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    original = "plots: [{type: line, x: [0, 1], y: [0, 2]}]\n"
+    spec.write_text(original, encoding="utf-8")
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec), "--save-recipe"])
+    # Assert
+    assert (
+        result.exit_code,
+        spec.read_text(encoding="utf-8"),
+        (tmp_path / "spec.plot.png").is_file(),
+        (tmp_path / "spec.plot.yaml").is_file(),
+    ) == (0, original, True, True), result.output
+
+
+def test_save_recipe_refuses_an_explicit_input_collision(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    original = "plots: [{type: line, x: [0, 1], y: [0, 2]}]\n"
+    spec.write_text(original, encoding="utf-8")
+    image = tmp_path / "spec.png"
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "--save-recipe", "-o", str(image)]
+    )
+    # Assert
+    assert (
+        result.exit_code,
+        "would overwrite the input spec" in result.output,
+        spec.read_text(encoding="utf-8"),
+        image.exists(),
+    ) == (1, True, original, False), result.output
+
+
+@pytest.mark.parametrize("dpi", ["0", "-10"])
+def test_plot_rejects_non_positive_dpi(tmp_path, dpi):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text("plots: [{type: line, x: [0, 1], y: [0, 2]}]\n", encoding="utf-8")
+    output = tmp_path / "plot.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "-o", str(output), "--dpi", dpi]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Invalid value for '--dpi'" in result.output,
+        output.exists(),
+    ) == (2, True, False), result.output
+
+
+@pytest.mark.parametrize(
+    ("name", "options", "expected_name", "signature"),
+    [
+        ("output", [], "output.png", b"\x89PNG"),
+        ("output", ["-f", "pdf", "--save-recipe"], "output.pdf", b"%PDF"),
+        ("output.pdf", [], "output.pdf", b"%PDF"),
+    ],
+)
+def test_plot_reports_the_requested_image_format(
+    tmp_path, name, options, expected_name, signature
+):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text("plots: [{type: line, x: [0, 1], y: [0, 2]}]\n", encoding="utf-8")
+    output = tmp_path / name
+    expected = tmp_path / expected_name
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec), "-o", str(output), *options])
+
+    # Assert
+    assert (
+        result.exit_code,
+        expected.is_file() and expected.read_bytes().startswith(signature),
+        f"Saved: {expected}" in result.output,
+    ) == (0, True, True), result.output
+
+
+def test_plot_rejects_conflicting_format_and_extension(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text("plots: [{type: line, x: [0, 1], y: [0, 2]}]\n", encoding="utf-8")
+    output = tmp_path / "output.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "-o", str(output), "-f", "pdf"]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "does not match --format" in result.output,
+        output.exists(),
+    ) == (
+        2,
+        True,
+        False,
+    ), result.output
+
+
+@pytest.mark.parametrize(
+    ("filename", "contents", "options", "reason"),
+    [
+        ("empty.yaml", "", [], "top-level mapping"),
+        ("list.yaml", "- type: line\n", ["--style", "SCITEX"], "top-level mapping"),
+        ("list.json", "[]", [], "top-level mapping"),
+        ("plots.yaml", "plots: {type: line}\n", [], "plots must be a list"),
+        ("entry.yaml", "plots: [line]\n", [], "plots[0] must be a mapping"),
+        ("axes.yaml", "axes: {row: 0}\n", [], "axes must be a list"),
+        ("panel.yaml", "subplots: [left]\n", [], "subplots[0] must be a mapping"),
+        (
+            "nested.yaml",
+            "subplots: [{plots: [{type: line}, null]}]\n",
+            [],
+            "subplots[0].plots[1] must be a mapping",
+        ),
+        (
+            "figure.yaml",
+            "figure: wide\n",
+            ["--style", "SCITEX"],
+            "'figure' must be a mapping",
+        ),
+    ],
+)
+def test_plot_explains_a_malformed_specification(
+    tmp_path, filename, contents, options, reason
+):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / filename
+    spec.write_text(contents, encoding="utf-8")
+    output = tmp_path / "output.png"
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec), "-o", str(output), *options])
+
+    # Assert
+    assert (
+        result.exit_code,
+        filename in result.output,
+        reason in result.output,
+        output.exists(),
+    ) == (1, True, True, False), result.output
+
+
+@pytest.fixture
+def csv_spec(tmp_path, request):
+    import json
+
+    section, working_copy = request.param
+    spec_folder = tmp_path / "portable"
+    spec_folder.mkdir()
+    (spec_folder / "values.csv").write_text("time,value\n1,4\n2,9\n", encoding="utf-8")
+    if working_copy:
+        (tmp_path / "values.csv").write_text("time,value\n1,7\n2,8\n", encoding="utf-8")
+    plot = {"type": "line", "data_file": "values.csv", "x": "time", "y": "value"}
+    contents = (
+        {"plots": [plot]} if section == "plots" else {section: [{"plots": [plot]}]}
+    )
+    (spec_folder / "spec.json").write_text(json.dumps(contents), encoding="utf-8")
+    return "portable/spec.json", [7, 8] if working_copy else [4, 9]
+
+
+@pytest.mark.parametrize(
+    "csv_spec",
+    [("plots", False), ("axes", False), ("subplots", False), ("plots", True)],
+    ids=["plots", "axes", "subplots", "cwd-precedence"],
+    indirect=True,
+)
+def test_plot_finds_relative_csv_data(tmp_path, csv_spec):
+    # Arrange
+    import subprocess
+    import sys
+
+    import matplotlib.pyplot as plt
+
+    import figrecipe as fr
+
+    spec, expected = csv_spec
+    # Act
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "figrecipe",
+            "plot",
+            spec,
+            "-o",
+            "output.png",
+            "--save-recipe",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    fig, ax = fr.reproduce(tmp_path / "output.yaml")
+    try:
+        values = list(ax.lines[0].get_ydata())
+    finally:
+        plt.close(fig.fig)
+
+    # Assert
+    assert (result.returncode, values) == (0, expected), result.stderr
+
+
+@pytest.mark.parametrize("export", [False, True])
+def test_plot_preview_only_exports_when_requested(tmp_path, export):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text("plots: [{type: line, x: [0, 1], y: [0, 2]}]\n", encoding="utf-8")
+    output = tmp_path / "spec.png"
+    options = ["-o", str(output)] if export else []
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec), "--show", *options])
+
+    # Assert
+    assert (
+        result.exit_code,
+        output.is_file(),
+        f"Saved: {output}" in result.output,
+    ) == (0, export, export), result.output
+
+
+def test_plot_preview_guards_the_input_when_exporting_a_recipe(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    original = "plots: [{type: line, x: [0, 1], y: [0, 2]}]\n"
+    spec.write_text(original, encoding="utf-8")
+    output = tmp_path / "spec.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "--show", "--save-recipe", "-o", str(output)]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "would overwrite the input spec" in result.output,
+        spec.read_text(encoding="utf-8"),
+        output.exists(),
+    ) == (1, True, original, False), result.output

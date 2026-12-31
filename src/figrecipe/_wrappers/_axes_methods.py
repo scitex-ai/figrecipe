@@ -9,6 +9,8 @@ extracted from _axes.py to keep that file under the line limit.
 
 from typing import TYPE_CHECKING, Dict, Optional
 
+import numpy as np
+
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
@@ -90,11 +92,17 @@ class RecordingAxesMethods:
 
         Parameters
         ----------
+        dataset : array-like
+            A 2-D NumPy array holds one group per column. For a sequence of
+            arrays, each array is a group.
         colors : list, optional
             Colors for each violin body. If provided, these colors will be
             applied and recorded for pixel-perfect reproduction.
         """
         from ._axes_plots import violinplot_plot
+
+        if isinstance(dataset, np.ndarray) and dataset.ndim == 2:
+            dataset = list(dataset.T)
 
         return violinplot_plot(
             self._ax,

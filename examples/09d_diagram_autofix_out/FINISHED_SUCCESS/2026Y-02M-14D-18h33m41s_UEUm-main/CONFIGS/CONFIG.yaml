@@ -161,10 +161,10 @@ config_supplementary:
 ID: 2026Y-02M-14D-18h33m41s_UEUm
 PID: 1613208
 START_DATETIME: 2026-02-14 18:33:41.185122
-FILE: /home/ywatanabe/proj/figrecipe/examples/09d_diagram_autofix.py
-SDIR_OUT: /home/ywatanabe/proj/figrecipe/examples/09d_diagram_autofix_out
+FILE: /tmp/example/figrecipe/examples/09d_diagram_autofix.py
+SDIR_OUT: /tmp/example/figrecipe/examples/09d_diagram_autofix_out
 SDIR_RUN: 
-    /home/ywatanabe/proj/figrecipe/examples/09d_diagram_autofix_out/RUNNING/2026Y-02M-14D-18h33m41s_UEUm-main
+    /tmp/example/figrecipe/examples/09d_diagram_autofix_out/RUNNING/2026Y-02M-14D-18h33m41s_UEUm-main
 ARGS: {}
 EXIT_STATUS: 0
 END_DATETIME: 2026-02-14 18:33:44.361617

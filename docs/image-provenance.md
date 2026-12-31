@@ -1,44 +1,19 @@
 # Quickstart diagram provenance
 
-The two previously missing quickstart diagrams are generated demonstration
-images, not experimental results. They were rendered from
-`docs/sphinx/generate_images.py::generate_quickstart_images` at commit
-`85ef57de130c81b15ad6943bd5a985f1a06513c0`. Only the absent LR and TB PNGs were
-copied into `docs/sphinx/generate_images_out`; the thirteen existing targets
-were preserved. All fifteen `_static` links must point to tracked regular PNGs.
-
-The source generator requires `scitex` for its session wrapper in addition to
-FigRecipe's documentation/scitex extras. The qualified isolated install was:
+Both gallery previews are demonstration images from the command shown in
+the [examples README](../examples/README.md#diagram-layouts).
 
 ```bash
-pip install -e '.[docs,scitex]' scitex
+python examples/09_diagram.py
+cp -f 09_diagram_out/diagram_lr.png docs/sphinx/generate_images_out/quickstart_diagram_lr.png
+cp -f 09_diagram_out/diagram_tb.png docs/sphinx/generate_images_out/quickstart_diagram_tb.png
 ```
 
-To render into disposable output without rewriting the source `_static` links:
-
-```python
-import importlib.util
-import tempfile
-from pathlib import Path
-
-spec = importlib.util.spec_from_file_location(
-    "documentation_images", Path("docs/sphinx/generate_images.py")
-)
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-output = Path(tempfile.mkdtemp(prefix="figrecipe-doc-images-"))
-module.generate_quickstart_images(output)
-```
-
-This calls the existing generator directly; its session `main` and
-`symlink_to_static` functions are not invoked. The normal CLI intentionally
-updates source symlinks and is a different operation.
-
-The recorded rendering environment used `numpy==2.5.4`, `matplotlib==3.11.2`, `scitex==2.29.3`, `scitex-sdk==0.3.17`, `scitex-logging==0.2.4`.
-Matplotlib selected Liberation Sans because Arial was unavailable. These exact
-PNG bytes are tracked; regeneration with different fonts or versions can differ.
+The Sphinx generator also runs example 09 for these two assets. The tracked
+PNGs were rendered with NumPy 2.5.5 and Matplotlib 3.11.2. Regeneration with
+different fonts or library versions can change individual pixels.
 
 | Image | Dimensions | SHA256 |
 | --- | --- | --- |
-| `quickstart_diagram_lr.png` | 2149 × 1274 | `3cf2d77b0f9c611c167a83706f79728624ae551bf6cddc865842f44140b5abea` |
-| `quickstart_diagram_tb.png` | 1795 × 2976 | `a2c536e1c0fd736551354cb8bfb006f1ff6f4381ea851a08890ab1ce56bf72e1` |
+| `quickstart_diagram_lr.png` | 4157 × 1205 | `7cc5e475f66dfbe75a9149fc671547f55292c6664c7fba72e5fc3ee46cbdc451` |
+| `quickstart_diagram_tb.png` | 1795 × 2976 | `0967963425a8f7e3498f77dbe6e1fcd8f50b410fa2d9bdc54428af5f31340d1e` |

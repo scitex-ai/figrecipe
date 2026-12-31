@@ -24,7 +24,7 @@ FigRecipe wraps matplotlib with automatic recording. Use the standard matplotlib
     ax.set_title("Trigonometric Functions")
     ax.legend()
 
-    # Save creates: plot.png + plot.yaml
+    # Save creates trig_plot.png, trig_plot.yaml, and trig_plot_data/*.csv.
     fr.save(fig, "trig_plot.png")
 
 .. image:: _static/quickstart_trig.png
@@ -138,7 +138,7 @@ Recreate any figure from its recipe:
     # From YAML recipe
     fig, ax = fr.reproduce("trig_plot.yaml")
 
-    # Save reproduced figure (pixel-identical to original)
+    # Save the replay and check it against the configured tolerance.
     fr.save(fig, "reproduced.png")
 
     # From ZIP bundle
@@ -165,7 +165,7 @@ FigRecipe provides a comprehensive CLI:
     figrecipe validate trig_plot.yaml
 
     # Compare two images
-    figrecipe diff original.png reproduced.png
+    figrecipe diff trig_plot.png reproduced.png
 
     # Launch GUI editor
     figrecipe gui open trig_plot.yaml
@@ -173,18 +173,17 @@ FigRecipe provides a comprehensive CLI:
 MCP Server for AI Agents
 ------------------------
 
-FigRecipe includes an MCP server for AI integration:
+Install the MCP extra in the Python environment your client will use.
 
 .. code-block:: bash
 
-    # Start MCP server
-    figrecipe mcp start
+   python -m pip install "figrecipe[mcp]"
+   figrecipe mcp list-tools
+   figrecipe mcp install --claude-code
 
-    # List available MCP tools
-    figrecipe mcp list-tools
-
-    # Install to Claude Code
-    figrecipe mcp install --claude-code
+The last command prints a configuration fragment for Claude Code.
+The client starts ``figrecipe mcp start`` and communicates with it over
+standard input and output (stdio).
 
 Statistical Annotations
 -----------------------
@@ -240,22 +239,23 @@ Create publication-quality diagrams with mm-based coordinates. Use ``gap_mm`` fo
 
 .. code-block:: python
 
-    from figrecipe._diagram import Diagram
+    import figrecipe as fr
 
-    d = Diagram(title="EEG Pipeline", gap_mm=10)
-    d.add_box("raw", "Raw EEG", subtitle="64 ch", shape="cylinder")
+    fr.load_style("SCITEX")
+    d = fr.Diagram(title="EEG Pipeline", gap_mm=10)
+    d.add_box("raw", "Raw EEG", subtitle="64 ch", shape="cylinder", width_mm=40)
     d.add_box("filter", "Bandpass", subtitle="0.5-45 Hz", emphasis="primary")
     d.add_box("ica", "ICA", subtitle="Artifact removal", emphasis="primary")
     d.add_arrow("raw", "filter")
     d.add_arrow("filter", "ica")
 
-    d.save("pipeline.png")  # auto-crops, generates recipe + hitmap + debug image
+    d.save("pipeline.png")  # auto-crops and saves a recipe and debug image
 
 Containers group boxes with automatic layout:
 
 .. code-block:: python
 
-    d = Diagram(title="System", gap_mm=10)
+    d = fr.Diagram(title="System", gap_mm=10)
     d.add_box("a", "Module A", emphasis="primary")
     d.add_box("b", "Module B", emphasis="primary")
     d.add_container("core", title="Core", children=["a", "b"], direction="row")
@@ -279,7 +279,7 @@ Output files from ``d.save()``:
 
 - ``out.png`` — Auto-cropped diagram
 - ``out.yaml`` — Recipe for reproduction
-- ``out_hitmap.png`` — Click-target regions for GUI editing
+- ``out_hitmap.png`` — Click-target regions for GUI editing when ``save_hitmap=True``
 - ``out_debug.png`` — Debug overlay with positions and anchors
 
 Shapes & Anchors
@@ -330,4 +330,10 @@ All rules are enforced on render. Failed figures are saved with ``_FAILED`` suff
      - Error
    * - R9
      - All elements within canvas bounds
+     - Error
+   * - R10
+     - Rendered text must fit within its own box's padded width
+     - Error
+   * - R11
+     - Icons must fit their placement
      - Error

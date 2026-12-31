@@ -22,10 +22,10 @@ capture:
 ID: 2026Y-02M-12D-10h43m29s_FKPr
 PID: 3464597
 START_DATETIME: 2026-02-12 10:43:29.401833
-FILE: /home/ywatanabe/proj/figrecipe/examples/09c_diagram_shapes.py
-SDIR_OUT: /home/ywatanabe/proj/figrecipe/examples/09c_diagram_shapes_out
+FILE: /tmp/example/figrecipe/examples/09c_diagram_shapes.py
+SDIR_OUT: /tmp/example/figrecipe/examples/09c_diagram_shapes_out
 SDIR_RUN: 
-    /home/ywatanabe/proj/figrecipe/examples/09c_diagram_shapes_out/RUNNING/2026Y-02M-12D-10h43m29s_FKPr-main
+    /tmp/example/figrecipe/examples/09c_diagram_shapes_out/RUNNING/2026Y-02M-12D-10h43m29s_FKPr-main
 ARGS: {}
 EXIT_STATUS: 0
 END_DATETIME: 2026-02-12 10:43:34.142003

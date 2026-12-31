@@ -166,6 +166,7 @@ def _record_diagram_call(
     figsize_in: Optional[Tuple[float, float]] = None,
 ) -> None:
     """Record diagram call for reproducibility."""
+    from .._diagram._shared._styles_native import resolve_font_config
     from .._recorder import CallRecord
 
     final_id = call_id if call_id else recorder._generate_call_id("diagram")
@@ -173,7 +174,10 @@ def _record_diagram_call(
     # Serialize diagram data for recipe
     diagram_data = info.to_dict()
 
-    kwargs = {"diagram_data": diagram_data}
+    kwargs = {
+        "diagram_data": diagram_data,
+        "font_config": resolve_font_config(warn_if_fallback=False),
+    }
     if figsize_in is not None:
         kwargs["figsize_in"] = list(figsize_in)
     record = CallRecord(

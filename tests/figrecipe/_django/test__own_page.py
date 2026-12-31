@@ -4,6 +4,8 @@ import json
 import os
 import socket
 import time
+from base64 import b64encode
+from secrets import token_bytes
 
 import pytest
 
@@ -97,12 +99,13 @@ def terminal_port():
 )
 def test_who_gets_a_terminal(terminal_port, origin, status):
     # Arrange
+    nonce = b64encode(token_bytes(16)).decode("ascii")
     lines = [
         "GET / HTTP/1.1",
         f"Host: 127.0.0.1:{terminal_port}",
         "Upgrade: websocket",
         "Connection: Upgrade",
-        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+        f"Sec-WebSocket-Key: {nonce}",
         "Sec-WebSocket-Version: 13",
         *origin,
     ]

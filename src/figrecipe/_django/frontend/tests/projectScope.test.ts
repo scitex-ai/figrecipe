@@ -50,8 +50,8 @@ function ok(name: string, fn: () => void) {
 }
 
 console.log("projectDirName:");
-ok("last segment is the name", () => assert.equal(projectDirName("/home/u/proj/alpha"), "alpha"));
-ok("trailing slashes are stripped", () => assert.equal(projectDirName("/home/u/proj/alpha/"), "alpha"));
+ok("last segment is the name", () => assert.equal(projectDirName("/tmp/example/alpha"), "alpha"));
+ok("trailing slashes are stripped", () => assert.equal(projectDirName("/tmp/example/alpha/"), "alpha"));
 ok("a bare name is its own name", () => assert.equal(projectDirName("alpha"), "alpha"));
 ok("root '/' falls back to the raw path", () => assert.equal(projectDirName("/"), "/"));
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/dev/plt/__init__.py
 
 """
 Development plotting utilities with three API layers.

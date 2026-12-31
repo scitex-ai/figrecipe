@@ -210,4 +210,17 @@ def test_data_backed_templates_ship_their_data_files(gallery):
     )
 
 
+def test_graph_template_requires_optional_networkx(gallery):
+    # Arrange
+    available = importlib.util.find_spec("networkx") is not None
+    # Act
+    names = {
+        item["name"]
+        for items in gallery.available_categories().values()
+        for item in items
+    }
+    # Assert
+    assert ("plot_graph" in names) == available
+
+
 # EOF

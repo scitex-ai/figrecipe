@@ -446,21 +446,25 @@
 <p>FigRecipe provides an MCP (Model Context Protocol) server that allows AI agents to create figures declaratively. This page documents the specification format.</p>
 <section id="starting-the-mcp-server">
 <h2>Starting the MCP Server<a class="headerlink" href="#starting-the-mcp-server" title="Link to this heading"></a></h2>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Start the MCP server</span>
-figrecipe<span class="w"> </span>mcp<span class="w"> </span>start
-
-<span class="c1"># Or using FastMCP directly</span>
-fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:mcp
+<p>Install the MCP extra in the Python environment your client will use.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"figrecipe[mcp]"</span>
+figrecipe<span class="w"> </span>mcp<span class="w"> </span>list-tools
+figrecipe<span class="w"> </span>mcp<span class="w"> </span>install<span class="w"> </span>--claude-code
 </pre></div>
 </div>
+<p>The last command prints a configuration fragment for Claude Code.
+The client starts <code class="docutils literal notranslate"><span class="pre">figrecipe mcp start</span></code> and communicates with it over
+standard input and output (stdio).</p>
+<p>For clients configured to launch FastMCP directly, the launch command is
+<code class="docutils literal notranslate"><span class="pre">fastmcp run figrecipe._mcp.server:mcp</span></code>.</p>
 </section>
 <section id="basic-specification-structure">
 <h2>Basic Specification Structure<a class="headerlink" href="#basic-specification-structure" title="Link to this heading"></a></h2>
 <p>The declarative specification is a dictionary/YAML with these main sections:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># Figure configuration</span>
 <span class="nt">figure</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">figsize</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">width</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">height</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># in inches</span>
-<span class="w">  </span><span class="nt">dpi</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+<span class="w">  </span><span class="nt">width_mm</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">90</span><span class="w">             </span><span class="c1"># Axes width in millimetres</span>
+<span class="w">  </span><span class="nt">height_mm</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">55</span><span class="w">            </span><span class="c1"># Axes height in millimetres</span>
 <span class="w">  </span><span class="nt">facecolor</span><span class="p">:</span><span class="w"> </span><span class="s">"white"</span>
 
 <span class="c1"># Plot data (list of plot specifications)</span>
@@ -487,6 +491,8 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 <span class="w">  </span><span class="nt">frameon</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </pre></div>
 </div>
+<p>Set raster export resolution with the <code class="docutils literal notranslate"><span class="pre">dpi</span></code> argument to <code class="docutils literal notranslate"><span class="pre">plt_plot</span></code> or
+the <code class="docutils literal notranslate"><span class="pre">--dpi</span></code> option to <code class="docutils literal notranslate"><span class="pre">figrecipe</span> <span class="pre">plot</span></code>.</p>
 </section>
 <section id="plot-types">
 <h2>Plot Types<a class="headerlink" href="#plot-types" title="Link to this heading"></a></h2>
@@ -525,17 +531,19 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bar</span>
 <span class="w">    </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"A"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"B"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"C"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"D"</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">height</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">10</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">20</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">15</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">25</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="s">"steelblue"</span>
+<span class="w">    </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="s">"#4682B4"</span><span class="w">        </span><span class="c1"># Steel blue</span>
 <span class="w">    </span><span class="nt">edgecolor</span><span class="p">:</span><span class="w"> </span><span class="s">"black"</span>
 <span class="w">    </span><span class="nt">width</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.8</span>
 <span class="w">    </span><span class="nt">yerr</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.5</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># Error bars</span>
 <span class="w">    </span><span class="nt">capsize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
 
-<span class="c1"># Horizontal bar plot</span>
-<span class="nt">plots</span><span class="p">:</span>
+</pre></div>
+</div>
+<p>For horizontal bars, <code class="docutils literal notranslate"><span class="pre">x</span></code> holds the category labels and <code class="docutils literal notranslate"><span class="pre">y</span></code> holds the bar lengths.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">plots</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">barh</span>
-<span class="w">    </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"A"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"B"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"C"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"D"</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">width</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">10</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">20</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">15</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">25</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"A"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"B"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"C"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"D"</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">10</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">20</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">15</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">25</span><span class="p p-Indicator">]</span>
 </pre></div>
 </div>
 </section>
@@ -543,9 +551,9 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 <h3>Histogram<a class="headerlink" href="#histogram" title="Link to this heading"></a></h3>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">plots</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hist</span>
-<span class="w">    </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1.2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">...</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># Data values</span>
-<span class="w">    </span><span class="nt">bins</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span><span class="w">                       </span><span class="c1"># Number of bins</span>
-<span class="w">    </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="s">"steelblue"</span>
+<span class="w">    </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1.2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1.6</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1.7</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1.9</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.6</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3.0</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">bins</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+<span class="w">    </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="s">"blue"</span>
 <span class="w">    </span><span class="nt">edgecolor</span><span class="p">:</span><span class="w"> </span><span class="s">"white"</span>
 <span class="w">    </span><span class="nt">alpha</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.7</span>
 <span class="w">    </span><span class="nt">density</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">                 </span><span class="c1"># Normalize to density</span>
@@ -565,12 +573,17 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 </section>
 <section id="violin-plot">
 <h3>Violin Plot<a class="headerlink" href="#violin-plot" title="Link to this heading"></a></h3>
+<p>For equal-length groups in a violin plot, put each group in a column.
+This example uses columns with values 1–3, 4–6, and 7–9.</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">plots</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">violinplot</span>
-<span class="w">    </span><span class="nt">data</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="nv">3</span><span class="p p-Indicator">],</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">4</span><span class="p p-Indicator">,</span><span class="nv">5</span><span class="p p-Indicator">,</span><span class="nv">6</span><span class="p p-Indicator">],</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">7</span><span class="p p-Indicator">,</span><span class="nv">8</span><span class="p p-Indicator">,</span><span class="nv">9</span><span class="p p-Indicator">]]</span>
+<span class="w">    </span><span class="nt">data</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">7</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">8</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">6</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">9</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">positions</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">showmeans</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<span class="w">    </span><span class="nt">showmedians</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="nt">inner</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">box</span>
+<span class="nt">xticks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">]</span>
 </pre></div>
 </div>
 </section>
@@ -591,10 +604,13 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 <h3>Contour Plot<a class="headerlink" href="#contour-plot" title="Link to this heading"></a></h3>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">plots</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">contourf</span>
-<span class="w">    </span><span class="nt">X</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[[</span><span class="nv">...</span><span class="p p-Indicator">],</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">...</span><span class="p p-Indicator">]]</span><span class="w">  </span><span class="c1"># 2D meshgrid X</span>
-<span class="w">    </span><span class="nt">Y</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[[</span><span class="nv">...</span><span class="p p-Indicator">],</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">...</span><span class="p p-Indicator">]]</span><span class="w">  </span><span class="c1"># 2D meshgrid Y</span>
-<span class="w">    </span><span class="nt">Z</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[[</span><span class="nv">...</span><span class="p p-Indicator">],</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">...</span><span class="p p-Indicator">]]</span><span class="w">  </span><span class="c1"># 2D data values</span>
-<span class="w">    </span><span class="nt">levels</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20</span>
+<span class="w">    </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># Column coordinates</span>
+<span class="w">    </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># Row coordinates</span>
+<span class="w">    </span><span class="nt">z</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">levels</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">cmap</span><span class="p">:</span><span class="w"> </span><span class="s">"coolwarm"</span>
 </pre></div>
 </div>
@@ -627,32 +643,43 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 </section>
 <section id="csv-data-input">
 <h2>CSV Data Input<a class="headerlink" href="#csv-data-input" title="Link to this heading"></a></h2>
-<p>Instead of inline data, you can reference CSV columns:</p>
+<p>Save this example as <code class="docutils literal notranslate"><span class="pre">scatter.yaml</span></code>. Set <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code> to the CSV column names.</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">plots</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scatter</span>
 <span class="w">    </span><span class="nt">data_file</span><span class="p">:</span><span class="w"> </span><span class="s">"experiment_data.csv"</span>
-<span class="w">    </span><span class="nt">x_column</span><span class="p">:</span><span class="w"> </span><span class="s">"time_seconds"</span>
-<span class="w">    </span><span class="nt">y_column</span><span class="p">:</span><span class="w"> </span><span class="s">"signal_amplitude"</span>
-<span class="w">    </span><span class="nt">c_column</span><span class="p">:</span><span class="w"> </span><span class="s">"temperature"</span><span class="w">    </span><span class="c1"># Optional color column</span>
-<span class="w">    </span><span class="nt">cmap</span><span class="p">:</span><span class="w"> </span><span class="s">"coolwarm"</span>
-<span class="w">    </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="s">"Experiment</span><span class="nv"> </span><span class="s">1"</span>
+<span class="w">    </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="s">"time_seconds"</span>
+<span class="w">    </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="s">"signal_amplitude"</span>
 </pre></div>
 </div>
+<p>Save this as <code class="docutils literal notranslate"><span class="pre">experiment_data.csv</span></code> beside the YAML file.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>time_seconds,signal_amplitude
+0,0.4
+1,1.2
+2,0.8
+</pre></div>
+</div>
+<p>Run <code class="docutils literal notranslate"><span class="pre">figrecipe</span> <span class="pre">plot</span> <span class="pre">scatter.yaml</span></code> from that directory to create <code class="docutils literal notranslate"><span class="pre">scatter.png</span></code>.</p>
 </section>
 <section id="statistical-annotations">
 <h2>Statistical Annotations<a class="headerlink" href="#statistical-annotations" title="Link to this heading"></a></h2>
-<p>Add significance brackets with p-values:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">stat_annotations</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">group1_idx</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span><span class="w">          </span><span class="c1"># Index of first group</span>
-<span class="w">    </span><span class="nt">group2_idx</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">          </span><span class="c1"># Index of second group</span>
-<span class="w">    </span><span class="nt">p_value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.003</span><span class="w">         </span><span class="c1"># P-value to display</span>
-<span class="w">    </span><span class="nt">test</span><span class="p">:</span><span class="w"> </span><span class="s">"t-test"</span><span class="w">         </span><span class="c1"># Test name (optional)</span>
-<span class="w">    </span><span class="nt">stars</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">            </span><span class="c1"># Show as stars (true) or number (false)</span>
+<p>The example uses three bars and places brackets above them. Set the bracket endpoints to the bar positions with
+<code class="docutils literal notranslate"><span class="pre">x1</span></code> and <code class="docutils literal notranslate"><span class="pre">x2</span></code>. Use <code class="docutils literal notranslate"><span class="pre">style: p_value</span></code> to show the supplied p-value as a number.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">plots</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bar</span>
+<span class="w">    </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">]</span>
 
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">group1_idx</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
-<span class="w">    </span><span class="nt">group2_idx</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-<span class="w">    </span><span class="nt">p_value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.05</span>
-<span class="w">    </span><span class="nt">text</span><span class="p">:</span><span class="w"> </span><span class="s">"ns"</span><span class="w">             </span><span class="c1"># Custom text instead of p-value</span>
+<span class="nt">stat_annotations</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">x1</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">    </span><span class="nt">x2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="w">    </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4.5</span>
+<span class="w">    </span><span class="nt">p_value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.003</span>
+<span class="w">    </span><span class="nt">style</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stars</span>
+
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">x1</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">    </span><span class="nt">x2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="w">    </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5.5</span>
+<span class="w">    </span><span class="nt">text</span><span class="p">:</span><span class="w"> </span><span class="s">"ns"</span>
 </pre></div>
 </div>
 </section>
@@ -661,27 +688,32 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 <section id="using-axes-array">
 <h3>Using Axes Array<a class="headerlink" href="#using-axes-array" title="Link to this heading"></a></h3>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># Define subplots structure</span>
-<span class="nt">subplots</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">nrows</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="nt">figure</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">nrows</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
 <span class="w">  </span><span class="nt">ncols</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-<span class="w">  </span><span class="nt">figsize</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">10</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">8</span><span class="p p-Indicator">]</span>
 
 <span class="c1"># Per-axis specifications</span>
 <span class="nt">axes</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">position</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">]</span><span class="w">       </span><span class="c1"># Row, column</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">row</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">    </span><span class="nt">col</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
 <span class="w">    </span><span class="nt">plots</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">line</span>
 <span class="w">        </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">]</span>
 <span class="w">        </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">9</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">xlabel</span><span class="p">:</span><span class="w"> </span><span class="s">"X"</span>
 <span class="w">    </span><span class="nt">ylabel</span><span class="p">:</span><span class="w"> </span><span class="s">"Y"</span>
+<span class="w">    </span><span class="nt">xticks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">yticks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">6</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">9</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="s">"Panel</span><span class="nv"> </span><span class="s">A"</span>
 
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">position</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">row</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">    </span><span class="nt">col</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
 <span class="w">    </span><span class="nt">plots</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scatter</span>
 <span class="w">        </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">]</span>
 <span class="w">        </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">4</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">xticks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">yticks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="s">"Panel</span><span class="nv"> </span><span class="s">B"</span>
 </pre></div>
 </div>
@@ -691,91 +723,237 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 <h2>MCP Tool Reference<a class="headerlink" href="#mcp-tool-reference" title="Link to this heading"></a></h2>
 <section id="plt-plot">
 <h3>plt_plot<a class="headerlink" href="#plt-plot" title="Link to this heading"></a></h3>
-<p>Create a figure from specification:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">plt_plot</span><span class="p">(</span>
-    <span class="n">spec</span><span class="o">=</span><span class="p">{</span><span class="o">...</span><span class="p">},</span>           <span class="c1"># Specification dict</span>
-    <span class="n">output_path</span><span class="o">=</span><span class="s2">"fig.png"</span><span class="p">,</span>
-    <span class="n">dpi</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span>
-    <span class="n">save_recipe</span><span class="o">=</span><span class="kc">True</span>      <span class="c1"># Also save as .yaml</span>
-<span class="p">)</span>
+<p>With the FigRecipe MCP extra installed, run this script to call the tool
+in-process and write <code class="docutils literal notranslate"><span class="pre">fig.png</span></code> and <code class="docutils literal notranslate"><span class="pre">fig.yaml</span></code> to the working directory.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span>
+            <span class="s2">"plt_plot"</span><span class="p">,</span>
+            <span class="p">{</span>
+                <span class="s2">"spec"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"plots"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"line"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="s2">"y"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">]}]},</span>
+                <span class="s2">"output_path"</span><span class="p">:</span> <span class="s2">"fig.png"</span><span class="p">,</span>
+                <span class="s2">"dpi"</span><span class="p">:</span> <span class="mi">300</span><span class="p">,</span>
+                <span class="s2">"save_recipe"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="plt-reproduce">
 <h3>plt_reproduce<a class="headerlink" href="#plt-reproduce" title="Link to this heading"></a></h3>
-<p>Reproduce from saved recipe:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">plt_reproduce</span><span class="p">(</span>
-    <span class="n">recipe_path</span><span class="o">=</span><span class="s2">"fig.yaml"</span><span class="p">,</span>
-    <span class="n">output_path</span><span class="o">=</span><span class="s2">"reproduced.png"</span><span class="p">,</span>
-    <span class="nb">format</span><span class="o">=</span><span class="s2">"png"</span><span class="p">,</span>
-    <span class="n">dpi</span><span class="o">=</span><span class="mi">300</span>
-<span class="p">)</span>
+<p>Run this script in the directory where the previous example saved <code class="docutils literal notranslate"><span class="pre">fig.yaml</span></code>.
+Keep the <code class="docutils literal notranslate"><span class="pre">fig_data</span></code> directory beside the recipe. The tool writes <code class="docutils literal notranslate"><span class="pre">reproduced.png</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span>
+            <span class="s2">"plt_reproduce"</span><span class="p">,</span>
+            <span class="p">{</span>
+                <span class="s2">"recipe_path"</span><span class="p">:</span> <span class="s2">"fig.yaml"</span><span class="p">,</span>
+                <span class="s2">"output_path"</span><span class="p">:</span> <span class="s2">"reproduced.png"</span><span class="p">,</span>
+                <span class="s2">"format"</span><span class="p">:</span> <span class="s2">"png"</span><span class="p">,</span>
+                <span class="s2">"dpi"</span><span class="p">:</span> <span class="mi">300</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="plt-compose">
 <h3>plt_compose<a class="headerlink" href="#plt-compose" title="Link to this heading"></a></h3>
-<p>Combine multiple figures:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">plt_compose</span><span class="p">(</span>
-    <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">"panel_a.png"</span><span class="p">,</span> <span class="s2">"panel_b.png"</span><span class="p">],</span>
-    <span class="n">output_path</span><span class="o">=</span><span class="s2">"combined.png"</span><span class="p">,</span>
-    <span class="n">layout</span><span class="o">=</span><span class="s2">"horizontal"</span><span class="p">,</span>   <span class="c1"># or "vertical", "grid"</span>
-    <span class="n">gap_mm</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span>
-    <span class="n">panel_labels</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-    <span class="n">label_style</span><span class="o">=</span><span class="s2">"uppercase"</span>
-<span class="p">)</span>
+<p>Run this script alongside <code class="docutils literal notranslate"><span class="pre">fig.png</span></code> and <code class="docutils literal notranslate"><span class="pre">reproduced.png</span></code> from the preceding
+examples. It puts the two images side by side in <code class="docutils literal notranslate"><span class="pre">combined.png</span></code>, labeled A and B.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span>
+            <span class="s2">"plt_compose"</span><span class="p">,</span>
+            <span class="p">{</span>
+                <span class="s2">"sources"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"fig.png"</span><span class="p">,</span> <span class="s2">"reproduced.png"</span><span class="p">],</span>
+                <span class="s2">"output_path"</span><span class="p">:</span> <span class="s2">"combined.png"</span><span class="p">,</span>
+                <span class="s2">"layout"</span><span class="p">:</span> <span class="s2">"horizontal"</span><span class="p">,</span>
+                <span class="s2">"gap_mm"</span><span class="p">:</span> <span class="mf">5.0</span><span class="p">,</span>
+                <span class="s2">"panel_labels"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="s2">"label_style"</span><span class="p">:</span> <span class="s2">"uppercase"</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="plt-info">
 <h3>plt_info<a class="headerlink" href="#plt-info" title="Link to this heading"></a></h3>
-<p>Get recipe information:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">info</span> <span class="o">=</span> <span class="n">plt_info</span><span class="p">(</span><span class="n">recipe_path</span><span class="o">=</span><span class="s2">"fig.yaml"</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<p>Run this script beside <code class="docutils literal notranslate"><span class="pre">fig.yaml</span></code> to print its figure size, DPI, axes count,
+and recorded calls.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span><span class="s2">"plt_info"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"recipe_path"</span><span class="p">:</span> <span class="s2">"fig.yaml"</span><span class="p">})</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="plt-validate">
 <h3>plt_validate<a class="headerlink" href="#plt-validate" title="Link to this heading"></a></h3>
-<p>Validate reproduction fidelity:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">plt_validate</span><span class="p">(</span>
-    <span class="n">recipe_path</span><span class="o">=</span><span class="s2">"fig.yaml"</span><span class="p">,</span>
-    <span class="n">mse_threshold</span><span class="o">=</span><span class="mf">100.0</span>
-<span class="p">)</span>
+<p>Run this script beside <code class="docutils literal notranslate"><span class="pre">fig.yaml</span></code> to compare two replays of the recipe.
+The result gives <code class="docutils literal notranslate"><span class="pre">valid</span></code> and the mean squared error (<code class="docutils literal notranslate"><span class="pre">mse</span></code>) between the replays.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span>
+            <span class="s2">"plt_validate"</span><span class="p">,</span>
+            <span class="p">{</span><span class="s2">"recipe_path"</span><span class="p">:</span> <span class="s2">"fig.yaml"</span><span class="p">,</span> <span class="s2">"mse_threshold"</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">},</span>
+        <span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="plt-crop">
 <h3>plt_crop<a class="headerlink" href="#plt-crop" title="Link to this heading"></a></h3>
-<p>Crop whitespace from figure:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">plt_crop</span><span class="p">(</span>
-    <span class="n">input_path</span><span class="o">=</span><span class="s2">"fig.png"</span><span class="p">,</span>
-    <span class="n">output_path</span><span class="o">=</span><span class="s2">"fig_cropped.png"</span><span class="p">,</span>
-    <span class="n">margin_mm</span><span class="o">=</span><span class="mf">1.0</span>
-<span class="p">)</span>
+<p>Trim whitespace from a PNG such as the previous plot example’s <code class="docutils literal notranslate"><span class="pre">fig.png</span></code>.
+The cropped image is saved as <code class="docutils literal notranslate"><span class="pre">fig_cropped.png</span></code> with a 1 mm margin around
+the content.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span>
+            <span class="s2">"plt_crop"</span><span class="p">,</span>
+            <span class="p">{</span>
+                <span class="s2">"input_path"</span><span class="p">:</span> <span class="s2">"fig.png"</span><span class="p">,</span>
+                <span class="s2">"output_path"</span><span class="p">:</span> <span class="s2">"fig_cropped.png"</span><span class="p">,</span>
+                <span class="s2">"margin_mm"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="plt-extract-data">
 <h3>plt_extract_data<a class="headerlink" href="#plt-extract-data" title="Link to this heading"></a></h3>
-<p>Extract plotted data from recipe:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">data</span> <span class="o">=</span> <span class="n">plt_extract_data</span><span class="p">(</span><span class="n">recipe_path</span><span class="o">=</span><span class="s2">"fig.yaml"</span><span class="p">)</span>
-<span class="c1"># Returns: {call_id: {'x': [...], 'y': [...], ...}}</span>
+<p>Read the plotted values from the earlier example’s <code class="docutils literal notranslate"><span class="pre">fig.yaml</span></code>. Keep
+<code class="docutils literal notranslate"><span class="pre">fig_data/</span></code> beside the recipe. The script prints a JSON object keyed by
+plot call ID, with <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code> arrays for each line.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span>
+            <span class="s2">"plt_extract_data"</span><span class="p">,</span>
+            <span class="p">{</span><span class="s2">"recipe_path"</span><span class="p">:</span> <span class="s2">"fig.yaml"</span><span class="p">},</span>
+        <span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="plt-list-styles">
 <h3>plt_list_styles<a class="headerlink" href="#plt-list-styles" title="Link to this heading"></a></h3>
-<p>List available style presets:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">styles</span> <span class="o">=</span> <span class="n">plt_list_styles</span><span class="p">()</span>
-<span class="c1"># Returns: {"presets": ["default", ...], "count": N}</span>
+<p>Print the style preset names and their count. FigRecipe ships <code class="docutils literal notranslate"><span class="pre">MATPLOTLIB</span></code>
+and <code class="docutils literal notranslate"><span class="pre">SCITEX</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span><span class="s2">"plt_list_styles"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="plt-get-plot-types">
 <h3>plt_get_plot_types<a class="headerlink" href="#plt-get-plot-types" title="Link to this heading"></a></h3>
-<p>Get supported plot types:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">types</span> <span class="o">=</span> <span class="n">plt_get_plot_types</span><span class="p">()</span>
-<span class="c1"># Returns: {"plot_types": [...], "categories": {...}}</span>
+<p>Print the accepted plot type names under <code class="docutils literal notranslate"><span class="pre">plot_types</span></code> and browse them by
+<code class="docutils literal notranslate"><span class="pre">categories</span></code>. The <code class="docutils literal notranslate"><span class="pre">mapping</span></code> field shows which plotting method each name
+uses. For example, <code class="docutils literal notranslate"><span class="pre">line</span></code> uses <code class="docutils literal notranslate"><span class="pre">plot</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span><span class="s2">"plt_get_plot_types"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
@@ -784,60 +962,175 @@ fastmcp<span class="w"> </span>run<span class="w"> </span>figrecipe._mcp.server:
 <h2>Diagram Tools<a class="headerlink" href="#diagram-tools" title="Link to this heading"></a></h2>
 <section id="diagram-create">
 <h3>diagram_create<a class="headerlink" href="#diagram-create" title="Link to this heading"></a></h3>
-<p>Create a diagram from YAML specification:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">diagram_create</span><span class="p">(</span>
-    <span class="n">spec_dict</span><span class="o">=</span><span class="p">{</span><span class="o">...</span><span class="p">},</span>       <span class="c1"># Or spec_path="diagram.yaml"</span>
-<span class="p">)</span>
-<span class="c1"># Returns: {"mermaid": "...", "graphviz": "..."}</span>
+<p>Compile a two-step workflow to Mermaid and Graphviz DOT. The script
+prints both source strings in JSON. To use a YAML file instead, pass
+<code class="docutils literal notranslate"><span class="pre">spec_path</span></code> in place of <code class="docutils literal notranslate"><span class="pre">spec_dict</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="n">spec</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"nodes"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"collect"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"Collect data"</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"plot"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"Plot results"</span><span class="p">},</span>
+        <span class="p">],</span>
+        <span class="s2">"edges"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"source"</span><span class="p">:</span> <span class="s2">"collect"</span><span class="p">,</span> <span class="s2">"target"</span><span class="p">:</span> <span class="s2">"plot"</span><span class="p">}],</span>
+    <span class="p">}</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span><span class="s2">"diagram_create"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"spec_dict"</span><span class="p">:</span> <span class="n">spec</span><span class="p">})</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="diagram-render">
 <h3>diagram_render<a class="headerlink" href="#diagram-render" title="Link to this heading"></a></h3>
-<p>Render diagram to image:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">diagram_render</span><span class="p">(</span>
-    <span class="n">spec_path</span><span class="o">=</span><span class="s2">"diagram.yaml"</span><span class="p">,</span>
-    <span class="n">output_path</span><span class="o">=</span><span class="s2">"diagram.png"</span><span class="p">,</span>
-    <span class="nb">format</span><span class="o">=</span><span class="s2">"png"</span><span class="p">,</span>           <span class="c1"># png, svg, pdf</span>
-    <span class="n">backend</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span>         <span class="c1"># mermaid-cli, graphviz, mermaid.ink</span>
-    <span class="n">scale</span><span class="o">=</span><span class="mf">2.0</span>
-<span class="p">)</span>
+<p>Save the two-step workflow as <code class="docutils literal notranslate"><span class="pre">diagram.png</span></code>. The <code class="docutils literal notranslate"><span class="pre">auto</span></code> backend
+requires Mermaid CLI or Graphviz installed locally. The script prints
+the output path and render status as JSON.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="n">spec</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"nodes"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"collect"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"Collect data"</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"plot"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"Plot results"</span><span class="p">},</span>
+        <span class="p">],</span>
+        <span class="s2">"edges"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"source"</span><span class="p">:</span> <span class="s2">"collect"</span><span class="p">,</span> <span class="s2">"target"</span><span class="p">:</span> <span class="s2">"plot"</span><span class="p">}],</span>
+    <span class="p">}</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span>
+            <span class="s2">"diagram_render"</span><span class="p">,</span>
+            <span class="p">{</span>
+                <span class="s2">"spec_dict"</span><span class="p">:</span> <span class="n">spec</span><span class="p">,</span>
+                <span class="s2">"output_path"</span><span class="p">:</span> <span class="s2">"diagram.png"</span><span class="p">,</span>
+                <span class="s2">"format"</span><span class="p">:</span> <span class="s2">"png"</span><span class="p">,</span>
+                <span class="s2">"backend"</span><span class="p">:</span> <span class="s2">"auto"</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="diagram-compile-mermaid">
 <h3>diagram_compile_mermaid<a class="headerlink" href="#diagram-compile-mermaid" title="Link to this heading"></a></h3>
-<p>Compile to Mermaid format:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">diagram_compile_mermaid</span><span class="p">(</span>
-    <span class="n">spec_path</span><span class="o">=</span><span class="s2">"diagram.yaml"</span><span class="p">,</span>
-    <span class="n">output_path</span><span class="o">=</span><span class="s2">"diagram.mmd"</span>
-<span class="p">)</span>
+<p>Save the following as <code class="docutils literal notranslate"><span class="pre">diagram.yaml</span></code> before running either export example.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">nodes</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">collect</span>
+<span class="w">    </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Collect data</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plot</span>
+<span class="w">    </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Plot results</span>
+<span class="nt">edges</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">collect</span>
+<span class="w">    </span><span class="nt">target</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plot</span>
+</pre></div>
+</div>
+<p>The script reads <code class="docutils literal notranslate"><span class="pre">diagram.yaml</span></code> and saves the source as <code class="docutils literal notranslate"><span class="pre">diagram.mmd</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span>
+            <span class="s2">"diagram_compile_mermaid"</span><span class="p">,</span>
+            <span class="p">{</span><span class="s2">"spec_path"</span><span class="p">:</span> <span class="s2">"diagram.yaml"</span><span class="p">,</span> <span class="s2">"output_path"</span><span class="p">:</span> <span class="s2">"diagram.mmd"</span><span class="p">},</span>
+        <span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="diagram-compile-graphviz">
 <h3>diagram_compile_graphviz<a class="headerlink" href="#diagram-compile-graphviz" title="Link to this heading"></a></h3>
-<p>Compile to Graphviz DOT format:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">diagram_compile_graphviz</span><span class="p">(</span>
-    <span class="n">spec_path</span><span class="o">=</span><span class="s2">"diagram.yaml"</span><span class="p">,</span>
-    <span class="n">output_path</span><span class="o">=</span><span class="s2">"diagram.dot"</span>
-<span class="p">)</span>
+<p>The script reads <code class="docutils literal notranslate"><span class="pre">diagram.yaml</span></code> and saves the source as <code class="docutils literal notranslate"><span class="pre">diagram.dot</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span>
+            <span class="s2">"diagram_compile_graphviz"</span><span class="p">,</span>
+            <span class="p">{</span><span class="s2">"spec_path"</span><span class="p">:</span> <span class="s2">"diagram.yaml"</span><span class="p">,</span> <span class="s2">"output_path"</span><span class="p">:</span> <span class="s2">"diagram.dot"</span><span class="p">},</span>
+        <span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="diagram-list-presets">
 <h3>diagram_list_presets<a class="headerlink" href="#diagram-list-presets" title="Link to this heading"></a></h3>
-<p>List available diagram presets:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">presets</span> <span class="o">=</span> <span class="n">diagram_list_presets</span><span class="p">()</span>
-<span class="c1"># Returns: {"workflow": ..., "decision": ..., "pipeline": ..., "scientific": ...}</span>
+<p>Print the diagram preset names and descriptions under <code class="docutils literal notranslate"><span class="pre">presets</span></code>, along
+with their <code class="docutils literal notranslate"><span class="pre">count</span></code>. For example, <code class="docutils literal notranslate"><span class="pre">workflow</span></code> describes a left-to-right process.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span><span class="s2">"diagram_list_presets"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>
 <section id="diagram-get-backends">
 <h3>diagram_get_backends<a class="headerlink" href="#diagram-get-backends" title="Link to this heading"></a></h3>
-<p>Check rendering backend availability:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">backends</span> <span class="o">=</span> <span class="n">diagram_get_backends</span><span class="p">()</span>
-<span class="c1"># Returns availability and installation instructions</span>
+<p>Check which local renderer is available before running <code class="docutils literal notranslate"><span class="pre">diagram_render</span></code>.
+The <code class="docutils literal notranslate"><span class="pre">backends</span></code> object gives each renderer's <code class="docutils literal notranslate"><span class="pre">available</span></code> status, supported
+<code class="docutils literal notranslate"><span class="pre">formats</span></code>, and <code class="docutils literal notranslate"><span class="pre">install</span></code> instructions. The response also includes
+<code class="docutils literal notranslate"><span class="pre">available_count</span></code> and <code class="docutils literal notranslate"><span class="pre">total_count</span></code>. The <code class="docutils literal notranslate"><span class="pre">mermaid.ink</span></code> entry describes
+an online service.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">figrecipe._mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">mcp</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="n">mcp</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span><span class="s2">"diagram_get_backends"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">content</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 </div>
 </section>

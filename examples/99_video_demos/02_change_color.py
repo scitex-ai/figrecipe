@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-12-27 20:53:04 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/examples/movie/02_change_color.py
 
 
 """Demo: Change Element Color

@@ -6,13 +6,20 @@ FigRecipe provides an MCP (Model Context Protocol) server that allows AI agents 
 Starting the MCP Server
 -----------------------
 
+Install the MCP extra in the Python environment your client will use.
+
 .. code-block:: bash
 
-   # Start the MCP server
-   figrecipe mcp start
+   python -m pip install "figrecipe[mcp]"
+   figrecipe mcp list-tools
+   figrecipe mcp install --claude-code
 
-   # Or using FastMCP directly
-   fastmcp run figrecipe._mcp.server:mcp
+The last command prints a configuration fragment for Claude Code.
+The client starts ``figrecipe mcp start`` and communicates with it over
+standard input and output (stdio).
+
+For clients configured to launch FastMCP directly, the launch command is
+``fastmcp run figrecipe._mcp.server:mcp``.
 
 Basic Specification Structure
 -----------------------------
@@ -23,8 +30,8 @@ The declarative specification is a dictionary/YAML with these main sections:
 
    # Figure configuration
    figure:
-     figsize: [width, height]  # in inches
-     dpi: 100
+     width_mm: 90             # Axes width in millimetres
+     height_mm: 55            # Axes height in millimetres
      facecolor: "white"
 
    # Plot data (list of plot specifications)
@@ -49,6 +56,9 @@ The declarative specification is a dictionary/YAML with these main sections:
    legend:
      loc: "upper left"
      frameon: true
+
+Set raster export resolution with the ``dpi`` argument to ``plt_plot`` or
+the ``--dpi`` option to ``figrecipe plot``.
 
 Plot Types
 ----------
@@ -93,17 +103,20 @@ Bar Plot
      - type: bar
        x: ["A", "B", "C", "D"]
        height: [10, 20, 15, 25]
-       color: "steelblue"
+       color: "#4682B4"        # Steel blue
        edgecolor: "black"
        width: 0.8
        yerr: [1, 2, 1.5, 2.5]  # Error bars
        capsize: 5
 
-   # Horizontal bar plot
+For horizontal bars, ``x`` holds the category labels and ``y`` holds the bar lengths.
+
+.. code-block:: yaml
+
    plots:
      - type: barh
-       y: ["A", "B", "C", "D"]
-       width: [10, 20, 15, 25]
+       x: ["A", "B", "C", "D"]
+       y: [10, 20, 15, 25]
 
 Histogram
 ^^^^^^^^^
@@ -112,9 +125,9 @@ Histogram
 
    plots:
      - type: hist
-       x: [1.2, 1.5, 2.1, 2.3, ...]  # Data values
-       bins: 30                       # Number of bins
-       color: "steelblue"
+       x: [1.0, 1.2, 1.5, 1.6, 1.7, 1.9, 2.0, 2.1, 2.3, 2.6, 3.0]
+       bins: 4
+       color: "blue"
        edgecolor: "white"
        alpha: 0.7
        density: false                 # Normalize to density
@@ -134,14 +147,20 @@ Box Plot
 Violin Plot
 ^^^^^^^^^^^
 
+For equal-length groups in a violin plot, put each group in a column.
+This example uses columns with values 1–3, 4–6, and 7–9.
+
 .. code-block:: yaml
 
    plots:
      - type: violinplot
-       data: [[1,2,3], [4,5,6], [7,8,9]]
+       data:
+         - [1, 4, 7]
+         - [2, 5, 8]
+         - [3, 6, 9]
        positions: [1, 2, 3]
-       showmeans: true
-       showmedians: true
+       inner: box
+   xticks: [1, 2, 3]
 
 Image/Heatmap
 ^^^^^^^^^^^^^
@@ -164,10 +183,13 @@ Contour Plot
 
    plots:
      - type: contourf
-       X: [[...], [...]]  # 2D meshgrid X
-       Y: [[...], [...]]  # 2D meshgrid Y
-       Z: [[...], [...]]  # 2D data values
-       levels: 20
+       x: [0, 1, 2]  # Column coordinates
+       y: [0, 1, 2]  # Row coordinates
+       z:
+         - [0, 1, 0]
+         - [1, 3, 2]
+         - [0, 2, 4]
+       levels: [0, 1, 2, 3, 4]
        cmap: "coolwarm"
 
 Fill Between
@@ -200,37 +222,51 @@ Error Bar
 CSV Data Input
 --------------
 
-Instead of inline data, you can reference CSV columns:
+Save this example as ``scatter.yaml``. Set ``x`` and ``y`` to the CSV column names.
 
 .. code-block:: yaml
 
    plots:
      - type: scatter
        data_file: "experiment_data.csv"
-       x_column: "time_seconds"
-       y_column: "signal_amplitude"
-       c_column: "temperature"    # Optional color column
-       cmap: "coolwarm"
-       label: "Experiment 1"
+       x: "time_seconds"
+       y: "signal_amplitude"
+
+Save this as ``experiment_data.csv`` beside the YAML file.
+
+.. code-block:: text
+
+   time_seconds,signal_amplitude
+   0,0.4
+   1,1.2
+   2,0.8
+
+Run ``figrecipe plot scatter.yaml`` from that directory to create ``scatter.png``.
 
 Statistical Annotations
 -----------------------
 
-Add significance brackets with p-values:
+The example uses three bars and places brackets above them. Set the bracket endpoints to the bar positions with
+``x1`` and ``x2``. Use ``style: p_value`` to show the supplied p-value as a number.
 
 .. code-block:: yaml
 
-   stat_annotations:
-     - group1_idx: 0          # Index of first group
-       group2_idx: 1          # Index of second group
-       p_value: 0.003         # P-value to display
-       test: "t-test"         # Test name (optional)
-       stars: true            # Show as stars (true) or number (false)
+   plots:
+     - type: bar
+       x: [0, 1, 2]
+       y: [2, 3, 4]
 
-     - group1_idx: 0
-       group2_idx: 2
-       p_value: 0.05
-       text: "ns"             # Custom text instead of p-value
+   stat_annotations:
+     - x1: 0
+       x2: 1
+       y: 4.5
+       p_value: 0.003
+       style: stars
+
+     - x1: 0
+       x2: 2
+       y: 5.5
+       text: "ns"
 
 Multi-Panel Figures
 -------------------
@@ -241,27 +277,32 @@ Using Axes Array
 .. code-block:: yaml
 
    # Define subplots structure
-   subplots:
-     nrows: 2
+   figure:
+     nrows: 1
      ncols: 2
-     figsize: [10, 8]
 
    # Per-axis specifications
    axes:
-     - position: [0, 0]       # Row, column
+     - row: 0
+       col: 0
        plots:
          - type: line
            x: [0, 1, 2, 3]
            y: [0, 1, 4, 9]
        xlabel: "X"
        ylabel: "Y"
+       xticks: [0, 1, 2, 3]
+       yticks: [0, 3, 6, 9]
        title: "Panel A"
 
-     - position: [0, 1]
+     - row: 0
+       col: 1
        plots:
          - type: scatter
            x: [1, 2, 3, 4]
            y: [4, 2, 5, 1]
+       xticks: [1, 2, 3, 4]
+       yticks: [1, 3, 5]
        title: "Panel B"
 
 MCP Tool Reference
@@ -270,110 +311,256 @@ MCP Tool Reference
 plt_plot
 ^^^^^^^^
 
-Create a figure from specification:
+With the FigRecipe MCP extra installed, run this script to call the tool
+in-process and write ``fig.png`` and ``fig.yaml`` to the working directory.
 
 .. code-block:: python
 
-   result = plt_plot(
-       spec={...},           # Specification dict
-       output_path="fig.png",
-       dpi=300,
-       save_recipe=True      # Also save as .yaml
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           await client.call_tool(
+               "plt_plot",
+               {
+                   "spec": {"plots": [{"type": "line", "x": [0, 1, 2], "y": [0, 1, 4]}]},
+                   "output_path": "fig.png",
+                   "dpi": 300,
+                   "save_recipe": True,
+               },
+           )
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_reproduce
 ^^^^^^^^^^^^^
 
-Reproduce from saved recipe:
+Run this script in the directory where the previous example saved ``fig.yaml``.
+Keep the ``fig_data`` directory beside the recipe. The tool writes ``reproduced.png``.
 
 .. code-block:: python
 
-   result = plt_reproduce(
-       recipe_path="fig.yaml",
-       output_path="reproduced.png",
-       format="png",
-       dpi=300
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           await client.call_tool(
+               "plt_reproduce",
+               {
+                   "recipe_path": "fig.yaml",
+                   "output_path": "reproduced.png",
+                   "format": "png",
+                   "dpi": 300,
+               },
+           )
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_compose
 ^^^^^^^^^^^
 
-Combine multiple figures:
+Run this script alongside ``fig.png`` and ``reproduced.png`` from the preceding
+examples. It puts the two images side by side in ``combined.png``, labeled A and B.
 
 .. code-block:: python
 
-   result = plt_compose(
-       sources=["panel_a.png", "panel_b.png"],
-       output_path="combined.png",
-       layout="horizontal",   # or "vertical", "grid"
-       gap_mm=5.0,
-       panel_labels=True,
-       label_style="uppercase"
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           await client.call_tool(
+               "plt_compose",
+               {
+                   "sources": ["fig.png", "reproduced.png"],
+                   "output_path": "combined.png",
+                   "layout": "horizontal",
+                   "gap_mm": 5.0,
+                   "panel_labels": True,
+                   "label_style": "uppercase",
+               },
+           )
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_info
 ^^^^^^^^
 
-Get recipe information:
+Run this script beside ``fig.yaml`` to print its figure size, DPI, axes count,
+and recorded calls.
 
 .. code-block:: python
 
-   info = plt_info(recipe_path="fig.yaml", verbose=True)
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool("plt_info", {"recipe_path": "fig.yaml"})
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_validate
 ^^^^^^^^^^^^
 
-Validate reproduction fidelity:
+Run this script beside ``fig.yaml`` to compare two replays of the recipe.
+The result gives ``valid`` and the mean squared error (``mse``) between the replays.
 
 .. code-block:: python
 
-   result = plt_validate(
-       recipe_path="fig.yaml",
-       mse_threshold=100.0
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool(
+               "plt_validate",
+               {"recipe_path": "fig.yaml", "mse_threshold": 100.0},
+           )
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_crop
 ^^^^^^^^
 
-Crop whitespace from figure:
+Trim whitespace from a PNG such as the previous plot example's ``fig.png``.
+The cropped image is saved as ``fig_cropped.png`` with a 1 mm margin around
+the content.
 
 .. code-block:: python
 
-   result = plt_crop(
-       input_path="fig.png",
-       output_path="fig_cropped.png",
-       margin_mm=1.0
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           await client.call_tool(
+               "plt_crop",
+               {
+                   "input_path": "fig.png",
+                   "output_path": "fig_cropped.png",
+                   "margin_mm": 1.0,
+               },
+           )
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_extract_data
 ^^^^^^^^^^^^^^^^
 
-Extract plotted data from recipe:
+Read the plotted values from the earlier example's ``fig.yaml``. Keep
+``fig_data/`` beside the recipe. The script prints a JSON object keyed by
+plot call ID, with ``x`` and ``y`` arrays for each line.
 
 .. code-block:: python
 
-   data = plt_extract_data(recipe_path="fig.yaml")
-   # Returns: {call_id: {'x': [...], 'y': [...], ...}}
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool(
+               "plt_extract_data",
+               {"recipe_path": "fig.yaml"},
+           )
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_list_styles
 ^^^^^^^^^^^^^^^
 
-List available style presets:
+Print the style preset names and their count. FigRecipe ships ``MATPLOTLIB``
+and ``SCITEX``.
 
 .. code-block:: python
 
-   styles = plt_list_styles()
-   # Returns: {"presets": ["default", ...], "count": N}
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool("plt_list_styles")
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 plt_get_plot_types
 ^^^^^^^^^^^^^^^^^^
 
-Get supported plot types:
+Print the accepted plot type names under ``plot_types`` and browse them by
+``categories``. The ``mapping`` field shows which plotting method each name
+uses. For example, ``line`` uses ``plot``.
 
 .. code-block:: python
 
-   types = plt_get_plot_types()
-   # Returns: {"plot_types": [...], "categories": {...}}
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool("plt_get_plot_types")
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 Diagram Tools
 -------------
@@ -381,73 +568,190 @@ Diagram Tools
 diagram_create
 ^^^^^^^^^^^^^^
 
-Create a diagram from YAML specification:
+Compile a two-step workflow to Mermaid and Graphviz DOT. The script
+prints both source strings in JSON. To use a YAML file instead, pass
+``spec_path`` in place of ``spec_dict``.
 
 .. code-block:: python
 
-   result = diagram_create(
-       spec_dict={...},       # Or spec_path="diagram.yaml"
-   )
-   # Returns: {"mermaid": "...", "graphviz": "..."}
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       spec = {
+           "nodes": [
+               {"id": "collect", "label": "Collect data"},
+               {"id": "plot", "label": "Plot results"},
+           ],
+           "edges": [{"source": "collect", "target": "plot"}],
+       }
+       async with Client(mcp) as client:
+           result = await client.call_tool("diagram_create", {"spec_dict": spec})
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 diagram_render
 ^^^^^^^^^^^^^^
 
-Render diagram to image:
+Save the two-step workflow as ``diagram.png``. The ``auto`` backend
+requires Mermaid CLI or Graphviz installed locally. The script prints
+the output path and render status as JSON.
 
 .. code-block:: python
 
-   result = diagram_render(
-       spec_path="diagram.yaml",
-       output_path="diagram.png",
-       format="png",           # png, svg, pdf
-       backend="auto",         # mermaid-cli, graphviz, mermaid.ink
-       scale=2.0
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       spec = {
+           "nodes": [
+               {"id": "collect", "label": "Collect data"},
+               {"id": "plot", "label": "Plot results"},
+           ],
+           "edges": [{"source": "collect", "target": "plot"}],
+       }
+       async with Client(mcp) as client:
+           result = await client.call_tool(
+               "diagram_render",
+               {
+                   "spec_dict": spec,
+                   "output_path": "diagram.png",
+                   "format": "png",
+                   "backend": "auto",
+               },
+           )
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 diagram_compile_mermaid
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-Compile to Mermaid format:
+Save the following as ``diagram.yaml`` before running either export example.
+
+.. code-block:: yaml
+
+   nodes:
+     - id: collect
+       label: Collect data
+     - id: plot
+       label: Plot results
+   edges:
+     - source: collect
+       target: plot
+
+The script reads ``diagram.yaml`` and saves the source as ``diagram.mmd``.
 
 .. code-block:: python
 
-   result = diagram_compile_mermaid(
-       spec_path="diagram.yaml",
-       output_path="diagram.mmd"
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool(
+               "diagram_compile_mermaid",
+               {"spec_path": "diagram.yaml", "output_path": "diagram.mmd"},
+           )
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 diagram_compile_graphviz
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-Compile to Graphviz DOT format:
+The script reads ``diagram.yaml`` and saves the source as ``diagram.dot``.
 
 .. code-block:: python
 
-   result = diagram_compile_graphviz(
-       spec_path="diagram.yaml",
-       output_path="diagram.dot"
-   )
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool(
+               "diagram_compile_graphviz",
+               {"spec_path": "diagram.yaml", "output_path": "diagram.dot"},
+           )
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 diagram_list_presets
 ^^^^^^^^^^^^^^^^^^^^
 
-List available diagram presets:
+Print the diagram preset names and descriptions under ``presets``, along
+with their ``count``. For example, ``workflow`` describes a left-to-right process.
 
 .. code-block:: python
 
-   presets = diagram_list_presets()
-   # Returns: {"workflow": ..., "decision": ..., "pipeline": ..., "scientific": ...}
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool("diagram_list_presets")
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 diagram_get_backends
 ^^^^^^^^^^^^^^^^^^^^
 
-Check rendering backend availability:
+Check which local renderer is available before running ``diagram_render``.
+The ``backends`` object gives each renderer's ``available`` status, supported
+``formats``, and ``install`` instructions. The response also includes
+``available_count`` and ``total_count``. The ``mermaid.ink`` entry describes
+an online service.
 
 .. code-block:: python
 
-   backends = diagram_get_backends()
-   # Returns availability and installation instructions
+   import asyncio
+
+   from fastmcp import Client
+
+   from figrecipe._mcp.server import mcp
+
+
+   async def main():
+       async with Client(mcp) as client:
+           result = await client.call_tool("diagram_get_backends")
+           print(result.content[0].text)
+
+
+   if __name__ == "__main__":
+       asyncio.run(main())
 
 All MCP Tools Summary
 ---------------------

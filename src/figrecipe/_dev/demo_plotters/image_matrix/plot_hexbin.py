@@ -15,13 +15,13 @@ def plot_hexbin(plt, rng, ax=None):
 
     x = rng.normal(0, 1, 1000)
     y = rng.normal(0, 1, 1000)
-    hb = ax.hexbin(x, y, id="hexbin")
+    hb = ax.hexbin(x, y, gridsize=25, mincnt=1, id="hexbin")
     ax.set_xlabel("X")
     ax.set_ylabel("Y")
     ax.set_title("hexbin")
     from figrecipe._utils._colorbar import add_colorbar
 
-    add_colorbar(fig, hb, ax=ax)
+    add_colorbar(fig, hb, ax=ax, label="Count")
     return fig, ax
 
 

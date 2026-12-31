@@ -3,7 +3,7 @@
 The page shows the figure as matplotlib drew it (inline SVG). A transparent SVG of the
 same viewBox lies on top and adds, per axes:
 
-* hover: a vertical guide, a marker on every line and a box with x and each line's y;
+* hover: a vertical guide, line values and nearby observations in a box;
 * drag a box: zoom into that x and y range (redrawn on linear axes); a flat drag zooms x only and refits y;
 * double-click: back to the matplotlib drawing.
 
@@ -23,16 +23,22 @@ const lerpTable = (tb, v, from, to) => {  // monotone table [[frac, data], ...]
   if (i <= 0) return tb[Math.max(i, 0)][to];
   const a = tb[i - 1], b = tb[i]; if (b[from] === a[from]) return b[to];
   return a[to] + (b[to] - a[to]) * (v - a[from]) / (b[from] - a[from]); };
-const yAt = (ln, x) => { const xs = ln.x, ys = ln.y; if (!xs.length) return null;
+// y of a line at x. As matplotlib draws it, points are joined by straight lines in POSITION:
+// on an axis that is not linear the points bring theirs (px, py). A zoomed drawing is linear.
+const yAt = (a, ln, x) => { const xs = ln.x, ys = ln.y; if (!xs.length) return null;
   if (x <= xs[0]) return x === xs[0] ? ys[0] : null; if (x >= xs[xs.length - 1]) return x === xs[xs.length - 1] ? ys[ys.length - 1] : null;
   let lo = 0, hi = xs.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+  if (x === xs[lo]) return ys[lo];
+  if (ln.px && !a.zoom) { const p = ln.px, q = ln.py; if ([p[lo], p[hi], q[lo], q[hi]].includes(null)) return null;
+    const s = p[hi] === p[lo] ? 1 : (lerpTable(a.xt, x, 1, 0) - p[lo]) / (p[hi] - p[lo]), f = q[lo] + (q[hi] - q[lo]) * s;
+    return f < 0 || f > 1 ? null : lerpTable(a.yt, f, 0, 1); }
   const t = xs[hi] === xs[lo] ? 1 : (x - xs[lo]) / (xs[hi] - xs[lo]); return ys[lo] + (ys[hi] - ys[lo]) * t; };
 function fmt(kind, v, origin) {
   if (v === null || !isFinite(v)) return "—";
   if (kind === "date" && origin) { const d = new Date(new Date(origin + "T00:00:00").getTime() + Math.round(v) * 864e5);
     return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; }
   if (kind === "ja_man") return Math.abs(v) < 5000 ? "0" : `${(v / 1e4).toLocaleString("ja-JP", {maximumFractionDigits: 0})}万`;
-  const a = Math.abs(v); return a >= 1e4 || a === 0 ? v.toLocaleString(undefined, {maximumFractionDigits: 0}) : v.toPrecision(4).replace(/\.?0+$/, ""); }
+  const a = Math.abs(v); return a >= 1e4 || a === 0 ? v.toLocaleString(undefined, {maximumFractionDigits: 0}) : Number(v.toPrecision(4)).toString(); }
 function niceStep(span, n) { const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw)));
   for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw) return m * p; return 10 * p; }
 
@@ -57,7 +63,7 @@ document.querySelectorAll("svg.fr-ov").forEach(ov => {
     const {x0, x1} = a.zoom;
     if (a.zoom.y0 === undefined) {  // x-only selection: fit y to what is visible
       const vals = [];
-      a.lines.forEach(ln => { [x0, x1].forEach(x => { const v = yAt(ln, x); if (v !== null) vals.push(v); });
+      a.lines.forEach(ln => { [x0, x1].forEach(x => { const v = yAt(a, ln, x); if (v !== null) vals.push(v); });
         ln.x.forEach((x, i) => { if (x > x0 && x < x1) vals.push(ln.y[i]); }); });
       let y0 = Math.min(...vals), y1 = Math.max(...vals); if (!(y1 > y0)) { y0 -= 1; y1 += 1; }
       const pad = (y1 - y0) * 0.06; a.zoom.y0 = y0 - pad; a.zoom.y1 = y1 + pad; }
@@ -77,17 +83,47 @@ document.querySelectorAll("svg.fr-ov").forEach(ov => {
     a.g.append(el("rect", {x: a.L, y: a.T, width: a.R - a.L, height: a.B - a.T, fill: "none", stroke: "#1E293B", "stroke-width": 0.6}));
     a.g.append(el("text", {x: a.R, y: a.B + 22, "text-anchor": "end", "font-size": 7.5, fill: "#64748B"}, "ダブルクリックで元に戻る / double-click to reset"));
   }
+  const inRange = (v, a, b) => v >= Math.min(a, b) && v <= Math.max(a, b);
+  function observationAt(a, p) {
+    if (a.zoom) return null;  // the zoom redraw currently draws lines only
+    const x = xOf(a, p.x), y = yOf(a, p.y);
+    const x0 = a.xt[0][1], x1 = a.xt[a.xt.length - 1][1];
+    const y0 = a.yt[0][1], y1 = a.yt[a.yt.length - 1][1];
+    let best = null, nearest = 8;
+    for (const series of a.observations ?? []) {
+      for (const [u, v, left, right, bottom, top] of series.points) {
+        if (series.bars && !(inRange(x, left, right) && inRange(y, bottom, top))) continue;
+        const visible = inRange(u, x0, x1) && inRange(v, y0, y1);
+        if (!series.bars && !visible) continue;
+        const distance = series.bars ? 0 : Math.hypot(pxOf(a, u) - p.x, pyOf(a, v) - p.y);
+        if (distance <= nearest) {
+          nearest = distance;
+          best = {x: u, y: v, label: series.label, visible};
+        }
+      }
+    }
+    return best;
+  }
   function hover(ev) {
     const p = pos(ev), a = hit(p);
     if (drag) { const r = box2(drag, p);
       sel.setAttribute("x", r.lo); sel.setAttribute("y", r.top); sel.setAttribute("width", r.hi - r.lo); sel.setAttribute("height", r.bot - r.top); sel.setAttribute("visibility", "visible"); }
     if (!a) { ui.setAttribute("visibility", "hidden"); return; }
-    const x = xOf(a, p.x), X = pxOf(a, x), rows = [fmt(a.xfmt, x, a.xorigin)];
+    const point = observationAt(a, p);
+    const guideX = point?.visible ? point.x : xOf(a, p.x);
+    const X = pxOf(a, guideX);
+    const xText = fmt(a.xfmt, guideX, a.xorigin), rows = [a.xlabel ? `${a.xlabel} ${xText}` : xText];
     vline.setAttribute("x1", X); vline.setAttribute("x2", X); vline.setAttribute("y1", a.T); vline.setAttribute("y2", a.B);
     marks.textContent = "";
-    a.lines.forEach(ln => { const v = yAt(ln, x); if (v === null) return;
+    a.lines.forEach(ln => { const v = yAt(a, ln, guideX); if (v === null) return;
       marks.append(el("circle", {cx: X, cy: pyOf(a, v), r: 2.6, fill: ln.dash ? "#fff" : ln.c, stroke: ln.c, "stroke-width": 1.2}));
       if (ln.label) rows.push(`${ln.label} ${fmt(a.yfmt, v, a.yorigin)}`); });
+    if (point) {
+      if (point.visible) marks.append(el("circle", {cx: X, cy: pyOf(a, point.y), r: 3, fill: "#fff", stroke: "#334155", "stroke-width": 1.2}));
+      const pointX = fmt(a.xfmt, point.x, a.xorigin);
+      const atX = pointX === xText ? "" : ` (${a.xlabel || "x"} ${pointX})`;
+      rows.push(`${point.label || a.ylabel || "y"} ${fmt(a.yfmt, point.y, a.yorigin)}${atX}`);
+    }
     txt.textContent = ""; rows.forEach((s, i) => txt.append(el("tspan", {x: 0, dy: i ? 12 : 0}, s)));
     const w = Math.max(...rows.map(s => s.length)) * 6.2 + 10, h = rows.length * 12 + 6;
     const left = X + 8 + w > a.R ? X - 8 - w : X + 8;

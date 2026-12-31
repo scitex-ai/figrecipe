@@ -11,6 +11,7 @@ from typing import List, Optional, Union
 import numpy as np
 
 from .._wrappers import RecordingAxes, RecordingFigure
+from ._panel_labels import _panel_extent
 
 
 def _strip_markdown(text: str) -> str:
@@ -85,9 +86,7 @@ def render_compose_captions(
     if caption is not None:
         fig.record.caption = caption
     if panel_captions:
-        fig.record.figure_panel_captions = _in_order_of_letters(
-            panel_captions, numbers
-        )
+        fig.record.figure_panel_captions = _in_order_of_letters(panel_captions, numbers)
 
     from .._captions._manuscript_mode import is_manuscript_mode
 
@@ -106,6 +105,10 @@ def render_compose_captions(
     # --- Per-panel captions: render label + text above each panel ---
     # Suppressed in manuscript mode (LaTeX typesets them from the .tex sidecar).
     if panel_captions and not _manuscript:
+        mpl_fig.canvas.draw()
+        renderer = mpl_fig.canvas.get_renderer()
+        to_figure = mpl_fig.transFigure.inverted()
+        gap = renderer.points_to_pixels(2)
         for ax, number, cap_text in zip(flat, numbers, panel_captions):
             # Skip panels with no caption text so auto-assembled lists with
             # gaps (some sources carry a caption, some don't) don't draw a
@@ -116,12 +119,16 @@ def render_compose_captions(
             raw = ax._ax if hasattr(ax, "_ax") else ax
             pos = raw.get_position()
             x_center = pos.x0 + pos.width / 2.0
-            y_top = pos.y1
+            y_caption = pos.y1 + 0.02
+            extent = _panel_extent([raw], renderer)
+            if extent is not None:
+                _, y_above_panel = to_figure.transform((extent.x0, extent.y1 + gap))
+                y_caption = max(y_caption, float(y_above_panel))
             text = f"({label}) {cap_text}"
             text_kwargs = {"fontsize": 8, "ha": "center", "va": "bottom"}
             mpl_fig.text(
                 x_center,
-                y_top + 0.02,
+                y_caption,
                 text,
                 transform=mpl_fig.transFigure,
                 **text_kwargs,
@@ -136,7 +143,7 @@ def render_compose_captions(
                 fig.record.figure_texts.append(
                     {
                         "x": x_center,
-                        "y": y_top + 0.02,
+                        "y": y_caption,
                         "s": text,
                         "kwargs": dict(text_kwargs),
                     }

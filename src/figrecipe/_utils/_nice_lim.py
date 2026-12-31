@@ -37,12 +37,12 @@ Negative data with ``lower=None`` rounds both edges outward::
 from __future__ import annotations
 
 import math
-from typing import Any, Optional, Tuple
+from typing import Any, Literal, Optional, Tuple
 
 
 def nice_lim(
     data: Any,
-    lower: Optional[float] = 0.0,
+    lower: float | Literal["auto"] | None = "auto",
     round_to: Optional[float] = None,
 ) -> Tuple[float, float]:
     """Return ``(lo, hi)`` axis limits snapped to tick-friendly boundaries.
@@ -52,13 +52,11 @@ def nice_lim(
     data : array-like
         Data values to enclose. ``numpy`` arrays, lists, tuples, and any
         iterable of floats are accepted. ``NaN`` is ignored. Empty input
-        returns ``(lower or 0, lower or 0 + round_to_or_1)`` instead of
-        crashing.
-    lower : float or None, optional
-        Lower bound. ``0.0`` (default) is the common case for time-since-start
-        / count axes — leaves the left edge anchored at zero. ``None`` snaps
-        the left edge *down* to the nearest multiple of ``round_to`` below
-        ``data.min()``.
+        uses a one-step window beginning at an explicit lower bound or zero.
+    lower : float, "auto", or None, optional
+        ``"auto"`` (default) anchors nonnegative data at zero and rounds
+        below the minimum when the data includes negative values. ``None``
+        always rounds below the minimum. A number fixes the lower bound.
     round_to : float or None, optional
         Snap step. ``None`` (default) picks an auto step equal to
         ``10 ** floor(log10(max(|data|, 1)))`` — i.e. the order of magnitude
@@ -68,11 +66,8 @@ def nice_lim(
     Returns
     -------
     (lo, hi) : tuple of float
-        Where ``lo <= data.min()`` and ``hi >= data.max() + epsilon`` and
-        both endpoints are exact multiples of ``round_to`` (when ``round_to``
-        is set explicitly or auto-chosen). If ``data.max()`` already sits on
-        a round boundary, ``hi`` is bumped by one ``round_to`` so the value
-        doesn't sit directly on the right spine.
+        The upper bound is the first round boundary above ``data.max()``.
+        An explicit lower bound is used as supplied.
 
     Notes
     -----
@@ -115,6 +110,9 @@ def nice_lim(
         # isn't pinned to the right spine.
         hi += step
 
+    if lower == "auto":
+        lower = None if dmin < 0 else 0.0
+
     if lower is None:
         lo = math.floor(dmin / step) * step
         if lo >= dmin:
@@ -126,10 +124,10 @@ def nice_lim(
 
 
 def _empty_lim(
-    lower: Optional[float],
+    lower: float | Literal["auto"] | None,
     round_to: Optional[float],
 ) -> Tuple[float, float]:
     """Sane fallback for empty / all-NaN data."""
-    lo = 0.0 if lower is None else float(lower)
+    lo = 0.0 if lower is None or lower == "auto" else float(lower)
     step = 1.0 if round_to is None else float(round_to)
     return (lo, lo + step)

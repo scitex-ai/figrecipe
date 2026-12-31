@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-01-25 05:47:37 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/docs/matplotlib_anatomy/analytomy_of_a_figure.py
 
 
 """Top-level docstring here"""

@@ -68,6 +68,7 @@ def generate_hitmap(
         }
     """
     # Import from helper modules (inside function to avoid circular imports)
+    from .._api._save_crop import fixed_canvas_bbox
     from ._hitmap._artists import (
         process_collections,
         process_figure_text,
@@ -77,12 +78,12 @@ def generate_hitmap(
         process_patches,
         process_text,
     )
+    from ._hitmap._calls import name_calls
     from ._hitmap._colors import (
         AXES_COLOR,
         BACKGROUND_COLOR,
         normalize_color,
     )
-    from ._hitmap._calls import name_calls
     from ._hitmap._detect import detect_plot_types
     from ._hitmap._restore import (
         restore_axes_properties,
@@ -102,6 +103,8 @@ def generate_hitmap(
 
     # Detect diagram figures for special handling
     is_diagram = getattr(fig, "_figrecipe_diagram", None) is not None
+    if bbox_inches is None:
+        bbox_inches = fixed_canvas_bbox(fig)
 
     # Process all artists and assign colors
     for ax_idx, ax in enumerate(axes_list):

@@ -2,12 +2,42 @@
 # -*- coding: utf-8 -*-
 """Violin plot replay for figure reproduction."""
 
+from numbers import Integral
 from typing import Any
 
+import numpy as np
 from matplotlib.axes import Axes
 
 from .._recorder import CallRecord
 from ._warnings import ReplayFailureWarning
+
+
+def _decode_dataset(value, arg_data):
+    """Unpack recorded groups without transposing legacy, unmarked matrices."""
+    lengths = arg_data.get("_array_lengths")
+    if not arg_data.get("_is_array_list") or not lengths:
+        return value
+    if any(not isinstance(length, Integral) or length < 0 for length in lengths):
+        raise ValueError("violin group sizes must be nonnegative integers")
+    lengths = [int(length) for length in lengths]
+
+    flat_list = isinstance(value, list) and all(np.ndim(item) == 0 for item in value)
+    if "_array" not in arg_data and not isinstance(value, np.ndarray) and not flat_list:
+        return value  # Separate data files already unpacked the groups.
+
+    flat = np.asarray(value).ravel()
+    if flat.size == max(lengths) * len(lengths):
+        columns = flat.reshape(-1, len(lengths)).T
+        return [column[:length] for column, length in zip(columns, lengths)]
+    if flat.size != sum(lengths):
+        raise ValueError("violin data does not match the recorded group sizes")
+
+    # Single CSV can drop ragged padding. Sort group-major row indices to
+    # recover the row-major order that the file used, without padding again.
+    row_indices = np.concatenate([np.arange(length) for length in lengths])
+    grouped = np.empty_like(flat)
+    grouped[np.argsort(row_indices, kind="stable")] = flat
+    return np.split(grouped, np.cumsum(lengths)[:-1])
 
 
 def replay_violinplot_call(ax: Axes, call: CallRecord) -> Any:
@@ -27,11 +57,7 @@ def replay_violinplot_call(ax: Axes, call: CallRecord) -> Any:
     """
     from ._reconstruct import reconstruct_kwargs, reconstruct_value
 
-    # Reconstruct args
-    args = []
-    for arg_data in call.args:
-        value = reconstruct_value(arg_data)
-        args.append(value)
+    args = [reconstruct_value(arg_data) for arg_data in call.args]
 
     # Get kwargs and reconstruct arrays
     kwargs = reconstruct_kwargs(call.kwargs)
@@ -51,6 +77,8 @@ def replay_violinplot_call(ax: Axes, call: CallRecord) -> Any:
         style = get_style()
         violin_style = style.get("violinplot", {}) if style else {}
 
+        if args:
+            args[0] = _decode_dataset(args[0], call.args[0])
         dataset = args[0] if args else []
         positions = kwargs.get("positions")
         if positions is None:
@@ -115,9 +143,7 @@ def replay_violinplot_call(ax: Axes, call: CallRecord) -> Any:
     except Exception as e:
         import warnings
 
-        warnings.warn(
-            f"Failed to replay violinplot: {e}", ReplayFailureWarning
-        )
+        warnings.warn(f"Failed to replay violinplot: {e}", ReplayFailureWarning)
         return None
 
 

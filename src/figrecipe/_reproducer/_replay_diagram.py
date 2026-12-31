@@ -88,6 +88,8 @@ def replay_diagram_native_call(ax: Axes, call: CallRecord) -> Any:
         (figure, axes) after rendering.
     """
     from .._diagram._diagram._core import Diagram
+    from .._diagram._shared._styles_native import replay_fonts
+    from .._serializer._diagram_icons import ICON_COPIES
 
     kwargs = call.kwargs.copy()
     diagram_data = kwargs.pop("diagram_data", None) or kwargs.pop(
@@ -103,6 +105,7 @@ def replay_diagram_native_call(ax: Axes, call: CallRecord) -> Any:
 
     # Reconstruct diagram from serialized data
     info = Diagram.from_dict(diagram_data)
+    info._icon_local_copies = kwargs.get(ICON_COPIES, {})
 
     single_axis = len(ax.figure.get_axes()) <= 1
 
@@ -116,7 +119,8 @@ def replay_diagram_native_call(ax: Axes, call: CallRecord) -> Any:
         ax.figure.set_size_inches(float(figsize_in[0]), float(figsize_in[1]))
 
     # Render to provided axes
-    fig, rendered_ax = info.render(ax=ax)
+    with replay_fonts(kwargs.get("font_config")):
+        fig, rendered_ax = info.render(ax=ax)
 
     # In composed figures (multiple axes), don't resize the figure
     # and use auto aspect so the diagram fills its grid cell properly.

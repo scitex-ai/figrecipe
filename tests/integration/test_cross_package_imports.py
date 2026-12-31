@@ -47,6 +47,7 @@ CROSS_PACKAGE_IMPORTS = [
     'scitex_config._ecosystem',
     'scitex_dev',
     'scitex_dev._branding',
+    'scitex_dev._ecosystem.help_spec',
     'scitex_dev.cli',
     'scitex_dev.ecosystem',
     'scitex_dev.linter',

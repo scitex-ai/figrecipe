@@ -25,13 +25,15 @@ if TYPE_CHECKING:
 
 
 def _plain(obj):
-    """Recursively convert numpy scalars/arrays, tuples and paths to plain YAML types."""
+    """Recursively convert recipe values to types accepted by the safe YAML dumper."""
     from pathlib import PurePath
 
     if isinstance(obj, dict):
         return {str(k): _plain(v) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)):
         return [_plain(v) for v in obj]
+    if isinstance(obj, str):
+        return str(obj)
     if isinstance(obj, PurePath):
         return str(obj)
     if hasattr(obj, "tolist") and not isinstance(obj, (str, bytes)):
@@ -262,6 +264,9 @@ def save_diagram_recipe(
 
     import yaml
 
+    from ...styles._rcparams import capture_rcparams_delta
+    from .._shared._styles_native import resolve_font_config
+
     path = Path(path)
     data = diagram_to_dict(diagram)
 
@@ -270,6 +275,8 @@ def save_diagram_recipe(
         "type": "diagram",
         "created": now_isoformat(),
         "dpi": dpi,
+        "font_config": resolve_font_config(warn_if_fallback=False),
+        "rcparams": capture_rcparams_delta(),
         "diagram": data,
     }
 

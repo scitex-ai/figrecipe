@@ -17,7 +17,7 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
 
 
 try:
-    from django.http import HttpResponse, JsonResponse
+    from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 try:
@@ -43,6 +43,7 @@ from .handlers import (
     handle_download_fig,
     handle_single_call,
 )
+from .handlers._files_tree import resolve_working_dir
 from .services import get_or_create_editor, remove_editor
 
 logger = slogging.getLogger(__name__)
@@ -142,6 +143,13 @@ def editor_page(request, view_path=""):
     except (AccessError, CapabilityUnavailable) as exc:
         return _access_response(exc)
 
+    if not hub_mode() and "recipe" not in request.GET:
+        initial_recipe = os.environ.get("FIGRECIPE_INITIAL_RECIPE")
+        if initial_recipe:
+            query = request.GET.copy()
+            query["recipe"] = initial_recipe
+            return HttpResponseRedirect(f"?{query.urlencode()}")
+
     from scitex_sdk import ui
 
     try:
@@ -152,11 +160,14 @@ def editor_page(request, view_path=""):
     # Try scitex-ui shell template first (standalone with workspace frame)
     try:
         access = getattr(request, "_figrecipe_project", None)
-        working_dir = (
-            client_path(request, request._figrecipe_working_dir, project_relative=True)
-            if access
-            else os.environ.get("FIGRECIPE_WORKING_DIR", "")
-        )
+        if access:
+            working_dir = client_path(
+                request, request._figrecipe_working_dir, project_relative=True
+            )
+        elif not hub_mode() and request.GET.get("working_dir"):
+            working_dir = str(resolve_working_dir(request, None))
+        else:
+            working_dir = os.environ.get("FIGRECIPE_WORKING_DIR", "")
         working_dir_name = Path(working_dir).name if working_dir else "Files"
         from figrecipe import __version__ as app_version
 

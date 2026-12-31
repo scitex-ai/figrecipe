@@ -1,7 +1,6 @@
 <!-- ---
 !-- Timestamp: 2025-12-23 10:52:06
 !-- Author: ywatanabe
-!-- File: /home/ywatanabe/proj/figrecipe/src/figrecipe/_signatures/README.md
 !-- --- -->
 
 ``` python

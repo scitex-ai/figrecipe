@@ -22,11 +22,11 @@ import click
     "-o",
     "--output",
     type=click.Path(),
-    help="Output path.",
+    help="Output path. A missing extension is added from --format.",
 )
 @click.option(
     "--dpi",
-    type=int,
+    type=click.IntRange(min=1),
     default=300,
     help="DPI for raster output (default: 300).",
 )
@@ -51,8 +51,9 @@ def convert(
 ) -> None:
     """Convert between figure formats.
 
-    SOURCE is a .yaml recipe or a raster image. A raster image cannot become SVG, and
-    PDF or EPS files cannot be read.
+    SOURCE is a .yaml or .yml recipe or a PNG image.
+    Recipes can be exported as PNG, PDF, SVG or YAML. PNG inputs support PNG and PDF.
+    YAML copies in another directory may link back to the original data files.
 
     \b
     Example:
@@ -61,12 +62,36 @@ def convert(
       $ figrecipe convert figure.png -f pdf --dry-run
     """
     source_path = Path(source)
+    suffix = source_path.suffix.lower()
+    is_recipe = suffix in {".yaml", ".yml"}
+    if not is_recipe:
+        if suffix != ".png":
+            raise click.ClickException(
+                f"Unsupported source format: {source_path.suffix}"
+            )
+        if fmt == "svg":
+            raise click.ClickException(
+                "Cannot convert raster image to SVG. Use a recipe file instead."
+            )
+        if fmt == "yaml":
+            raise click.ClickException(
+                "Cannot convert image to YAML. Use a recipe file instead."
+            )
 
-    # Determine output path
-    if output:
-        output_path = Path(output)
-    else:
-        output_path = source_path.with_suffix(f".{fmt}")
+    expected_suffix = f".{fmt}"
+    output_path = Path(output) if output else source_path.with_suffix(expected_suffix)
+    suffix = output_path.suffix.lower()
+    if not suffix:
+        output_path = output_path.with_suffix(expected_suffix)
+    elif suffix != expected_suffix and not (fmt == "yaml" and suffix == ".yml"):
+        raise click.UsageError(
+            f"Output extension {suffix!r} does not match --format {fmt}."
+        )
+
+    if output_path.exists() and output_path.samefile(source_path):
+        raise click.UsageError(
+            "This output would overwrite the input. Choose a different --output."
+        )
 
     if dry_run:
         click.echo(
@@ -75,50 +100,55 @@ def convert(
         return
 
     # Handle different source types
-    if source_path.suffix in [".yaml", ".yml"]:
+    if is_recipe:
         _convert_from_recipe(source_path, output_path, fmt, dpi)
-    elif source_path.suffix in [".png", ".pdf", ".svg"]:
-        _convert_image(source_path, output_path, fmt, dpi)
     else:
-        raise click.ClickException(f"Unsupported source format: {source_path.suffix}")
+        _convert_image(source_path, output_path, fmt, dpi)
 
 
 def _convert_from_recipe(source: Path, output: Path, fmt: str, dpi: int) -> None:
-    """Convert from YAML recipe to image format."""
+    """Render a recipe as an image or write it as YAML at another path."""
     import matplotlib.pyplot as plt
 
     from .. import reproduce
+    from .._reproducer._warnings import capture_replay_failures
 
+    fig = None
     try:
-        fig, _ = reproduce(source)
-
         if fmt == "yaml":
-            # Already have YAML, just copy
             import shutil
 
-            shutil.copy(source, output)
-        else:
-            fig.savefig(output, dpi=dpi, format=fmt)
+            from .._serializer import load_recipe, save_recipe
 
-        # Close the figure (handle both regular and Recording figures)
-        try:
-            plt.close(fig)
-        except TypeError:
-            plt.close("all")
+            record = load_recipe(source)
+            if (
+                source.parent.resolve()
+                == source.resolve().parent
+                == output.parent.resolve()
+            ):
+                shutil.copy(source, output)
+            else:
+                save_recipe(record, output)
+        else:
+            with capture_replay_failures() as failures:
+                fig, _ = reproduce(source)
+            if failures:
+                raise click.ClickException(f"Replay was incomplete: {failures[0]}")
+            fig.savefig(output, dpi=dpi, save_recipe=False, image_format=fmt)
 
         click.echo(f"Converted: {output}")
 
+    except click.ClickException:
+        raise
     except Exception as e:
         raise click.ClickException(f"Conversion failed: {e}") from e
+    finally:
+        if fig is not None:
+            plt.close(getattr(fig, "fig", fig))
 
 
 def _convert_image(source: Path, output: Path, fmt: str, dpi: int) -> None:
     """Convert between image formats."""
-    if fmt == "yaml":
-        raise click.ClickException(
-            "Cannot convert image to YAML. Use a recipe file instead."
-        )
-
     try:
         from PIL import Image
 
@@ -126,10 +156,6 @@ def _convert_image(source: Path, output: Path, fmt: str, dpi: int) -> None:
 
         if fmt == "pdf":
             img.save(output, "PDF", resolution=dpi)
-        elif fmt == "svg":
-            raise click.ClickException(
-                "Cannot convert raster image to SVG. Use a recipe file instead."
-            )
         else:
             img.save(output, fmt.upper())
 

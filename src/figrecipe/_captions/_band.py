@@ -154,7 +154,9 @@ def extend_figure_for_caption(
     # Snapshot absolute axes rects in INCHES (figure-fraction * size).
     snapshots = []
     for ax in axes:
-        pos = ax.get_position()
+        # A divider will derive its active rectangle from the original one at
+        # draw time. Feeding it the active rectangle would divide it again.
+        pos = ax.get_position(original=ax.get_axes_locator() is not None)
         snapshots.append(
             (
                 ax,
@@ -218,6 +220,19 @@ def extend_figure_for_caption(
     # reproducer must use the subplots_adjust path, not re-solve the engine.
     if hasattr(record, "constrained_layout"):
         record.constrained_layout = False
+
+    # Mm composition replays each panel from its original add_axes rectangle.
+    # Rebase that rectangle onto the taller canvas without replacing it with
+    # the final live bounds, which may already have been altered by a plotter.
+    for axes_record in getattr(record, "axes", {}).values():
+        if axes_record.compose_bbox is not None:
+            left, bottom, width, height = axes_record.compose_bbox
+            axes_record.compose_bbox = [
+                left,
+                float((bottom * h_in + y_shift_in) / new_h),
+                width,
+                float(height * h_in / new_h),
+            ]
 
     # Keep mm_layout's reserved strip in sync so auto-crop does NOT crop the
     # band away. The mm_layout has no single "height" key; the figure height in
