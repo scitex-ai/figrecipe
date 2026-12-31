@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-07 20:03:24 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/docs/scitex_style_anatomy.py
 
 
 """Generate SCITEX style anatomy diagram showing all configurable elements.

@@ -162,11 +162,11 @@ ID: 2026Y-02M-09D-16h14m15s_tmZs
 PID: 842198
 START_DATETIME: 2026-02-09 16:14:15.578330
 FILE: 
-    /home/ywatanabe/proj/figrecipe/examples/10b_figrecipe_concept_diagram_fixed.py
+    /tmp/example/figrecipe/examples/10b_figrecipe_concept_diagram_fixed.py
 SDIR_OUT: 
-    /home/ywatanabe/proj/figrecipe/examples/10b_figrecipe_concept_diagram_fixed_out
+    /tmp/example/figrecipe/examples/10b_figrecipe_concept_diagram_fixed_out
 SDIR_RUN: 
-    /home/ywatanabe/proj/figrecipe/examples/10b_figrecipe_concept_diagram_fixed_out/RUNNING/2026Y-02M-09D-16h14m15s_tmZs-main
+    /tmp/example/figrecipe/examples/10b_figrecipe_concept_diagram_fixed_out/RUNNING/2026Y-02M-09D-16h14m15s_tmZs-main
 ARGS: {}
 EXIT_STATUS: 1
 END_DATETIME: 2026-02-09 16:14:18.645747

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-14 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/tests/test_autofix.py
 
 """Tests for auto_fix layout violation resolution."""
 

@@ -54,17 +54,17 @@ console.log("lastProjectMemory (with localStorage):");
 
 ok("persists a remembered project under the namespaced key", () => {
   clearLastProject();
-  rememberLastProject("/home/u/proj/alpha");
-  assert.equal(storage.getItem(LAST_PROJECT_KEY), "/home/u/proj/alpha");
+  rememberLastProject("/tmp/example/alpha");
+  assert.equal(storage.getItem(LAST_PROJECT_KEY), "/tmp/example/alpha");
 });
 
 ok("reads it back", () => {
-  assert.equal(getLastProject(), "/home/u/proj/alpha");
+  assert.equal(getLastProject(), "/tmp/example/alpha");
 });
 
 ok("overwrites on the next project (last-wins)", () => {
-  rememberLastProject("/home/u/proj/beta");
-  assert.equal(getLastProject(), "/home/u/proj/beta");
+  rememberLastProject("/tmp/example/beta");
+  assert.equal(getLastProject(), "/tmp/example/beta");
 });
 
 ok("clears", () => {
@@ -86,8 +86,8 @@ ok("ignores null / undefined / empty / whitespace-only (no crash, no write)", ()
 });
 
 ok("trims surrounding whitespace before storing", () => {
-  rememberLastProject("  /home/u/proj/gamma  ");
-  assert.equal(getLastProject(), "/home/u/proj/gamma");
+  rememberLastProject("  /tmp/example/gamma  ");
+  assert.equal(getLastProject(), "/tmp/example/gamma");
   clearLastProject();
 });
 
@@ -95,9 +95,9 @@ ok("is SEPARATE from other figrecipe app keys (global-UI-state isolation)", () =
   // Simulate unrelated app state living in the same storage.
   storage.setItem("figrecipe-app-tab", "plot");
   storage.setItem("figrecipe-session", '{"x":1}');
-  rememberLastProject("/home/u/proj/delta");
+  rememberLastProject("/tmp/example/delta");
   // The remembered project does not touch, and is not touched by, those keys.
-  assert.equal(getLastProject(), "/home/u/proj/delta");
+  assert.equal(getLastProject(), "/tmp/example/delta");
   assert.equal(storage.getItem("figrecipe-app-tab"), "plot");
   assert.equal(storage.getItem("figrecipe-session"), '{"x":1}');
   clearLastProject();
@@ -110,7 +110,7 @@ console.log("lastProjectMemory (NO localStorage — must no-op safely):");
 // Remove the global to exercise the environment-defensive path.
 delete (globalThis as { localStorage?: Storage }).localStorage;
 ok("rememberLastProject is a no-op and does not throw", () => {
-  rememberLastProject("/home/u/proj/ephemeral"); // must not throw
+  rememberLastProject("/tmp/example/ephemeral"); // must not throw
 });
 ok("getLastProject returns null", () => {
   assert.equal(getLastProject(), null);

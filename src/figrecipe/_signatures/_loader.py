@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-12-23 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/src/figrecipe/_signatures/_loader.py
 
 """Load and query matplotlib function signatures with deep inspection.
 

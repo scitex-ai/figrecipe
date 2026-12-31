@@ -1,11 +1,14 @@
 """Local verification of release admission and promoted artifact handoff."""
 
+import json
 import os
 import subprocess
 from pathlib import Path
 
 import pytest
 import yaml
+from hatchling.builders.sdist import SdistBuilder
+from hatchling.builders.wheel import WheelBuilder
 
 try:
     import tomllib
@@ -157,3 +160,42 @@ def test_pypi_publication_requires_proof_inspection_and_install(jobs):
         "pypi",
         "dist/",
     )
+
+
+def test_release_inputs_contain_no_machine_local_project_paths():
+    # Arrange
+    files = {
+        item.relative_path
+        for builder in (SdistBuilder(str(REPO)), WheelBuilder(str(REPO)))
+        for item in builder.recurse_included_files()
+    }
+
+    # Act
+    scan = subprocess.run(
+        ["grep", "-IlE", "/home/[[:alnum:]_-]+/proj/", "--", *sorted(files)],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        timeout=STALL_SECONDS,
+    )
+
+    # Assert
+    assert scan.returncode == 1, scan.stdout + scan.stderr
+
+
+def test_tracked_embedded_editor_uses_the_package_version():
+    # Arrange
+    bundle = REPO / "src/figrecipe/_django/static/figrecipe"
+    manifest = json.loads((bundle / ".vite/manifest.json").read_text())
+    workspace = manifest["src/workspace.ts"]
+    mobile = next(
+        manifest[name]
+        for name in workspace["imports"]
+        if manifest[name]["name"] == "mobile"
+    )
+
+    # Act
+    bundled = [(bundle / entry["file"]).read_text() for entry in (workspace, mobile)]
+
+    # Assert
+    assert all(json.dumps(VERSION) in code for code in bundled)

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-01-04 00:51:59 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/examples/movies/01_enable_dark_mode.py
 
 """Demo: Toggle Dark Mode
 

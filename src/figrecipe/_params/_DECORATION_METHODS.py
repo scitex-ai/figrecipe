@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-12-23 09:55:04 (ywatanabe)"
-# File: /home/ywatanabe/proj/figrecipe/src/figrecipe/DECORATION_METHODS.py
 
 
 """Top-level docstring here"""
