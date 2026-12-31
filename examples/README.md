@@ -87,6 +87,20 @@ and the assembled recipe with its caption in `11_complete_figure_out/`.
 figrecipe reproduce 11_complete_figure_out/complete_figure.yaml -o 11_complete_figure_out/replayed.pdf
 ```
 
+## Six-field statistical annotations
+
+Install the statistics extra and run the gallery example from the repository root.
+
+```bash
+pip install 'figrecipe[scitex]'
+python examples/12_six_stat_annotation.py
+figrecipe reproduce 12_six_stat_annotation_out/synthetic_six_stat_annotation.yaml -o 12_six_stat_annotation_out/replayed.png
+```
+
+The example passes computed statistics to `StatResult` and saves a PNG and
+replay recipe in `12_six_stat_annotation_out/`. The data are simulated, with
+one independent observation per draw.
+
 ## Diagram layouts
 
 The documentation gallery shows smaller versions of the left-to-right and
