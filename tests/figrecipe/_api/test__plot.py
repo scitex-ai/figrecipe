@@ -4,6 +4,7 @@ Auto-generated subpackage mirror placeholder; replace with real tests
 as the module matures. Satisfies the src<->tests mirror audit rule.
 """
 
+import numpy as np
 import pytest
 
 
@@ -17,6 +18,29 @@ def test_import__api__plot_module():
     mod = pytest.importorskip(module_path)
     # Assert
     assert mod.__name__ == module_path
+
+
+@pytest.mark.parametrize(
+    ("coordinates", "expected"),
+    [
+        ({"x": 0, "y": 0}, [[0, 0]]),
+        ({"x": np.array([0, 1]), "y": np.array([2, 3])}, [[0, 2], [1, 3]]),
+        ({"x": None}, [[4, 5]]),
+    ],
+    ids=["zero", "numpy-arrays", "nested-fallback"],
+)
+def test_declarative_line_keeps_explicit_coordinates(tmp_path, coordinates, expected):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = {"plots": [{"type": "line", "data": {"x": [4], "y": [5]}, **coordinates}]}
+
+    # Act
+    figure = create_figure_from_spec(spec, output_path=tmp_path / "line.png")["figure"]
+    line = figure.fig.axes[0].lines[0]
+
+    # Assert
+    assert line.get_xydata().tolist() == expected
 
 
 @pytest.mark.parametrize(

@@ -112,24 +112,20 @@ def apply_plots(
         data_spec = plot_spec.get("data", {})
         data_file = plot_spec.get("data_file")
 
+        coordinates = {key: plot_spec.get(key) for key in ("x", "y", "z")}
         if isinstance(data_spec, dict):
-            x = read_data(plot_spec.get("x") or data_spec.get("x"), data_file=data_file)
-            y_data = plot_spec.get("y") or data_spec.get("y")
-            z = read_data(plot_spec.get("z") or data_spec.get("z"), data_file=data_file)
-            data = (
-                read_data(data_spec.get("dataset"), data_file=data_file)
-                if "dataset" in data_spec
-                else None
-            )
-        else:
-            x = read_data(plot_spec.get("x"), data_file=data_file)
-            y_data = plot_spec.get("y")
-            z = read_data(plot_spec.get("z"), data_file=data_file)
-            data = read_data(data_spec, data_file=data_file)
+            for key, value in coordinates.items():
+                if value is None:
+                    coordinates[key] = data_spec.get(key)
+            data_spec = data_spec.get("dataset")
+
+        x = read_data(coordinates["x"], data_file=data_file)
+        z = read_data(coordinates["z"], data_file=data_file)
+        data = read_data(data_spec, data_file=data_file)
 
         # Plain two-coordinate lines otherwise interpret a file-like y as a format.
         y = read_data(
-            y_data,
+            coordinates["y"],
             data_file=data_file,
             require_file=(
                 x is not None
@@ -147,10 +143,8 @@ def apply_plots(
         for k, v in bounds.items():
             if isinstance(v, str) and data_file is not None:
                 bounds[k] = read_data(v, data_file=data_file).tolist()
-        raw_data = data_spec if isinstance(data_spec, dict) else {}
-        raw = {k: plot_spec.get(k) or raw_data.get(k) for k in ("x", "y")}
         resolved = {"x": x, "y": y, "xerr": plot_spec.get("xerr"), **bounds}
-        x_axis.read(plot_type, raw, resolved)
+        x_axis.read(plot_type, coordinates, resolved)
         x, y = resolved["x"], resolved["y"]
 
         excluded_keys = reserved_keys.copy()
