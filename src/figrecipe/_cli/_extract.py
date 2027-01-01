@@ -11,6 +11,8 @@ from unicodedata import normalize
 
 import click
 
+_FILENAME_TRANSLATION = str.maketrans("/\\:", "---")
+
 
 @click.command()
 @click.argument("source", type=click.Path(exists=True))
@@ -46,8 +48,9 @@ def extract(
     SOURCE is a YAML recipe file, an image with a same-stem YAML recipe beside
     it, an unpacked bundle directory, or a ZIP bundle containing a YAML recipe.
 
-    Repeated trace IDs and export names that differ only in case or Unicode
-    spelling receive unused numeric suffixes such as -2.
+    Slashes, backslashes, and colons in trace IDs become hyphens in filenames.
+    When export names collide, including case or Unicode spelling differences,
+    the CLI adds unused numeric suffixes such as -2.
     Existing files at default export paths are preserved.
 
     For groups of different lengths, CSV uses a column per group and NPZ uses
@@ -167,19 +170,26 @@ def _filename_key(name: str) -> str:
 def _export_destinations(
     call_ids: Collection[str], output_dir: Path, fmt: str
 ) -> dict[str, Path]:
-    reserved = {_filename_key(call_id) for call_id in call_ids}
+    reserved = {
+        _filename_key(call_id)
+        for call_id in call_ids
+        if call_id.translate(_FILENAME_TRANSLATION) == call_id
+    }
     used: set[str] = set()
     destinations = {}
     for call_id in call_ids:
-        stem = call_id
-        if _filename_key(stem) in used:
+        base = call_id.translate(_FILENAME_TRANSLATION)
+        stem = base
+        key = _filename_key(stem)
+        if key in used or (base != call_id and key in reserved):
             index = 2
-            stem = f"{call_id}-{index}"
+            stem = f"{base}-{index}"
             while _filename_key(stem) in reserved:
                 index += 1
-                stem = f"{call_id}-{index}"
-            reserved.add(_filename_key(stem))
-        used.add(_filename_key(stem))
+                stem = f"{base}-{index}"
+            key = _filename_key(stem)
+        reserved.add(key)
+        used.add(key)
         destinations[call_id] = output_dir / f"{stem}.{fmt}"
     return destinations
 

@@ -389,6 +389,38 @@ def test_extract_keeps_portable_filenames_distinct(tmp_path, first, second):
     )
 
 
+@pytest.mark.parametrize("trace_id", ["rate/s", r"rate\s", "rate:s"])
+def test_extract_maps_trace_labels_to_flat_filenames(tmp_path, trace_id):
+    # Arrange
+    source = tmp_path / "figure.yaml"
+    output = tmp_path / "exports"
+    fig, ax = fr.subplots(panel_labels=False)
+    try:
+        ax.plot([0, 1], [4, 7], id=trace_id)
+        ax.plot([0, 1], [9, 11], id="rate-s")
+        fig.save_recipe(source)
+    finally:
+        plt.close(fig.fig)
+    # Act
+    result = CliRunner().invoke(
+        main, ["extract", str(source), "-f", "json", "-o", str(output)]
+    )
+    exports = {
+        path.name: json.loads(path.read_text(encoding="utf-8"))["y"]
+        for path in output.iterdir()
+    }
+    # Assert
+    assert (
+        result.exit_code,
+        exports,
+        f"{trace_id} -> rate-s-2.json" in result.output,
+    ) == (
+        0,
+        {"rate-s-2.json": [4, 7], "rate-s.json": [9, 11]},
+        True,
+    )
+
+
 def test_extract_rejects_hardlinked_trace_outputs(tmp_path, two_panel_recipe):
     # Arrange
     first = tmp_path / "trace.json"
