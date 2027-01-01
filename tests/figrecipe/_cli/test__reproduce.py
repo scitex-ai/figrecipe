@@ -367,7 +367,13 @@ def test_reproduce_preserves_input_csv_linked_to_destination(recorded_line, exte
     ) == (2, True, before, [f"export.{extension}"]), result.output
 
 
-def test_reproduce_preserves_input_csv_linked_to_output_backing_file(tmp_path):
+@pytest.mark.parametrize(
+    "link_method, status, refused, generated",
+    [("hardlink_to", 2, True, False), ("symlink_to", 0, False, True)],
+)
+def test_reproduce_preserves_input_csv_linked_to_output_backing_file(
+    tmp_path, link_method, status, refused, generated
+):
     # Arrange
     import matplotlib.pyplot as plt
     import numpy as np
@@ -388,8 +394,9 @@ def test_reproduce_preserves_input_csv_linked_to_output_backing_file(tmp_path):
     before = input_csv.read_bytes()
     output_csv = tmp_path / "export_data" / "line_x.csv"
     output_csv.parent.mkdir()
-    output_csv.hardlink_to(input_csv)
+    getattr(output_csv, link_method)(input_csv)
     output = tmp_path / "export.png"
+    original_inode = output_csv.lstat().st_ino
 
     # Act
     result = CliRunner().invoke(main, ["reproduce", str(source), "-o", str(output)])
@@ -399,8 +406,10 @@ def test_reproduce_preserves_input_csv_linked_to_output_backing_file(tmp_path):
         result.exit_code,
         "overwrite a source file" in result.output,
         input_csv.read_bytes(),
+        output_csv.lstat().st_ino,
         output.exists(),
-    ) == (2, True, before, False), result.output
+        output_csv.with_stem("line_x_2").exists(),
+    ) == (status, refused, before, original_inode, generated, generated), result.output
 
 
 def test_reproduce_preserves_editable_svg_mathtext(tmp_path):

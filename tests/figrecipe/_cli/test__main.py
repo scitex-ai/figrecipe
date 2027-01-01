@@ -335,21 +335,39 @@ class TestReproduceCommand:
         assert "Saved" in result.output
 
     def test_reproduce_formats_command(self, runner, sample_recipe, tmp_path):
-        """Test reproduce with different formats."""
+        """Export several formats using the same saved data links."""
         # Arrange
+        png = tmp_path / "output.png"
+        png_result = runner.invoke(
+            main, ["reproduce", str(sample_recipe), "-o", str(png)]
+        )
+        data_links = sorted((tmp_path / "output_data").glob("*.csv"))
+        original_links = [path.lstat().st_ino for path in data_links]
         # Act
-        # Assert
-        for fmt in ["png", "pdf", "svg"]:
-            output_path = tmp_path / f"output.{fmt}"
-            result = runner.invoke(
+        outputs = [tmp_path / f"output.{fmt}" for fmt in ("pdf", "svg")]
+        results = [
+            runner.invoke(
                 main,
-                ["reproduce", str(sample_recipe), "-o", str(output_path), "-f", fmt],
+                [
+                    "reproduce",
+                    str(sample_recipe),
+                    "-o",
+                    str(path),
+                    "-f",
+                    path.suffix[1:],
+                ],
             )
-            if not (result.exit_code == 0):
-                raise AssertionError
-            if not (output_path.exists()):
-                raise AssertionError
-        assert True  # TQ001-placeholder: body exercises code under test
+            for path in outputs
+        ]
+        # Assert
+        assert (
+            [result.exit_code for result in [png_result, *results]],
+            [path.is_file() for path in [png, *outputs]],
+            bool(original_links),
+            [path.lstat().st_ino for path in data_links],
+        ) == ([0, 0, 0], [True, True, True], True, original_links), [
+            result.output for result in [png_result, *results]
+        ]
 
     def test_reproduce_help_part_1(self, runner):
         """Test reproduce --help."""

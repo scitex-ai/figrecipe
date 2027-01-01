@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   alias source images or recipe data are rejected.
 - The CLI explains missing plot data and unsupported output formats. Recipes keep
   their bundle data on re-save, and refreshed ZIP previews retain their background.
+- Replay exports of the same figure can share an output stem across image formats
+  while preserving links to the source data.
 - Heatmap annotations stay legible on transparent cells, confusion matrices show
   fractional values, and boxplot styles only affect their own artists.
 - Declarative plotting validates panel positions and p-values, loads both bounds

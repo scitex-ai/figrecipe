@@ -72,6 +72,7 @@ def reproduce(
     from .._api._separate_legend import separate_legend_paths
     from .._reproducer._warnings import capture_replay_failures
     from .._serializer._derived_sources import declared_sources
+    from .._serializer._utils import can_reuse_data_links
     from .._utils._bundle import resolve_recipe_path
 
     source_path = Path(source)
@@ -118,13 +119,22 @@ def reproduce(
                     "Choose a different --output."
                 )
             existing_data = tuple(data_dir.iterdir()) if data_dir.is_dir() else ()
+            # The array writer preserves existing file symlinks, reusing those
+            # that already point to the required data.
+            writable_data = existing_data
+            if can_reuse_data_links():
+                writable_data = tuple(
+                    path
+                    for path in existing_data
+                    if not (path.is_symlink() and path.is_file())
+                )
             legend_paths = tuple(
                 path
                 for pair in separate_legend_paths(fig, output_image)
                 for path in pair
             )
             if paths_overlap(legend_paths, source_paths) or paths_overlap(
-                (*destinations, *existing_data, *legend_paths), inputs
+                (*destinations, *writable_data, *legend_paths), inputs
             ):
                 raise click.UsageError(
                     "This output would overwrite a source file. Choose a different --output."
