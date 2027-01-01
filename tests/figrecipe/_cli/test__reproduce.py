@@ -98,12 +98,12 @@ def test_reproduce_reports_the_exported_image_format(
         main, ["reproduce", str(recorded_line), "-o", str(output), *options]
     )
     # Assert
-    assert (result.exit_code, f"Saved: {expected}" in result.stdout) == (
-        0,
-        True,
-    ), result.output
-    exported_header = expected.read_bytes()[:1024]
-    assert any(signature in exported_header for signature in signatures)
+    exported_header = expected.read_bytes()[:1024] if expected.is_file() else b""
+    assert (
+        result.exit_code,
+        f"Saved: {expected}" in result.stdout,
+        any(signature in exported_header for signature in signatures),
+    ) == (0, True, True), result.output
 
 
 @pytest.mark.parametrize("dpi", ["0", "-10"])

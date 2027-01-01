@@ -141,20 +141,20 @@ def test_reproduce_legacy_recipe_without_export_dpi_defaults_to_300(tmp_path):
 
 @pytest.mark.parametrize(
     ("arguments", "expected_output"),
-    [([], False), (["--output", "replay.png"], True)],
+    [([], False), (["--output", "{output}"], True)],
     ids=["preview-only", "preview-and-export"],
 )
 def test_reproduce_show_honors_an_explicit_output(
-    png_at_144_dpi, arguments, expected_output, monkeypatch
+    png_at_144_dpi, arguments, expected_output
 ):
     # Arrange
-    monkeypatch.chdir(png_at_144_dpi.parent)
     output = png_at_144_dpi.with_name("replay.png")
+    options = [argument.format(output=output) for argument in arguments]
     default_output = png_at_144_dpi.with_suffix(".reproduced.png")
 
     # Act
     result = CliRunner().invoke(
-        main, ["reproduce", str(png_at_144_dpi), "--show", *arguments]
+        main, ["reproduce", str(png_at_144_dpi), "--show", *options]
     )
 
     # Assert

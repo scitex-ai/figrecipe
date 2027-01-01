@@ -117,12 +117,11 @@ def test_plot_reports_the_requested_image_format(
     result = CliRunner().invoke(main, ["plot", str(spec), "-o", str(output), *options])
 
     # Assert
-    assert (result.exit_code, f"Saved: {expected}" in result.output) == (
-        0,
-        True,
-    ), result.output
-    with expected.open("rb") as exported:
-        assert exported.read(16).startswith(signatures)
+    assert (
+        result.exit_code,
+        f"Saved: {expected}" in result.output,
+        expected.is_file() and expected.read_bytes()[:16].startswith(signatures),
+    ) == (0, True, True), result.output
 
 
 def test_plot_rejects_conflicting_format_and_extension(tmp_path):
