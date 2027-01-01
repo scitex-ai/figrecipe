@@ -67,7 +67,7 @@ def validate_recipe(
         if replay_warnings:
             valid = False
             message = f"Replay was incomplete: {replay_warnings[0]}"
-        elif np.isnan(mse):
+        elif not diff["same_size"]:
             valid = False
             message = f"Image dimensions differ: {diff['size1']} vs {diff['size2']}"
         elif mse > mse_threshold:

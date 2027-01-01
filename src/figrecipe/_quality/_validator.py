@@ -67,7 +67,7 @@ class ValidationResult:
     @property
     def status(self) -> str:
         """Distinguish identical pixels from differences allowed by the threshold."""
-        if not self.valid:
+        if not self.valid or not self.same_size:
             return "FAILED"
         if self.mse > 0:
             return "WITHIN TOLERANCE (PIXELS DIFFER)"
@@ -75,15 +75,16 @@ class ValidationResult:
 
     def summary(self) -> str:
         """Return detailed summary string."""
+        psnr = f"{self.psnr:.1f} dB"
+        if np.isinf(self.psnr):
+            psnr = "inf (identical)" if self.same_size else "inf (matching overlap)"
         lines = [
             f"Reproducibility Validation: {self.status}",
             f"  Dimensions: {self.size_original} vs {self.size_reproduced} "
             f"({'match' if self.same_size else 'DIFFER'})",
             f"  Pixel MSE: {self.mse:.2f}",
             f"  Max pixel diff: {self.max_diff:.1f}",
-            f"  PSNR: {self.psnr:.1f} dB"
-            if not np.isinf(self.psnr)
-            else "  PSNR: inf (identical)",
+            f"  PSNR: {psnr}",
             f"  File size diff: {self.file_size_diff:+d} bytes",
         ]
         if not self.valid:
@@ -265,7 +266,7 @@ def validate_recipe(
         legend_mismatch = (
             _legend_font_mismatch(fig, reproduced_fig) if mse > 0 else None
         )
-        if np.isnan(mse):
+        if not diff["same_size"]:
             valid = False
             message = (
                 f"image SIZE mismatch: original {diff['size1']} (HxW) vs "

@@ -350,19 +350,18 @@ def validate_and_report(
         mse_threshold=validate_mse_threshold,
         image_path=image_path,
     )
+    status = result.status
     if verbose:
         # image + recipe collapse to fig.{png,yaml}. Through scitex-logging:
         # green SUCC when reproducible, red ERROR *with the reason* otherwise
         # (not a bare "FAILED"). "Reproducibility Validation" = we validated
         # that the recipe reproduces the figure.
         target = format_saved_target(image_path, yaml_path)
-        if result.valid and result.mse == 0:
-            _log.success(
-                f"Saved: {target} (Reproducibility Validation: {result.status})"
-            )
-        elif result.valid:
+        if status == "PASSED":
+            _log.success(f"Saved: {target} (Reproducibility Validation: {status})")
+        elif status != "FAILED":
             _log.warning(
-                f"Saved: {target} (Reproducibility Validation: {result.status}; "
+                f"Saved: {target} (Reproducibility Validation: {status}; "
                 f"MSE={result.mse:.6g})"
             )
         else:
@@ -377,7 +376,7 @@ def validate_and_report(
                 f"Saved: {target} "
                 f"(Reproducibility Validation: FAILED - {result.message}{hint})"
             )
-    if not result.valid:
+    if status == "FAILED":
         msg = f"Reproducibility validation failed (MSE={result.mse:.1f}): {result.message}"
         if validate_error_level == "error":
             raise ValueError(msg)
