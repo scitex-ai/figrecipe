@@ -159,9 +159,6 @@ def save_figure(
             f"got {validate_error_level!r}"
         )
 
-    # Get DPI from style if not specified.
-    dpi = get_save_dpi(dpi)
-
     prepare_figure_for_save(
         fig,
         path,
@@ -206,6 +203,9 @@ def save_figure(
     replay_record = (
         fig.record if is_croppable and getattr(fig, "_replayed", False) else None
     )
+    if dpi is None and replay_record is not None:
+        dpi = replay_record.output_dpi
+    dpi = get_save_dpi(dpi)
     transparent = get_save_transparency(replay_record)
     if facecolor is None and replay_record is not None:
         facecolor = replay_record.output_facecolor
@@ -452,6 +452,7 @@ def save_figure(
         fig.record,
         transparent if is_croppable else None,
         facecolor if is_croppable else None,
+        dpi=float(dpi) if is_croppable else None,
     ):
         save_paired_recipe(
             fig,

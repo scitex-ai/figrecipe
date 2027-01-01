@@ -349,6 +349,7 @@ class FigureRecord:
     sources: Optional[List[Dict[str, Any]]] = None
     output_transparent: Optional[bool] = None
     output_facecolor: Optional[Union[str, List[float]]] = None
+    output_dpi: Optional[Union[int, float]] = None
     # The id figrecipe generated for this record, if it did (else None).
     auto_id: Optional[str] = field(default=None, init=False, repr=False, compare=False)
 
@@ -382,6 +383,13 @@ class FigureRecord:
         """Create from dictionary."""
         fig_data = data.get("figure", {})
         metadata = data.get("metadata", {})
+        output_dpi = fig_data.get("output_dpi")
+        if (
+            not isinstance(output_dpi, (int, float))
+            or isinstance(output_dpi, bool)
+            or not 0 < output_dpi < float("inf")
+        ):
+            output_dpi = None
         transparent = fig_data.get("output_transparent")
         facecolor = fig_data.get("output_facecolor")
         if facecolor not in ("auto", "none") and not (
@@ -429,6 +437,7 @@ class FigureRecord:
             sources=metadata.get("sources"),
             output_transparent=transparent if isinstance(transparent, bool) else None,
             output_facecolor=facecolor,
+            output_dpi=output_dpi,
         )
 
         # Reconstruct axes

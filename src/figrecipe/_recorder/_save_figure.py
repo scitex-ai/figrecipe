@@ -74,6 +74,8 @@ def figure_record_to_dict(record: "FigureRecord") -> dict:
         metadata["sources"] = record.sources
     if metadata:
         result["metadata"] = metadata
+    if record.output_dpi is not None:
+        result["figure"]["output_dpi"] = record.output_dpi
     if record.output_transparent is not None:
         result["figure"]["output_transparent"] = record.output_transparent
     if record.output_facecolor is not None:

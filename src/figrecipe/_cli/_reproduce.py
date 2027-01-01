@@ -28,8 +28,7 @@ import click
 @click.option(
     "--dpi",
     type=click.IntRange(min=1),
-    default=300,
-    help="DPI for raster output (default: 300).",
+    help="DPI override for raster output. Defaults to the saved resolution, or 300 for older recipes.",
 )
 @click.option(
     "--show",
@@ -45,7 +44,7 @@ def reproduce(
     source: str,
     output: Optional[str],
     fmt: Optional[str],
-    dpi: int,
+    dpi: Optional[int],
     show: bool,
     allow_tex: bool,
 ) -> None:
@@ -68,7 +67,7 @@ def reproduce(
     import matplotlib.pyplot as plt
 
     from .. import reproduce as fr_reproduce
-    from .._api._save_config import paths_overlap, resolve_save_paths
+    from .._api._save_config import RASTER_EXTENSIONS, paths_overlap, resolve_save_paths
     from .._api._separate_legend import separate_legend_paths
     from .._reproducer._warnings import capture_replay_failures
     from .._serializer._derived_sources import declared_sources
@@ -151,6 +150,10 @@ def reproduce(
                         f"Legend output conflicts with another path: {path}. "
                         "Choose a different --output."
                     )
+            if dpi is None:
+                record = getattr(fig, "record", None)
+                raster = output_image.suffix.lower() in RASTER_EXTENSIONS
+                dpi = (getattr(record, "output_dpi", None) if raster else None) or 300
             saved = fig.savefig(output_path, dpi=dpi)
             image_path = saved[0] if isinstance(saved, tuple) else output_path
             click.echo(f"Saved: {image_path}")

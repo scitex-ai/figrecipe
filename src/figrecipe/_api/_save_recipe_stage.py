@@ -252,8 +252,8 @@ def _roll_back_image_side_on_recipe_failure(
 
 
 @contextmanager
-def record_raster_background(record, transparent, facecolor):
-    """Store this export's background while writing its recipes."""
+def record_raster_background(record, transparent, facecolor, *, dpi=None):
+    """Store raster export settings while writing the associated recipes."""
     from matplotlib.colors import to_rgba
 
     # Matplotlib treats the "none" sentinel differently from an alpha-zero RGBA.
@@ -264,13 +264,14 @@ def record_raster_background(record, transparent, facecolor):
     ):
         facecolor = list(to_rgba(facecolor))
 
-    previous = (record.output_transparent, record.output_facecolor)
+    previous = (record.output_transparent, record.output_facecolor, record.output_dpi)
     record.output_transparent = transparent
     record.output_facecolor = facecolor
+    record.output_dpi = dpi
     try:
         yield
     finally:
-        record.output_transparent, record.output_facecolor = previous
+        record.output_transparent, record.output_facecolor, record.output_dpi = previous
 
 
 def save_paired_recipe(

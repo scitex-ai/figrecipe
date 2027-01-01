@@ -46,3 +46,94 @@ def test_reproduce_keeps_png_transparency_from_save_time(tmp_path, transparent):
             replayed.tobytes() == original.tobytes(),
             differently_saved.tobytes() != original.tobytes(),
         ) == (0, original.size, True, True), result.output
+
+
+@pytest.fixture
+def png_at_144_dpi(tmp_path):
+    figure, axes = fr.subplots()
+    try:
+        axes.plot([0, 1, 2], [0, 1, 4])
+        image = tmp_path / "measured.png"
+        fr.save(figure, image, dpi=144)
+    finally:
+        plt.close(figure.fig)
+    return image
+
+
+def test_reproduce_uses_the_recorded_export_dpi(png_at_144_dpi):
+    # Arrange
+    output = png_at_144_dpi.with_name("replay.png")
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["reproduce", str(png_at_144_dpi.with_suffix(".yaml")), "-o", str(output)]
+    )
+
+    # Assert
+    with Image.open(png_at_144_dpi) as original, Image.open(output) as replay:
+        assert (result.exit_code, replay.size, replay.tobytes()) == (
+            0,
+            original.size,
+            original.tobytes(),
+        ), result.output
+
+
+def test_reproduce_explicit_dpi_overrides_the_recorded_export(png_at_144_dpi):
+    # Arrange
+    output = png_at_144_dpi.with_name("replay.png")
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        [
+            "reproduce",
+            str(png_at_144_dpi.with_suffix(".yaml")),
+            "-o",
+            str(output),
+            "--dpi",
+            "192",
+        ],
+    )
+
+    # Assert
+    with Image.open(output) as replay:
+        assert (result.exit_code, round(replay.info["dpi"][0])) == (0, 192), (
+            result.output
+        )
+
+
+def test_resaving_a_reproduced_png_uses_its_export_dpi(png_at_144_dpi):
+    # Arrange
+    output = png_at_144_dpi.with_name("replay.png")
+    figure, _ = fr.reproduce(png_at_144_dpi.with_suffix(".yaml"))
+
+    # Act
+    try:
+        fr.save(figure, output)
+    finally:
+        plt.close(figure.fig)
+
+    # Assert
+    with Image.open(png_at_144_dpi) as original, Image.open(output) as replay:
+        assert (replay.size, replay.tobytes()) == (original.size, original.tobytes())
+
+
+def test_reproduce_legacy_recipe_without_export_dpi_defaults_to_300(tmp_path):
+    # Arrange
+    source = tmp_path / "legacy.yaml"
+    output = tmp_path / "replay.png"
+    figure, axes = fr.subplots(dpi=96)
+    try:
+        axes.plot([0, 1, 2], [0, 1, 4])
+        figure.save_recipe(source)
+    finally:
+        plt.close(figure.fig)
+
+    # Act
+    result = CliRunner().invoke(main, ["reproduce", str(source), "-o", str(output)])
+
+    # Assert
+    with Image.open(output) as replay:
+        assert (result.exit_code, round(replay.info["dpi"][0])) == (0, 300), (
+            result.output
+        )

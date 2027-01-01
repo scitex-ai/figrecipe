@@ -49,7 +49,7 @@ Reproduce a figure from its saved recipe.
    # Options:
    #   -o, --output PATH    Output file path
    #   -f, --format TEXT    png, pdf, or svg (otherwise inferred from -o)
-   #   --dpi INTEGER        DPI for raster output (default: 300)
+   #   --dpi INTEGER        DPI override (raster uses the saved resolution when available; otherwise 300)
    #   --show               Display the figure interactively
 
 The default output is ``recipe.reproduced.png``. Use a different output
