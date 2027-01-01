@@ -242,6 +242,14 @@ import figrecipe as fr
 fig, ax = fr.reproduce("figure.plt.zip")
 ```
 
+From the directory containing the ZIP, replay it to an image and check that
+two replays agree:
+
+```bash
+figrecipe reproduce figure.plt.zip -o received.png
+figrecipe validate figure.plt.zip
+```
+
 Use `fr.compose()` to arrange saved panels and `ax.add_stat_annotation()` to
 annotate statistical comparisons.
 

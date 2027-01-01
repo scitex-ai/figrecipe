@@ -221,3 +221,45 @@ def test_python_api_example_shares_a_figure_from_an_empty_directory(tmp_path):
         [("measurements_x.csv", True), ("measurements_y.csv", True)],
         False,
     )
+
+
+def test_readme_replays_shared_zip_from_the_terminal(tmp_path):
+    # Arrange
+    readme = README.read_text(encoding="utf-8")
+    section = readme.split("<strong>Python API</strong>", 1)[1].split("</details>", 1)[
+        0
+    ]
+    sender = tmp_path / "sender"
+    recipient = tmp_path / "recipient"
+    sender.mkdir()
+    recipient.mkdir()
+    subprocess.run(
+        [sys.executable, "-c", _command_block(section, "python")],
+        cwd=sender,
+        check=True,
+    )
+    archive = recipient / "figure.plt.zip"
+    shutil.copyfile(sender / archive.name, archive)
+    original = archive.read_bytes()
+
+    # Act
+    commands = _command_block(section, "bash").splitlines()
+    results = [
+        subprocess.run(
+            [sys.executable, "-m", *shlex.split(command)],
+            cwd=recipient,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        for command in commands
+    ]
+    points = (recipient / "received_data/measurements_y.csv").read_text().splitlines()
+
+    # Assert
+    assert (
+        (recipient / "received.png").read_bytes()[:8],
+        points,
+        "Validation: PASS" in results[1],
+        archive.read_bytes(),
+    ) == (b"\x89PNG\r\n\x1a\n", ["1", "3", "2"], True, original)
