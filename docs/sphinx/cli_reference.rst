@@ -48,7 +48,7 @@ Reproduce a figure from its saved recipe.
 
    # Options:
    #   -o, --output PATH    Output file path
-   #   -f, --format TEXT    png, pdf, or svg (otherwise inferred from -o)
+   #   -f, --format TEXT    eps, jpeg, jpg, pdf, png, svg, tif, or tiff
    #   --dpi INTEGER        DPI override (raster uses the saved resolution when available; otherwise 300)
    #   --show               Display the figure interactively
 

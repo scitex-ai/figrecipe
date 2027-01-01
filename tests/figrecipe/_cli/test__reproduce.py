@@ -73,14 +73,18 @@ def recorded_line(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("output_name", "options", "expected_name", "signature"),
+    ("output_name", "options", "expected_name", "signatures"),
     [
-        ("export", ["-f", "svg"], "export.svg", b"<svg"),
-        ("export.pdf", [], "export.pdf", b"%PDF"),
+        ("export", ["-f", "svg"], "export.svg", (b"<svg",)),
+        ("export.pdf", [], "export.pdf", (b"%PDF",)),
+        ("export.jpg", [], "export.jpg", (b"\xff\xd8\xff",)),
+        ("export", ["--format", "jpeg"], "export.jpeg", (b"\xff\xd8\xff",)),
+        ("export", ["--format", "eps"], "export.eps", (b"%!PS-Adobe",)),
+        ("export", ["--format", "tiff"], "export.tiff", (b"II*\x00", b"MM\x00*")),
     ],
 )
 def test_reproduce_reports_the_exported_image_format(
-    recorded_line, tmp_path, output_name, options, expected_name, signature
+    recorded_line, tmp_path, output_name, options, expected_name, signatures
 ):
     # Arrange
     from click.testing import CliRunner
@@ -94,11 +98,12 @@ def test_reproduce_reports_the_exported_image_format(
         main, ["reproduce", str(recorded_line), "-o", str(output), *options]
     )
     # Assert
-    assert (
-        result.exit_code,
-        expected.is_file() and signature in expected.read_bytes()[:1024],
-        f"Saved: {expected}" in result.stdout,
-    ) == (0, True, True), result.output
+    assert (result.exit_code, f"Saved: {expected}" in result.stdout) == (
+        0,
+        True,
+    ), result.output
+    exported_header = expected.read_bytes()[:1024]
+    assert any(signature in exported_header for signature in signatures)
 
 
 @pytest.mark.parametrize("dpi", ["0", "-10"])
