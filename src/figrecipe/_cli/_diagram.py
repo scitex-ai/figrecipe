@@ -15,6 +15,15 @@ from ._json_output import json_requested as _json_requested
 console = Console()
 
 
+def _check_diagram_destination(source: Path, destination: Path) -> None:
+    from .._api._save_config import paths_overlap
+
+    if paths_overlap([destination], [source]):
+        raise click.UsageError(
+            "The output would overwrite the source diagram. Choose a different output path."
+        )
+
+
 @click.group()
 def diagram():
     """Create and manage diagrams (flowcharts, pipelines, etc.)."""
@@ -79,7 +88,9 @@ def create(
         content = d.to_yaml(output_path)
 
     render_rich(f"[green]✓[/green] Created diagram: {output_path}", __name__)
-    render_rich(Syntax(content, "text" if output_format == "yaml" else output_format), __name__)
+    render_rich(
+        Syntax(content, "text" if output_format == "yaml" else output_format), __name__
+    )
 
 
 @diagram.command("convert")
@@ -116,6 +127,7 @@ def convert(
 
     input_path = Path(input)
     output_path = Path(output)
+    _check_diagram_destination(input_path, output_path)
 
     # Load diagram
     if input_path.suffix in (".yaml", ".yml"):
@@ -123,7 +135,9 @@ def convert(
     elif input_path.suffix == ".mmd":
         d = GraphDiagram.from_mermaid(input_path)
     else:
-        render_rich(f"[red]Error:[/red] Unknown input format: {input_path.suffix}", __name__)
+        render_rich(
+            f"[red]Error:[/red] Unknown input format: {input_path.suffix}", __name__
+        )
         raise SystemExit(1)
 
     # Detect output format
@@ -263,8 +277,9 @@ def split(input: str, max_nodes: int, strategy: str, output_dir: Optional[str]):
         out_path = out_dir / out_name
         part.to_mermaid(out_path)
         render_rich(
-            f"[green]✓[/green] Created: {out_path} ({len(part.spec.nodes)} nodes)"
-        , __name__)
+            f"[green]✓[/green] Created: {out_path} ({len(part.spec.nodes)} nodes)",
+            __name__,
+        )
 
     render_rich(f"\n[bold]Split into {len(parts)} parts[/bold]", __name__)
 
@@ -303,6 +318,7 @@ def render(
 
     input_path = Path(input)
     output_path = Path(output)
+    _check_diagram_destination(input_path, output_path)
 
     # Auto-detect format from extension
     if format is None:
@@ -316,7 +332,9 @@ def render(
     elif input_path.suffix == ".mmd":
         d = GraphDiagram.from_mermaid(input_path)
     else:
-        render_rich(f"[red]Error:[/red] Unknown input format: {input_path.suffix}", __name__)
+        render_rich(
+            f"[red]Error:[/red] Unknown input format: {input_path.suffix}", __name__
+        )
         raise SystemExit(1)
 
     try:
