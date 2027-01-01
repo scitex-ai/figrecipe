@@ -16,6 +16,7 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
 
 __all__ = ["crop", "crop_svg", "find_content_area", "mm_to_pixels"]
 
+from collections import Counter
 from pathlib import Path
 from typing import Optional, Tuple, Union
 
@@ -50,7 +51,12 @@ def find_content_area(image_path) -> Tuple[int, int, int, int]:
         raise missing_extra(exc) from exc
 
     img = image_path if isinstance(image_path, Image.Image) else Image.open(image_path)
-    img_array = np.array(img)
+    if img.mode == "P":
+        # Palette indices are labels, so compare the actual pixels instead.
+        with img.convert("RGBA") as visible:
+            img_array = np.array(visible)
+    else:
+        img_array = np.array(img)
 
     # Check if image has alpha channel (RGBA) with actual transparency
     if len(img_array.shape) == 3 and img_array.shape[2] == 4:
@@ -123,16 +129,20 @@ def mm_to_pixels(mm: float, dpi: float = 300) -> int:
 
 
 def _corner_background(img):
-    """Match raster-corner medians while materializing only four pixels.
-
-    Sampling through Pillow retains the original mode and NumPy dtype,
-    including Boolean and floating-point grayscale, before taking the median.
-    """
+    """Use a transparent palette entry or estimate the background from corners."""
+    transparency = img.info.get("transparency")
+    if img.mode == "P" and isinstance(transparency, int):
+        return transparency
+    if img.mode == "P" and isinstance(transparency, bytes) and 0 in transparency:
+        return transparency.index(0)
     width, height = img.size
     corners = []
     for x, y in [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)]:
         with img.crop((x, y, x + 1, y + 1)) as pixel:
             corners.append(np.array(pixel)[0, 0])
+    if img.mode == "P":
+        # A median could select an unrelated palette entry.
+        return int(Counter(corners).most_common(1)[0][0])
     median = np.median(corners, axis=0)
     if np.ndim(median) == 0:
         return int(median)
@@ -305,6 +315,10 @@ def crop(
             new_img = Image.new("RGBA", (new_width, new_height), bg_color)
         else:
             new_img = Image.new(img.mode, (new_width, new_height), bg_color)
+        if img.mode == "P":
+            new_img.putpalette(img.getpalette(img.palette.mode), img.palette.mode)
+            if "transparency" in img.info:
+                new_img.info["transparency"] = img.info["transparency"]
 
         # Calculate where to paste the original (negative offset becomes positive)
         paste_x = max(-left, 0)

@@ -97,6 +97,40 @@ def test_crop_preserves_physical_margins_and_resolution(
         )
 
 
+@pytest.mark.parametrize(
+    ("save_options", "background_alpha", "foreground_alpha"),
+    [
+        ({}, 255, 255),
+        ({"transparency": 0}, 0, 255),
+        ({"transparency": b"\x00\x80"}, 0, 128),
+    ],
+)
+def test_crop_indexed_png_uses_visible_colors(
+    tmp_path, save_options, background_alpha, foreground_alpha
+):
+    # Arrange
+    source = tmp_path / "indexed.png"
+    with Image.new("P", (12, 12), 0) as image:
+        image.putpalette([0, 0, 255, 255, 0, 0])
+        image.paste(1, (0, 0, 4, 4))
+        image.save(source, **save_options)
+    with Image.new("RGBA", (8, 8), (0, 0, 255, background_alpha)) as expected:
+        expected.paste((255, 0, 0, foreground_alpha), (2, 2, 6, 6))
+        expected_pixels = expected.tobytes()
+    original = source.read_bytes()
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--margin", "2px"])
+    # Assert
+    with Image.open(tmp_path / "indexed_cropped.png") as image:
+        assert (
+            result.exit_code,
+            image.mode,
+            image.size,
+            image.convert("RGBA").tobytes(),
+            source.read_bytes(),
+        ) == (0, "P", (8, 8), expected_pixels, original)
+
+
 @pytest.fixture
 def crop_input_alias(tmp_path, request):
     kind = request.param
