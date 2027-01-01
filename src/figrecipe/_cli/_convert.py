@@ -39,7 +39,7 @@ import click
     "-y",
     "--yes",
     is_flag=True,
-    help="Suppress interactive confirmation (assume yes).",
+    help="Allow replacing an existing default output.",
 )
 def convert(
     source: str,
@@ -55,6 +55,8 @@ def convert(
     Recipes can be exported as PNG, PDF, SVG or YAML. PNG inputs support PNG and PDF.
     When converting PNG to PNG, --dpi sets resolution metadata and keeps the pixel dimensions.
     YAML copies in another directory may link back to the original data files.
+    Without --output, the result goes beside the source. Use --yes to replace an
+    existing default output, or choose a path with --output.
 
     \b
     Example:
@@ -96,6 +98,11 @@ def convert(
     if output_path.exists() and output_path.samefile(source_path):
         raise click.UsageError(
             "This output would overwrite the input. Choose a different --output."
+        )
+    if not output and not yes and (output_path.exists() or output_path.is_symlink()):
+        raise click.UsageError(
+            f"Default output '{output_path}' already exists. "
+            "Use --yes to replace it or choose a path with --output."
         )
 
     if dry_run:

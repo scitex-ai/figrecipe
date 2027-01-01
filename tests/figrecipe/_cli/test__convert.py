@@ -149,6 +149,43 @@ def test_convert_png_writes_dpi_without_resampling(tmp_path, options, dpi):
     )
 
 
+@pytest.mark.parametrize(
+    "options, status, message, signature",
+    [
+        ([], 2, "already exists", b"existing PDF"),
+        (["--dry-run"], 2, "already exists", b"existing PDF"),
+        (["--yes"], 0, "Converted:", b"%PDF"),
+        (["--output", "{output}"], 0, "Converted:", b"%PDF"),
+    ],
+)
+def test_convert_requires_explicit_replacement_of_default_output(
+    tmp_path, options, status, message, signature
+):
+    # Arrange
+    from click.testing import CliRunner
+    from PIL import Image
+
+    from figrecipe._cli import main
+
+    source = tmp_path / "source.png"
+    Image.new("RGB", (8, 8)).save(source)
+    output = source.with_suffix(".pdf")
+    output.write_bytes(b"existing PDF")
+    output_options = [option.format(output=output) for option in options]
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["convert", str(source), "-f", "pdf", *output_options]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        message in result.output,
+        output.read_bytes().startswith(signature),
+    ) == (status, True, True), result.output
+
+
 def test_convert_exports_an_image_without_rewriting_the_recipe(tmp_path):
     # Arrange
     import matplotlib.pyplot as plt
@@ -212,7 +249,7 @@ def test_convert_rejects_an_incomplete_recipe_replay(tmp_path):
     ) == (1, True, True, False), result.output
 
 
-@pytest.mark.parametrize("options", [[], ["--dry-run"]])
+@pytest.mark.parametrize("options", [[], ["--dry-run"], ["--yes"]])
 def test_convert_refuses_to_replace_its_input(tmp_path, options):
     # Arrange
     from click.testing import CliRunner
