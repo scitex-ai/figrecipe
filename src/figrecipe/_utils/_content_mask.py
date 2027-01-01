@@ -25,9 +25,9 @@ def corner_background(img):
         # A median could select an unrelated palette entry.
         return int(Counter(corners).most_common(1)[0][0])
     median = np.median(corners, axis=0)
-    if img.mode == "LA" and img.getextrema()[1][0] < 255:
+    if img.mode in ("LA", "RGBA") and img.getextrema()[-1][0] < 255:
         # Corners covered by content must not make the new margin visible.
-        median[1] = 0
+        median[-1] = 0
     if np.ndim(median) == 0:
         return int(median)
     return tuple(int(value) for value in median.astype(np.uint8))
