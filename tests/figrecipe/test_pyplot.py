@@ -134,6 +134,66 @@ def test_render_spec_to_bytes_returns_png_bytes():
     assert png[:4] == b"\x89PNG"
 
 
+@pytest.fixture
+def existing_pyplot_figures():
+    import matplotlib.pyplot as plt
+
+    previous = set(plt.get_fignums())
+    existing = plt.figure()
+    try:
+        yield previous | {existing.number}
+    finally:
+        for number in set(plt.get_fignums()) - previous:
+            plt.close(number)
+
+
+@pytest.mark.parametrize("whole_page", [False, True])
+def test_render_spec_to_bytes_leaves_existing_figures_open(
+    existing_pyplot_figures, whole_page
+):
+    # Arrange
+    import matplotlib.pyplot as plt
+
+    import figrecipe as fr
+
+    spec = {
+        "figure": {"width_mm": 80, "height_mm": 60},
+        "plots": [{"type": "line", "y": [1, 2, 3]}],
+        "xlabel": "Time",
+        "ylabel": "Value",
+    }
+
+    # Act
+    png = fr.render_spec_to_bytes(spec, dpi=72, whole_page=whole_page)
+
+    # Assert
+    assert (png[:4], set(plt.get_fignums())) == (b"\x89PNG", existing_pyplot_figures)
+
+
+def test_render_spec_to_bytes_closes_its_figure_after_failed_export(
+    existing_pyplot_figures,
+):
+    # Arrange
+    import matplotlib.pyplot as plt
+
+    import figrecipe as fr
+
+    spec = {"plots": [{"type": "line", "y": [1, 2, 3]}]}
+
+    # Act
+    error = ""
+    try:
+        fr.render_spec_to_bytes(spec, fmt="invalid")
+    except ValueError as exc:
+        error = str(exc)
+
+    # Assert
+    assert ("not supported" in error, set(plt.get_fignums())) == (
+        True,
+        existing_pyplot_figures,
+    )
+
+
 def test_add_hue_col_appends_hue_column():
     # Arrange
     import figrecipe as fr
