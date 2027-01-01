@@ -2,7 +2,6 @@
 # -*- coding: utf-8 -*-
 """validate command - Verify recipe reproducibility."""
 
-from math import isfinite
 from pathlib import Path
 
 import click
@@ -11,10 +10,12 @@ import click
 def _validate_threshold(
     ctx: click.Context, param: click.Parameter, value: float
 ) -> float:
-    if not isfinite(value) or value < 0:
-        raise click.BadParameter(
-            "Use a finite, non-negative MSE threshold.", ctx=ctx, param=param
-        )
+    from .._api._validate import check_mse_threshold
+
+    try:
+        check_mse_threshold(value)
+    except ValueError as exc:
+        raise click.BadParameter(str(exc), ctx=ctx, param=param) from exc
     return value
 
 

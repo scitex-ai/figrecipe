@@ -355,7 +355,7 @@ def validate(
     path : str or Path
         Path to a saved recipe or ZIP bundle.
     mse_threshold : float
-        Maximum acceptable MSE for validation to pass (default: 100).
+        Finite, non-negative maximum MSE for validation to pass (default: 100).
 
     Returns
     -------

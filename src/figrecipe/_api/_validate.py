@@ -14,6 +14,12 @@ from .._serializer._clew import not_recording
 from .._utils._image_diff import compare_images
 
 
+def check_mse_threshold(value: float) -> None:
+    """Require a finite threshold that represents a valid MSE."""
+    if not 0 <= value < float("inf"):
+        raise ValueError("Use a finite, non-negative MSE threshold.")
+
+
 def validate_recipe(
     path: Union[str, Path],
     mse_threshold: float = 100.0,
@@ -32,13 +38,15 @@ def validate_recipe(
         a ZIP containing a YAML recipe or replayable spec.json, or an image
         with a same-name YAML recipe beside it.
     mse_threshold : float
-        Maximum acceptable MSE for validation to pass (default: 100).
+        Finite, non-negative maximum MSE for validation to pass (default: 100).
 
     Returns
     -------
     ValidationResult
         Detailed comparison results.
     """
+    check_mse_threshold(mse_threshold)
+
     import matplotlib.pyplot as plt
 
     from ._public import reproduce
