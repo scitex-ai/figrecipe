@@ -306,7 +306,7 @@ def record_call_with_color_capture(
     referenceable_methods: set,
     artist_refs: Optional[Dict[int, tuple]] = None,
 ) -> Any:
-    """Record a call with color capture and result reference handling.
+    """Record a call with resolved artist properties and result references.
 
     ``artist_refs`` is the owning RecordingAxes' ``_artist_refs`` map: this is
     the one funnel every recorded method passes through WITH its live result, so
@@ -315,6 +315,18 @@ def record_call_with_color_capture(
     figrecipe-recipe-keeps-artists-removed-before-save-20260906).
     """
     recorded_kwargs = kwargs.copy()
+    if method_name in ("set_xlabel", "set_ylabel", "set_title"):
+        from matplotlib.cbook import is_math_text
+
+        # These setters reuse a Text artist that can predate the save-time
+        # rcParams snapshot.
+        if (
+            not result.get_usetex()
+            and result.get_parse_math()
+            and is_math_text(result.get_text())
+        ):
+            recorded_kwargs["math_fontfamily"] = result.get_math_fontfamily()
+
     table = kwargs.get("data")
     if hasattr(table, "columns"):
         if method_name == "plot":
