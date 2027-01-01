@@ -147,6 +147,41 @@ def test_reproduce_refuses_conflicting_format_and_extension(recorded_line, tmp_p
     ) == (2, True, False), result.output
 
 
+@pytest.mark.parametrize(
+    "requested_name, directory_name",
+    [
+        ("export", "export"),
+        ("export.png", "export.png"),
+        ("export", "export.png"),
+        ("export", "export.yaml"),
+    ],
+)
+def test_reproduce_rejects_directory_output_without_writing(
+    recorded_line, requested_name, directory_name
+):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    directory = recorded_line.with_name(directory_name)
+    directory.mkdir()
+    before = set(recorded_line.parent.iterdir())
+    output = recorded_line.with_name(requested_name)
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["reproduce", str(recorded_line), "-o", str(output)]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "is a directory" in result.output,
+        set(recorded_line.parent.iterdir()),
+    ) == (2, True, before), result.output
+
+
 def test_reproduce_refuses_to_overwrite_the_input_recipe(recorded_line):
     # Arrange
     from click.testing import CliRunner

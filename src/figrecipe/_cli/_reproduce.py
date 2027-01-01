@@ -15,8 +15,8 @@ from ._image_format import check_output_format, image_format_option
 @click.option(
     "-o",
     "--output",
-    type=click.Path(),
-    help="Output path. By default, replace the last suffix of a file, "
+    type=click.Path(dir_okay=False),
+    help="Output image filename. By default, replace the last suffix of a file, "
     "or append to the full name of a directory, using .reproduced.png.",
 )
 @image_format_option
@@ -85,6 +85,11 @@ def reproduce(
                 source_paths.add(recipe_path.with_suffix(".yaml").resolve())
                 source_paths.add(resolved_recipe.with_suffix(".yaml").resolve())
             output_image, output_recipe, _ = resolve_save_paths(output_path)
+            for path in (output_image, output_recipe):
+                if path.is_dir():
+                    raise click.UsageError(
+                        f"Output '{path}' is a directory. Choose a different --output."
+                    )
             if paths_overlap((output_image,), (output_recipe,)):
                 raise click.UsageError(
                     "Image and recipe outputs conflict. Choose a different --output."

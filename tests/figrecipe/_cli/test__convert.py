@@ -465,7 +465,8 @@ def test_convert_yaml_preserves_destination_when_override_path_is_a_directory(tm
     ) == (2, True, b"# Existing recipe\n"), result.output
 
 
-def test_convert_yaml_rejects_directory_destination_before_writing(tmp_path):
+@pytest.mark.parametrize("name", ["copied", "copied.yml"])
+def test_convert_yaml_rejects_directory_destination_before_writing(tmp_path, name):
     # Arrange
     import matplotlib.pyplot as plt
     from click.testing import CliRunner
@@ -480,7 +481,7 @@ def test_convert_yaml_rejects_directory_destination_before_writing(tmp_path):
         figure.save_recipe(source)
     finally:
         plt.close(figure.fig)
-    target = tmp_path / "export" / "copied.yml"
+    target = tmp_path / "export" / name
     target.mkdir(parents=True)
 
     # Act
@@ -491,6 +492,6 @@ def test_convert_yaml_rejects_directory_destination_before_writing(tmp_path):
     # Assert
     assert (
         result.exit_code,
-        "output path is a directory" in result.output,
+        "is a directory" in result.output,
         set(target.parent.iterdir()),
     ) == (2, True, {target}), result.output

@@ -21,8 +21,8 @@ import click
 @click.option(
     "-o",
     "--output",
-    type=click.Path(),
-    help="Output path. Creates missing parent folders and adds an extension if absent.",
+    type=click.Path(dir_okay=False),
+    help="Output filename. Creates missing parent folders and adds an extension if absent.",
 )
 @click.option(
     "--dpi",
