@@ -166,20 +166,22 @@ def reproduce_from_record(
     # position each via add_axes(bbox); the grid model below can't represent that
     # (every ax_mm_* collapses to grid cell (0,0) -> only one panel survives, wrong
     # size). Rebuild them faithfully via the dedicated mm reproducer.
-    from ._mm_compose import is_mm_composed, reproduce_mm_composed
-
-    if is_mm_composed(record):
-        return reproduce_mm_composed(record)
-
     # Restore the recipe's captured rcParams (a loaded theme like SCITEX_STYLE,
     # or ANY globally-set rcParam) for the entire grid build, so every artist
     # renders under the identical environment as the original. rc_context scopes
     # it -- reproduce never leaks rcParams to the caller.
     from ..styles._rcparams import apply_recorded_rcparams
+    from ._mm_compose import is_mm_composed, reproduce_mm_composed
 
-    with drawing():
-        apply_recorded_rcparams(record.rcparams or {})
-        return _reproduce_grid(record, calls, skip_decorations)
+    if is_mm_composed(record):
+        figure, axes = reproduce_mm_composed(record)
+    else:
+        with drawing():
+            apply_recorded_rcparams(record.rcparams or {})
+            figure, axes = _reproduce_grid(record, calls, skip_decorations)
+
+    figure._replayed = True
+    return figure, axes
 
 
 def _reproduce_grid(

@@ -566,3 +566,107 @@ def test_reproduce_preserves_input_csv_linked_to_output_backing_file(tmp_path):
         input_csv.read_bytes(),
         output.exists(),
     ) == (2, True, before, False), result.output
+
+
+def test_reproduce_preserves_editable_svg_mathtext(tmp_path):
+    # Arrange
+    from xml.etree import ElementTree
+
+    import matplotlib as mpl
+    from click.testing import CliRunner
+    from matplotlib import pyplot as plt
+
+    import figrecipe as fr
+    from figrecipe._cli import main
+
+    source = tmp_path / "source.svg"
+    replayed = tmp_path / "replayed.svg"
+    with mpl.rc_context():
+        fig, ax = fr.subplots()
+        try:
+            mpl.rcParams["svg.fonttype"] = "none"
+            ax.plot([0, 1, 2], [0, 1, 4])
+            ax.set_xlabel(r"Time $t$ (s)")
+            ax.set_ylabel(r"$\Delta V^2$")
+            fr.save(fig, source)
+        finally:
+            plt.close(fig.fig)
+
+    def text_elements(path):
+        root = ElementTree.parse(path).getroot()
+        return tuple(
+            ElementTree.tostring(element)
+            for element in root.findall(".//{http://www.w3.org/2000/svg}text")
+        )
+
+    # Act
+    with mpl.rc_context({"svg.fonttype": "path"}):
+        result = CliRunner().invoke(
+            main, ["reproduce", str(source.with_suffix(".yaml")), "-o", str(replayed)]
+        )
+        restored_fonttype = mpl.rcParams["svg.fonttype"]
+
+    # Assert
+    expected = text_elements(source)
+    assert (
+        result.exit_code,
+        bool(expected),
+        text_elements(replayed),
+        restored_fonttype,
+    ) == (0, True, expected, "path"), result.output
+
+
+@pytest.mark.parametrize(
+    ("extension", "original", "alternate", "font_marker", "alternate_marker"),
+    [
+        ("svg", "path", "none", rb'id="[^"]+-52"', rb"<text\b"),
+        ("svg", "none", "path", rb"<text\b", rb'id="[^"]+-52"'),
+        ("pdf", 3, 42, b"/Subtype /Type3", b"/Subtype /Type0"),
+    ],
+)
+def test_reproduce_keeps_vector_font_encoding_when_default_changes(
+    tmp_path, request, extension, original, alternate, font_marker, alternate_marker
+):
+    # Arrange
+    import re
+
+    import matplotlib as mpl
+    from click.testing import CliRunner
+    from matplotlib import pyplot as plt
+
+    import figrecipe as fr
+    from figrecipe._cli import main
+
+    setting = f"{extension}.fonttype"
+    source = tmp_path / f"source.{extension}"
+    replayed = tmp_path / f"replayed.{extension}"
+    alternate_export = tmp_path / f"alternate.{extension}"
+    with mpl.rc_context({setting: original, "font.family": "DejaVu Sans"}):
+        fig, ax = fr.subplots()
+        request.addfinalizer(lambda: plt.close(fig.fig))
+        ax.plot([0, 1], [0, 1])
+        ax.set_xlabel("Recorded text")
+        fr.save(fig, tmp_path / "source.png")
+        fr.save(fig, source)
+
+    # Act
+    with mpl.rc_context({setting: alternate}):
+        result = CliRunner().invoke(
+            main,
+            ["reproduce", str(source.with_suffix(".yaml")), "-o", str(replayed)],
+        )
+        restored = mpl.rcParams[setting]
+        fr.save(fig, alternate_export)
+
+    # Assert
+    assert (
+        result.exit_code,
+        bool(re.search(font_marker, source.read_bytes())),
+        bool(re.search(font_marker, replayed.read_bytes())),
+        bool(re.search(alternate_marker, replayed.read_bytes())),
+        restored,
+        bool(re.search(alternate_marker, alternate_export.read_bytes())),
+    ) == (0, True, True, False, alternate, True), result.output
+
+
+# EOF

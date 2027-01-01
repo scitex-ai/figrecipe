@@ -5,6 +5,7 @@
 Extracted from ``_save.py`` to keep it under the module line limit.
 """
 
+from contextlib import contextmanager
 from functools import wraps
 from pathlib import Path
 from typing import Optional
@@ -18,9 +19,10 @@ from .._host._project_files import (
 from .._host._tex_choice import allow_tex
 from .._host._turn import turn
 from .._logging import get_logger
-from ._save_config import format_saved_target
+from ._save_config import format_saved_target, resolve_save_paths
 
 _log = get_logger("figrecipe")
+VECTOR_FONT_PARAMS = {"svg": "svg.fonttype", "pdf": "pdf.fonttype"}
 
 
 def one_save(save):
@@ -33,6 +35,7 @@ def one_save(save):
             allow_tex(),  # the check draws what was just drawn
             output_files(path) as place,
             scratch_folder("figrecipe-save-") as folder,
+            _replay_vector_fonttype(fig, place, kwargs.get("image_format")),
         ):
             saved = save(fig, place, *args, **kwargs, _work_dir=folder)
         if place is path or not isinstance(saved, tuple):
@@ -42,6 +45,25 @@ def one_save(save):
         return tuple(here / p.name if isinstance(p, Path) else p for p in saved)
 
     return saving
+
+
+@contextmanager
+def _replay_vector_fonttype(fig, path, image_format):
+    """Restore recorded encoding while the vector backend writes a replay."""
+    if getattr(fig, "_replayed", False):
+        _, _, output_format = resolve_save_paths(Path(path), image_format)
+        key = VECTOR_FONT_PARAMS.get(output_format)
+        settings = fig.record.rcparams or {}
+        if key in settings:
+            import matplotlib as mpl
+
+            from ..styles._rcparams import apply_recorded_rcparams
+
+            with mpl.rc_context():
+                apply_recorded_rcparams({key: settings[key]})
+                yield
+            return
+    yield
 
 
 def _roll_back_image_side_on_recipe_failure(
@@ -110,6 +132,41 @@ def _roll_back_image_side_on_recipe_failure(
         )
     )
     return img_removed
+
+
+def save_paired_recipe(
+    fig, image_path, yaml_path, image_pre_existed, include_data, data_format, csv_format
+):
+    """Write the recipe, removing new image and data files if that write fails."""
+    from .._serializer._save import record_output_rcparam
+
+    data_dir = image_path.with_name(f"{image_path.stem}_data")
+    single_csv = (
+        image_path.with_suffix(".csv")
+        if data_format == "csv" and csv_format == "single"
+        else None
+    )
+    pre_existing = {
+        image_path: image_pre_existed,
+        data_dir: data_dir.exists() or data_dir.is_symlink(),
+    }
+    if single_csv is not None:
+        pre_existing[single_csv] = single_csv.exists() or single_csv.is_symlink()
+
+    key = VECTOR_FONT_PARAMS.get(image_path.suffix[1:].lower())
+    try:
+        with record_output_rcparam(fig.record, key):
+            fig.save_recipe(
+                yaml_path,
+                include_data=include_data,
+                data_format=data_format,
+                csv_format=csv_format,
+            )
+    except Exception:
+        _roll_back_image_side_on_recipe_failure(
+            image_path, yaml_path, data_dir, single_csv, pre_existing
+        )
+        raise
 
 
 def scratch_recipe(

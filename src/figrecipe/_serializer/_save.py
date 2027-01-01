@@ -5,10 +5,10 @@
 import io
 import locale
 import warnings
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Dict, Union
-
-import numpy as np
 
 from .._host._project_files import make_folder, replace_file, write_beside
 from .._recorder import FigureRecord
@@ -76,6 +76,25 @@ def _kept_in_recipe(arg: Dict[str, Any]) -> bool:
     return isinstance(arg.get("_array"), list)
 
 
+_OUTPUT_RCPARAM = ContextVar("figrecipe_output_rcparam", default=None)
+
+
+@contextmanager
+def record_output_rcparam(record, key):
+    """Serialize a backend setting for this image without changing the figure."""
+    if key is None:
+        yield
+        return
+
+    import matplotlib as mpl
+
+    token = _OUTPUT_RCPARAM.set((record, key, mpl.rcParams[key]))
+    try:
+        yield
+    finally:
+        _OUTPUT_RCPARAM.reset(token)
+
+
 def save_recipe(
     record: FigureRecord,
     path: Union[str, Path],
@@ -139,6 +158,10 @@ def save_recipe(
 
     # Convert record to dict
     data = record.to_dict()
+    output_setting = _OUTPUT_RCPARAM.get()
+    if output_setting is not None and output_setting[0] is record:
+        _, key, value = output_setting
+        data["figure"]["rcparams"] = {**record.rcparams, key: value}
     save_diagram_icons(data, data_dir)
 
     # Check if we can use symlinks for composed figures

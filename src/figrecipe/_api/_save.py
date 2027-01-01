@@ -45,6 +45,7 @@ from ._save_prepare import prepare_figure_for_save, save_bundle_if_requested
 from ._save_recipe_stage import (  # noqa: F401  (re-export for tests)
     _roll_back_image_side_on_recipe_failure,
     one_save,
+    save_paired_recipe,
     scratch_recipe,
     validate_and_report,
 )
@@ -439,42 +440,15 @@ def save_figure(
             _log.warning(f"Saved (with errors): {image_path}")
         raise ValueError("\n  ".join(_diagram_errors))
 
-    # Save the recipe
-    # ------------------------------------------------------------------
-    # Half-save safety (card figrecipe-save-leaves-a-png-with-no-recipe-when-
-    # the-recipe-write-fails): the image was already written by this call (see
-    # _image_pre_existed, snapshotted before the savefig above), and save_recipe
-    # is about to write the data sidecars. If save_recipe raises (e.g. a
-    # non-YAML-able object in the record -- the shape PR #374 fixed for
-    # CapStyle but that generalises to any future serialization failure), we must
-    # not leave an image with no recipe. So we roll back exactly what THIS save
-    # created -- never a pre-existing file the user might be re-saving over.
-    # The data sidecars are created only by save_recipe, so their pre-existence
-    # is snapshotted here (just before the call); the image's was snapshotted
-    # before the savefig.
-    _data_dir = image_path.parent / f"{image_path.stem}_data"
-    _single_csv = (
-        image_path.with_suffix(".csv")
-        if data_format == "csv" and csv_format == "single"
-        else None
+    save_paired_recipe(
+        fig,
+        image_path,
+        yaml_path,
+        _image_pre_existed,
+        include_data,
+        data_format,
+        csv_format,
     )
-    _pre_existing = {image_path: _image_pre_existed}
-    _pre_existing[_data_dir] = _data_dir.exists() or _data_dir.is_symlink()
-    if _single_csv is not None:
-        _pre_existing[_single_csv] = _single_csv.exists() or _single_csv.is_symlink()
-
-    try:
-        fig.save_recipe(
-            yaml_path,
-            include_data=include_data,
-            data_format=data_format,
-            csv_format=csv_format,
-        )
-    except Exception as _exc:
-        _roll_back_image_side_on_recipe_failure(
-            image_path, yaml_path, _data_dir, _single_csv, _pre_existing
-        )
-        raise _exc
 
     # Say so BEFORE anyone opens the file: CJK text with no CJK-capable font
     # renders as blank boxes, and nothing else in the pipeline notices.
