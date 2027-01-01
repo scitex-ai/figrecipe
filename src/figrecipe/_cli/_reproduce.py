@@ -7,7 +7,7 @@ from typing import Optional
 
 import click
 
-from ._image_format import image_format_option
+from ._image_format import check_output_format, image_format_option
 
 
 @click.command()
@@ -177,10 +177,7 @@ def _image_output(source: Path, output: Optional[str], fmt: Optional[str]) -> Pa
     suffix = path.suffix.lower()
     if not suffix:
         return path.with_suffix(f".{fmt or 'png'}")
-    if fmt and suffix != f".{fmt}":
-        raise click.UsageError(
-            f"Output extension {suffix!r} does not match --format {fmt}."
-        )
+    check_output_format(suffix, fmt)
     if suffix not in IMAGE_EXTENSIONS:
         raise click.UsageError(
             f"Unsupported output extension {suffix!r}. Choose an image filename."

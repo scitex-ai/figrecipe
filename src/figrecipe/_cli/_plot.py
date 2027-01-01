@@ -8,7 +8,7 @@ from typing import Optional
 
 import click
 
-from ._image_format import image_format_option
+from ._image_format import check_output_format, image_format_option
 
 
 @click.command()
@@ -111,10 +111,8 @@ def plot(
         suffix = output_path.suffix.lower()
         if not suffix:
             output_path = output_path.with_suffix(default_suffix)
-        elif fmt and suffix != default_suffix:
-            raise click.UsageError(
-                f"Output extension {suffix!r} does not match --format {fmt}."
-            )
+        else:
+            check_output_format(suffix, fmt)
     elif not show or save_recipe:
         output_path = spec_path.with_suffix(default_suffix)
         if save_recipe and spec_path.suffix.lower() == ".yaml":
