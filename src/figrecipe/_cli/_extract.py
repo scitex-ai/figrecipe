@@ -69,19 +69,22 @@ def extract(
 
     source_path = Path(source)
 
-    try:
-        is_directory = source_path.is_dir()
-        if is_directory and source_path.name in ("", ".."):
-            source_path = source_path.resolve()
-        output_stem = (
-            (source_path.name or "recipe") if is_directory else source_path.stem
-        )
-        with collecting_inputs() as inputs:
+    is_directory = False
+    with collecting_inputs() as inputs:
+        try:
+            is_directory = source_path.is_dir()
+            if is_directory and source_path.name in ("", ".."):
+                source_path = source_path.resolve()
+            output_stem = (
+                (source_path.name or "recipe") if is_directory else source_path.stem
+            )
             data = extract_data(source_path, axes=axes)
-    except Exception as e:
-        raise click.ClickException(
-            f"Failed to extract data from '{source_path}': {e}"
-        ) from e
+        except Exception as e:
+            # Once the loader has selected a YAML in a directory, name that file.
+            error_path = inputs[0] if is_directory and inputs else source_path
+            raise click.ClickException(
+                f"Failed to extract data from '{error_path}': {e}"
+            ) from e
 
     if not data:
         if axes is None:

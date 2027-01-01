@@ -377,3 +377,19 @@ def test_python_extract_reads_the_saved_plot_from_supported_sources(
     assert json.loads(json.dumps(data, default=np.ndarray.tolist)) == {
         "trace": {"x": [0, 1], "y": [4, 7]}
     }
+
+
+def test_extract_names_invalid_yaml_inside_a_bundle_directory(tmp_path):
+    # Arrange
+    directory = tmp_path / "bundle"
+    directory.mkdir()
+    recipe = directory / "saved.yml"
+    recipe.write_text("[]\n")
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(directory)])
+
+    # Assert
+    assert (result.exit_code, f"'{recipe}'" in result.output) == (1, True), (
+        result.output
+    )
