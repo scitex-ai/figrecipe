@@ -153,12 +153,13 @@ Data & Validation
 extract
 ^^^^^^^
 
-Extract plotted data from a recipe file, unpacked bundle, or ZIP containing
-a YAML recipe.
+Extract plotted data from a recipe file, an image with a same-stem YAML recipe,
+an unpacked bundle, or a ZIP containing a YAML recipe.
 
 .. code-block:: bash
 
    figrecipe extract recipe.yaml -o extracted/
+   figrecipe extract figure.png -o extracted/
    figrecipe extract figure.zip -o extracted/
 
    # Options:

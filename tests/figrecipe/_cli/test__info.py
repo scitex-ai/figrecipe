@@ -4,6 +4,8 @@ Auto-generated subpackage mirror placeholder; replace with real tests
 as the module matures. Satisfies the src<->tests mirror audit rule.
 """
 
+import os
+
 import pytest
 
 
@@ -93,3 +95,84 @@ def test_import__cli__info_module():
     mod = pytest.importorskip(module_path)
     # Assert
     assert mod.__name__ == module_path
+
+
+@pytest.mark.parametrize(
+    ("env", "image_name"),
+    [
+        ({}, str),
+        ({"FIGRECIPE_HOSTED": "1"}, str),
+        ({"FIGRECIPE_HOSTED": "1"}, os.path.relpath),
+    ],
+    ids=["local", "hosted-absolute", "hosted-relative"],
+)
+def test_info_from_saved_image_matches_its_recipe(copied_recipe, env, image_name):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    recipe, _ = copied_recipe
+    runner = CliRunner()
+    expected = runner.invoke(main, ["info", str(recipe), "--json"])
+
+    # Act
+    actual = runner.invoke(
+        main, ["info", image_name(recipe.with_suffix(".png")), "--json"], env=env
+    )
+
+    # Assert
+    assert (expected.exit_code, actual.exit_code, actual.output) == (
+        0,
+        0,
+        expected.output,
+    ), actual.output
+
+
+def test_extract_from_saved_image_exports_the_recipe_data(copied_recipe, tmp_path):
+    # Arrange
+    import json
+
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    recipe, _ = copied_recipe
+    image = recipe.with_suffix(".png")
+    output = tmp_path / "exports"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["extract", str(image), "-o", str(output), "--format", "json"]
+    )
+    data = {file.name: json.loads(file.read_text()) for file in output.glob("*.json")}
+
+    # Assert
+    assert (result.exit_code, data) == (
+        0,
+        {"trace.json": {"x": [0, 1, 2], "y": [2, 5, 3]}},
+    ), result.output
+
+
+@pytest.mark.parametrize("command", ["info", "extract"])
+def test_saved_image_without_a_recipe_names_the_expected_sidecar(
+    copied_recipe, command
+):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    recipe, _ = copied_recipe
+    image = recipe.with_name("orphan.png")
+    image.write_bytes(recipe.with_suffix(".png").read_bytes())
+
+    # Act
+    result = CliRunner().invoke(main, [command, str(image)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        "orphan.yaml" in result.output,
+        "orphan.yml" in result.output,
+    ) == (1, True, True), result.output

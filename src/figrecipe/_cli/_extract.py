@@ -41,8 +41,8 @@ def extract(
 ) -> None:
     """Extract plotted data arrays from a recipe.
 
-    SOURCE is a YAML recipe file, an unpacked bundle directory, or a ZIP bundle
-    containing a YAML recipe.
+    SOURCE is a YAML recipe file, an image with a same-stem YAML recipe beside
+    it, an unpacked bundle directory, or a ZIP bundle containing a YAML recipe.
 
     Repeated trace IDs receive unused numeric suffixes such as -2.
     Existing files at default export paths are preserved.
@@ -55,6 +55,7 @@ def extract(
     \b
     Example:
       $ figrecipe extract figure.yaml
+      $ figrecipe extract figure.png -o extracted/
       $ figrecipe extract figure_bundle/ -f json
       $ figrecipe extract figure.plt.zip
         Writes one CSV per trace in figure.plt_data/ next to the bundle.

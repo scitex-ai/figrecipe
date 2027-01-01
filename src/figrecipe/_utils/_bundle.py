@@ -17,18 +17,29 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional, Tuple, Union
 
-from .._host._project_files import named_path, open_named, recipe_files, scratch_folder
+from .._host._hosting import is_hosted
+from .._host._project_files import (
+    in_project,
+    named_path,
+    open_named,
+    recipe_files,
+    scratch_folder,
+)
 from .._host._zip import read_zip
 
 # Standard recipe filename in bundles
 RECIPE_FILENAME = "recipe.yaml"
 RECIPE_FILENAME_ALT = "recipe.yml"
 
+_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".pdf", ".eps", ".svg", ".tif", ".tiff"}
+
 
 @contextmanager
 def bundle_recipe_source(path: Path):
-    """Keep a bundle's resolved recipe and backing data available while in use."""
-    if path.is_dir():
+    """Keep the resolved recipe and its backing data available while in use."""
+    if path.is_dir() or path.suffix.lower() in _IMAGE_SUFFIXES:
+        if is_hosted() and not in_project():
+            path = path.absolute()
         with recipe_files(path):
             recipe_path, _ = resolve_recipe_path(path)
             yield recipe_path
@@ -91,16 +102,7 @@ def resolve_recipe_path(
         return path, None
 
     # Image file - find associated YAML
-    if path.suffix.lower() in (
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".pdf",
-        ".eps",
-        ".svg",
-        ".tif",
-        ".tiff",
-    ):
+    if path.suffix.lower() in _IMAGE_SUFFIXES:
         return _resolve_from_image(path), None
 
     # ZIP file - extract and find recipe.yaml
