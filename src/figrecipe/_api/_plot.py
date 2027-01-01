@@ -461,7 +461,7 @@ def _save_figure(
         result["image_path"] = img_path
         result["recipe_path"] = recipe_path
     else:
-        fig.savefig(
+        img_path, _, _ = fig.savefig(
             output_path,
             dpi=dpi,
             facecolor=facecolor,
@@ -469,7 +469,7 @@ def _save_figure(
             save_recipe=False,
             validate=False,
         )
-        result["image_path"] = output_path
+        result["image_path"] = img_path
 
     return result
 

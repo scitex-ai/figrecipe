@@ -92,6 +92,8 @@ def test_plot_rejects_non_positive_dpi(tmp_path, dpi):
         ("output", [], "output.png", b"\x89PNG"),
         ("output", ["-f", "pdf", "--save-recipe"], "output.pdf", b"%PDF"),
         ("output.pdf", [], "output.pdf", b"%PDF"),
+        ("output.yaml", [], "output.png", b"\x89PNG"),
+        ("output.custom", [], "output.png", b"\x89PNG"),
     ],
 )
 def test_plot_reports_the_requested_image_format(
