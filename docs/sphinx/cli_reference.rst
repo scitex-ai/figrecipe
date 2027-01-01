@@ -167,6 +167,8 @@ show-hitmap
 ^^^^^^^^^^^
 
 Generate a hitmap visualization showing differences between images.
+For images of different sizes, the hitmap compares only the top-left overlap
+and reports both image sizes and the dimensions of that overlap.
 
 .. code-block:: bash
 

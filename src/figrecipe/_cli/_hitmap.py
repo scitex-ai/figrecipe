@@ -134,6 +134,15 @@ def hitmap(
         else:
             click.echo(f"Hitmap saved: {output_path}")
             click.echo(f"  Mode: {mode}")
+            if "compared_size" in stats:
+                ow, oh = stats["original_size"]
+                rw, rh = stats["reproduced_size"]
+                cw, ch = stats["compared_size"]
+                click.echo(
+                    f"  Image sizes differ (original {ow} × {oh}, "
+                    f"reproduced {rw} × {rh}). "
+                    f"Hitmap compared only the {cw} × {ch} overlap."
+                )
             click.echo(f"  Diff regions: {stats['num_regions']}")
 
     except click.ClickException:
