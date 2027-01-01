@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Pages no longer load files from other hosts.
 - Reproduced legends retain their font, and save validation reports legend font changes.
+- Save validation distinguishes pixel-identical replays from differences within tolerance.
 - Edited recipe sizes apply to axis labels, tick labels, legends, and default scatter points.
 - Replaying a figure preserves shared labels, subplot label positions, colorbars,
   separate legends, math fonts, vector font settings, and raster backgrounds.

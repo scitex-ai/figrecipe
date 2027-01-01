@@ -52,3 +52,26 @@ def test_validator_rejects_wrong_legend_font_below_pixel_threshold(tmp_path):
         False,
         True,
     )
+
+
+def test_validator_summary_distinguishes_tolerated_change_from_exact_match(tmp_path):
+    # Arrange
+    fig, ax = fr.subplots(figsize=(5, 3))
+    ax.plot([0, 1], [0, 1], color="black")
+    _, recipe, _ = fr.save(fig, tmp_path / "source.png", validate=False, verbose=False)
+    data = yaml.safe_load(recipe.read_text())
+    axis = next(iter(data["axes"].values()))
+    plot = next(call for call in axis["calls"] if call["function"] == "plot")
+    plot["kwargs"]["color"] = "#111111"
+    recipe.write_text(yaml.safe_dump(data))
+
+    # Act
+    result = validate_recipe(fig, recipe)
+
+    # Assert
+    assert (
+        0 < result.mse < 100,
+        result.valid,
+        "Reproducibility Validation: WITHIN TOLERANCE (PIXELS DIFFER)"
+        in result.summary(),
+    ) == (True, True, True)

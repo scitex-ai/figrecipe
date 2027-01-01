@@ -356,8 +356,15 @@ def validate_and_report(
         # (not a bare "FAILED"). "Reproducibility Validation" = we validated
         # that the recipe reproduces the figure.
         target = format_saved_target(image_path, yaml_path)
-        if result.valid:
-            _log.success(f"Saved: {target} (Reproducibility Validation: PASSED)")
+        if result.valid and result.mse == 0:
+            _log.success(
+                f"Saved: {target} (Reproducibility Validation: {result.status})"
+            )
+        elif result.valid:
+            _log.warning(
+                f"Saved: {target} (Reproducibility Validation: {result.status}; "
+                f"MSE={result.mse:.6g})"
+            )
         else:
             # Point at the persisted reproduced figure so the divergence is
             # inspectable (saved beside the figure as <stem>-not-reproduced.<ext>).

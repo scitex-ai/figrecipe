@@ -64,10 +64,19 @@ class ValidationResult:
             f"size={'match' if self.same_size else 'differ'})"
         )
 
+    @property
+    def status(self) -> str:
+        """Distinguish identical pixels from differences allowed by the threshold."""
+        if not self.valid:
+            return "FAILED"
+        if self.mse > 0:
+            return "WITHIN TOLERANCE (PIXELS DIFFER)"
+        return "PASSED"
+
     def summary(self) -> str:
         """Return detailed summary string."""
         lines = [
-            f"Reproducibility Validation: {'PASSED' if self.valid else 'FAILED'}",
+            f"Reproducibility Validation: {self.status}",
             f"  Dimensions: {self.size_original} vs {self.size_reproduced} "
             f"({'match' if self.same_size else 'DIFFER'})",
             f"  Pixel MSE: {self.mse:.2f}",
