@@ -1,10 +1,11 @@
-"""Check that exported asymmetric errors stay aligned with their points."""
+"""Exercise uncertainty and asymmetric error exports through the CLI."""
 
 import csv
 import json
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import pytest
 from click.testing import CliRunner
 
@@ -131,3 +132,91 @@ def test_asymmetric_structured_exports_keep_original_shape(
         0,
         {"x": [10, 20, 30], "y": [40, 50, 60], "yerr": y_errors, "xerr": x_errors},
     )
+
+
+def _read_csv_data(path):
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(csv.reader(stream))
+
+
+@pytest.mark.parametrize(
+    ("method", "args", "kwargs", "expected"),
+    [
+        (
+            "errorbar",
+            ("time", "mean", "error"),
+            {"xerr": "half_width"},
+            [
+                ["x", "y", "yerr", "xerr"],
+                ["0", "4", "1", "0.2"],
+                ["1", "7", "2", "0.4"],
+            ],
+        ),
+        (
+            "fill_between",
+            (),
+            {"x": "time", "y1": "mean", "y2": "lower", "where": "mask"},
+            [
+                ["x", "y", "y2", "where"],
+                ["0", "4", "3", "True"],
+                ["1", "7", "5", "False"],
+            ],
+        ),
+        (
+            "fill_betweenx",
+            ("time", "mean", "lower", "mask"),
+            {},
+            [
+                ["y", "x1", "x2", "where"],
+                ["0", "4", "3", "True"],
+                ["1", "7", "5", "False"],
+            ],
+        ),
+        (
+            "fill_between",
+            ([0, 1], [4, 7], [3, 5]),
+            {},
+            [["x", "y", "y2"], ["0", "4", "3"], ["1", "7", "5"]],
+        ),
+        (
+            "fill_betweenx",
+            ([0, 1], [4, 7], [3, 5], [True, True], "mid", True),
+            {},
+            [
+                ["y", "x1", "x2", "where", "step", "interpolate"],
+                ["0", "4", "3", "True", "mid", "True"],
+                ["1", "7", "5", "True", "", ""],
+            ],
+        ),
+    ],
+    ids=["named-errorbar", "named-fill", "named-fill-x", "direct-fill", "literal-step"],
+)
+def test_extract_csv_includes_uncertainty_data(
+    tmp_path, method, args, kwargs, expected
+):
+    # Arrange
+    table = pd.DataFrame(
+        {
+            "time": [0, 1],
+            "mean": [4, 7],
+            "lower": [3, 5],
+            "error": [1, 2],
+            "half_width": [0.2, 0.4],
+            "mask": [True, False],
+        }
+    )
+    recipe = tmp_path / "figure.yaml"
+    fig, ax = fr.subplots()
+    try:
+        getattr(ax, method)(*args, data=table, id="uncertainty", **kwargs)
+        fig.save_recipe(recipe)
+    finally:
+        plt.close(fig.fig)
+
+    # Act
+    result = CliRunner().invoke(main, ["extract", str(recipe)])
+    output = tmp_path / "figure_data" / "uncertainty.csv"
+    rows = _read_csv_data(output) if output.exists() else None
+
+    # Assert
+    assert (result.exit_code, rows) == (0, expected), result.output

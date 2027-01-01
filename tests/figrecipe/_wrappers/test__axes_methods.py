@@ -21,6 +21,9 @@ def test_import__wrappers__axes_methods_module():
 
 @pytest.mark.parametrize("method", ["twinx", "twiny"])
 def test_twin_axis_warns_about_recipe_and_can_export_an_image(tmp_path, method):
+    # Arrange
+    import warnings
+
     import matplotlib.pyplot as plt
 
     import figrecipe as fr
@@ -29,12 +32,27 @@ def test_twin_axis_warns_about_recipe_and_can_export_an_image(tmp_path, method):
     target = tmp_path / "twin.png"
     try:
         ax.plot([0, 1], [0, 1])
-        with pytest.warns(UserWarning, match=rf"{method}.*recipes.*save_recipe=False"):
+        # Act
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", UserWarning)
             twin = getattr(ax, method)()
         twin.plot([0, 1], [2, 3])
         image, recipe, _ = fr.save(fig, target, save_recipe=False)
-        assert image == target and image.is_file()
-        assert recipe is None
-        assert not target.with_suffix(".yaml").exists()
+
+        # Assert
+        warned_about_recipe = any(
+            issubclass(item.category, UserWarning)
+            and all(
+                word in str(item.message)
+                for word in (method, "recipes", "save_recipe=False")
+            )
+            for item in caught
+        )
+        assert (
+            warned_about_recipe,
+            image == target and image.is_file(),
+            recipe,
+            target.with_suffix(".yaml").exists(),
+        ) == (True, True, None, False)
     finally:
         plt.close(fig.fig)

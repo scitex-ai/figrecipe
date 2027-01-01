@@ -116,10 +116,10 @@ def test_compose_accepts_exported_figure_paths(panels, suffix):
     result = CliRunner().invoke(
         main, ["compose", str(image), str(panels / "b.yaml"), "-o", str(output)]
     )
-    lines = []
-    if result.exit_code == 0:
-        reproduced, _ = fr.reproduce(output.with_suffix(".yaml"))
-        lines = [len(ax.lines) for ax in reproduced.fig.axes]
+    reproduced = (
+        fr.reproduce(output.with_suffix(".yaml"))[0] if result.exit_code == 0 else None
+    )
+    lines = [len(ax.lines) for ax in reproduced.fig.axes] if reproduced else []
 
     # Assert
     assert (result.exit_code, lines) == (0, [1, 1]), result.output

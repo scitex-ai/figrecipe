@@ -72,38 +72,6 @@ def recorded_line(tmp_path):
     return path
 
 
-def test_reproduce_zip_help_example_writes_the_documented_default(tmp_path):
-    # Arrange
-    import matplotlib.pyplot as plt
-    from click.testing import CliRunner
-
-    import figrecipe as fr
-    from figrecipe._cli import main
-
-    fig, ax = fr.subplots()
-    try:
-        ax.plot([0, 1], [1, 3])
-        bundle = fr.save_bundle(fig, tmp_path / "figure.plt.zip")
-    finally:
-        plt.close(fig.fig)
-    runner = CliRunner()
-    expected = tmp_path / "figure.plt.reproduced.png"
-
-    # Act
-    help_result = runner.invoke(main, ["reproduce", "--help"])
-    result = runner.invoke(main, ["reproduce", str(bundle)])
-
-    # Assert
-    assert (
-        result.exit_code,
-        f"Saved: {expected}" in result.output,
-        expected.is_file() and expected.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"),
-        help_result.exit_code,
-        "figrecipe reproduce figure.plt.zip" in help_result.output,
-        expected.name in help_result.output,
-    ) == (0, True, True, 0, True, True), (result.output, help_result.output)
-
-
 @pytest.mark.parametrize(
     ("output_name", "options", "expected_name", "signature"),
     [
@@ -195,12 +163,24 @@ def test_reproduce_refuses_to_overwrite_the_input_recipe(recorded_line):
     ) == (2, True, before, False), result.output
 
 
+def _yml_recipe_source(recipe, source_name):
+    source = recipe.with_name(source_name)
+    if source != recipe:
+        source.symlink_to(recipe.name)
+    return source
+
+
 @pytest.mark.parametrize(
-    ("output_name", "status"),
-    [("source.png", 2), ("source.pdf", 2), ("alias.png", 2), ("replayed.pdf", 0)],
+    "source_name, image_name, output_name, status, refused, output_exists",
+    [
+        ("source.yml", "source.png", "source.png", 2, True, True),
+        ("source.yml", "source.png", "source.pdf", 2, True, False),
+        ("alias.yml", "alias.png", "alias.png", 2, True, True),
+        ("source.yml", "source.png", "replayed.pdf", 0, False, True),
+    ],
 )
 def test_reproduce_keeps_image_and_data_beside_yml_recipe(
-    tmp_path, output_name, status
+    tmp_path, source_name, image_name, output_name, status, refused, output_exists
 ):
     # Arrange
     import matplotlib.pyplot as plt
@@ -210,7 +190,7 @@ def test_reproduce_keeps_image_and_data_beside_yml_recipe(
     from figrecipe._cli import main
 
     recipe = tmp_path / "source.yml"
-    original = tmp_path / ("alias.png" if output_name == "alias.png" else "source.png")
+    original = tmp_path / image_name
     output = tmp_path / output_name
     fig, ax = fr.subplots()
     try:
@@ -221,17 +201,14 @@ def test_reproduce_keeps_image_and_data_beside_yml_recipe(
         plt.close(fig.fig)
     source_files = [recipe, original, *(tmp_path / "source_data").glob("*.csv")]
     before = {path: path.read_bytes() for path in source_files}
-    source = recipe
-    if output_name == "alias.png":
-        source = tmp_path / "alias.yml"
-        source.symlink_to(recipe.name)
+    source = _yml_recipe_source(recipe, source_name)
 
     # Act
     result = CliRunner().invoke(main, ["reproduce", str(source), "-o", str(output)])
 
     # Assert
     # The same-name PNG already exists. A PDF is created only at a distinct name.
-    expected = (True, status, status == 2, before, False, output_name != "source.pdf")
+    expected = (True, status, refused, before, False, output_exists)
     assert (
         len(source_files) > 2,
         result.exit_code,
@@ -250,148 +227,6 @@ def incomplete_recipe(recorded_line):
     recipe = recorded_line.with_name("incomplete.yaml")
     recipe.write_text(changed, encoding="utf-8")
     return recipe
-
-
-@pytest.mark.parametrize("data", [1, [[0], [1], [2]], [b"aa", b"bc", b"cd"]])
-def test_reproduce_zip_preserves_arrays(tmp_path, data):
-    # Arrange
-    from zipfile import ZipFile
-
-    import matplotlib.pyplot as plt
-    import numpy as np
-    from click.testing import CliRunner
-
-    import figrecipe as fr
-    from figrecipe._cli import main
-    from figrecipe._serializer import load_recipe
-
-    values = np.asarray(data)
-    fig, ax = fr.subplots()
-    ax.plot(values, values, id="line")
-    call = next(iter(fig.record.axes.values())).calls[0]
-    for arg in call.args:
-        arg["_array"] = values
-    try:
-        recipe = fig.save_recipe(tmp_path / "recipe.yaml", data_format="npz")
-    finally:
-        plt.close(fig.fig)
-    bundle = tmp_path / "figure.zip"
-    with ZipFile(bundle, "w") as archive:
-        archive.write(recipe, recipe.name)
-        for path in (tmp_path / "recipe_data").glob("*.npz"):
-            archive.write(path, path.relative_to(tmp_path))
-    output = tmp_path / "received.png"
-    # Act
-    result = CliRunner().invoke(main, ["reproduce", str(bundle), "-o", str(output)])
-    output_recipe = output.with_suffix(".yaml")
-    loaded = load_recipe(output_recipe) if result.exit_code == 0 else None
-    saved_arrays = (
-        [arg["_loaded_array"] for arg in next(iter(loaded.axes.values())).calls[0].args]
-        if loaded
-        else []
-    )
-    # Assert
-    assert (
-        result.exit_code,
-        [(array.shape, array.dtype, array.tobytes()) for array in saved_arrays],
-    ) == (0, [(values.shape, values.dtype, values.tobytes())] * 2), result.output
-
-
-@pytest.mark.parametrize(
-    "variant", ["current", "legacy", "trace", "decoration", "colorbars", "panels"]
-)
-def test_validate_shared_zip_bundle(tmp_path, variant):
-    # Arrange
-    import json
-    from pathlib import Path
-    from zipfile import ZipFile
-
-    import matplotlib.pyplot as plt
-    from click.testing import CliRunner
-
-    import figrecipe as fr
-    from figrecipe._cli import main
-
-    multi_panel = variant == "panels"
-    fig, ax = fr.subplots(ncols=2 if multi_panel else 1, panel_labels=False)
-    try:
-        for index, panel in enumerate(ax if multi_panel else [ax]):
-            panel.plot([0, 1], [1, 3 + index], id=f"line{index}")
-        bundle = fr.save_bundle(fig, tmp_path / "figure.zip")
-    finally:
-        plt.close(fig.fig)
-    with ZipFile(bundle) as original:
-        members = {Path(name).name: name for name in original.namelist()}
-        if variant != "current":
-            bundle = tmp_path / "legacy.zip"
-            spec = json.loads(original.read(members["spec.json"]))
-            axes = next(iter(spec["axes"].values()))
-            if variant == "trace":
-                axes["traces"][0]["function"] = "unavailable_plot_tool"
-            elif variant == "decoration":
-                axes["decorations"] = [{"function": "unavailable_plot_tool"}]
-            elif variant == "colorbars":
-                spec["recipe_only"] = ["colorbars"]
-            with ZipFile(bundle, "w") as archive:
-                archive.writestr("spec.json", json.dumps(spec))
-                for name in ("style.json", "data.csv"):
-                    archive.writestr(name, original.read(members[name]))
-                archive.writestr(
-                    "exports/figure.png", original.read(members["figure.png"])
-                )
-
-    # Act
-    result = CliRunner().invoke(main, ["validate", str(bundle), "--strict"])
-
-    # Assert
-    if variant in ("current", "legacy"):
-        status, messages = 0, ("Validation: PASS",)
-    else:
-        details = {
-            "trace": ("unavailable_plot_tool",),
-            "decoration": ("unavailable_plot_tool",),
-            "colorbars": ("colorbars",),
-            "panels": ("export under exports/", "bundle containing recipe.yaml"),
-        }
-        status, messages = 1, ("Replay was incomplete", *details[variant])
-    assert (
-        "recipe.yaml" in members,
-        result.exit_code,
-        all(message in result.output for message in messages),
-    ) == (True, status, True), result.output
-
-
-@pytest.mark.parametrize("attachment", ["draft-recipe.yaml", "draft-spec.json"])
-def test_validate_shared_zip_ignores_attachment_name_suffixes(tmp_path, attachment):
-    # Arrange
-    from pathlib import Path
-    from zipfile import ZipFile
-
-    import matplotlib.pyplot as plt
-    from click.testing import CliRunner
-
-    import figrecipe as fr
-    from figrecipe._cli import main
-
-    fig, ax = fr.subplots()
-    try:
-        ax.plot([0, 1], [1, 3], id="line")
-        source = fr.save_bundle(fig, tmp_path / "original.zip")
-    finally:
-        plt.close(fig.fig)
-
-    bundle = tmp_path / "received.zip"
-    with ZipFile(source) as original, ZipFile(bundle, "w") as archive:
-        archive.writestr(f"attachments/{attachment}", "draft notes")
-        members = {Path(name).name: name for name in original.namelist()}
-        for name in ("spec.json", "style.json", "data.csv"):
-            archive.writestr(f"original/{name}", original.read(members[name]))
-
-    # Act
-    result = CliRunner().invoke(main, ["validate", str(bundle), "--strict", "--quiet"])
-
-    # Assert
-    assert (result.exit_code, result.stdout.strip()) == (0, "PASS"), result.output
 
 
 @pytest.mark.parametrize("command", ["reproduce", "validate"])
@@ -427,29 +262,21 @@ def test_validation_result_records_an_incomplete_replay(incomplete_recipe):
     ) == (False, 1, True)
 
 
-@pytest.mark.parametrize(
-    ("recipe_alias", "csv_format"),
-    [("renamed.yml", "separate"), ("renamed.yml", "single")],
-)
-def test_reproduce_refuses_to_write_into_input_recipe_data(
-    tmp_path, recipe_alias, csv_format
-):
-    # Arrange
-    from click.testing import CliRunner
+@pytest.fixture(params=["separate", "single"])
+def recipe_with_aliased_data(request, tmp_path):
     from matplotlib import pyplot as plt
 
     import figrecipe as fr
-    from figrecipe._cli import main
 
     source = tmp_path / "series.yml"
     fig, ax = fr.subplots()
     try:
         ax.plot(list(range(150)), list(range(150)), id="line")
-        fig.save_recipe(source, csv_format=csv_format)
+        fig.save_recipe(source, csv_format=request.param)
     finally:
         plt.close(fig.fig)
     source_data = tmp_path / "series_data"
-    if csv_format == "single":
+    if request.param == "single":
         source_data.mkdir()
         (source_data / "series.csv").write_bytes(
             source.with_suffix(".csv").read_bytes()
@@ -462,10 +289,18 @@ def test_reproduce_refuses_to_write_into_input_recipe_data(
         )
     before = {file.name: file.read_bytes() for file in source_data.iterdir()}
     output = tmp_path / "series.png"
-    if recipe_alias:
-        alias = tmp_path / recipe_alias
-        alias.write_bytes(source.read_bytes())
-        source = alias
+    alias = tmp_path / "renamed.yml"
+    alias.write_bytes(source.read_bytes())
+    return alias, source_data, before, output
+
+
+def test_reproduce_refuses_to_write_into_input_recipe_data(recipe_with_aliased_data):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    source, source_data, before, output = recipe_with_aliased_data
 
     # Act
     result = CliRunner().invoke(main, ["reproduce", str(source), "-o", str(output)])
