@@ -351,6 +351,42 @@ def test_extract_replaces_export_in_explicit_directory(tmp_path, two_panel_recip
     assert (result.exit_code, actual) == (0, {"x": [0, 1], "y": [4, 7]})
 
 
+def test_extract_rejects_hardlinked_trace_outputs(tmp_path, two_panel_recipe):
+    # Arrange
+    first = tmp_path / "trace.json"
+    first.write_bytes(b"existing export")
+    second = tmp_path / "trace-2.json"
+    second.hardlink_to(first)
+    # Act
+    result = CliRunner().invoke(
+        main, ["extract", str(two_panel_recipe), "-f", "json", "-o", str(tmp_path)]
+    )
+    # Assert
+    assert (
+        result.exit_code,
+        "Export paths refer to the same file" in result.output,
+        first.read_bytes(),
+        second.samefile(first),
+    ) == (2, True, b"existing export", True)
+
+
+def test_extract_rejects_two_links_to_the_same_missing_file(tmp_path, two_panel_recipe):
+    # Arrange
+    missing = tmp_path / "new-report.json"
+    (tmp_path / "trace.json").symlink_to(missing)
+    (tmp_path / "trace-2.json").symlink_to(missing)
+    # Act
+    result = CliRunner().invoke(
+        main, ["extract", str(two_panel_recipe), "-f", "json", "-o", str(tmp_path)]
+    )
+    # Assert
+    assert (
+        result.exit_code,
+        "Export paths refer to the same file" in result.output,
+        missing.exists(),
+    ) == (2, True, False)
+
+
 @pytest.mark.parametrize("source_kind", ["image", "directory", "zip"])
 def test_python_extract_reads_the_saved_plot_from_supported_sources(
     tmp_path, source_kind

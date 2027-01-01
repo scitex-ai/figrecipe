@@ -104,15 +104,25 @@ def extract(
         input_files = {_file_identity(Path(path)) for path in inputs}
         input_files.add(_file_identity(source_path))
         input_files.discard(None)
+        seen: dict[tuple[int, int] | Path, Path] = {}
         for destination in destinations.values():
-            if _file_identity(destination) in input_files:
+            identity = _file_identity(destination)
+            if identity in input_files:
                 raise click.UsageError(
                     f"Export would overwrite a recipe input: '{destination}'. "
                     "Choose a different directory with --output."
                 )
             if not output and (destination.exists() or destination.is_symlink()):
                 raise _existing_default_output(destination)
-    except OSError as exc:
+            # A dangling symlink can share a target before there is an inode.
+            key = identity if identity is not None else destination.resolve()
+            if key in seen:
+                raise click.UsageError(
+                    f"Export paths refer to the same file: '{seen[key]}' and "
+                    f"'{destination}'. Choose a different directory with --output."
+                )
+            seen[key] = destination
+    except (OSError, RuntimeError) as exc:
         raise click.ClickException(f"Could not check export paths: {exc}") from exc
 
     try:
