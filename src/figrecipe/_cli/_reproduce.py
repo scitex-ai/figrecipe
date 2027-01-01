@@ -84,6 +84,10 @@ def reproduce(
                 source_paths.add(recipe_path.with_suffix(".yaml").resolve())
                 source_paths.add(resolved_recipe.with_suffix(".yaml").resolve())
             output_image, output_recipe, _ = resolve_save_paths(output_path)
+            if paths_overlap((output_image,), (output_recipe,)):
+                raise click.UsageError(
+                    "Image and recipe outputs conflict. Choose a different --output."
+                )
             destinations = (
                 output_image,
                 output_recipe,

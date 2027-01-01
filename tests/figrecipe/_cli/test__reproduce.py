@@ -168,6 +168,35 @@ def test_reproduce_refuses_to_overwrite_the_input_recipe(recorded_line):
     ) == (2, True, before, False), result.output
 
 
+def test_reproduce_refuses_alias_between_image_and_recipe(recorded_line):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    image = recorded_line.with_name("export.png")
+    recipe = image.with_suffix(".yaml")
+    target = image.with_name("shared")
+    image.symlink_to(target.name)
+    recipe.symlink_to(target.name)
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["reproduce", str(recorded_line), "-o", str(image)]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        "outputs conflict" in result.output,
+        target.exists(),
+    ) == (
+        2,
+        True,
+        False,
+    ), result.output
+
+
 def _yml_recipe_source(recipe, source_name):
     source = recipe.with_name(source_name)
     if source != recipe:
