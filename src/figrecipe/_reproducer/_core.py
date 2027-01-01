@@ -92,7 +92,11 @@ def _reproduce_from_path(
     path, calls, skip_decorations, apply_overrides, *, temporary_data_dir
 ):
     """Load the recipe at ``path`` (+ overrides) and rebuild the figure."""
+    from ..styles._style_keys import sync_size_aliases
+
     record = load_recipe(path, temporary_data_dir=temporary_data_dir)
+    if record.style:
+        record.style = sync_size_aliases(record.style)
     manual_overrides = {}
 
     # Check for override file and merge if exists
@@ -112,7 +116,7 @@ def _reproduce_from_path(
             if manual_overrides:
                 if record.style is None:
                     record.style = {}
-                record.style.update(manual_overrides)
+                record.style.update(sync_size_aliases(manual_overrides))
 
             # Apply call overrides (kwargs changes from editor)
             call_overrides = data.get("call_overrides", {})

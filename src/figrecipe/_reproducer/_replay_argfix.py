@@ -132,6 +132,11 @@ def apply_arg_fixups(
     args, kwargs = _coerce_axis_values(method_name, args, kwargs)
     args, kwargs = _normalise_dash_patterns(method_name, args, kwargs)
 
+    if method_name == "scatter":
+        from ..styles._style_applier import apply_scatter_size
+
+        args, kwargs = apply_scatter_size(ax, args, kwargs)
+
     if method_name == "hist" and 2 < len(args) <= 2 + len(_LEGACY_HIST_POSITIONAL):
         positional_options = dict(zip(_LEGACY_HIST_POSITIONAL, args[2:]))
         if positional_options.keys().isdisjoint(kwargs):

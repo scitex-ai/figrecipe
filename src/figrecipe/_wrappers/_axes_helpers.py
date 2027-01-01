@@ -404,7 +404,76 @@ def record_call_with_color_capture(
     return call_record
 
 
+def build_recording_wrapper(axes, method_name: str, method: callable):
+    """Create a wrapper function that records the call."""
+    from .._host._work import check_call
+
+    def wrapper(
+        *args,
+        id: Optional[str] = None,
+        track: bool = True,
+        stats: Optional[Dict[str, Any]] = None,
+        **kwargs,
+    ):
+        from ..styles._internal import resolve_colors_in_kwargs
+
+        kwargs = resolve_colors_in_kwargs(kwargs)
+        own_clip = "clip_on" in kwargs
+        kwargs = inject_clip_on_from_style(kwargs, method_name)
+        styled_clip = not own_clip and "clip_on" in kwargs
+        kwargs = inject_method_defaults(kwargs, method_name)
+
+        check_call(method_name, args, kwargs)
+        plot_args, plot_kwargs = args, kwargs
+        if method_name == "scatter":
+            from ..styles._style_applier import apply_scatter_size
+
+            plot_args, plot_kwargs = apply_scatter_size(axes._ax, args, kwargs)
+        result = method(*plot_args, **plot_kwargs)
+        record = None
+        if axes._track and track:
+            record_kwargs = kwargs.copy()
+            if stats is not None:
+                record_kwargs["stats"] = stats
+            record_args = args
+            if method_name in ("set_xticks", "set_yticks") and args:
+                # Read the tick POSITIONS back from the live axis after
+                # the call instead of recording the caller's raw arg.
+                # matplotlib happily accepts a range/tuple/generator for
+                # ``ticks``, none of which the generic arg serializer
+                # round-trips (a bare ``range(19)`` degrades to the
+                # literal string ``"range(0, 19)"`` and later fails to
+                # replay) — the live axis always holds a well-formed
+                # numeric array, so recording that is both simpler and
+                # axes-consistent with whatever a later
+                # set_xticklabels() on this axis will see.
+                axis_letter = "x" if method_name == "set_xticks" else "y"
+                live_ticks = list(getattr(axes._ax, f"get_{axis_letter}ticks")())
+                record_args = (live_ticks,) + tuple(args[1:])
+            record = record_call_with_color_capture(
+                axes._recorder,
+                axes._position,
+                method_name,
+                record_args,
+                record_kwargs,
+                result,
+                id,
+                axes._result_refs,
+                axes._RESULT_REFERENCING_METHODS,
+                axes._RESULT_REFERENCEABLE_METHODS,
+                axes._artist_refs,
+            )
+        if styled_clip:
+            from ..styles._clipping import note_styled_clip
+
+            note_styled_clip(axes._ax, result, record)
+        return result
+
+    return wrapper
+
+
 __all__ = [
+    "build_recording_wrapper",
     "inject_clip_on_from_style",
     "inject_method_defaults",
     "args_have_fmt_color",

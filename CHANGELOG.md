@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- Pages no longer load files from other hosts.
-
 ## [0.58.2] - 2027-01-01
 
 ### Added
@@ -21,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Pages no longer load files from other hosts.
+- Reproduced legends retain their font, and save validation reports legend font changes.
+- Edited recipe sizes apply to axis labels, tick labels, legends, and default scatter points.
 - Replaying a figure preserves shared labels, subplot label positions, colorbars,
   separate legends, math fonts, vector font settings, and raster backgrounds.
   Shared labels clear panel content in composed PNG, PDF, and SVG exports.

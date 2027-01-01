@@ -114,6 +114,19 @@ def _normalize_style_keys(style: Dict[str, Any]) -> Dict[str, Any]:
     return normalized
 
 
+def apply_scatter_size(ax: Axes, args: tuple, kwargs: dict) -> tuple:
+    """Supply the styled area in points squared when no call size is set."""
+    area = getattr(ax, "_figrecipe_scatter_area", None)
+    if area is None:
+        return args, kwargs
+    if len(args) > 2:
+        if args[2] is None:
+            args = (*args[:2], area, *args[3:])
+    elif kwargs.get("s") is None:
+        kwargs = {**kwargs, "s": area}
+    return args, kwargs
+
+
 def apply_style_mm(ax: Axes, style: Dict[str, Any]) -> float:
     """Apply publication-quality style using millimeter-based settings.
 
@@ -219,6 +232,10 @@ def apply_style_mm(ax: Axes, style: Dict[str, Any]) -> float:
     if marker_size_mm is not None:
         marker_size_pt = mm_to_pt(marker_size_mm)
         mpl.rcParams["lines.markersize"] = marker_size_pt
+    scatter_mm = style.get("markers_scatter_mm")
+    ax._figrecipe_scatter_area = (
+        None if scatter_mm is None else mm_to_pt(scatter_mm) ** 2
+    )
 
     # Set boxplot flier (outlier) marker size
     flier_mm = style.get("markers_flier_mm", style.get("flier_mm"))
@@ -254,6 +271,7 @@ def apply_style_mm(ax: Axes, style: Dict[str, Any]) -> float:
     # Apply font sizes and family
     axis_fs = style.get("axis_font_size_pt", 8)
     tick_fs = style.get("tick_font_size_pt", 7)
+    ax.tick_params(labelsize=tick_fs)
     title_fs = style.get("title_font_size_pt", 9)
     legend_fs = style.get("legend_font_size_pt", 7)
     label_pad_pt = style.get("label_pad_pt", 2.0)

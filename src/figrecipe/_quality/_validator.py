@@ -17,7 +17,8 @@ class ValidationResult:
     Attributes
     ----------
     valid : bool
-        True if reproduction is considered valid (MSE below threshold).
+        True if dimensions match and MSE is within tolerance, unless changed
+        pixels accompany a legend font mismatch.
     mse : float
         Mean squared error between original and reproduced images.
     psnr : float
@@ -106,6 +107,39 @@ def _pixel_divergence_message(mse: float, mse_threshold: float, diff: dict) -> s
     if md is not None and not np.isnan(md):
         msg += f"; max channel diff {md:.0f}/255"
     return msg
+
+
+def _legend_font_mismatch(original, reproduced) -> Optional[str]:
+    """Name a changed legend face even when it occupies few image pixels."""
+    from matplotlib import font_manager
+
+    for panel, (before, after) in enumerate(zip(original.flat, reproduced.flat), 1):
+        if not (before.get_visible() and after.get_visible()):
+            continue
+        old, new = before.get_legend(), after.get_legend()
+        if old is None or new is None or not (old.get_visible() and new.get_visible()):
+            continue
+        for left, right in zip(
+            (old.get_title(), *old.get_texts()), (new.get_title(), *new.get_texts())
+        ):
+            label = left.get_text()
+            if not label or label != right.get_text():
+                continue
+            if not (left.get_visible() and right.get_visible()):
+                continue
+            if left.get_usetex() or right.get_usetex():
+                continue
+            old_path = font_manager.findfont(left.get_fontproperties())
+            new_path = font_manager.findfont(right.get_fontproperties())
+            if old_path != new_path:
+                old_face = font_manager.get_font(old_path)
+                new_face = font_manager.get_font(new_path)
+                return (
+                    f"legend font mismatch on panel {panel} for {label!r}: "
+                    f"{old_face.family_name} ({old_face.style_name}) vs "
+                    f"{new_face.family_name} ({new_face.style_name})"
+                )
+    return None
 
 
 def validate_recipe(
@@ -219,6 +253,9 @@ def validate_recipe(
         # how much of the canvas changed + where (so the cause is obvious from the
         # log, not a bare "FAILED").
         mse = diff["mse"]
+        legend_mismatch = (
+            _legend_font_mismatch(fig, reproduced_fig) if mse > 0 else None
+        )
         if np.isnan(mse):
             valid = False
             message = (
@@ -226,6 +263,9 @@ def validate_recipe(
                 f"reproduced {diff['size2']} -- the reproduced figure has "
                 f"different pixel dimensions (layout/figsize not reproduced)"
             )
+        elif legend_mismatch:
+            valid = False
+            message = legend_mismatch
         elif mse > mse_threshold:
             valid = False
             message = _pixel_divergence_message(mse, mse_threshold, diff)
