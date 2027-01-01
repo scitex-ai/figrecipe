@@ -279,10 +279,11 @@ def test_documented_csv_scatter_draws_the_input_points(tmp_path, source):
     scatter = spec["plots"][0]
     data_file = tmp_path / scatter["data_file"]
     data_file.write_text("time_seconds,signal_amplitude\n0,0.4\n1,1.2\n2,0.8\n")
-    scatter["data_file"] = str(data_file)
 
     # Act
-    result = create_figure_from_spec(spec, output_path=tmp_path / "scatter.png")
+    result = create_figure_from_spec(
+        spec, output_path=tmp_path / "scatter.png", data_directory=tmp_path
+    )
     points = result["figure"].fig.axes[0].collections
 
     # Assert

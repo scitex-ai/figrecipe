@@ -216,7 +216,7 @@ def create_figure_from_spec(
         Looked-up origins, written under the figure. Never read from *spec*:
         whoever writes the spec does not get to write the source.
     data_directory : Path, optional
-        Local fallback directory for relative standalone data files.
+        Local fallback directory when a relative data file is absent in the working directory.
     spec_path : Path, optional
         Source specification file to protect during export.
 

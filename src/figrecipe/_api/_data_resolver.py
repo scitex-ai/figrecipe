@@ -38,7 +38,7 @@ def resolve_data(
     data_file : str, optional
         Path to CSV file. If provided, string `data` is treated as column name.
     data_directory : Path, optional
-        Local fallback directory for relative standalone files.
+        Local fallback directory for relative data files.
     require_file : bool, optional
         Raise if a recognized filename is absent and cannot be a literal.
 
@@ -71,7 +71,13 @@ def resolve_data(
     if isinstance(data, str):
         # If data_file provided, treat string as column name
         if data_file is not None:
-            return _load_csv_column(data_file, data)
+            name = Path(data_file)
+            if data_directory is not None and not is_hosted():
+                if not name.is_absolute() and not name.exists():
+                    beside_spec = data_directory / name
+                    if beside_spec.is_file():
+                        name = beside_spec
+            return _load_csv_column(str(name), data)
 
         # Otherwise, treat as file path
         if Path(data).suffix in (".npy", ".csv", ".npz"):
