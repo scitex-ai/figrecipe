@@ -45,6 +45,7 @@ from ._save_prepare import prepare_figure_for_save, save_bundle_if_requested
 from ._save_recipe_stage import (  # noqa: F401  (re-export for tests)
     _roll_back_image_side_on_recipe_failure,
     one_save,
+    record_raster_background,
     save_paired_recipe,
     scratch_recipe,
     validate_and_report,
@@ -157,9 +158,8 @@ def save_figure(
             f"got {validate_error_level!r}"
         )
 
-    # Get DPI and transparency from style if not specified
+    # Get DPI from style if not specified.
     dpi = get_save_dpi(dpi)
-    transparent = get_save_transparency()
 
     prepare_figure_for_save(
         fig,
@@ -203,6 +203,12 @@ def save_figure(
     croppable_formats = {".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp"}
     is_croppable = image_path.suffix.lower() in croppable_formats
     is_svg = image_path.suffix.lower() == ".svg"
+    replay_record = (
+        fig.record if is_croppable and getattr(fig, "_replayed", False) else None
+    )
+    transparent = get_save_transparency(replay_record)
+    if facecolor is None and replay_record is not None:
+        facecolor = replay_record.output_facecolor
 
     # Get crop margins from mm_layout
     mm_layout = getattr(fig, "_mm_layout", None)
@@ -440,34 +446,38 @@ def save_figure(
             _log.warning(f"Saved (with errors): {image_path}")
         raise ValueError("\n  ".join(_diagram_errors))
 
-    save_paired_recipe(
-        fig,
-        image_path,
-        yaml_path,
-        _image_pre_existed,
-        include_data,
-        data_format,
-        csv_format,
-    )
-
-    # Say so BEFORE anyone opens the file: CJK text with no CJK-capable font
-    # renders as blank boxes, and nothing else in the pipeline notices.
-    from ..styles._fonts import warn_if_cjk_without_font
-
-    warn_if_cjk_without_font(fig.fig if hasattr(fig, "fig") else fig)
-
-    if validate:
-        return validate_and_report(
+    with record_raster_background(
+        fig.record,
+        transparent if is_croppable else None,
+        facecolor if is_croppable else None,
+    ):
+        save_paired_recipe(
             fig,
-            scratch_recipe(
-                fig, _work_dir, yaml_path, include_data, data_format, csv_format
-            ),
             image_path,
             yaml_path,
-            validate_mse_threshold=validate_mse_threshold,
-            validate_error_level=validate_error_level,
-            verbose=verbose,
+            _image_pre_existed,
+            include_data,
+            data_format,
+            csv_format,
         )
+
+        # Missing CJK fonts can render blank boxes without failing validation.
+        from ..styles._fonts import warn_if_cjk_without_font
+
+        warn_if_cjk_without_font(fig.fig if hasattr(fig, "fig") else fig)
+
+        if validate:
+            return validate_and_report(
+                fig,
+                scratch_recipe(
+                    fig, _work_dir, yaml_path, include_data, data_format, csv_format
+                ),
+                image_path,
+                yaml_path,
+                validate_mse_threshold=validate_mse_threshold,
+                validate_error_level=validate_error_level,
+                verbose=verbose,
+            )
 
     if verbose:
         _log.success(f"Saved: {format_saved_target(image_path, yaml_path)}")

@@ -134,6 +134,28 @@ def _roll_back_image_side_on_recipe_failure(
     return img_removed
 
 
+@contextmanager
+def record_raster_background(record, transparent, facecolor):
+    """Store this export's background while writing its recipes."""
+    from matplotlib.colors import to_rgba
+
+    # Matplotlib treats the "none" sentinel differently from an alpha-zero RGBA.
+    if isinstance(facecolor, str) and facecolor.lower() == "none":
+        facecolor = "none"
+    elif facecolor is not None and not (
+        isinstance(facecolor, str) and facecolor == "auto"
+    ):
+        facecolor = list(to_rgba(facecolor))
+
+    previous = (record.output_transparent, record.output_facecolor)
+    record.output_transparent = transparent
+    record.output_facecolor = facecolor
+    try:
+        yield
+    finally:
+        record.output_transparent, record.output_facecolor = previous
+
+
 def save_paired_recipe(
     fig, image_path, yaml_path, image_pre_existed, include_data, data_format, csv_format
 ):

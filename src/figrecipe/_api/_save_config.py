@@ -108,8 +108,11 @@ def get_save_dpi(explicit_dpi: Optional[int] = None) -> int:
     return 300
 
 
-def get_save_transparency() -> bool:
-    """Get transparency setting from style."""
+def get_save_transparency(replay_record=None) -> bool:
+    """Get the recorded raster setting or fall back to the active style."""
+    if replay_record is not None and replay_record.output_transparent is not None:
+        return replay_record.output_transparent
+
     from ..styles._style_loader import _STYLE_CACHE
 
     if _STYLE_CACHE is not None:

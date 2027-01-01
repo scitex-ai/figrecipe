@@ -152,7 +152,6 @@ def validate_recipe(
     recipe_path = Path(recipe_path)
 
     with not_recording(), recipe_files(recipe_path), scratch_folder() as tmpdir:
-
         # Save original figure to temp image
         # Use the same saving approach for both to ensure consistent comparison
         original_path = tmpdir / "original.png"
@@ -161,8 +160,15 @@ def validate_recipe(
         # tick finalization and cropping behavior with reproduced figure
         # Both comparison images are scratch files, so they are encoded with
         # fast lossless PNG compression: identical pixels, less encode time.
+        facecolor = getattr(getattr(fig, "record", None), "output_facecolor", None)
         with scratch_png_encoding():
-            fig.savefig(original_path, save_recipe=False, dpi=dpi, verbose=False)
+            fig.savefig(
+                original_path,
+                save_recipe=False,
+                dpi=dpi,
+                verbose=False,
+                facecolor=facecolor,
+            )
 
         # Reproduce from recipe.
         #
