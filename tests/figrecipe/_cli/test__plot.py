@@ -87,17 +87,21 @@ def test_plot_rejects_non_positive_dpi(tmp_path, dpi):
 
 
 @pytest.mark.parametrize(
-    ("name", "options", "expected_name", "signature"),
+    ("name", "options", "expected_name", "signatures"),
     [
-        ("output", [], "output.png", b"\x89PNG"),
-        ("output", ["-f", "pdf", "--save-recipe"], "output.pdf", b"%PDF"),
-        ("output.pdf", [], "output.pdf", b"%PDF"),
-        ("output.yaml", [], "output.png", b"\x89PNG"),
-        ("output.custom", [], "output.png", b"\x89PNG"),
+        ("output", [], "output.png", (b"\x89PNG",)),
+        ("output", ["-f", "pdf", "--save-recipe"], "output.pdf", (b"%PDF",)),
+        ("output.pdf", [], "output.pdf", (b"%PDF",)),
+        ("output.yaml", [], "output.png", (b"\x89PNG",)),
+        ("output.custom", [], "output.png", (b"\x89PNG",)),
+        ("output.jpeg", [], "output.jpeg", (b"\xff\xd8\xff",)),
+        ("output", ["--format", "jpeg"], "output.jpeg", (b"\xff\xd8\xff",)),
+        ("output", ["--format", "eps"], "output.eps", (b"%!PS-Adobe",)),
+        ("output", ["--format", "tiff"], "output.tiff", (b"II*\x00", b"MM\x00*")),
     ],
 )
 def test_plot_reports_the_requested_image_format(
-    tmp_path, name, options, expected_name, signature
+    tmp_path, name, options, expected_name, signatures
 ):
     # Arrange
     from click.testing import CliRunner
@@ -113,11 +117,12 @@ def test_plot_reports_the_requested_image_format(
     result = CliRunner().invoke(main, ["plot", str(spec), "-o", str(output), *options])
 
     # Assert
-    assert (
-        result.exit_code,
-        expected.is_file() and expected.read_bytes().startswith(signature),
-        f"Saved: {expected}" in result.output,
-    ) == (0, True, True), result.output
+    assert (result.exit_code, f"Saved: {expected}" in result.output) == (
+        0,
+        True,
+    ), result.output
+    with expected.open("rb") as exported:
+        assert exported.read(16).startswith(signatures)
 
 
 def test_plot_rejects_conflicting_format_and_extension(tmp_path):

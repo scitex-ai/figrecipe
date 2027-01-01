@@ -8,6 +8,8 @@ from typing import Optional
 
 import click
 
+from ._image_format import image_format_option
+
 
 @click.command()
 @click.argument("spec", type=click.Path(exists=True))
@@ -17,13 +19,7 @@ import click
     type=click.Path(),
     help="Output path (default: spec_name.png).",
 )
-@click.option(
-    "-f",
-    "--format",
-    "fmt",
-    type=click.Choice(["png", "pdf", "svg"]),
-    help="Output format. Inferred from the output extension, or PNG by default.",
-)
+@image_format_option
 @click.option(
     "--dpi",
     type=click.IntRange(min=1),

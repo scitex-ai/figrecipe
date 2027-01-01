@@ -27,7 +27,7 @@ Create a figure from a declarative YAML specification.
    # Options:
    #   -o, --output PATH    Output file path
    #   --dpi INTEGER        DPI for raster output (default: 300)
-   #   -f, --format TEXT    Output format: png, pdf, svg
+   #   -f, --format TEXT    eps, jpeg, jpg, pdf, png, svg, tif, or tiff
    #   --style TEXT         Style preset to apply
    #   --save-recipe        Also save the recipe
    #   --show               Display the figure
