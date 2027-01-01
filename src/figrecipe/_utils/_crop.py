@@ -104,14 +104,14 @@ def find_content_area(image_path) -> Tuple[int, int, int, int]:
         return 0, 0, img.width, img.height
 
 
-def mm_to_pixels(mm: float, dpi: int = 300) -> int:
+def mm_to_pixels(mm: float, dpi: float = 300) -> int:
     """Convert millimeters to pixels at given DPI.
 
     Parameters
     ----------
     mm : float
         Size in millimeters
-    dpi : int
+    dpi : float
         Resolution in dots per inch (default: 300)
 
     Returns
@@ -120,7 +120,6 @@ def mm_to_pixels(mm: float, dpi: int = 300) -> int:
         Size in pixels (rounded)
     """
     return round(mm * dpi / 25.4)
-
 
 
 def _corner_background(img):
@@ -171,7 +170,8 @@ def crop(
         overwrites the input. If None and overwrite=False, adds '_cropped' suffix.
     margin_mm : float, optional
         Uniform margin in mm for all sides (default: 1.0mm). Overridden by
-        per-side margins if specified.
+        per-side margins if specified. Horizontal and vertical margins use
+        their respective image DPI, defaulting to 300 if there is no DPI metadata.
     margin_px : int, optional
         Uniform margin in pixels (overrides margin_mm if provided).
     margin_left_mm : float, optional
@@ -233,14 +233,9 @@ def crop(
     img = input_path if isinstance(input_path, Image.Image) else Image.open(input_path)
     original_width, original_height = img.size
 
-    # Get DPI from image metadata (default to 300 if not available)
-    dpi = 300
-    if "dpi" in img.info:
-        dpi_info = img.info["dpi"]
-        if isinstance(dpi_info, tuple):
-            dpi = int(dpi_info[0])  # Use horizontal DPI
-        else:
-            dpi = int(dpi_info)
+    dpi = img.info.get("dpi", 300)
+    dpi_x, dpi_y = dpi if isinstance(dpi, tuple) else (dpi, dpi)
+    dpi_x, dpi_y = float(dpi_x), float(dpi_y)
 
     # Calculate per-side margins in pixels
     if margin_px is not None:
@@ -253,14 +248,14 @@ def crop(
         mt = margin_top_mm if margin_top_mm is not None else margin_mm
         mb = margin_bottom_mm if margin_bottom_mm is not None else margin_mm
 
-        margin_left_px = mm_to_pixels(ml, dpi)
-        margin_right_px = mm_to_pixels(mr, dpi)
-        margin_top_px = mm_to_pixels(mt, dpi)
-        margin_bottom_px = mm_to_pixels(mb, dpi)
+        margin_left_px = mm_to_pixels(ml, dpi_x)
+        margin_right_px = mm_to_pixels(mr, dpi_x)
+        margin_top_px = mm_to_pixels(mt, dpi_y)
+        margin_bottom_px = mm_to_pixels(mb, dpi_y)
 
     if verbose:
         console.info(f"Original: {original_width}x{original_height}")
-        console.info(f"DPI: {dpi}")
+        console.info(f"DPI (horizontal × vertical): {dpi_x:g} × {dpi_y:g}")
         console.info(
             f"Margins (px): left={margin_left_px}, right={margin_right_px}, "
             f"top={margin_top_px}, bottom={margin_bottom_px}"

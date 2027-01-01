@@ -68,6 +68,35 @@ def test_valid_margin_crops_actual_pixels_and_preserves_input(tmp_path, margin, 
     }
 
 
+@pytest.mark.parametrize(
+    ("dpi", "margin", "expected"),
+    [
+        ((300, 600), "2mm", (58, 104)),
+        ((114.8, 114.8), "1mm", (20, 20)),
+        ((300, 600), "2px", (14, 14)),
+    ],
+)
+def test_crop_preserves_physical_margins_and_resolution(
+    tmp_path, dpi, margin, expected
+):
+    # Arrange
+    source = tmp_path / "figure.png"
+    with Image.new("RGB", (20, 20), "white") as image:
+        image.paste("black", (5, 5, 15, 15))
+        image.save(source, dpi=dpi)
+    with Image.open(source) as image:
+        source_dpi = image.info["dpi"]
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--margin", margin])
+    # Assert
+    with Image.open(tmp_path / "figure_cropped.png") as image:
+        assert (result.exit_code, image.size, image.info["dpi"]) == (
+            0,
+            expected,
+            source_dpi,
+        )
+
+
 @pytest.fixture
 def crop_input_alias(tmp_path, request):
     kind = request.param
