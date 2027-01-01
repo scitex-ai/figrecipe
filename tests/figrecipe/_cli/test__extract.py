@@ -1,6 +1,7 @@
 """Exercise extraction from figures saved through the public API."""
 
 import json
+from unicodedata import normalize
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -349,6 +350,43 @@ def test_extract_replaces_export_in_explicit_directory(tmp_path, two_panel_recip
     # Assert
     actual = json.loads(existing.read_text(encoding="utf-8"))
     assert (result.exit_code, actual) == (0, {"x": [0, 1], "y": [4, 7]})
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [("Trace", "trace"), ("caf\u00e9", "cafe\u0301")],
+    ids=["case", "unicode"],
+)
+def test_extract_keeps_portable_filenames_distinct(tmp_path, first, second):
+    # Arrange
+    source = tmp_path / "figure.yaml"
+    output = tmp_path / "exports"
+    fig, ax = fr.subplots(panel_labels=False)
+    try:
+        ax.plot([0, 1], [4, 7], id=first)
+        ax.plot([0, 1], [9, 11], id=second)
+        ax.plot([0, 1], [12, 14], id=f"{first}-2")
+        fig.save_recipe(source)
+    finally:
+        plt.close(fig.fig)
+    # Act
+    result = CliRunner().invoke(
+        main, ["extract", str(source), "-f", "json", "-o", str(output)]
+    )
+    exported = {
+        normalize("NFC", path.stem): json.loads(path.read_text(encoding="utf-8"))["y"]
+        for path in output.glob("*.json")
+    }
+    # Assert
+    assert (result.exit_code, exported, f"{second}-3.json" in result.output) == (
+        0,
+        {
+            normalize("NFC", first): [4, 7],
+            normalize("NFC", f"{second}-3"): [9, 11],
+            normalize("NFC", f"{first}-2"): [12, 14],
+        },
+        True,
+    )
 
 
 def test_extract_rejects_hardlinked_trace_outputs(tmp_path, two_panel_recipe):

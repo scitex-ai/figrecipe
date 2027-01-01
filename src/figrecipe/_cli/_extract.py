@@ -4,8 +4,10 @@
 
 import csv
 import json
+from collections.abc import Collection
 from pathlib import Path
 from typing import Optional
+from unicodedata import normalize
 
 import click
 
@@ -44,7 +46,8 @@ def extract(
     SOURCE is a YAML recipe file, an image with a same-stem YAML recipe beside
     it, an unpacked bundle directory, or a ZIP bundle containing a YAML recipe.
 
-    Repeated trace IDs receive unused numeric suffixes such as -2.
+    Repeated trace IDs and export names that differ only in case or Unicode
+    spelling receive unused numeric suffixes such as -2.
     Existing files at default export paths are preserved.
 
     For groups of different lengths, CSV uses a column per group and NPZ uses
@@ -99,7 +102,7 @@ def extract(
     else:
         output_dir = source_path.parent / f"{output_stem}_data"
 
-    destinations = {call_id: output_dir / f"{call_id}.{fmt}" for call_id in data}
+    destinations = _export_destinations(data.keys(), output_dir, fmt)
     try:
         input_files = {_file_identity(Path(path)) for path in inputs}
         input_files.add(_file_identity(source_path))
@@ -148,9 +151,37 @@ def extract(
                 "Choose a different directory with --output."
             ) from exc
 
-        click.echo(f"Extracted: {call_id}")
+        if destination.name == f"{call_id}.{fmt}":
+            click.echo(f"Extracted: {call_id}")
+        else:
+            click.echo(f"Extracted: {call_id} -> {destination.name}")
 
     click.echo(f"\nData saved to: {output_dir}")
+
+
+def _filename_key(name: str) -> str:
+    """Compare names consistently on case- and normalization-insensitive disks."""
+    return normalize("NFC", name).casefold()
+
+
+def _export_destinations(
+    call_ids: Collection[str], output_dir: Path, fmt: str
+) -> dict[str, Path]:
+    reserved = {_filename_key(call_id) for call_id in call_ids}
+    used: set[str] = set()
+    destinations = {}
+    for call_id in call_ids:
+        stem = call_id
+        if _filename_key(stem) in used:
+            index = 2
+            stem = f"{call_id}-{index}"
+            while _filename_key(stem) in reserved:
+                index += 1
+                stem = f"{call_id}-{index}"
+            reserved.add(_filename_key(stem))
+        used.add(_filename_key(stem))
+        destinations[call_id] = output_dir / f"{stem}.{fmt}"
+    return destinations
 
 
 def _existing_default_output(path: Path) -> click.ClickException:
