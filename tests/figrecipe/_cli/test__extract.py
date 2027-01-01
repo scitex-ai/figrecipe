@@ -349,3 +349,31 @@ def test_extract_replaces_export_in_explicit_directory(tmp_path, two_panel_recip
     # Assert
     actual = json.loads(existing.read_text(encoding="utf-8"))
     assert (result.exit_code, actual) == (0, {"x": [0, 1], "y": [4, 7]})
+
+
+@pytest.mark.parametrize("source_kind", ["image", "directory", "zip"])
+def test_python_extract_reads_the_saved_plot_from_supported_sources(
+    tmp_path, source_kind
+):
+    # Arrange
+    from shutil import make_archive
+
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    image = bundle / "recipe.png"
+    fig, ax = fr.subplots()
+    try:
+        ax.plot([0, 1], [4, 7], id="trace")
+        fr.save(fig, image, validate=False, verbose=False)
+    finally:
+        plt.close(fig.fig)
+    archive = make_archive(str(tmp_path / "packed"), "zip", root_dir=bundle)
+    source = {"image": image, "directory": bundle, "zip": archive}[source_kind]
+
+    # Act
+    data = fr.extract_data(source)
+
+    # Assert
+    assert json.loads(json.dumps(data, default=np.ndarray.tolist)) == {
+        "trace": {"x": [0, 1], "y": [4, 7]}
+    }

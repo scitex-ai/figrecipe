@@ -297,7 +297,8 @@ def extract_data(
     Parameters
     ----------
     path : str or Path
-        Path to the saved recipe.
+        YAML recipe, image with a same-stem YAML recipe, or unpacked
+        directory or ZIP bundle containing a YAML recipe.
     axes : str, optional
         Select an axes key such as ``r0c0`` or its legacy spelling ``ax_0_0``.
 
@@ -308,10 +309,12 @@ def extract_data(
         added to repeated IDs.
     """
     from .._serializer._utils import claim_data_name
+    from .._utils._bundle import bundle_recipe_source
     from .._utils._grid import grid_id, parse_grid_id
     from ._extract import DECORATION_FUNCS, extract_call_data
 
-    records = load_recipe(path).axes
+    with bundle_recipe_source(Path(path)) as recipe_path:
+        records = load_recipe(recipe_path).axes
     if axes is not None:
         position = parse_grid_id(axes)
         key = grid_id(*position) if position is not None else axes

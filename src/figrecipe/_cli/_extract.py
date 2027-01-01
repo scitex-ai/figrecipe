@@ -66,9 +66,8 @@ def extract(
 
     from .. import extract_data
     from .._serializer._clew import collecting_inputs
-    from .._utils._bundle import bundle_recipe_source
 
-    source_path = error_path = Path(source)
+    source_path = Path(source)
 
     try:
         is_directory = source_path.is_dir()
@@ -77,16 +76,11 @@ def extract(
         output_stem = (
             (source_path.name or "recipe") if is_directory else source_path.stem
         )
-        with (
-            bundle_recipe_source(source_path) as recipe_path,
-            collecting_inputs() as inputs,
-        ):
-            if is_directory:
-                error_path = recipe_path
-            data = extract_data(recipe_path, axes=axes)
+        with collecting_inputs() as inputs:
+            data = extract_data(source_path, axes=axes)
     except Exception as e:
         raise click.ClickException(
-            f"Failed to extract data from '{error_path}': {e}"
+            f"Failed to extract data from '{source_path}': {e}"
         ) from e
 
     if not data:
