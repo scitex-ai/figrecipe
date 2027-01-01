@@ -23,6 +23,7 @@ from ._save_capture import _capture_colorbar_geometry, _capture_mm_view_limits
 # here so existing ``from .._api._save import get_save_dpi`` (etc.) keep working.
 from ._save_config import (  # noqa: F401
     IMAGE_EXTENSIONS,
+    RASTER_EXTENSIONS,
     YAML_EXTENSIONS,
     _get_default_image_format,
     _is_opaque_facecolor,
@@ -200,8 +201,7 @@ def save_figure(
         }
 
     # Output-format flags (used both to pick the save strategy and to crop).
-    croppable_formats = {".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp"}
-    is_croppable = image_path.suffix.lower() in croppable_formats
+    is_croppable = image_path.suffix.lower() in RASTER_EXTENSIONS
     is_svg = image_path.suffix.lower() == ".svg"
     replay_record = (
         fig.record if is_croppable and getattr(fig, "_replayed", False) else None

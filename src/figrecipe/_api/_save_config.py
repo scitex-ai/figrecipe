@@ -108,6 +108,9 @@ def get_save_dpi(explicit_dpi: Optional[int] = None) -> int:
     return 300
 
 
+RASTER_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp"}
+
+
 def get_save_transparency(replay_record=None) -> bool:
     """Get the recorded raster setting or fall back to the active style."""
     if replay_record is not None and replay_record.output_transparent is not None:

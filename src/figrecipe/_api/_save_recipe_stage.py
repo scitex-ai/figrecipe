@@ -7,6 +7,7 @@ Extracted from ``_save.py`` to keep it under the module line limit.
 
 from contextlib import contextmanager
 from functools import wraps
+from inspect import signature
 from pathlib import Path
 from typing import Optional
 
@@ -19,7 +20,7 @@ from .._host._project_files import (
 from .._host._tex_choice import allow_tex
 from .._host._turn import turn
 from .._logging import get_logger
-from ._save_config import format_saved_target, resolve_save_paths
+from ._save_config import RASTER_EXTENSIONS, format_saved_target, resolve_save_paths
 
 _log = get_logger("figrecipe")
 VECTOR_FONT_PARAMS = {"svg": "svg.fonttype", "pdf": "pdf.fonttype"}
@@ -27,15 +28,20 @@ VECTOR_FONT_PARAMS = {"svg": "svg.fonttype", "pdf": "pdf.fonttype"}
 
 def one_save(save):
     """Hold the turn to draw, and lend the save a folder for its scratch files."""
+    parameters = signature(save)
 
     @wraps(save)
     def saving(fig, path, *args, **kwargs):
+        image_format = parameters.bind_partial(
+            fig, path, *args, **kwargs
+        ).arguments.get("image_format")
         with (
             turn(),
             allow_tex(),  # the check draws what was just drawn
             output_files(path) as place,
             scratch_folder("figrecipe-save-") as folder,
-            _replay_vector_fonttype(fig, place, kwargs.get("image_format")),
+            _replay_vector_fonttype(fig, place, image_format),
+            _place_raster_labels(fig, place, image_format),
         ):
             saved = save(fig, place, *args, **kwargs, _work_dir=folder)
         if place is path or not isinstance(saved, tuple):
@@ -45,6 +51,110 @@ def one_save(save):
         return tuple(here / p.name if isinstance(p, Path) else p for p in saved)
 
     return saving
+
+
+def _label_moves(mpl_fig, labels):
+    """Measure labels and panel ink in inches and return figure positions."""
+    for artist, _, _ in labels:
+        artist.set_visible(False)
+    try:
+        mpl_fig.draw_without_rendering()
+        ink = mpl_fig.get_tightbbox()
+    finally:
+        for artist, _, _ in labels:
+            artist.set_visible(True)
+
+    if ink is None:
+        return
+    width, height = mpl_fig.get_size_inches()
+    pad = 2 / 72
+    for artist, options, method in labels:
+        box = artist.get_window_extent().transformed(mpl_fig.dpi_scale_trans.inverted())
+        x, y = artist.get_position()
+        if method == "suptitle":
+            shift = max(0, ink.y1 + pad - box.y0) / height
+            if shift:
+                yield artist, options, "y", y, y + shift
+        elif method == "supxlabel":
+            shift = max(0, box.y1 + pad - ink.y0) / height
+            if shift:
+                yield artist, options, "y", y, y - shift
+        else:
+            shift = max(0, box.x1 + pad - ink.x0) / width
+            if shift:
+                yield artist, options, "x", x, x - shift
+
+
+@contextmanager
+def _place_raster_labels(fig, path, image_format):
+    """Move default composed labels for this export and record their positions."""
+    record = getattr(fig, "record", None)
+    if (
+        getattr(fig, "_replayed", False)
+        or getattr(record, "composition_mode", None) != "mm"
+        or (getattr(fig, "_mm_layout", None) or {}).get("preserve_canvas")
+    ):
+        yield
+        return
+
+    path = Path(path)
+    if [s.lower() for s in path.suffixes[-2:]] in ([".plt", ".zip"], [".fig", ".zip"]):
+        yield
+        return
+    image_path, _, _ = resolve_save_paths(path, image_format)
+    if image_path.suffix.lower() not in RASTER_EXTENSIONS:
+        yield
+        return
+
+    mpl_fig = fig.fig
+    labels = []
+    manual_positions = []
+    has_shared_labels = False
+    for method, coord in (("suptitle", "y"), ("supxlabel", "y"), ("supylabel", "x")):
+        label = getattr(record, method)
+        artist = getattr(mpl_fig, f"_{method}", None)
+        if label is None or artist is None or not artist.get_visible():
+            continue
+        options = label["kwargs"]
+        initial = getattr(artist, "_figrecipe_initial_shared_position", None)
+        if initial is None or not artist.get_text() or "transform" in options:
+            continue
+        has_shared_labels = True
+        current = artist.get_position()
+        if current != initial:
+            changed = {
+                axis: now
+                for axis, now, before in zip(("x", "y"), current, initial)
+                if now != before
+            }
+            manual_positions.append((options, options.copy(), changed))
+        elif coord not in options:
+            labels.append((artist, options, method))
+
+    moves = list(_label_moves(mpl_fig, labels)) if labels else []
+    previous_geometry = (record.content_bbox, record.panel_bbox, record.content_size_mm)
+    saved = False
+    try:
+        if has_shared_labels:
+            record.content_bbox = None
+        for artist, options, coord, _, position in moves:
+            getattr(artist, f"set_{coord}")(position)
+            options[coord] = position
+        for options, _, changed in manual_positions:
+            options.update(changed)
+        yield
+        saved = True
+    finally:
+        for artist, options, coord, position, _ in moves:
+            getattr(artist, f"set_{coord}")(position)
+            options.pop(coord, None)
+        for options, original, _ in manual_positions:
+            options.clear()
+            options.update(original)
+        if moves or (has_shared_labels and not saved):
+            record.content_bbox, record.panel_bbox, record.content_size_mm = (
+                previous_geometry
+            )
 
 
 @contextmanager
