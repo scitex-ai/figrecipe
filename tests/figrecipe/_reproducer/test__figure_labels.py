@@ -1,5 +1,9 @@
 """Figure-wide titles, labels and annotations survive CLI replay."""
 
+import re
+from xml.etree import ElementTree
+
+import matplotlib as mpl
 import pytest
 from click.testing import CliRunner
 from matplotlib import pyplot as plt
@@ -196,3 +200,49 @@ def test_failed_save_preserves_composed_content_geometry(failed_save_geometry):
     before, after = failed_save_geometry
     # Assert
     assert after == before
+
+
+def _vector_page(path, extension):
+    if extension == "svg":
+        root = ElementTree.parse(path).getroot()
+        _, _, width, height = map(float, root.attrib["viewBox"].split())
+        texts = root.findall(".//{http://www.w3.org/2000/svg}text")
+        editable = all(
+            text in {"".join(node.itertext()) for node in texts}
+            for text in ("Common title", "Time (s)", "Amplitude (mV)")
+        )
+    else:
+        content = path.read_bytes()
+        _, _, width, height = map(
+            float, re.search(rb"/MediaBox\s*\[([^]]+)\]", content)[1].split()
+        )
+        editable = b"/Subtype /Type0" in content and b"/ToUnicode" in content
+    return width, height, editable
+
+
+@pytest.mark.parametrize(("extension", "fonttype"), [("pdf", 42), ("svg", "none")])
+def test_composed_vector_labels_are_editable_and_inside_the_page(
+    mm_compose, tmp_path, extension, fonttype
+):
+    # Arrange
+    fig = mm_compose
+    fig.set_supxyt("Time (s)", "Amplitude (mV)", "Common title")
+    source = tmp_path / f"source.{extension}"
+    replay = tmp_path / f"replayed.{extension}"
+    width, height = fig.fig.get_size_inches() * 72
+
+    # Act
+    with mpl.rc_context({f"{extension}.fonttype": fonttype}):
+        fr.save(fig, source)
+    result = CliRunner().invoke(
+        main, ["reproduce", str(source.with_suffix(".yaml")), "-o", str(replay)]
+    )
+    actual_w, actual_h, editable = _vector_page(source, extension)
+
+    # Assert
+    assert result.exit_code == 0 and (
+        actual_w > width,
+        actual_h > height,
+        editable,
+        _vector_page(replay, extension),
+    ) == (True, True, True, (actual_w, actual_h, True)), result.output

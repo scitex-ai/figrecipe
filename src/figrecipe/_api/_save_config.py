@@ -25,6 +25,7 @@ IMAGE_EXTENSIONS = {
     ".tif",
 }
 YAML_EXTENSIONS = {".yaml", ".yml"}
+VECTOR_FONT_PARAMS = {"svg": "svg.fonttype", "pdf": "pdf.fonttype"}
 
 
 def paths_overlap(destinations: Iterable[Path], sources: Iterable[str | Path]) -> bool:

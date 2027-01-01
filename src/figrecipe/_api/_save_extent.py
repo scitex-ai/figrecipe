@@ -2,7 +2,8 @@
 
 import math
 
-from ._save_crop import fixed_canvas_bbox
+from ._save_config import VECTOR_FONT_PARAMS
+from ._save_crop import fixed_canvas_bbox, keeps_canvas
 
 
 def _save_expanded_content_crop(
@@ -62,7 +63,12 @@ def _save_expanded_content_crop(
     fig.fig.savefig(image_path, dpi=dpi, bbox_inches=bbox, **save_kwargs)
     with Image.open(image_path) as image:
         new_width, new_height = image.size
-    offset = {
+    return _crop_offset(fig.fig, bbox, dpi, new_width, new_height), bbox
+
+
+def _crop_offset(mpl_fig, bbox, dpi, new_width, new_height):
+    fw, fh = map(float, mpl_fig.get_size_inches())
+    return {
         "left": bbox.x0 * dpi,
         "upper": (fh - bbox.y1) * dpi,
         "right": bbox.x1 * dpi,
@@ -72,7 +78,55 @@ def _save_expanded_content_crop(
         "new_width": new_width,
         "new_height": new_height,
     }
-    return offset, bbox
+
+
+def _vector_label_extent(fig, path, crop_margin_mm, crop_margins_mm):
+    """Expand an inferred mm canvas enough to keep its shared labels on page."""
+    if path.suffix.lower()[1:] not in VECTOR_FONT_PARAMS or keeps_canvas(
+        getattr(fig, "_mm_layout", None)
+    ):
+        return None
+
+    from matplotlib.transforms import Bbox
+
+    from .._reproducer._mm_compose import is_mm_composed
+
+    if not is_mm_composed(fig.record):
+        return None
+
+    mpl_fig = fig.fig
+    labels = [
+        getattr(mpl_fig, name, None)
+        for name in ("_suptitle", "_supxlabel", "_supylabel")
+    ]
+    labels = [
+        label for label in labels if label and label.get_visible() and label.get_text()
+    ]
+    if not labels:
+        return None
+
+    mpl_fig.draw_without_rendering()
+    to_inches = mpl_fig.dpi_scale_trans.inverted()
+    extent = Bbox.union(
+        [label.get_window_extent().transformed(to_inches) for label in labels]
+    )
+    canvas = mpl_fig.bbox_inches
+    left = extent.x0 < canvas.x0
+    bottom = extent.y0 < canvas.y0
+    right = extent.x1 > canvas.x1
+    top = extent.y1 > canvas.y1
+    if not (left or bottom or right or top):
+        return None
+
+    ml, mr, mt, mb = (
+        crop_margins_mm if crop_margin_mm is None else (crop_margin_mm,) * 4
+    )
+    return Bbox.from_extents(
+        extent.x0 - ml / 25.4 if left else canvas.x0,
+        extent.y0 - mb / 25.4 if bottom else canvas.y0,
+        extent.x1 + mr / 25.4 if right else canvas.x1,
+        extent.y1 + mt / 25.4 if top else canvas.y1,
+    )
 
 
 def save_canvas(
@@ -95,5 +149,11 @@ def save_canvas(
         )
         if offset is not None:
             return offset, bbox
+    bbox = _vector_label_extent(fig, path, crop_margin_mm, crop_margins_mm)
+    if bbox is not None:
+        fig.fig.savefig(path, dpi=dpi, bbox_inches=bbox, **kw)
+        return _crop_offset(
+            fig.fig, bbox, dpi, bbox.width * dpi, bbox.height * dpi
+        ), bbox
     fig.fig.savefig(path, dpi=dpi, bbox_inches=fixed_canvas_bbox(fig), **kw)
     return None, None

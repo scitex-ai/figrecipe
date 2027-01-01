@@ -20,10 +20,14 @@ from .._host._project_files import (
 from .._host._tex_choice import allow_tex
 from .._host._turn import turn
 from .._logging import get_logger
-from ._save_config import RASTER_EXTENSIONS, format_saved_target, resolve_save_paths
+from ._save_config import (
+    RASTER_EXTENSIONS,
+    VECTOR_FONT_PARAMS,
+    format_saved_target,
+    resolve_save_paths,
+)
 
 _log = get_logger("figrecipe")
-VECTOR_FONT_PARAMS = {"svg": "svg.fonttype", "pdf": "pdf.fonttype"}
 
 
 def one_save(save):
@@ -41,7 +45,7 @@ def one_save(save):
             output_files(path) as place,
             scratch_folder("figrecipe-save-") as folder,
             _replay_vector_fonttype(fig, place, image_format),
-            _place_raster_labels(fig, place, image_format),
+            _place_shared_labels(fig, place, image_format),
         ):
             saved = save(fig, place, *args, **kwargs, _work_dir=folder)
         if place is path or not isinstance(saved, tuple):
@@ -86,7 +90,7 @@ def _label_moves(mpl_fig, labels):
 
 
 @contextmanager
-def _place_raster_labels(fig, path, image_format):
+def _place_shared_labels(fig, path, image_format):
     """Move default composed labels for this export and record their positions."""
     record = getattr(fig, "record", None)
     if (
@@ -101,8 +105,11 @@ def _place_raster_labels(fig, path, image_format):
     if [s.lower() for s in path.suffixes[-2:]] in ([".plt", ".zip"], [".fig", ".zip"]):
         yield
         return
-    image_path, _, _ = resolve_save_paths(path, image_format)
-    if image_path.suffix.lower() not in RASTER_EXTENSIONS:
+    image_path, _, output_format = resolve_save_paths(path, image_format)
+    if (
+        image_path.suffix.lower() not in RASTER_EXTENSIONS
+        and output_format not in VECTOR_FONT_PARAMS
+    ):
         yield
         return
 
