@@ -238,16 +238,20 @@ def create_figure_from_spec(
 
     # Extract figure config
     fig_config = spec.get("figure", {})
-    style = fig_config.get("style")
+    nrows = fig_config.get("nrows", 1)
+    ncols = fig_config.get("ncols", 1)
+    for field, count in (("nrows", nrows), ("ncols", ncols)):
+        if not isinstance(count, Integral) or isinstance(count, bool) or count < 1:
+            raise ValueError(
+                f"figure.{field} must be a positive integer; got {count!r}."
+            )
 
     # Apply style if specified
+    style = fig_config.get("style")
     if style:
         fr.load_style(style)
 
     # Create figure
-    nrows = fig_config.get("nrows", 1)
-    ncols = fig_config.get("ncols", 1)
-
     fig_kwargs = {}
     if "width_mm" in fig_config:
         fig_kwargs["axes_width_mm"] = fig_config["width_mm"] / ncols

@@ -194,3 +194,37 @@ def test_host_can_export_inline_plot_without_a_project(tmp_path, hosted_process)
 
     # Assert
     assert output.is_file()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("ncols", 0), ("nrows", -1), ("ncols", True), ("nrows", 1.5), ("ncols", "2")],
+)
+def test_plot_names_the_invalid_grid_count(tmp_path, field, value):
+    # Arrange
+    import json
+
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "grid.json"
+    spec.write_text(
+        json.dumps(
+            {
+                "figure": {"width_mm": 80, "height_mm": 60, field: value},
+                "plots": [{"type": "line", "y": [1, 3]}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec), "--save-recipe"])
+
+    # Assert
+    assert (
+        result.exit_code,
+        f"figure.{field} must be a positive integer; got {value!r}" in result.output,
+        sorted(path.name for path in tmp_path.iterdir()),
+    ) == (1, True, ["grid.json"]), result.output
