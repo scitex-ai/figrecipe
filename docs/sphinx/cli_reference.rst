@@ -163,6 +163,10 @@ Compare two images and show statistics.
 
    # Output: whether they match, and how many pixels differ
 
+A completed comparison exits with status 0 by default. In scripts, add
+``--fail-on-mismatch`` to exit with status 1 on a pixel or size mismatch while
+still printing the report.
+
 show-hitmap
 ^^^^^^^^^^^
 
