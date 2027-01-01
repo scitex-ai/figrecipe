@@ -16,12 +16,12 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
 
 __all__ = ["crop", "crop_svg", "find_content_area", "mm_to_pixels"]
 
-from collections import Counter
 from pathlib import Path
 from typing import Optional, Tuple, Union
 
 import numpy as np
 
+from ._content_mask import corner_background as _corner_background
 from ._content_mask import differs_from_background as _differs_from_background
 
 console = slogging.getConsole(f"{__name__}.console")
@@ -58,21 +58,20 @@ def find_content_area(image_path) -> Tuple[int, int, int, int]:
     else:
         img_array = np.array(img)
 
-    # Check if image has alpha channel (RGBA) with actual transparency
-    if len(img_array.shape) == 3 and img_array.shape[2] == 4:
-        alpha = img_array[:, :, 3]
+    # Check the alpha channel of grayscale-alpha and RGBA images.
+    if img.mode == "LA" or (img_array.ndim == 3 and img_array.shape[2] == 4):
+        alpha = img_array[:, :, -1]
         # Only use alpha-based detection if there's actual transparency
         if alpha.min() < 255:
             # Use alpha channel to find content (non-transparent pixels)
             rows = np.any(alpha > 0, axis=1)
             cols = np.any(alpha > 0, axis=0)
         else:
-            # Fully opaque RGBA - use RGB color-based detection
-            rgb = img_array[:, :, :3]
-            h, w = rgb.shape[:2]
-            corners = [rgb[0, 0], rgb[0, w - 1], rgb[h - 1, 0], rgb[h - 1, w - 1]]
+            # For an opaque image, compare only the color channels.
+            colors = img_array[:, :, :-1]
+            corners = [colors[0, 0], colors[0, -1], colors[-1, 0], colors[-1, -1]]
             bg_color = np.median(corners, axis=0).astype(np.uint8)
-            is_content = _differs_from_background(rgb, bg_color)
+            is_content = _differs_from_background(colors, bg_color)
             rows = np.any(is_content, axis=1)
             cols = np.any(is_content, axis=0)
     else:
@@ -126,27 +125,6 @@ def mm_to_pixels(mm: float, dpi: float = 300) -> int:
         Size in pixels (rounded)
     """
     return round(mm * dpi / 25.4)
-
-
-def _corner_background(img):
-    """Use a transparent palette entry or estimate the background from corners."""
-    transparency = img.info.get("transparency")
-    if img.mode == "P" and isinstance(transparency, int):
-        return transparency
-    if img.mode == "P" and isinstance(transparency, bytes) and 0 in transparency:
-        return transparency.index(0)
-    width, height = img.size
-    corners = []
-    for x, y in [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)]:
-        with img.crop((x, y, x + 1, y + 1)) as pixel:
-            corners.append(np.array(pixel)[0, 0])
-    if img.mode == "P":
-        # A median could select an unrelated palette entry.
-        return int(Counter(corners).most_common(1)[0][0])
-    median = np.median(corners, axis=0)
-    if np.ndim(median) == 0:
-        return int(median)
-    return tuple(int(value) for value in median.astype(np.uint8))
 
 
 def crop(

@@ -1,10 +1,36 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Background/content pixel mask used by the content-aware crop."""
+"""Background color and content detection for raster crops."""
+
+from collections import Counter
 
 import numpy as np
 
-__all__ = ["differs_from_background"]
+__all__ = ["corner_background", "differs_from_background"]
+
+
+def corner_background(img):
+    """Infer a fill color for newly added margin pixels."""
+    transparency = img.info.get("transparency")
+    if img.mode == "P" and isinstance(transparency, int):
+        return transparency
+    if img.mode == "P" and isinstance(transparency, bytes) and 0 in transparency:
+        return transparency.index(0)
+    width, height = img.size
+    corners = []
+    for x, y in [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)]:
+        with img.crop((x, y, x + 1, y + 1)) as pixel:
+            corners.append(np.array(pixel)[0, 0])
+    if img.mode == "P":
+        # A median could select an unrelated palette entry.
+        return int(Counter(corners).most_common(1)[0][0])
+    median = np.median(corners, axis=0)
+    if img.mode == "LA" and img.getextrema()[1][0] < 255:
+        # Corners covered by content must not make the new margin visible.
+        median[1] = 0
+    if np.ndim(median) == 0:
+        return int(median)
+    return tuple(int(value) for value in median.astype(np.uint8))
 
 
 def differs_from_background(pixels, bg_color, tolerance: int = 10):

@@ -131,6 +131,41 @@ def test_crop_indexed_png_uses_visible_colors(
         ) == (0, "P", (8, 8), expected_pixels, original)
 
 
+@pytest.mark.parametrize(
+    ("background", "foreground", "distant_pixel", "height"),
+    [
+        ((220, 0), (220, 8), (220, 0), 4),
+        ((220, 0), (30, 255), (0, 0), 4),
+        ((220, 255), (30, 255), (220, 255), 4),
+        ((220, 0), (220, 255), (220, 0), 12),
+    ],
+)
+def test_crop_grayscale_alpha_png(
+    tmp_path, background, foreground, distant_pixel, height
+):
+    # Arrange
+    source = tmp_path / "grayscale.png"
+    with Image.new("LA", (12, 12), background) as image:
+        image.paste(foreground, (0, 0, 4, height))
+        image.putpixel((10, 10), distant_pixel)
+        image.save(source)
+    with Image.new("LA", (8, height + 4), background) as expected:
+        expected.paste(foreground, (2, 2, 6, height + 2))
+        expected_pixels = expected.tobytes()
+    original = source.read_bytes()
+    # Act
+    result = CliRunner().invoke(crop, [str(source), "--margin", "2px"])
+    # Assert
+    with Image.open(tmp_path / "grayscale_cropped.png") as image:
+        assert (
+            result.exit_code,
+            image.mode,
+            image.size,
+            image.tobytes(),
+            source.read_bytes(),
+        ) == (0, "LA", (8, height + 4), expected_pixels, original)
+
+
 @pytest.fixture
 def crop_input_alias(tmp_path, request):
     kind = request.param
