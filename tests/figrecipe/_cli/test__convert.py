@@ -117,6 +117,38 @@ def test_convert_png_creates_requested_output_folder(tmp_path, fmt, signature):
     ) == (0, True, before), result.output
 
 
+@pytest.mark.parametrize("options, dpi", [([], 300), (["--dpi", "144"], 144)])
+def test_convert_png_writes_dpi_without_resampling(tmp_path, options, dpi):
+    # Arrange
+    from click.testing import CliRunner
+    from PIL import Image
+
+    from figrecipe._cli import main
+
+    source = tmp_path / "source.png"
+    output = tmp_path / "output.png"
+    image = Image.new("RGBA", (9, 7), (20, 30, 40, 128))
+    pixels = image.tobytes()
+    image.save(source, dpi=(96, 96))
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["convert", str(source), "-f", "png", "-o", str(output), *options]
+    )
+    with Image.open(output) as converted:
+        actual = (
+            result.exit_code,
+            converted.size,
+            converted.tobytes(),
+            converted.info.get("dpi"),
+        )
+
+    # Assert
+    assert actual == (0, (9, 7), pixels, pytest.approx((dpi, dpi), abs=0.02)), (
+        result.output
+    )
+
+
 def test_convert_exports_an_image_without_rewriting_the_recipe(tmp_path):
     # Arrange
     import matplotlib.pyplot as plt

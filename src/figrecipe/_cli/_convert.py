@@ -22,7 +22,7 @@ import click
     "-o",
     "--output",
     type=click.Path(),
-    help="Output path. Missing parent folders and the format extension are added.",
+    help="Output path. Creates missing parent folders and adds an extension if absent.",
 )
 @click.option(
     "--dpi",
@@ -53,6 +53,7 @@ def convert(
 
     SOURCE is a .yaml or .yml recipe or a PNG image.
     Recipes can be exported as PNG, PDF, SVG or YAML. PNG inputs support PNG and PDF.
+    When converting PNG to PNG, --dpi sets resolution metadata and keeps the pixel dimensions.
     YAML copies in another directory may link back to the original data files.
 
     \b
@@ -204,7 +205,7 @@ def _convert_image(source: Path, output: Path, fmt: str, dpi: int) -> None:
             if fmt == "pdf":
                 img.save(output, "PDF", resolution=dpi)
             else:
-                img.save(output, fmt.upper())
+                img.save(output, fmt.upper(), dpi=(dpi, dpi))
 
         click.echo(f"Converted: {output}")
 
