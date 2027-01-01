@@ -276,7 +276,11 @@ def reproduce(
 
 
 def info(path: Union[str, Path]) -> Dict[str, Any]:
-    """Get recipe metadata without loading its referenced data files."""
+    """Inspect recipe metadata without loading its referenced data files.
+
+    Accepts a YAML recipe, an image with a same-stem YAML sidecar, or an
+    unpacked directory or ZIP bundle containing a YAML recipe.
+    """
     return get_recipe_info(path)
 
 

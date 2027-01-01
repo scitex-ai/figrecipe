@@ -41,15 +41,11 @@ def info(source: str, as_json: bool, verbose: bool) -> None:
     as_json = json_requested(as_json)
 
     from .._reproducer import get_recipe_info
-    from .._utils._bundle import bundle_recipe_source
 
     source_path = Path(source)
 
     try:
-        with bundle_recipe_source(source_path) as recipe_path:
-            recipe_info = get_recipe_info(
-                recipe_path, include_recipe_version=not as_json
-            )
+        recipe_info = get_recipe_info(source_path, include_recipe_version=not as_json)
     except Exception as e:
         raise click.ClickException(
             f"Failed to load recipe from {source_path}: {e}"

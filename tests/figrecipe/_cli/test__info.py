@@ -176,3 +176,30 @@ def test_saved_image_without_a_recipe_names_the_expected_sidecar(
         "orphan.yaml" in result.output,
         "orphan.yml" in result.output,
     ) == (1, True, True), result.output
+
+
+@pytest.mark.parametrize("source_kind", ["image", "directory", "zip"])
+def test_python_info_reads_metadata_from_the_same_sources_as_cli(
+    copied_recipe, tmp_path, source_kind
+):
+    # Arrange
+    from zipfile import ZipFile
+
+    import figrecipe as fr
+
+    recipe, copy = copied_recipe
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "recipe.yaml").write_bytes(copy.read_bytes())
+    archive = bundle.with_suffix(".zip")
+    with ZipFile(archive, "w") as output:
+        output.write(bundle / "recipe.yaml", "recipe.yaml")
+    image = copy.with_suffix(".png")
+    image.write_bytes(recipe.with_suffix(".png").read_bytes())
+    source = {"image": image, "directory": bundle, "zip": archive}[source_kind]
+
+    # Act
+    metadata = fr.info(source)
+
+    # Assert
+    assert metadata == fr.info(recipe)
