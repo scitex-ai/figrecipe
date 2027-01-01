@@ -96,6 +96,10 @@ figrecipe reproduce figure.yaml -o replayed.png
 
 In Python, `fr.reproduce("figure.yaml")` returns the figure and axes.
 
+Use `figrecipe diff figure.png replayed.png` to compare the original and
+replayed images. `figrecipe validate figure.yaml` checks that two replays
+of the recipe agree.
+
 ### Export the plotted data as CSV
 
 ```bash

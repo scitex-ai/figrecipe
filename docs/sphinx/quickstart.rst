@@ -144,7 +144,7 @@ the recipe. Recreate the figure from its recipe:
     # From YAML recipe
     fig, ax = fr.reproduce("trig_plot.yaml")
 
-    # Save the replay and check it against the configured tolerance.
+    # Save the replay under a new name.
     fr.save(fig, "reproduced.png")
 
     # From ZIP bundle
@@ -167,10 +167,10 @@ FigRecipe provides a comprehensive CLI:
     # Reproduce a figure
     figrecipe reproduce trig_plot.yaml -o reproduced.png
 
-    # Validate reproduction fidelity
+    # Check that two replays agree
     figrecipe validate trig_plot.yaml
 
-    # Compare two images
+    # Compare the replay with the saved original
     figrecipe diff trig_plot.png reproduced.png
 
     # Export one CSV per trace
@@ -181,6 +181,10 @@ FigRecipe provides a comprehensive CLI:
 
 The export writes ``exported/sine.csv`` and ``exported/cosine.csv`` using the
 trace IDs in the first example.
+
+``figrecipe validate`` compares two replays of the recipe.
+``figrecipe diff`` compares the original and replayed images. For this command,
+``Comparison: MATCH`` means their dimensions and RGB values agree.
 
 MCP Server for AI Agents
 ------------------------
