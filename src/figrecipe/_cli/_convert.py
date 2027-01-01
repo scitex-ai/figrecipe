@@ -22,7 +22,7 @@ import click
     "-o",
     "--output",
     type=click.Path(),
-    help="Output path. A missing extension is added from --format.",
+    help="Output path. Missing parent folders and the format extension are added.",
 )
 @click.option(
     "--dpi",
@@ -199,12 +199,12 @@ def _convert_image(source: Path, output: Path, fmt: str, dpi: int) -> None:
     try:
         from PIL import Image
 
-        img = Image.open(source)
-
-        if fmt == "pdf":
-            img.save(output, "PDF", resolution=dpi)
-        else:
-            img.save(output, fmt.upper())
+        with Image.open(source) as img:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            if fmt == "pdf":
+                img.save(output, "PDF", resolution=dpi)
+            else:
+                img.save(output, fmt.upper())
 
         click.echo(f"Converted: {output}")
 

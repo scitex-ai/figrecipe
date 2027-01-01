@@ -91,6 +91,32 @@ def test_convert_dry_run_checks_the_format_pair(
     ), result.output
 
 
+@pytest.mark.parametrize("fmt, signature", [("png", b"\x89PNG"), ("pdf", b"%PDF")])
+def test_convert_png_creates_requested_output_folder(tmp_path, fmt, signature):
+    # Arrange
+    from click.testing import CliRunner
+    from PIL import Image
+
+    from figrecipe._cli import main
+
+    source = tmp_path / "source.png"
+    Image.new("RGB", (8, 8), "blue").save(source)
+    before = source.read_bytes()
+    output = tmp_path / "paper" / "figures" / f"figure.{fmt}"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["convert", str(source), "-f", fmt, "-o", str(output)]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        output.is_file() and output.read_bytes().startswith(signature),
+        source.read_bytes(),
+    ) == (0, True, before), result.output
+
+
 def test_convert_exports_an_image_without_rewriting_the_recipe(tmp_path):
     # Arrange
     import matplotlib.pyplot as plt
