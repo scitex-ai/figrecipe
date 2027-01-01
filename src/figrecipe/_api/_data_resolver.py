@@ -12,6 +12,7 @@ import numpy as np
 from .._host._hosting import is_hosted
 from .._host._limits import check_unpacked
 from .._host._project_files import locate, open_named
+from .._serializer._clew import collect_input
 
 # Resolved CSV paths map to a file version and the parsed data.
 _csv_cache: Dict[str, tuple[tuple[int, ...], Any]] = {}
@@ -90,6 +91,7 @@ def resolve_data(
                     exc.errno, "Plot data file was not found", str(path.absolute())
                 ) from exc
             with stream:
+                collect_input(path)
                 if data.endswith(".csv"):
                     return np.loadtxt(stream, delimiter=",")
                 loaded = np.load(io.BytesIO(stream.read()))
@@ -141,6 +143,7 @@ def _load_csv_column(csv_path: str, column_name: str) -> np.ndarray:
 
     Uses pandas if available (handles headers better), falls back to numpy.
     """
+    collect_input(locate(csv_path))
     if is_hosted():
         # Every reading is checked anew; nothing is kept between requests.
         cached = _read_csv(csv_path)

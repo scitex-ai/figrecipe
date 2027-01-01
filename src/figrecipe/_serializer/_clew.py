@@ -186,17 +186,22 @@ def collecting_inputs() -> Iterator[List[str]]:
         _COLLECTED.reset(token)
 
 
+def collect_input(path: Union[str, Path]) -> None:
+    """Collect a resolved path for the current operation without logging it."""
+    collected = _COLLECTED.get()
+    if collected is not None:
+        real = os.path.realpath(str(path))
+        if real not in collected:
+            collected.append(real)
+
+
 def record_input(path: Union[str, Path]) -> None:
     """Record ``path`` as a clew input of the active session (best-effort).
 
     clew auto-links the session(s) that produced ``path`` as parents, which is
     what connects a composed figure to its source panels.
     """
-    collected = _COLLECTED.get()
-    if collected is not None:
-        real = os.path.realpath(str(path))
-        if real not in collected:
-            collected.append(real)
+    collect_input(path)
     tracker = _active_tracker()
     if tracker is None:
         return

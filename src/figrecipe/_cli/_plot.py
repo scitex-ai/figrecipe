@@ -125,17 +125,6 @@ def plot(
         if save_recipe and spec_path.suffix.lower() == ".yaml":
             output_path = output_path.with_stem(f"{output_path.stem}.plot")
 
-    if output_path is not None:
-        destinations = (output_path,)
-        if save_recipe:
-            from .._api._save_config import resolve_save_paths
-
-            destinations = resolve_save_paths(output_path)[:2]
-        if spec_path.resolve() in (path.resolve() for path in destinations):
-            raise click.ClickException(
-                "This output would overwrite the input spec. Choose a different --output."
-            )
-
     try:
         plot_entries = _get_plot_entries(spec_data)
     except ValueError as e:
@@ -152,6 +141,7 @@ def plot(
             save_recipe=save_recipe,
             show=show,
             data_directory=spec_path.parent,
+            spec_path=spec_path,
         )
     except Exception as e:
         raise click.ClickException(f"Failed to create figure: {e}") from e

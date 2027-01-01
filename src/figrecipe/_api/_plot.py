@@ -196,6 +196,7 @@ def create_figure_from_spec(
     sources=None,
     *,
     data_directory: Optional[Path] = None,
+    spec_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Create a matplotlib figure from a declarative spec.
 
@@ -216,6 +217,8 @@ def create_figure_from_spec(
         whoever writes the spec does not get to write the source.
     data_directory : Path, optional
         Local fallback directory for relative standalone data files.
+    spec_path : Path, optional
+        Source specification file to protect during export.
 
     Returns
     -------
@@ -228,6 +231,8 @@ def create_figure_from_spec(
     import figrecipe as fr
 
     from .._host._tex import check_offered
+    from .._serializer._clew import collecting_inputs
+    from ._plot_helpers import protect_plot_inputs
 
     check_offered(spec)
 
@@ -261,18 +266,14 @@ def create_figure_from_spec(
         axes_array = _normalize_axes_array(axes, nrows, ncols)
 
         # Handle plots specification
-        if "plots" in spec:
-            # Single axes mode - apply to first axes
-            ax = axes_array[0, 0]
-            _draw_axes(ax, spec, data_directory)
-
-        elif "axes" in spec or "subplots" in spec:
-            # Multi-axes mode (support both "axes" and "subplots" keys)
-            axes_specs = spec.get("axes") or spec.get("subplots", [])
-            for ax_spec in axes_specs:
-                row, col = _parse_axes_position(ax_spec, nrows, ncols)
-                ax = axes_array[row, col]
-                _draw_axes(ax, ax_spec, data_directory)
+        with collecting_inputs() as plot_inputs:
+            if "plots" in spec:
+                _draw_axes(axes_array[0, 0], spec, data_directory)
+            elif "axes" in spec or "subplots" in spec:
+                axes_specs = spec.get("axes") or spec.get("subplots", [])
+                for ax_spec in axes_specs:
+                    row, col = _parse_axes_position(ax_spec, nrows, ncols)
+                    _draw_axes(axes_array[row, col], ax_spec, data_directory)
 
         # Add figure caption if specified
         caption = spec.get("caption")
@@ -291,6 +292,7 @@ def create_figure_from_spec(
         # Save or show
         if output_path:
             output_path = Path(output_path)
+            protect_plot_inputs(fig, output_path, save_recipe, spec_path, plot_inputs)
             result = _save_figure(fig, output_path, dpi, save_recipe, facecolor, result)
 
         from .._quality._figure_warnings import figure_warnings
