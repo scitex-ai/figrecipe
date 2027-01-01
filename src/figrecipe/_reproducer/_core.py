@@ -184,6 +184,17 @@ def reproduce_from_record(
     return figure, axes
 
 
+def _replay_figure_text(fig, record: FigureRecord) -> None:
+    """Draw figure-level labels at their recorded or Matplotlib default positions."""
+    for method in ("suptitle", "supxlabel", "supylabel"):
+        entry = getattr(record, method)
+        if entry is not None:
+            getattr(fig, method)(entry.get("text", ""), **entry.get("kwargs", {}))
+
+    for entry in record.figure_texts:
+        fig.text(entry["x"], entry["y"], entry.get("s", ""), **entry.get("kwargs", {}))
+
+
 def _reproduce_grid(
     record: FigureRecord,
     calls: Optional[List[str]] = None,
@@ -287,33 +298,7 @@ def _reproduce_grid(
     # from linewidth_mm pre-replay; signal/explicit lw= replay as recorded.
     # (A prior apply_line_styles() forced trace width on all lines -> MSE ~363.)
 
-    # Apply figure-level labels if recorded
-    if record.suptitle is not None:
-        text = record.suptitle.get("text", "")
-        kwargs = record.suptitle.get("kwargs", {}).copy()
-        # Only add y=1.02 if not using constrained_layout (which handles positioning)
-        if "y" not in kwargs and not record.constrained_layout:
-            kwargs["y"] = 1.02
-        fig.suptitle(text, **kwargs)
-
-    if record.supxlabel is not None:
-        text = record.supxlabel.get("text", "")
-        kwargs = record.supxlabel.get("kwargs", {})
-        fig.supxlabel(text, **kwargs)
-
-    if record.supylabel is not None:
-        text = record.supylabel.get("text", "")
-        kwargs = record.supylabel.get("kwargs", {})
-        fig.supylabel(text, **kwargs)
-
-    # Replay figure-level fig.text() annotations
-    for txt_entry in record.figure_texts:
-        fig.text(
-            txt_entry["x"],
-            txt_entry["y"],
-            txt_entry.get("s", ""),
-            **txt_entry.get("kwargs", {}),
-        )
+    _replay_figure_text(fig, record)
 
     # Wrap in Recording types (same as subplots() returns)
     recorder = Recorder()

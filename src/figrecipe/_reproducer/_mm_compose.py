@@ -58,7 +58,7 @@ def _build_mm_composed(record):
     from .._recorder import Recorder
     from .._recorder._call_artists import note_panel
     from .._wrappers import RecordingAxes, RecordingFigure
-    from ._core import _replay_call
+    from ._core import _replay_call, _replay_figure_text
     from ._reapply_limits import reapply_recorded_limits
 
     check_panels(1, len(record.axes))
@@ -154,13 +154,7 @@ def _build_mm_composed(record):
         for ax_key, ax in axes_by_key.items():
             reapply_recorded_limits(ax, record.axes[ax_key], captured_only=True)
 
-    # Figure-level annotations (suptitle / fig.text panel labels etc.)
-    if record.suptitle is not None:
-        fig.suptitle(
-            record.suptitle.get("text", ""), **record.suptitle.get("kwargs", {})
-        )
-    for txt in record.figure_texts:
-        fig.text(txt["x"], txt["y"], txt.get("s", ""), **txt.get("kwargs", {}))
+    _replay_figure_text(fig, record)
 
     panel_labels = getattr(record, "panel_labels", None)
     if panel_labels and panel_labels.get("mode") == "compose":
