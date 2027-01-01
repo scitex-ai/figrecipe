@@ -68,7 +68,7 @@ def test_cli_reference_plots_csv_and_saves_the_recipe(tmp_path):
         [sys.executable, "-m", *shlex.split(command)], cwd=tmp_path, check=True
     )
     output = (tmp_path / "output.png").read_bytes()
-    (trace,) = fr.extract_data(tmp_path / "output.yaml").values()
+    trace = fr.extract_data(tmp_path / "output.yaml")["measurements"]
 
     # Assert
     assert (
@@ -99,6 +99,60 @@ def test_save_recipe_refuses_an_explicit_input_collision(tmp_path):
         spec.read_text(encoding="utf-8"),
         image.exists(),
     ) == (1, True, original, False), result.output
+
+
+@pytest.mark.parametrize(
+    ("entry", "method", "expected_id"),
+    [
+        ("type: line, id: measurements, x: [0, 1], y: [0, 2]", "plot", "measurements"),
+        ("type: line, id: '12', x: [0, 1], y: [0, 2]", "plot", "12"),
+        ("type: line, x: [0, 1], y: [0, 2]", "plot", "plot_000"),
+        ("type: stx_fillv, id: window, x: [0], y: [1]", "stx_fillv", "window"),
+    ],
+    ids=["named-line", "quoted-numeric", "automatic-line", "named-span"],
+)
+def test_plot_preserves_recipe_trace_ids(tmp_path, entry, method, expected_id):
+    # Arrange
+    from click.testing import CliRunner
+
+    import figrecipe as fr
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text(f"plots: [{{{entry}}}]\n", encoding="utf-8")
+    output = tmp_path / "result.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "-o", str(output), "--save-recipe"]
+    )
+    info = fr.info(output.with_suffix(".yaml"))
+    ids = [call["id"] for call in info["calls"] if call["function"] == method]
+
+    # Assert
+    assert (result.exit_code, ids) == (0, [expected_id]), result.output
+
+
+def test_plot_explains_unquoted_numeric_trace_id(tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text(
+        "plots: [{type: line, id: 12, x: [0, 1], y: [0, 2]}]\n", encoding="utf-8"
+    )
+
+    # Act
+    result = CliRunner().invoke(main, ["plot", str(spec), "--save-recipe"])
+
+    # Assert
+    assert (
+        result.exit_code,
+        "Quote a numeric ID in YAML." in result.output,
+        sorted(path.name for path in tmp_path.iterdir()),
+    ) == (1, True, ["spec.yaml"]), result.output
 
 
 @pytest.mark.parametrize(

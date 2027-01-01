@@ -34,6 +34,7 @@ Save this as ``spec.yaml`` in the same directory. The values of ``x`` and
 
    plots:
      - type: line
+       id: measurements
        data_file: measurements.csv
        x: time
        y: value
@@ -55,7 +56,9 @@ From that directory, run:
    #   --show               Display the figure
 
 The command writes ``output.png``, ``output.yaml``, and the plotted data
-in ``output_data/``. Use ``output.yaml`` to replay the figure.
+in ``output_data/``. Use ``output.yaml`` to replay the figure. The recipe keeps
+the trace ID, so ``figrecipe extract output.yaml -o exported/`` writes
+``exported/measurements.csv``.
 
 ``width_mm`` and ``height_mm`` in the specification are the size of the axes, not of
 the page.

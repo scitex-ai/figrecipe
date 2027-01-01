@@ -115,6 +115,10 @@ def apply_plots(
         if plot_type not in plot_types:
             raise ValueError(f"Unknown plot type: {plot_type}")
 
+        trace_id = plot_spec.get("id")
+        if trace_id is not None and not isinstance(trace_id, str):
+            raise ValueError("Plot 'id' must be a string. Quote a numeric ID in YAML.")
+
         method_name = plot_types[plot_type]
         method = getattr(ax, method_name)
 
@@ -292,7 +296,7 @@ def _call_plot_method(method, plot_type, x, y, z, data, kwargs, plot_spec, ax=No
         if x is not None:
             method(x, y_lower, y_middle, y_upper, **kwargs)
     elif plot_type in _FR_FILLV:
-        fillv_kw = {k: v for k, v in kwargs.items() if k in ("color", "alpha")}
+        fillv_kw = {k: v for k, v in kwargs.items() if k in ("color", "alpha", "id")}
         if x is not None and y is not None:
             method(x, y, **fillv_kw)
     elif plot_type in _FR_CONF_MAT:

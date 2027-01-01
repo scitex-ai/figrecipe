@@ -166,14 +166,13 @@ del _s, _BRAND_ALIAS
 #: The source line, in points: that of the legend in the SCITEX style.
 SOURCE_FONTSIZE = 6
 
-# Keys that are not matplotlib kwargs
+# Keys handled by the spec before calling the recording axes.
 RESERVED_KEYS = {
     "type",
     "x",
     "y",
     "z",
     "data",
-    "id",
     "data_file",
     "style",
     "u",
