@@ -284,6 +284,7 @@ exclude = [
     "src/figrecipe/_django/frontend/tsconfig*.json",
     "src/figrecipe/_django/frontend/vite.config.ts",
     "src/figrecipe/_django/frontend/build-version.ts",
+    "src/figrecipe/_django/frontend/offline-assets.mjs",
     "src/figrecipe/_django/frontend/eslint.config.js",
 ]
 

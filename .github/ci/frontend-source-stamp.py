@@ -30,6 +30,7 @@ INPUTS = (
     "package.json",
     "package-lock.json",
     "vite.config.ts",
+    "offline-assets.mjs",
     "build-version.ts",
     "tsconfig*.json",
 )

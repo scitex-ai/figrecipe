@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Pages no longer load files from other hosts.
+
 ## [0.58.2] - 2027-01-01
 
 ### Added

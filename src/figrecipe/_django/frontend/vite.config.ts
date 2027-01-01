@@ -3,13 +3,15 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "url";
 import { defineConfig } from "vite";
 import { FIGRECIPE_VERSION } from "./build-version";
+import { offlineEditorAssets } from "./offline-assets.mjs";
 
 const __here = dirname(fileURLToPath(import.meta.url));
 
 // Resolve canonical SDK exports without source aliases.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [offlineEditorAssets(), react()],
   base: "/static/figrecipe/",
+  optimizeDeps: { exclude: ["@scitex/sdk"] },
   resolve: {
     dedupe: ["react", "react-dom"],
   },
@@ -48,6 +50,7 @@ export default defineConfig({
     port: 3000,
     proxy: {
       // Proxy API calls to Django backend during development
+      "/static/figrecipe/vendor": "http://127.0.0.1:8050",
       "/preview": "http://127.0.0.1:8050",
       "/update": "http://127.0.0.1:8050",
       "/hitmap": "http://127.0.0.1:8050",
