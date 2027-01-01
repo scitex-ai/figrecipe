@@ -171,7 +171,7 @@ def save_figure(
     )
 
     # .fig.zip (multi-panel Figz) or .plt.zip (single-plot Pltz) bundles
-    bundle_result = save_bundle_if_requested(fig, path, verbose)
+    bundle_result = save_bundle_if_requested(fig, path, verbose, facecolor=facecolor)
     if bundle_result is not None:
         return bundle_result
 
@@ -209,6 +209,8 @@ def save_figure(
     transparent = get_save_transparency(replay_record)
     if facecolor is None and replay_record is not None:
         facecolor = replay_record.output_facecolor
+    if is_croppable and facecolor is None and transparent:
+        facecolor = "none"
 
     # Get crop margins from mm_layout
     mm_layout = getattr(fig, "_mm_layout", None)
