@@ -32,7 +32,7 @@ def resolve_data(
         Data specification. Can be:
         - List/tuple: converted to numpy array
         - String: if data_file is provided, treated as column name
-                  otherwise, treated as file path (.npy, .csv, .npz)
+                  otherwise, treated as file path (.npy, .csv, single-array .npz)
         - Other: returned as-is
     data_file : str, optional
         Path to CSV file. If provided, string `data` is treated as column name.
@@ -93,8 +93,22 @@ def resolve_data(
                 if data.endswith(".csv"):
                     return np.loadtxt(stream, delimiter=",")
                 loaded = np.load(io.BytesIO(stream.read()))
-                check_unpacked(loaded, data)
-                return loaded
+                if not isinstance(loaded, np.lib.npyio.NpzFile):
+                    return loaded
+                with loaded:
+                    check_unpacked(loaded, data)
+                    if len(loaded.files) != 1:
+                        raise ValueError(
+                            f"Plot data file {data!r} contains {len(loaded.files)} "
+                            "arrays. Save exactly one array per NPZ file."
+                        )
+                    array = loaded[loaded.files[0]]
+                    if not isinstance(array, np.ndarray):
+                        raise ValueError(
+                            f"Plot data file {data!r} contains a member that is "
+                            "not a NumPy array."
+                        )
+                    return array
 
     return data
 

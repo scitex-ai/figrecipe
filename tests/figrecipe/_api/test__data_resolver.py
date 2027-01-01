@@ -78,3 +78,63 @@ def test_numpy_csv_header_only_keeps_all_named_columns(tmp_path, body):
 
     # Assert
     assert (table["header"], table["data"].shape) == (["time", "value"], (0, 2))
+
+
+def test_plot_saves_a_recipe_from_a_single_array_npz(tmp_path):
+    # Arrange
+    import numpy as np
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    np.savez_compressed(tmp_path / "values.npz", measurements=[4, 9, 16])
+    spec = tmp_path / "source.yaml"
+    spec.write_text(
+        "plots: [{type: line, x: [1, 2, 3], y: values.npz}]\n", encoding="utf-8"
+    )
+    output = tmp_path / "output.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "-o", str(output), "--save-recipe"]
+    )
+
+    # Assert
+    assert (result.exit_code, output.with_suffix(".yaml").is_file()) == (
+        0,
+        True,
+    ), result.output
+
+
+@pytest.mark.parametrize(
+    "arrays", [{}, {"x": [1], "y": [2]}], ids=["empty", "multiple"]
+)
+def test_npz_for_one_coordinate_requires_exactly_one_array(tmp_path, arrays):
+    # Arrange
+    import numpy as np
+
+    from figrecipe._api._data_resolver import resolve_data
+
+    path = tmp_path / "values.npz"
+    np.savez_compressed(path, **arrays)
+
+    # Act
+    # Assert
+    with pytest.raises(ValueError, match=r"values\.npz.*exactly one array"):
+        resolve_data(str(path))
+
+
+def test_npz_member_must_decode_to_a_numpy_array(tmp_path):
+    # Arrange
+    from zipfile import ZipFile
+
+    from figrecipe._api._data_resolver import resolve_data
+
+    path = tmp_path / "values.npz"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("values.npy", "plain text")
+
+    # Act
+    # Assert
+    with pytest.raises(ValueError, match=r"values\.npz.*not a NumPy array"):
+        resolve_data(str(path))
