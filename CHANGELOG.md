@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.58.2] - 2027-01-01
+
+### Added
+
+- Compose editable panels from saved recipes and their image, PDF, or EPS exports.
+- Inspect recipe metadata without opening its data files, and export the first
+  recorded trace as CSV using the examples in the quick start.
+
+### Fixed
+
+- Replaying a figure preserves shared labels, subplot label positions, colorbars,
+  separate legends, math fonts, vector font settings, and raster backgrounds.
+  Shared labels clear panel content in composed PNG, PDF, and SVG exports.
+- Replay and export preserve named table columns, timezones, uncertainty bounds,
+  weighted histograms, histogram bin counts, and backing data inside ZIP recipes.
+- Compositions retain repeated panels and their attribution. Output paths that
+  alias source images or recipe data are rejected.
+- The CLI explains missing plot data and unsupported output formats. Recipes keep
+  their bundle data on re-save, and refreshed ZIP previews retain their background.
+- Heatmap annotations stay legible on transparent cells, confusion matrices show
+  fractional values, and boxplot styles only affect their own artists.
+- Declarative plotting validates panel positions and p-values, loads both bounds
+  of CSV-backed bands, and warns when twin axes cannot be replayed.
+
+### Changed
+
+- Require scitex-io 0.16.4 or newer on Python 3.11 and newer.
+
 ## [0.58.1] - 2026-12-31
 
 ### Fixed
