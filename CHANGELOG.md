@@ -40,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Replay saves an explicit output before opening the preview with `--show`.
 - The Python and CLI inspection and extraction commands accept saved images
   with YAML sidecars, as well as unpacked or zipped YAML recipe bundles.
+- In hosted Python programs, relative paths work for replay, validation,
+  inspection, and data extraction. Extraction also finds the CSV files next
+  to the target of a recipe symlink within the project.
+- Python validation rejects negative or non-finite error thresholds before
+  replaying the recipe.
 
 ### Changed
 
