@@ -17,9 +17,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional, Tuple, Union
 
-from .._host._hosting import is_hosted
 from .._host._project_files import (
-    in_project,
     named_path,
     open_named,
     recipe_files,
@@ -37,18 +35,18 @@ _IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".pdf", ".eps", ".svg", ".tif", ".ti
 @contextmanager
 def bundle_recipe_source(path: Path):
     """Keep the resolved recipe and its backing data available while in use."""
-    if path.is_dir() or path.suffix.lower() in _IMAGE_SUFFIXES:
-        if is_hosted() and not in_project():
-            path = path.absolute()
-        with recipe_files(path):
-            recipe_path, _ = resolve_recipe_path(path)
+    with recipe_files(path) as scoped_path:
+        source = named_path(scoped_path)
+        suffix = source.suffix.lower()
+        if source.is_dir() or suffix in _IMAGE_SUFFIXES:
+            recipe_path, _ = resolve_recipe_path(source)
             yield recipe_path
-    elif path.suffix.lower() == ".zip":
-        with recipe_files(path), scratch_folder("figrecipe_bundle_") as unpacked:
-            recipe_path, _ = resolve_recipe_path(path, unpacked)
-            yield recipe_path
-    else:
-        yield path
+        elif suffix == ".zip":
+            with scratch_folder("figrecipe_bundle_") as unpacked:
+                recipe_path, _ = resolve_recipe_path(source, unpacked)
+                yield recipe_path
+        else:
+            yield source
 
 
 def resolve_recipe_path(

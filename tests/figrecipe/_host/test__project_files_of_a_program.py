@@ -150,11 +150,9 @@ def test_replay_uses_the_declared_project_base(relative_recipe):
     assert list(axes.lines[0].get_ydata()) == [5, 7, 6]
 
 
-def test_replay_relative_zip_in_a_host(relative_recipe):
-    # Arrange
+@pytest.fixture
+def relative_archive(relative_recipe):
     from zipfile import ZipFile
-
-    from matplotlib import pyplot as plt
 
     source = relative_recipe.with_suffix(".yaml")
     archive = relative_recipe.with_suffix(".zip")
@@ -162,13 +160,77 @@ def test_replay_relative_zip_in_a_host(relative_recipe):
         bundle.write(source, "recipe.yaml")
         for data in source.parent.joinpath("plot_data").glob("*"):
             bundle.write(data, data.relative_to(source.parent))
+    return archive
+
+
+def test_replay_relative_zip_in_a_host(relative_archive):
+    # Arrange
+    from matplotlib import pyplot as plt
 
     # Act
-    figure, axes = fr.reproduce(archive)
+    figure, axes = fr.reproduce(relative_archive)
     plt.close(figure.fig)
 
     # Assert
     assert list(axes.lines[0].get_ydata()) == [5, 7, 6]
+
+
+@pytest.mark.parametrize("extension", [".yaml", ".png", ".zip"])
+def test_inspect_relative_recipe_metadata_in_a_host(relative_archive, extension):
+    # Arrange
+    source = relative_archive.with_suffix(extension)
+
+    # Act
+    metadata = fr.info(source)
+
+    # Assert
+    assert (metadata["n_axes"], metadata["calls"][0]["function"]) == (1, "plot")
+
+
+@pytest.mark.parametrize("extension", [".yaml", ".png", ".zip"])
+def test_extract_relative_recipe_data_in_a_host(relative_archive, extension):
+    # Arrange
+    source = relative_archive.with_suffix(extension)
+
+    # Act
+    data = fr.extract_data(source)
+
+    # Assert
+    assert list(data["line"]["y"]) == [5, 7, 6]
+
+
+def test_inspect_bundle_directory_relative_to_the_project_base(relative_recipe):
+    # Arrange
+    from figrecipe._host._project_files import project_files
+
+    directory = relative_recipe.parent / "bundle"
+    directory.mkdir()
+    recipe = relative_recipe.with_suffix(".yaml")
+    (directory / "recipe.yaml").write_bytes(recipe.read_bytes())
+
+    # Act
+    with project_files(Path.cwd(), base=directory.parent):
+        metadata = fr.info(directory.name)
+
+    # Assert
+    assert metadata["n_axes"] == 1
+
+
+def test_extract_data_beside_a_linked_recipe_in_the_project(relative_recipe):
+    # Arrange
+    from figrecipe._host._project_files import project_files
+
+    source = relative_recipe.with_suffix(".yaml")
+    alias = Path("links/latest.yaml")
+    alias.parent.mkdir()
+    alias.symlink_to(Path("..") / source)
+
+    # Act
+    with project_files(Path.cwd(), base=alias.parent):
+        data = fr.extract_data(alias.name)
+
+    # Assert
+    assert list(data["line"]["y"]) == [5, 7, 6]
 
 
 def test_nothing_is_written_through_a_link_beside_it(tmp_path, in_a_host):
