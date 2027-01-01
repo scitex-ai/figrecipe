@@ -233,6 +233,42 @@ def test_extract_data_beside_a_linked_recipe_in_the_project(relative_recipe):
     assert list(data["line"]["y"]) == [5, 7, 6]
 
 
+@pytest.fixture
+def relative_layered_bundle(relative_recipe):
+    from matplotlib import pyplot as plt
+
+    path = relative_recipe.with_suffix(".plt.zip")
+    figure = _figure([0, 1, 2], [5, 7, 6])
+    try:
+        figure.savefig(path, verbose=False)
+    finally:
+        plt.close(figure.fig)
+    return path
+
+
+def test_load_relative_layered_bundle_in_a_host(relative_layered_bundle):
+    # Arrange
+    path = relative_layered_bundle
+
+    # Act
+    spec, _, data = fr.load_bundle(path)
+
+    # Assert
+    assert (len(spec["axes"]), list(data["line_y"])) == (1, [5, 7, 6])
+
+
+def test_draw_relative_layered_bundle_in_a_host(relative_layered_bundle):
+    # Arrange
+    from matplotlib import pyplot as plt
+
+    # Act
+    figure, _ = fr.reproduce_bundle(relative_layered_bundle)
+    plt.close(figure.fig)
+
+    # Assert
+    assert list(figure.fig.axes[0].lines[0].get_ydata()) == [5, 7, 6]
+
+
 def test_nothing_is_written_through_a_link_beside_it(tmp_path, in_a_host):
     # Arrange
     outside = tmp_path / "outside"

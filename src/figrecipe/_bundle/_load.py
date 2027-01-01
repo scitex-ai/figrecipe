@@ -35,8 +35,8 @@ def load_bundle(
     tuple
         (spec, style, data) where data is DataFrame or None.
     """
-    with recipe_files(path):
-        path = named_path(path)
+    with recipe_files(path) as scoped_path:
+        path = named_path(scoped_path)
         if not path.exists():
             raise FileNotFoundError(f"Bundle not found: {path}")
 
