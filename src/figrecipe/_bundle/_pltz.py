@@ -130,7 +130,9 @@ class Pltz:
         return cls(path)
 
     @classmethod
-    def create(cls, path: Union[str, Path], fig, *, facecolor=None) -> "Pltz":
+    def create(
+        cls, path: Union[str, Path], fig, *, dpi: Optional[int] = None, facecolor=None
+    ) -> "Pltz":
         """Save a RecordingFigure as a .plt.zip bundle.
 
         Parameters
@@ -139,6 +141,8 @@ class Pltz:
             Output path. If it doesn't end in .zip, .zip is appended.
         fig : RecordingFigure
             Figure created with figrecipe.subplots().
+        dpi : int, optional
+            Resolution for the bundled export.
         facecolor : Matplotlib color, optional
             Background color for the export and regenerated previews.
 
@@ -149,7 +153,7 @@ class Pltz:
         """
         from ._save import save_bundle
 
-        actual_path = save_bundle(fig, path, facecolor=facecolor)
+        actual_path = save_bundle(fig, path, dpi=dpi, facecolor=facecolor)
         return cls(actual_path)
 
     def get_preview(self) -> Optional[bytes]:

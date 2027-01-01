@@ -77,7 +77,8 @@ def save_bundle(
     path : str or Path
         Output path (.zip will be added if not present).
     dpi : int, optional
-        DPI for exports (default from style or 300).
+        DPI for exports (defaults to the source recipe's export DPI, the
+        style's DPI, or 300).
     image_formats : list, optional
         Image formats to export (default: ['png']).
     save_hitmap : bool
@@ -108,8 +109,10 @@ def save_bundle(
     if path.suffix.lower() != ".zip":
         path = path.with_suffix(".zip")
 
-    dpi = get_save_dpi(dpi)
     replay_record = fig.record if getattr(fig, "_replayed", False) else None
+    if dpi is None and replay_record is not None:
+        dpi = replay_record.output_dpi
+    dpi = get_save_dpi(dpi)
     transparent = get_save_transparency(replay_record)
     if facecolor is None and replay_record is not None:
         facecolor = replay_record.output_facecolor
@@ -163,7 +166,7 @@ def save_bundle(
         # Save recipe.yaml for reproducibility
         try:
             recipe_path = tmpdir / "recipe.yaml"
-            with record_raster_background(fig.record, **background):
+            with record_raster_background(fig.record, dpi=float(dpi), **background):
                 fig.save_recipe(
                     recipe_path,
                     include_data=True,

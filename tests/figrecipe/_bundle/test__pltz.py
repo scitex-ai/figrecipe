@@ -70,14 +70,16 @@ def test_plot_bundle_preview_preserves_transparency(tmp_path, output_style):
     )
 
 
-def test_figure_bundle_preview_preserves_explicit_facecolor(tmp_path, output_style):
+def test_figure_bundle_exports_preserve_explicit_facecolor_and_dpi(
+    tmp_path, output_style
+):
     # Arrange
     path = tmp_path / "line.fig.zip"
     fig, ax = fr.subplots()
     try:
         ax.plot([0, 1], [1, 2])
         output_style.transparent = False
-        fr.save(fig, path, facecolor="#234567", verbose=False)
+        fr.save(fig, path, dpi=144, facecolor="#234567", verbose=False)
         bundle = fr.Figz(path)
         panel_path = tmp_path / "panel.plt.zip"
         panel_path.write_bytes(bundle.get_panel_pltz("A"))
@@ -90,7 +92,12 @@ def test_figure_bundle_preview_preserves_explicit_facecolor(tmp_path, output_sty
         plt.close(fig.fig)
 
     # Assert
-    assert (saved, refreshed) == ((35, 69, 103, 255),) * 2
+    with Image.open(BytesIO(panel.get_preview())) as image:
+        assert (saved, refreshed, round(image.info["dpi"][0])) == (
+            (35, 69, 103, 255),
+            (35, 69, 103, 255),
+            144,
+        )
 
 
 @pytest.mark.parametrize(
@@ -113,3 +120,67 @@ def test_preview_ignores_unrecognized_background_metadata(tmp_path, background):
 
     # Assert
     assert preview is not None
+
+
+@pytest.fixture
+def saved_bundle_at_144_dpi(tmp_path):
+    path = tmp_path / "line.plt.zip"
+    fig, ax = fr.subplots()
+    try:
+        ax.plot([0, 1], [1, 2])
+        fr.save(fig, path, dpi=144, verbose=False)
+    finally:
+        plt.close(fig.fig)
+    return path
+
+
+def test_plot_bundle_stores_the_requested_export_resolution(saved_bundle_at_144_dpi):
+    # Arrange
+    bundle = fr.Pltz(saved_bundle_at_144_dpi)
+
+    # Act
+    preview = bundle.get_preview()
+
+    # Assert
+    with Image.open(BytesIO(preview)) as image:
+        assert round(image.info["dpi"][0]) == 144
+
+
+def test_plot_bundle_replays_at_the_requested_export_resolution(
+    saved_bundle_at_144_dpi, tmp_path
+):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    output = tmp_path / "replay.png"
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["reproduce", str(saved_bundle_at_144_dpi), "-o", str(output)]
+    )
+
+    # Assert
+    with Image.open(output) as image:
+        assert (result.exit_code, round(image.info["dpi"][0])) == (0, 144), (
+            result.output
+        )
+
+
+def test_resaving_a_plot_bundle_preserves_its_export_resolution(
+    saved_bundle_at_144_dpi, tmp_path
+):
+    # Arrange
+    output = tmp_path / "replayed.plt.zip"
+    figure, _ = fr.reproduce(saved_bundle_at_144_dpi)
+
+    # Act
+    try:
+        fr.save(figure, output, verbose=False)
+    finally:
+        plt.close(figure.fig)
+
+    # Assert
+    with Image.open(BytesIO(fr.Pltz(output).get_preview())) as image:
+        assert round(image.info["dpi"][0]) == 144

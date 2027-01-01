@@ -169,7 +169,9 @@ def save_figure(
     )
 
     # .fig.zip (multi-panel Figz) or .plt.zip (single-plot Pltz) bundles
-    bundle_result = save_bundle_if_requested(fig, path, verbose, facecolor=facecolor)
+    bundle_result = save_bundle_if_requested(
+        fig, path, verbose, dpi=dpi, facecolor=facecolor
+    )
     if bundle_result is not None:
         return bundle_result
 

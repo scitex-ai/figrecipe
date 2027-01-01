@@ -88,7 +88,7 @@ def prepare_figure_for_save(
 
 
 def save_bundle_if_requested(
-    fig, path: Path, verbose: bool, *, facecolor=None
+    fig, path: Path, verbose: bool, *, dpi=None, facecolor=None
 ) -> Optional[Tuple]:
     """Write a ``.fig.zip`` / ``.plt.zip`` bundle; None for any other path."""
     suffixes = [s.lower() for s in path.suffixes]
@@ -103,7 +103,7 @@ def save_bundle_if_requested(
 
         with scratch_folder() as folder:
             tmp_pltz = folder / "A.plt.zip"
-            Pltz.create(tmp_pltz, fig, facecolor=facecolor)
+            Pltz.create(tmp_pltz, fig, dpi=dpi, facecolor=facecolor)
             figz.add_panel("A", tmp_pltz)
         if verbose:
             _log.success(f"Saved: {path} (Figz bundle)")
@@ -112,7 +112,7 @@ def save_bundle_if_requested(
     if suffixes[-2:] == [".plt", ".zip"]:
         from .._bundle._pltz import Pltz
 
-        Pltz.create(path, fig, facecolor=facecolor)
+        Pltz.create(path, fig, dpi=dpi, facecolor=facecolor)
         if verbose:
             _log.success(f"Saved: {path} (Pltz bundle)")
         return path, None, None
