@@ -18,11 +18,33 @@ Figure Creation
 plot
 ^^^^
 
-Create a figure from a declarative YAML specification.
+Plot columns from a CSV file. Save the following as ``measurements.csv``.
+
+.. code-block:: text
+
+   time,value
+   0,1.0
+   1,2.5
+   2,2.0
+
+Save this as ``spec.yaml`` in the same directory. The values of ``x`` and
+``y`` are column names from the CSV header.
+
+.. code-block:: yaml
+
+   plots:
+     - type: line
+       data_file: measurements.csv
+       x: time
+       y: value
+   xlabel: Time (s)
+   ylabel: Value
+
+From that directory, run:
 
 .. code-block:: bash
 
-   figrecipe plot spec.yaml -o output.png
+   figrecipe plot spec.yaml -o output.png --save-recipe
 
    # Options:
    #   -o, --output PATH    Output file path
@@ -31,6 +53,9 @@ Create a figure from a declarative YAML specification.
    #   --style TEXT         Style preset to apply
    #   --save-recipe        Also save the recipe
    #   --show               Display the figure
+
+The command writes ``output.png``, ``output.yaml``, and the plotted data
+in ``output_data/``. Use ``output.yaml`` to replay the figure.
 
 ``width_mm`` and ``height_mm`` in the specification are the size of the axes, not of
 the page.

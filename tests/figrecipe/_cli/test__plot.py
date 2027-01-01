@@ -39,6 +39,45 @@ def test_save_recipe_keeps_the_default_input_spec(tmp_path):
     ) == (0, original, True, True), result.output
 
 
+def test_cli_reference_plots_csv_and_saves_the_recipe(tmp_path):
+    # Arrange
+    import re
+    import shlex
+    import subprocess
+    import sys
+    import textwrap
+    from pathlib import Path
+
+    import figrecipe as fr
+
+    root = Path(__file__).resolve().parents[3]
+    docs = (root / "docs/sphinx/cli_reference.rst").read_text(encoding="utf-8")
+    section = docs.split("\nplot\n", 1)[1].split("\nreproduce\n", 1)[0]
+    blocks = {
+        language: textwrap.dedent(contents)
+        for language, contents in re.findall(
+            r"^\.\. code-block:: (text|yaml)\n\n((?:^   .+\n)+)", section, re.M
+        )
+    }
+    command = re.search(r"^   (figrecipe plot .+)$", section, re.M)[1]
+
+    # Act
+    (tmp_path / "measurements.csv").write_text(blocks["text"], encoding="utf-8")
+    (tmp_path / "spec.yaml").write_text(blocks["yaml"], encoding="utf-8")
+    subprocess.run(
+        [sys.executable, "-m", *shlex.split(command)], cwd=tmp_path, check=True
+    )
+    output = (tmp_path / "output.png").read_bytes()
+    (trace,) = fr.extract_data(tmp_path / "output.yaml").values()
+
+    # Assert
+    assert (
+        output[:8],
+        trace["x"].tolist(),
+        trace["y"].tolist(),
+    ) == (b"\x89PNG\r\n\x1a\n", [0, 1, 2], [1.0, 2.5, 2.0])
+
+
 def test_save_recipe_refuses_an_explicit_input_collision(tmp_path):
     # Arrange
     from click.testing import CliRunner
