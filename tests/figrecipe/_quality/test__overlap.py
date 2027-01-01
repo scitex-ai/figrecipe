@@ -89,6 +89,67 @@ def test_two_overlapping_texts_warn():
     assert _has_pair(conflicts, "text", "text")
 
 
+@pytest.mark.parametrize(
+    ("tick_location", "axis_visible", "expect_overlap"),
+    [(0.75, True, True), (1.15, True, False), (0.75, False, False)],
+    ids=["in-view", "out-of-view", "hidden-axis"],
+)
+def test_only_drawn_tick_labels_can_overlap(
+    tick_location, axis_visible, expect_overlap
+):
+    # Arrange
+    from matplotlib.ticker import FixedLocator
+
+    fig = plt.figure(figsize=(4, 3), dpi=100)
+    ax = fig.add_axes([0.25, 0.25, 0.5, 0.5])
+    ax.set_xlim(0, 1)
+    ax.xaxis.set_major_locator(FixedLocator([tick_location]))
+    fig.canvas.draw()
+    label = ax.xaxis.get_major_ticks()[0].label1
+    fig.text(
+        *label.get_position(),
+        "Caption",
+        transform=label.get_transform(),
+        ha=label.get_ha(),
+        va=label.get_va(),
+        fontproperties=label.get_fontproperties(),
+    )
+    ax.xaxis.set_visible(axis_visible)
+
+    # Act
+    conflicts = detect_layout_conflicts(fig)
+
+    # Assert
+    assert _has_pair(conflicts, "text", "text") is expect_overlap
+
+
+def test_overlap_check_tolerates_formatter_that_only_accepts_draw():
+    # Arrange
+    from matplotlib.ticker import FixedLocator, FuncFormatter
+
+    fig, ax = plt.subplots(figsize=(4, 3), dpi=100)
+    draw_complete = False
+
+    def after_draw(_event):
+        nonlocal draw_complete
+        draw_complete = True
+
+    def format_tick(value, _position):
+        if draw_complete:
+            raise RuntimeError("Tick formatter called after drawing")
+        return str(value)
+
+    fig.canvas.mpl_connect("draw_event", after_draw)
+    ax.xaxis.set_major_locator(FixedLocator([0.5]))
+    ax.xaxis.set_major_formatter(FuncFormatter(format_tick))
+
+    # Act
+    conflicts = detect_layout_conflicts(fig)
+
+    # Assert
+    assert conflicts == []
+
+
 def test_two_overlapping_annotations_warn():
     # Arrange: ax.annotate makes an Annotation (a Text SUBCLASS); it must not
     # slip past the text enumeration the way an exact class-name check let it.

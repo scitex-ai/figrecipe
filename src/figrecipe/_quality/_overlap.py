@@ -234,6 +234,33 @@ def _text_label(artist, max_len: int = 24) -> str:
 # ---------------------------------------------------------------------------
 # Enumeration
 # ---------------------------------------------------------------------------
+def _undrawn_tick_labels(artists, overlays: set) -> set:
+    """Find tick labels exposed as artists but skipped when an axis draws."""
+    from matplotlib.axis import Axis, Tick
+
+    hidden = set()
+    for axis in artists:
+        if not isinstance(axis, Axis) or axis.axes.name == "3d":
+            continue  # 3D drawing separately positions its projected tick labels.
+        ax = axis.axes
+        visible = (
+            axis.get_visible() and ax.get_visible() and ax.axison and ax not in overlays
+        )
+        # Use the same list as Axis.draw, including log-scale and limit tolerance.
+        # get_children() alone also lists locator candidates outside the view.
+        try:
+            drawn = set(axis._update_ticks()) if visible else set()
+            children = axis.get_children()
+        except Exception:
+            # A custom locator or formatter can reject this extra lookup.
+            # Keep the existing label checks for this axis.
+            continue
+        for tick in children:
+            if isinstance(tick, Tick) and (tick not in drawn or not tick.get_visible()):
+                hidden.update((tick.label1, tick.label2))
+    return hidden
+
+
 def _enumerate_text(fig: "Figure", renderer, overlays: set) -> List[_Component]:
     """Every visible Text artist (broad definition), as components.
 
@@ -243,14 +270,16 @@ def _enumerate_text(fig: "Figure", renderer, overlays: set) -> List[_Component]:
 
     comps: List[_Component] = []
     seen = set()
-    for artist in fig.findobj():
+    artists = fig.findobj()
+    undrawn_tick_labels = _undrawn_tick_labels(artists, overlays)
+    for artist in artists:
         # isinstance so Text SUBCLASSES (Annotation, etc.) enumerate as text.
         if not isinstance(artist, mtext.Text):
             continue
         if id(artist) in seen:
             continue
         seen.add(id(artist))
-        if not artist.get_visible():
+        if not artist.get_visible() or artist in undrawn_tick_labels:
             continue
         # Skip text owned by an overlay axes.
         owner = getattr(artist, "axes", None)
