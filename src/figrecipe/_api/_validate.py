@@ -51,13 +51,11 @@ def validate_recipe(
 
     from ._public import reproduce
 
-    path = Path(path)
-
-    with not_recording(), recipe_files(path), scratch_folder() as tmpdir:
+    with not_recording(), recipe_files(path) as recipe_path, scratch_folder() as tmpdir:
         images = (tmpdir / "render1.png", tmpdir / "render2.png")
         with capture_replay_failures() as failures:
             for image in images:
-                fig, _ = reproduce(path)
+                fig, _ = reproduce(recipe_path)
                 try:
                     fig.savefig(image, dpi=150, save_recipe=False)
                 finally:

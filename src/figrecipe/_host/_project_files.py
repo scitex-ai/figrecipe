@@ -69,13 +69,15 @@ def project_files(root: PathLike, base: Optional[PathLike] = None) -> Iterator[N
 
 
 @contextmanager
-def recipe_files(recipe: PathLike) -> Iterator[None]:
-    """In a host that declared no project, a recipe reaches its own folder only."""
+def recipe_files(recipe: PathLike) -> Iterator[Path]:
+    """Bind an unscoped hosted recipe and yield its path in that scope."""
+    path = Path(recipe)
     if _BOUNDS.get() is not None or not is_hosted():
-        yield
+        yield path
         return
-    with project_files(Path(recipe).resolve().parent):
-        yield
+    path = path.absolute()
+    with project_files(path.resolve().parent):
+        yield path
 
 
 @contextmanager

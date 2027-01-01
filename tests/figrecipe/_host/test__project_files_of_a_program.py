@@ -93,6 +93,84 @@ def test_a_name_relative_to_the_working_folder_is_kept(tmp_path, in_a_host):
     )
 
 
+@pytest.fixture
+def relative_recipe(tmp_path, in_a_host):
+    from matplotlib import pyplot as plt
+
+    before = os.getcwd()
+    figure = _figure([0, 1, 2], [5, 7, 6])
+    image = Path("figures/plot.png")
+    os.chdir(tmp_path)
+    try:
+        figure.savefig(image, verbose=False)
+        yield image
+    finally:
+        os.chdir(before)
+        plt.close(figure.fig)
+
+
+@pytest.mark.parametrize("extension", [".yaml", ".png"])
+def test_replay_from_the_working_folder_in_a_host(relative_recipe, extension):
+    # Arrange
+    from matplotlib import pyplot as plt
+
+    path = relative_recipe.with_suffix(extension)
+
+    # Act
+    figure, axes = fr.reproduce(path)
+    plt.close(figure.fig)
+
+    # Assert
+    assert list(axes.lines[0].get_ydata()) == [5, 7, 6]
+
+
+def test_validate_from_the_working_folder_in_a_host(relative_recipe):
+    # Arrange
+    path = relative_recipe.with_suffix(".yaml")
+
+    # Act
+    result = fr.validate(path)
+
+    # Assert
+    assert (result.valid, result.mse) == (True, 0)
+
+
+def test_replay_uses_the_declared_project_base(relative_recipe):
+    # Arrange
+    from matplotlib import pyplot as plt
+
+    from figrecipe._host._project_files import project_files
+
+    # Act
+    with project_files(Path.cwd(), base=relative_recipe.parent):
+        figure, axes = fr.reproduce(relative_recipe.name)
+    plt.close(figure.fig)
+
+    # Assert
+    assert list(axes.lines[0].get_ydata()) == [5, 7, 6]
+
+
+def test_replay_relative_zip_in_a_host(relative_recipe):
+    # Arrange
+    from zipfile import ZipFile
+
+    from matplotlib import pyplot as plt
+
+    source = relative_recipe.with_suffix(".yaml")
+    archive = relative_recipe.with_suffix(".zip")
+    with ZipFile(archive, "w") as bundle:
+        bundle.write(source, "recipe.yaml")
+        for data in source.parent.joinpath("plot_data").glob("*"):
+            bundle.write(data, data.relative_to(source.parent))
+
+    # Act
+    figure, axes = fr.reproduce(archive)
+    plt.close(figure.fig)
+
+    # Assert
+    assert list(axes.lines[0].get_ydata()) == [5, 7, 6]
+
+
 def test_nothing_is_written_through_a_link_beside_it(tmp_path, in_a_host):
     # Arrange
     outside = tmp_path / "outside"

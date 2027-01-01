@@ -255,24 +255,23 @@ def reproduce(
     from .._host._project_files import recipe_files
     from .._host._zip import is_zip, read_zip
 
-    path = Path(path)
+    with recipe_files(path) as recipe_path:
+        # Check if this is a new-format bundle (ZIP with spec.json).
+        if recipe_path.suffix.lower() == ".zip" and is_zip(recipe_path):
+            with read_zip(recipe_path) as zf:
+                members = zf.namelist()
+                names = {name.rsplit("/", 1)[-1] for name in members}
+                has_spec = any(is_spec_member(name) for name in members)
+                has_recipe = bool({"recipe.yaml", "recipe.yml"} & names)
 
-    # Check if this is a new-format bundle (ZIP with spec.json)
-    if path.suffix.lower() == ".zip" and is_zip(path):
-        with recipe_files(path), read_zip(path) as zf:
-            members = zf.namelist()
-            names = {name.rsplit("/", 1)[-1] for name in members}
-            has_spec = any(is_spec_member(name) for name in members)
-            has_recipe = bool({"recipe.yaml", "recipe.yml"} & names)
+                if has_spec and not has_recipe:
+                    from .._bundle._load import reproduce_bundle
 
-            if has_spec and not has_recipe:
-                # Use new bundle reproduction
-                from .._bundle._load import reproduce_bundle
+                    return reproduce_bundle(recipe_path, apply_style=apply_style)
 
-                return reproduce_bundle(path, apply_style=apply_style)
-
-    # Use old recipe-based reproduction
-    return _reproduce_core(path, calls=calls, skip_decorations=skip_decorations)
+        return _reproduce_core(
+            recipe_path, calls=calls, skip_decorations=skip_decorations
+        )
 
 
 def info(path: Union[str, Path]) -> Dict[str, Any]:
