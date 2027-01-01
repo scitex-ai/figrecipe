@@ -120,6 +120,11 @@ def extract(
                 )
             if not output and (destination.exists() or destination.is_symlink()):
                 raise _existing_default_output(destination)
+            if destination.is_dir():
+                raise click.ClickException(
+                    f"Could not write extracted data to '{destination}' (is a directory). "
+                    "Choose a different directory with --output."
+                )
             # A dangling symlink can share a target before there is an inode.
             key = identity if identity is not None else destination.resolve()
             if key in seen:

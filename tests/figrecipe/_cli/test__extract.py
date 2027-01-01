@@ -247,15 +247,19 @@ def test_extract_explains_blocked_output_directory(tmp_path, kind):
 
 
 @pytest.mark.parametrize("export_format", ["csv", "json", "npz"])
+@pytest.mark.parametrize("blocked_stem", ["trace", "trace-2"])
 def test_extract_identifies_blocked_output_file(
-    tmp_path, two_panel_recipe, export_format
+    tmp_path, two_panel_recipe, export_format, blocked_stem
 ):
     # Arrange
     output = tmp_path / "selected"
-    blocked = output / f"trace.{export_format}"
+    blocked = output / f"{blocked_stem}.{export_format}"
     blocked.mkdir(parents=True)
     marker = blocked / "keep"
     marker.write_bytes(b"existing data")
+    other_stem = "trace-2" if blocked_stem == "trace" else "trace"
+    other = output / f"{other_stem}.{export_format}"
+    other.write_bytes(b"previous export")
 
     # Act
     result = CliRunner().invoke(
@@ -266,11 +270,13 @@ def test_extract_identifies_blocked_output_file(
     # Assert
     assert (
         result.exit_code,
-        f"Could not write extracted data to '{blocked}'" in result.output,
+        f"Could not write extracted data to '{blocked}' (is a directory)."
+        in result.output,
         "Choose a different directory with --output." in result.output,
         "Extracted:" in result.output or "Data saved to:" in result.output,
         marker.read_bytes(),
-    ) == (1, True, True, False, b"existing data")
+        other.read_bytes(),
+    ) == (1, True, True, False, b"existing data", b"previous export")
 
 
 @pytest.mark.parametrize("export_format", ["csv", "json", "npz"])
