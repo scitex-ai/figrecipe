@@ -33,7 +33,7 @@ import click
 @click.option(
     "--show",
     is_flag=True,
-    help="Display the figure interactively.",
+    help="Display the figure. With --output, save it before displaying.",
 )
 @click.option(
     "--allow-tex",
@@ -75,9 +75,10 @@ def reproduce(
     from .._utils._bundle import resolve_recipe_path
 
     source_path = Path(source)
+    save_output = not show or output is not None
 
     try:
-        if not show:
+        if save_output:
             output_path = _image_output(source_path, output, fmt)
             source_paths = {source_path.resolve()}
             if source_path.suffix.lower() != ".zip" or source_path.is_dir():
@@ -107,9 +108,7 @@ def reproduce(
     try:
         if failures:
             raise click.ClickException(f"Replay was incomplete: {failures[0]}")
-        if show:
-            plt.show()
-        else:
+        if save_output:
             inputs = declared_sources(fig) or ()
             data_dir = output_recipe.with_name(f"{output_recipe.stem}_data").resolve()
             if any(Path(input_path).is_relative_to(data_dir) for input_path in inputs):
@@ -157,6 +156,8 @@ def reproduce(
             saved = fig.savefig(output_path, dpi=dpi)
             image_path = saved[0] if isinstance(saved, tuple) else output_path
             click.echo(f"Saved: {image_path}")
+        if show:
+            plt.show()
     except click.ClickException:
         raise
     except Exception as e:

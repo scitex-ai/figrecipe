@@ -137,3 +137,43 @@ def test_reproduce_legacy_recipe_without_export_dpi_defaults_to_300(tmp_path):
         assert (result.exit_code, round(replay.info["dpi"][0])) == (0, 300), (
             result.output
         )
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected_output"),
+    [([], False), (["--output", "replay.png"], True)],
+    ids=["preview-only", "preview-and-export"],
+)
+def test_reproduce_show_honors_an_explicit_output(
+    png_at_144_dpi, arguments, expected_output, monkeypatch
+):
+    # Arrange
+    monkeypatch.chdir(png_at_144_dpi.parent)
+    output = png_at_144_dpi.with_name("replay.png")
+    default_output = png_at_144_dpi.with_suffix(".reproduced.png")
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["reproduce", str(png_at_144_dpi), "--show", *arguments]
+    )
+
+    # Assert
+    assert (result.exit_code, output.exists(), default_output.exists()) == (
+        0,
+        expected_output,
+        False,
+    ), result.output
+
+
+def test_reproduce_show_refuses_to_overwrite_its_source(png_at_144_dpi):
+    # Arrange
+    before = png_at_144_dpi.read_bytes()
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        ["reproduce", str(png_at_144_dpi), "--show", "--output", str(png_at_144_dpi)],
+    )
+
+    # Assert
+    assert (result.exit_code, png_at_144_dpi.read_bytes()) == (2, before), result.output

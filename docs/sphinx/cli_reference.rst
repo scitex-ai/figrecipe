@@ -54,7 +54,8 @@ Reproduce a figure from its saved recipe.
 
 The default output is ``recipe.reproduced.png``. Use a different output
 stem from the source recipe because reproduction writes recipe and data
-files alongside the exported image.
+files alongside the exported image. Use ``--show`` alone to preview the figure
+without exporting it, or combine it with ``--output`` to save before displaying.
 
 compose
 ^^^^^^^
