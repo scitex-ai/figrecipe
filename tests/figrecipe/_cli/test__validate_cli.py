@@ -1,5 +1,6 @@
 """Input checks for the public validate command."""
 
+import json
 from zipfile import ZipFile
 
 import pytest
@@ -57,6 +58,52 @@ def test_validate_accepts_usable_mse_thresholds(recipe, options, expected):
 
     # Assert
     assert (result.exit_code, expected in result.stdout) == (0, True)
+
+
+@pytest.mark.parametrize(
+    "options", [["--json", "validate"], ["validate", "--json", "--quiet"]]
+)
+def test_validate_emits_json_with_the_effective_threshold(recipe, options):
+    # Arrange
+    args = [*options, str(recipe), "--threshold", "0.25", "--strict"]
+    # Act
+    result = CliRunner().invoke(main, args)
+    # Assert
+    assert (result.exit_code, json.loads(result.stdout)) == (
+        0,
+        {
+            "valid": True,
+            "mse": 0.0,
+            "threshold": 0.0,
+            "message": "Recipe produces consistent output",
+            "replay_warnings": [],
+        },
+    )
+
+
+def test_validate_emits_json_for_incomplete_replay(recipe):
+    # Arrange
+    recipe.write_text(
+        """
+figrecipe: '1.0'
+axes:
+  ax_0_0:
+    calls:
+      - {id: line, function: unavailable_plot_tool, args: [], kwargs: {}}
+""",
+        encoding="utf-8",
+    )
+    # Act
+    result = CliRunner().invoke(main, ["validate", "--json", str(recipe)])
+    # Assert
+    report = json.loads(result.stdout)
+    assert (
+        result.exit_code,
+        report["valid"],
+        report["mse"],
+        "Replay was incomplete" in report["message"],
+        "unavailable_plot_tool" in " ".join(report["replay_warnings"]),
+    ) == (1, False, 0.0, True, True)
 
 
 def test_validate_names_recipe_with_yaml_syntax_error(tmp_path):

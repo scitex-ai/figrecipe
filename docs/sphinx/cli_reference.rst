@@ -221,6 +221,11 @@ validation even if both renders agree.
    #   --threshold FLOAT    Finite, non-negative MSE threshold (default: 100)
    #   --strict             Fail on any difference
 
+Use ``figrecipe validate --json recipe.yaml`` to read a completed validation
+result in a script. It includes the verdict, MSE, threshold, and any replay
+warnings. MSE is ``null`` when it cannot be compared. A failed check still exits
+with status 1. Input errors go to standard error.
+
 info
 ^^^^
 

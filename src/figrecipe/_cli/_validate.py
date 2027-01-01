@@ -2,9 +2,13 @@
 # -*- coding: utf-8 -*-
 """validate command - Verify recipe reproducibility."""
 
+import json
+from math import isfinite
 from pathlib import Path
 
 import click
+
+from ._json_output import json_requested
 
 
 def _validate_threshold(
@@ -39,11 +43,15 @@ def _validate_threshold(
     is_flag=True,
     help="Only output pass/fail status.",
 )
+@click.option(
+    "--json", "as_json", is_flag=True, help="Output the validation result as JSON."
+)
 def validate(
     source: str,
     threshold: float,
     strict: bool,
     quiet: bool,
+    as_json: bool,
 ) -> None:
     """Check recipe self-consistency by comparing two replayed renders.
 
@@ -53,6 +61,9 @@ def validate(
     figure.png and figure.yaml).
     Incomplete replays fail the check. This standalone check does not compare
     against the original image.
+
+    JSON output takes precedence over --quiet. The exit status still reflects
+    whether validation passed.
 
     \b
     Example:
@@ -73,12 +84,21 @@ def validate(
     except Exception as e:
         raise click.ClickException(f"Validation failed for '{source_path}': {e}") from e
 
-    if quiet:
-        if result.valid:
-            click.echo("PASS")
-        else:
-            click.echo("FAIL")
-            raise SystemExit(1)
+    if json_requested(as_json):
+        click.echo(
+            json.dumps(
+                {
+                    "valid": result.valid,
+                    "mse": result.mse if isfinite(result.mse) else None,
+                    "threshold": threshold,
+                    "message": result.message,
+                    "replay_warnings": result.replay_warnings,
+                },
+                allow_nan=False,
+            )
+        )
+    elif quiet:
+        click.echo("PASS" if result.valid else "FAIL")
     else:
         click.echo(f"Validation: {'PASS' if result.valid else 'FAIL'}")
         click.echo(f"MSE: {result.mse:.6f}")
@@ -87,5 +107,5 @@ def validate(
         if hasattr(result, "message") and result.message:
             click.echo(f"Message: {result.message}")
 
-        if not result.valid:
-            raise SystemExit(1)
+    if not result.valid:
+        raise SystemExit(1)
