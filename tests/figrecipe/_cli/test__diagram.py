@@ -170,6 +170,39 @@ def test_split_loads_graph_and_reports_single_part(tmp_path):
     assert "doesn't need splitting" in result.stdout
 
 
+@pytest.mark.parametrize("link_method", ["symlink_to", "hardlink_to"])
+def test_split_rejects_source_alias_before_writing_any_part(tmp_path, link_method):
+    # Arrange
+    source = _graph_recipe(tmp_path)
+    before = source.read_bytes()
+    first_part = tmp_path / "graph_part1.mmd"
+    second_part = tmp_path / "graph_part2.mmd"
+    getattr(second_part, link_method)(source)
+    # Act
+    result = CliRunner().invoke(diagram, ["split", str(source), "--max-nodes", "1"])
+    # Assert
+    assert (
+        result.exit_code,
+        "Choose a different output" in result.output,
+        source.read_bytes(),
+        first_part.exists(),
+        second_part.samefile(source),
+    ) == (2, True, before, False, True)
+
+
+def test_split_writes_both_parts_to_requested_directory(tmp_path):
+    # Arrange
+    source = _graph_recipe(tmp_path)
+    output = tmp_path / "parts"
+    # Act
+    _invoke(["split", str(source), "--max-nodes", "1", "--output-dir", str(output)])
+    # Assert
+    assert sorted(path.name for path in output.glob("*.mmd")) == [
+        "graph_part1.mmd",
+        "graph_part2.mmd",
+    ]
+
+
 def test_render_graphviz_uses_real_backend_or_reports_missing_binary(tmp_path):
     # Arrange: no mock or online fallback; assert the exact local outcome.
     source = _graph_recipe(tmp_path)
