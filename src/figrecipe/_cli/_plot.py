@@ -16,7 +16,7 @@ from ._image_format import check_output_format, image_format_option
 @click.option(
     "-o",
     "--output",
-    type=click.Path(),
+    type=click.Path(dir_okay=False),
     help="Output path (default: spec_name.png).",
 )
 @image_format_option

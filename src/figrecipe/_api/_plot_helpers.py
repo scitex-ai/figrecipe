@@ -21,7 +21,7 @@ from ._text_axis import TextAxis, register_x_types
 
 
 def protect_plot_inputs(fig, output, save_recipe, spec_path, data_paths):
-    """Reject export destinations that name the spec or data just read."""
+    """Reject directory destinations and paths that would overwrite plot inputs."""
     from .._host._project_files import in_project, locate
     from ._save_config import paths_overlap, resolve_save_paths
     from ._separate_legend import separate_legend_paths
@@ -32,6 +32,7 @@ def protect_plot_inputs(fig, output, save_recipe, spec_path, data_paths):
     resolve_output = locate if in_project() else Path
     suffixes = [suffix.lower() for suffix in output.suffixes]
     destinations = (resolve_output(output),)
+    data_dir = None
     if suffixes[-2:] not in ([".fig", ".zip"], [".plt", ".zip"]):
         image, recipe, _ = resolve_save_paths(output)
         destinations = (resolve_output(image),) + tuple(
@@ -42,13 +43,21 @@ def protect_plot_inputs(fig, output, save_recipe, spec_path, data_paths):
         if save_recipe:
             destinations += (resolve_output(recipe),)
             data_dir = resolve_output(recipe.with_name(f"{recipe.stem}_data")).resolve()
-            if any(Path(path).is_relative_to(data_dir) for path in data_paths):
-                raise ValueError(
-                    "This output would write into a source data directory. "
-                    "Choose a different --output."
-                )
-            if data_dir.is_dir():
-                destinations += tuple(data_dir.iterdir())
+
+    for destination in destinations:
+        if destination.is_dir():
+            raise ValueError(
+                f"Output '{destination}' is a directory. Choose a different --output."
+            )
+
+    if data_dir is not None:
+        if any(Path(path).is_relative_to(data_dir) for path in data_paths):
+            raise ValueError(
+                "This output would write into a source data directory. "
+                "Choose a different --output."
+            )
+        if data_dir.is_dir():
+            destinations += tuple(data_dir.iterdir())
 
     if spec_path is not None and paths_overlap(destinations, (spec_path,)):
         raise ValueError(

@@ -62,6 +62,45 @@ def test_save_recipe_refuses_an_explicit_input_collision(tmp_path):
     ) == (1, True, original, False), result.output
 
 
+@pytest.mark.parametrize(
+    ("blocked_name", "output_name", "flags", "exit_code"),
+    [
+        ("export", "export", [], 2),
+        ("export.png", "export", [], 1),
+        ("export.yaml", "export.png", ["--save-recipe"], 1),
+    ],
+    ids=["explicit-directory", "derived-image", "paired-recipe"],
+)
+def test_plot_rejects_output_directories_before_writing(
+    tmp_path, blocked_name, output_name, flags, exit_code
+):
+    # Arrange
+    from click.testing import CliRunner
+
+    from figrecipe._cli import main
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text("plots: [{type: line, x: [0, 1], y: [0, 2]}]\n", encoding="utf-8")
+    blocked = tmp_path / blocked_name
+    blocked.mkdir()
+    marker = blocked / "keep"
+    marker.write_bytes(b"existing data")
+
+    # Act
+    result = CliRunner().invoke(
+        main, ["plot", str(spec), "-o", str(tmp_path / output_name), *flags]
+    )
+
+    # Assert
+    assert (
+        result.exit_code,
+        str(blocked) in result.output,
+        "is a directory" in result.output.lower(),
+        sorted(path.name for path in tmp_path.iterdir()),
+        marker.read_bytes(),
+    ) == (exit_code, True, True, sorted([blocked_name, spec.name]), b"existing data")
+
+
 @pytest.mark.parametrize("dpi", ["0", "-10"])
 def test_plot_rejects_non_positive_dpi(tmp_path, dpi):
     # Arrange
