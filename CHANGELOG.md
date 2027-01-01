@@ -32,6 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fractional values, and boxplot styles only affect their own artists.
 - Declarative plotting validates panel positions and p-values, loads both bounds
   of CSV-backed bands, and warns when twin axes cannot be replayed.
+- Declarative plots load single-array NPZ files and find CSV data next to the
+  specification. They preserve zero-valued coordinates and avoid overwriting
+  input files when exporting.
+- Replayed and bundled raster figures retain the saved export DPI. The plot
+  and replay commands accept equivalent JPEG and TIFF filename extensions.
+  Replay saves an explicit output before opening the preview with `--show`.
+- The Python and CLI inspection and extraction commands accept saved images
+  with YAML sidecars, as well as unpacked or zipped YAML recipe bundles.
 
 ### Changed
 
