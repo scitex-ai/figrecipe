@@ -197,6 +197,47 @@ def test_reproduce_refuses_alias_between_image_and_recipe(recorded_line):
     ), result.output
 
 
+@pytest.mark.parametrize(
+    "caption, status, conflict, yaml_written, prefix",
+    [
+        ("A figure caption", 2, True, False, b"existing"),
+        ("", 0, False, True, b"\x89PNG"),
+    ],
+)
+def test_reproduce_protects_image_from_caption_alias(
+    tmp_path, caption, status, conflict, yaml_written, prefix
+):
+    # Arrange
+    import matplotlib.pyplot as plt
+    from click.testing import CliRunner
+
+    import figrecipe as fr
+    from figrecipe._cli import main
+
+    source = tmp_path / "source.yaml"
+    fig, ax = fr.subplots()
+    ax.plot([0, 1], [1, 3], id="line")
+    fig.set_caption(caption)
+    try:
+        fig.save_recipe(source)
+    finally:
+        plt.close(fig.fig)
+    image = tmp_path / "export.png"
+    image.write_bytes(b"existing output")
+    image.with_suffix(".tex").hardlink_to(image)
+
+    # Act
+    result = CliRunner().invoke(main, ["reproduce", str(source), "-o", str(image)])
+
+    # Assert
+    assert (
+        result.exit_code,
+        "outputs conflict" in result.output,
+        image.with_suffix(".yaml").exists(),
+        image.read_bytes().startswith(prefix),
+    ) == (status, conflict, yaml_written, True), result.output
+
+
 def _yml_recipe_source(recipe, source_name):
     source = recipe.with_name(source_name)
     if source != recipe:

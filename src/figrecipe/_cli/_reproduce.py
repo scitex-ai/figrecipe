@@ -66,6 +66,7 @@ def reproduce(
     from .._api._separate_legend import separate_legend_paths
     from .._reproducer._warnings import capture_replay_failures
     from .._serializer._derived_sources import declared_sources
+    from .._serializer._save import _assemble_caption_text
     from .._serializer._utils import can_reuse_data_links
     from .._utils._bundle import resolve_recipe_path
 
@@ -109,6 +110,12 @@ def reproduce(
             raise click.ClickException(f"Replay was incomplete: {failures[0]}")
         if save_output:
             inputs = declared_sources(fig) or ()
+            if paths_overlap(
+                (output_recipe.with_suffix(".tex"),), (output_image, output_recipe)
+            ) and _assemble_caption_text(fig.record):
+                raise click.UsageError(
+                    "Caption and figure outputs conflict. Choose a different --output."
+                )
             data_dir = output_recipe.with_name(f"{output_recipe.stem}_data").resolve()
             if any(Path(input_path).is_relative_to(data_dir) for input_path in inputs):
                 raise click.UsageError(
