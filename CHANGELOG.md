@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Redrawn figures keep the grid in front of or behind the plotted data as set with `set_axisbelow()`.
 - Editor pages load their files locally and work without an internet connection.
 - Redrawn figures keep the legend font. Size edits in the recipe now apply to
   axis labels, tick labels, legends, and default scatter points.

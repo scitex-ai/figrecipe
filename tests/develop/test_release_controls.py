@@ -82,11 +82,6 @@ def _mismatched_version_tag(_repo):
     return "v9999.0.0"
 
 
-def _missing_release_notes_tag(repo):
-    (repo / "CHANGELOG.md").write_text(f"## [{VERSION}]\n\n## [Older]\nOlder notes\n")
-    return f"v{VERSION}"
-
-
 def test_release_source_accepts_promoted_commit_with_version_and_notes(
     jobs, release_repo, tmp_path
 ):
@@ -107,12 +102,9 @@ def test_release_source_accepts_promoted_commit_with_version_and_notes(
             _unpromoted_source_tag, "is not a step of main", id="outside-main"
         ),
         pytest.param(
-            _mismatched_version_tag, "pyproject.toml says", id="version-mismatch"
-        ),
-        pytest.param(
-            _missing_release_notes_tag,
-            "CHANGELOG.md says nothing",
-            id="missing-release-notes",
+            _mismatched_version_tag,
+            "pyproject.toml has another version",
+            id="version-mismatch",
         ),
     ],
 )
@@ -131,6 +123,45 @@ def test_release_source_rejects_invalid_source(
         message in result.stdout + result.stderr,
         output,
     ) == (False, True, "")
+
+
+@pytest.mark.parametrize(
+    "release_notes, expected_code, expected_notes",
+    [("- This release.\n", 0, "- This release.\n"), ("", 1, "")],
+    ids=["current-notes-only", "missing-notes"],
+)
+def test_release_build_extracts_current_notes(
+    jobs, tmp_path, release_notes, expected_code, expected_notes
+):
+    # Arrange
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "CHANGELOG.md").write_text(
+        f"## [Unreleased]\nNewer notes\n## [{VERSION}]\n"
+        f"{release_notes}## [Older]\nOlder notes\n"
+    )
+    step = next(
+        step
+        for step in jobs["build"]["steps"]
+        if step.get("name") == "The notes of this version"
+    )
+
+    # Act
+    result = subprocess.run(
+        ["bash"],
+        input=step["run"],
+        text=True,
+        cwd=tmp_path,
+        env=dict(os.environ, TAG=f"v{VERSION}"),
+        capture_output=True,
+        timeout=STALL_SECONDS,
+    )
+
+    # Assert
+    assert (result.returncode, (tmp_path / "notes/notes.md").read_text()) == (
+        expected_code,
+        expected_notes,
+    ), result.stdout + result.stderr
 
 
 def test_release_build_checks_out_proven_commit(jobs):

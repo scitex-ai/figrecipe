@@ -122,17 +122,18 @@ def _build_and_save_plotter(plot_type, sdir):
     return recipe
 
 
-def _save_reference_panel(sdir, name="reference"):
-    """Save a simple reference line panel."""
+@pytest.fixture
+def reference_recipe(tmp_path):
+    """Save a reference line panel for the current test."""
+    path = tmp_path / "reference.png"
     fig, ax = fr.subplots(axes_width_mm=40, axes_height_mm=30)
     ax.plot([0, 1, 2], [0, 1, 0], id="ref_line")
-    recipe = sdir / f"{name}.yaml"
     try:
-        fr.save(fig, str(sdir / f"{name}.png"), verbose=False)
+        fr.save(fig, str(path), verbose=False)
     except ValueError:
         pass
     plt.close("all")
-    return recipe
+    return path.with_suffix(".yaml")
 
 
 def _recorded_size_mm(recipe_path):
@@ -142,11 +143,10 @@ def _recorded_size_mm(recipe_path):
     return (width_in * _MM_PER_INCH, height_in * _MM_PER_INCH)
 
 
-def _compose_plotter_beside_reference(plot_type, sdir):
+def _compose_plotter_beside_reference(plot_type, sdir, reference_recipe):
     """Compose the plotter recipe beside a reference panel (mm-based) at their
     recorded sizes, then save the COMPOSED recipe. Returns its path."""
     plotter_recipe = _build_and_save_plotter(plot_type, sdir)
-    reference_recipe = _save_reference_panel(sdir)
 
     plotter_w, plotter_h = _recorded_size_mm(plotter_recipe)
     reference_w, reference_h = _recorded_size_mm(reference_recipe)
@@ -193,11 +193,13 @@ def test_plotter_single_embed_round_trips(plot_type, tmp_dir):
 @pytest.mark.parametrize(
     "plot_type", COMPOSE_OF_COMPOSED_SUBSET, ids=COMPOSE_OF_COMPOSED_SUBSET
 )
-def test_plotter_compose_of_composed_round_trips(plot_type, tmp_dir):
+def test_plotter_compose_of_composed_round_trips(plot_type, tmp_dir, reference_recipe):
     # Arrange
     sdir = tmp_dir / "sources"
     sdir.mkdir(exist_ok=True)
-    composed_recipe = _compose_plotter_beside_reference(plot_type, sdir)
+    composed_recipe = _compose_plotter_beside_reference(
+        plot_type, sdir, reference_recipe
+    )
     host_fig, host_ax = fr.subplots(axes_width_mm=160, axes_height_mm=110)
     host_ax.plot([0, 1, 2, 3], [3, 2, 1, 0], id="host_line")
     host_ax.embed(str(composed_recipe), bounds=[0.45, 0.45, 0.5, 0.5])

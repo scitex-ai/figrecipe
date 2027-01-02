@@ -1178,7 +1178,7 @@ class TestCLIIntegration:
     """Integration tests for CLI."""
 
     def test_module_invocation_returncode_zero(self):
-        """`python -m figrecipe --help` should exit 0."""
+        """`python -m figrecipe --help` should exit 0 and print CLI help."""
         # Arrange
         import subprocess
         import sys
@@ -1188,22 +1188,19 @@ class TestCLIIntegration:
             [sys.executable, "-m", "figrecipe", "--help"],
             capture_output=True,
             text=True,
+            timeout=30,
         )
         # Assert
-        assert result.returncode == 0, result.stderr
-
-    def test_module_invocation_stdout_mentions_figrecipe(self):
-        """`python -m figrecipe --help` stdout should mention the package name."""
-        # Arrange
-        import subprocess
-        import sys
-
-        # Act
-        result = subprocess.run(
-            [sys.executable, "-m", "figrecipe", "--help"],
-            capture_output=True,
-            text=True,
+        assert (result.returncode, "figrecipe" in result.stdout) == (0, True), (
+            result.stderr
         )
+
+    def test_module_invocation_stdout_mentions_figrecipe(self, runner):
+        """The Click command writes the package name to stdout."""
+        # Arrange
+        args = ["--help"]
+        # Act
+        result = runner.invoke(main, args)
         # Assert
         assert "figrecipe" in result.stdout
 

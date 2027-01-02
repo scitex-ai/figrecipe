@@ -16,6 +16,7 @@ DECORATION_METHODS = {
     "set_aspect",
     "legend",
     "grid",
+    "set_axisbelow",
     "axhline",
     "axvline",
     # Recorded as decorations (serializable args, generic record+replay): they
