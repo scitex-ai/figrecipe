@@ -73,6 +73,17 @@ def is_tracking() -> bool:
     return _active_tracker() is not None
 
 
+def _is_staged(path: Union[str, Path]) -> bool:
+    """True for a file in the staging folder of ``stx.io.save``.
+
+    scitex-io lets a figure write into a temporary ``.figrecipe-*`` folder and
+    moves the files to their place afterwards. The place is what scitex-io
+    reports; the staged path is gone when the run ends, so recording it too
+    made clew call the run incomplete.
+    """
+    return any(part.startswith(".figrecipe-") for part in Path(path).parent.parts)
+
+
 def record_output(path: Union[str, Path]) -> None:
     """Record ``path`` as a clew output of the active session (best-effort).
 
@@ -80,6 +91,8 @@ def record_output(path: Union[str, Path]) -> None:
     ``derived_from`` declaration (clew's level-2 minimal slice). A clew too
     old to accept a declaration records the output undeclared.
     """
+    if _is_staged(path):
+        return
     tracker = _active_tracker()
     if tracker is None:
         return
@@ -113,6 +126,12 @@ def record_environment(extra: dict) -> None:
         _logger.debug("figrecipe: clew record_environment failed: %s", exc)
 
 
+def _final_place(staged: Path) -> Path:
+    """``staged`` without its staging folder: the innermost one is ours."""
+    at = max(i for i, p in enumerate(staged.parts) if p.startswith(".figrecipe-"))
+    return Path(*staged.parts[:at], *staged.parts[at + 1 :])
+
+
 def record_font_environment(recipe: Union[str, Path]) -> None:
     """Record which fonts this host resolved for ``recipe`` in the clew run.
 
@@ -126,7 +145,10 @@ def record_font_environment(recipe: Union[str, Path]) -> None:
     try:
         from ..styles._font_request import font_environment
 
-        entry = {"recipe": os.path.realpath(str(recipe)), **font_environment()}
+        recipe = Path(os.path.realpath(str(recipe)))
+        if _is_staged(recipe):  # name the place it is moved to
+            recipe = _final_place(recipe)
+        entry = {"recipe": str(recipe), **font_environment()}
     except Exception as exc:  # never break the real save
         _logger.debug("figrecipe: font environment unavailable: %s", exc)
         return
