@@ -139,7 +139,11 @@ def record_font_environment(recipe: Union[str, Path]) -> None:
     try:
         from ..styles._font_request import font_environment
 
-        entry = {"recipe": os.path.realpath(str(recipe)), **font_environment()}
+        recipe = Path(os.path.realpath(str(recipe)))
+        if _is_staged(recipe):  # name the place it is moved to
+            at = [p.startswith(".figrecipe-") for p in recipe.parts].index(True)
+            recipe = Path(*recipe.parts[:at], *recipe.parts[at + 1 :])
+        entry = {"recipe": str(recipe), **font_environment()}
     except Exception as exc:  # never break the real save
         _logger.debug("figrecipe: font environment unavailable: %s", exc)
         return
