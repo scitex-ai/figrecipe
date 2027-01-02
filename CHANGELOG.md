@@ -7,50 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.58.2] - 2027-01-01
+## [0.58.2] - 2027-01-02
 
 ### Added
 
-- Compose editable panels from saved recipes and their image, PDF, or EPS exports.
-- Inspect recipe metadata without opening its data files, and export the first
-  recorded trace as CSV using the examples in the quick start.
+- Combine saved figures into editable panels using their recipes or their image,
+  PDF, or EPS exports.
+- View recipe details without loading the data. The Quick Start shows how to
+  export a plotted series to CSV.
 
 ### Fixed
 
-- Pages no longer load files from other hosts.
-- Reproduced legends retain their font, and save validation reports legend font changes.
-- Save validation distinguishes pixel-identical replays from differences within tolerance.
-- Validation fails when replay dimensions differ, even when the overlapping pixels match.
-- Extended crop margins preserve transparent and partially transparent backgrounds.
-- Edited recipe sizes apply to axis labels, tick labels, legends, and default scatter points.
-- Replaying a figure preserves shared labels, subplot label positions, colorbars,
-  separate legends, math fonts, vector font settings, and raster backgrounds.
-  Shared labels clear panel content in composed PNG, PDF, and SVG exports.
-- Replay and export preserve named table columns, timezones, uncertainty bounds,
-  weighted histograms, histogram bin counts, and backing data inside ZIP recipes.
-- Compositions retain repeated panels and their attribution. Output paths that
-  alias source images or recipe data are rejected.
-- The CLI explains missing plot data and unsupported output formats. Recipes keep
-  their bundle data on re-save, and refreshed ZIP previews retain their background.
-- Replay exports of the same figure can share an output stem across image formats
-  while preserving links to the source data.
-- Heatmap annotations stay legible on transparent cells, confusion matrices show
-  fractional values, and boxplot styles only affect their own artists.
-- Declarative plotting validates panel positions and p-values, loads both bounds
-  of CSV-backed bands, and warns when twin axes cannot be replayed.
-- Declarative plots load single-array NPZ files and find CSV data next to the
-  specification. They preserve zero-valued coordinates and avoid overwriting
-  input files when exporting.
-- Replayed and bundled raster figures retain the saved export DPI. The plot
-  and replay commands accept equivalent JPEG and TIFF filename extensions.
-  Replay saves an explicit output before opening the preview with `--show`.
-- The Python and CLI inspection and extraction commands accept saved images
-  with YAML sidecars, as well as unpacked or zipped YAML recipe bundles.
-- In hosted Python programs, relative paths work for replay, validation,
-  inspection, and data extraction. Extraction also finds the CSV files next
-  to the target of a recipe symlink within the project.
-- Python validation rejects negative or non-finite error thresholds before
-  replaying the recipe.
+- Editor pages load their files locally and work without an internet connection.
+- Redrawn figures keep the legend font. Size edits in the recipe now apply to
+  axis labels, tick labels, legends, and default scatter points.
+- The save check reports legend font changes and distinguishes exact pixel
+  matches from small differences. A redraw with a different width or height fails
+  validation even when the overlapping pixels match.
+- Crop margins keep transparent and partially transparent backgrounds. Redraws
+  and ZIP previews also keep the saved background and export resolution.
+- Redraws keep shared labels, panel label positions, colorbars, separate legends,
+  and settings for math and vector fonts. Shared labels stay clear of the plots in
+  combined PNG, PDF, and SVG figures.
+- Redrawing and exporting preserve named table columns, timezones, uncertainty
+  bounds, histogram weights and bins, and data stored inside ZIP recipes.
+- Combined figures keep repeated panels and their credits. Export refuses to
+  overwrite source images or recipe data. The same base filename can be used for
+  redraws in different image formats while keeping links to the source data.
+- Heatmap labels stay readable over transparent cells, confusion matrices show
+  fractional values, and boxplot styles affect only their own plots.
+- Plot specifications check panel positions and p-values, read single-array NPZ
+  files and nearby CSVs, keep coordinates of zero, and read both limits of a band
+  from CSV. They warn when a second axis cannot be redrawn and protect input files.
+- The command line names missing plot data and unsupported output formats. Plot
+  and redraw accept equivalent JPEG and TIFF extensions. With `--show`, redraw
+  writes the requested file before showing the preview.
+- Python and command-line inspection and data export accept images with recipes
+  beside them, plus plain or zipped recipe folders. In hosted Python programs,
+  relative paths work for redraw, validation, inspection, and data export. Export
+  also finds CSVs beside the target of a recipe link within the project.
+- Python validation rejects negative or non-finite error thresholds up front.
 
 ### Changed
 
