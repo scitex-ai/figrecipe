@@ -20,15 +20,24 @@ def corner_background(img):
             if img.mode == "P":
                 with pixel.convert("RGBA") as rgba:
                     palette_colors.append(rgba.getpixel((0, 0)))
+    alpha_corners = palette_colors or (corners if img.mode in ("LA", "RGBA") else [])
+    alphas = [pixel[-1] for pixel in alpha_corners]
+    clear_count = alphas.count(0)
+    # A binary-alpha boundary may leave just one corner clear. If partial
+    # alpha is present, a lone clear corner does not override the background.
+    keep_clear = clear_count >= 2 or (
+        clear_count == 1 and all(alpha in (0, 255) for alpha in alphas)
+    )
     if img.mode == "P":
-        counts = Counter(palette_colors)
+        counts = Counter(
+            color for color in palette_colors if not keep_clear or color[-1] == 0
+        )
         color = max(counts, key=lambda color: (counts[color], color[-1] == 0))
         indices = sorted(i for i, rgba in zip(corners, palette_colors) if rgba == color)
         # Choose an observed index even when multiple entries render identically.
         return int(indices[(len(indices) - 1) // 2])
     median = np.median(corners, axis=0)
-    if img.mode in ("LA", "RGBA") and sum(pixel[-1] == 0 for pixel in corners) >= 2:
-        # When content covers half the corners, retain the transparent background.
+    if keep_clear:
         median[-1] = 0
     if np.ndim(median) == 0:
         return int(median)

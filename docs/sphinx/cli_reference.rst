@@ -143,6 +143,14 @@ crop
 
 Crop whitespace from figure images.
 
+When a raster crop adds pixels beyond the original image, the new margin
+uses the four original corners. The margin stays fully transparent if two
+or more corners are fully transparent, or if one corner is fully transparent
+and the other three are opaque. Otherwise RGB and grayscale images use the
+median of each channel, including alpha if present. Indexed images use the
+most frequent corner color including alpha, with transparent colors winning
+ties. An unused transparent palette entry does not affect the margin.
+
 .. code-block:: bash
 
    figrecipe crop figure.png -o cropped.png

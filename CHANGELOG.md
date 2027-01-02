@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reproduced legends retain their font, and save validation reports legend font changes.
 - Save validation distinguishes pixel-identical replays from differences within tolerance.
 - Validation fails when replay dimensions differ, even when the overlapping pixels match.
-- Extended crop margins preserve partially transparent backgrounds.
+- Extended crop margins preserve transparent and partially transparent backgrounds.
 - Edited recipe sizes apply to axis labels, tick labels, legends, and default scatter points.
 - Replaying a figure preserves shared labels, subplot label positions, colorbars,
   separate legends, math fonts, vector font settings, and raster backgrounds.
