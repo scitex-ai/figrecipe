@@ -47,6 +47,7 @@ def test_hitmap_json_writes_actual_image(images, tmp_path, mode, position):
     # Act
     result = CliRunner().invoke(main, variants[position])
     data = json.loads(result.stdout)
+    size_fields = {"original_size", "reproduced_size", "compared_size"}
     with Image.open(output) as rendered:
         size = rendered.size
     # Assert
@@ -57,6 +58,7 @@ def test_hitmap_json_writes_actual_image(images, tmp_path, mode, position):
         data["stats"]["mismatch_pixels"],
         data["stats"]["mse"],
         size,
+        size_fields.isdisjoint(data["stats"]),
     ) == (
         0,
         str(output),
@@ -64,6 +66,7 @@ def test_hitmap_json_writes_actual_image(images, tmp_path, mode, position):
         1,
         650.25,
         (10, 10),
+        True,
     )
 
 
@@ -81,6 +84,46 @@ def test_hitmap_text_remains_available(images, tmp_path):
     result = CliRunner().invoke(main, args)
     # Assert
     assert (result.exit_code, "Hitmap saved:" in result.stdout) == (0, True)
+
+
+@pytest.fixture
+def different_size_hitmap_args(tmp_path):
+    original = tmp_path / "original.png"
+    reproduced = tmp_path / "reproduced.png"
+    Image.new("RGB", (12, 9), "white").save(original)
+    Image.new("RGB", (10, 11), "white").save(reproduced)
+    return ["show-hitmap", str(original), str(reproduced), "--no-bbox"]
+
+
+def test_hitmap_text_warns_when_only_overlap_matches(different_size_hitmap_args):
+    # Arrange
+    runner = CliRunner()
+    # Act
+    result = runner.invoke(main, different_size_hitmap_args)
+    # Assert
+    assert (
+        result.exit_code,
+        "original 12 × 9" in result.stdout,
+        "reproduced 10 × 11" in result.stdout,
+        "compared only the 10 × 9 overlap" in result.stdout,
+    ) == (0, True, True, True)
+
+
+def test_hitmap_json_reports_overlap_dimensions(different_size_hitmap_args):
+    # Arrange
+    args = [*different_size_hitmap_args, "--json"]
+    # Act
+    result = CliRunner().invoke(main, args)
+    stats = json.loads(result.stdout)["stats"]
+    # Assert
+    assert (
+        result.exit_code,
+        stats.get("original_size"),
+        stats.get("reproduced_size"),
+        stats.get("compared_size"),
+        stats["total_pixels"],
+        stats["match_pixels"],
+    ) == (0, [12, 9], [10, 11], [10, 9], 90, 90)
 
 
 def test_hitmap_missing_input_is_usage_error(tmp_path):

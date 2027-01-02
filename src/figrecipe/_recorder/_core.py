@@ -14,6 +14,7 @@ import matplotlib
 
 from .._utils._grid import grid_id, parse_grid_id
 from .._utils._reproducible import now_isoformat
+from ._save_figure import figure_record_to_dict
 
 
 class _AutoFigureId(str):
@@ -346,6 +347,9 @@ class FigureRecord:
     # Project files behind the figure whose recorded origin stands under it:
     # {"file", "text"} each. The drawn line itself is one of ``figure_texts``.
     sources: Optional[List[Dict[str, Any]]] = None
+    output_transparent: Optional[bool] = None
+    output_facecolor: Optional[Union[str, List[float]]] = None
+    output_dpi: Optional[Union[int, float]] = None
     # The id figrecipe generated for this record, if it did (else None).
     auto_id: Optional[str] = field(default=None, init=False, repr=False, compare=False)
 
@@ -372,98 +376,33 @@ class FigureRecord:
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for serialization."""
-        result = {
-            "figrecipe": "1.0",
-            "id": self.id,
-            "created": self.created,
-            "matplotlib_version": self.matplotlib_version,
-            "figure": {
-                "figsize": list(self.figsize),
-                "dpi": self.dpi,
-            },
-            "axes": {k: v.to_dict() for k, v in self.axes.items()},
-        }
-        # Persist grid shape (nrows, ncols) so panel-letter assignment is
-        # deterministic when the recipe is re-loaded for reproduction.
-        if self.nrows is not None and self.ncols is not None:
-            result["figure"]["nrows"] = self.nrows
-            result["figure"]["ncols"] = self.ncols
-        # Add layout if set
-        if self.layout is not None:
-            result["figure"]["layout"] = self.layout
-        # Add style if set
-        if self.style is not None:
-            result["figure"]["style"] = self.style
-        # Add the full captured rcParams delta (primitives) if set
-        if self.rcparams:
-            result["figure"]["rcparams"] = self.rcparams
-        # Add constrained_layout if True
-        if self.constrained_layout:
-            result["figure"]["constrained_layout"] = True
-        if self.sharex is not False:
-            result["figure"]["sharex"] = self.sharex
-        if self.sharey is not False:
-            result["figure"]["sharey"] = self.sharey
-        # Persist the collapse flag only when True (keeps recipes lean); the
-        # reproducer skips the constrained_layout panel pin for a collapsed save.
-        if self.layout_collapsed:
-            result["figure"]["layout_collapsed"] = True
-        # Persist the clew-tracked flag only when True (keeps recipes lean).
-        if self.clew_tracked:
-            result["figure"]["clew_tracked"] = True
-        # Add suptitle if set
-        if self.suptitle is not None:
-            result["figure"]["suptitle"] = self.suptitle
-        # Add supxlabel if set
-        if self.supxlabel is not None:
-            result["figure"]["supxlabel"] = self.supxlabel
-        # Add supylabel if set
-        if self.supylabel is not None:
-            result["figure"]["supylabel"] = self.supylabel
-        # Add figure-level text annotations if any
-        if self.figure_texts:
-            result["figure"]["texts"] = self.figure_texts
-        # Add panel_labels if set
-        if self.panel_labels is not None:
-            result["figure"]["panel_labels"] = self.panel_labels
-        # Add metadata section for scientific figures
-        metadata = {}
-        if self.title_metadata is not None:
-            metadata["title"] = self.title_metadata
-        if self.caption is not None:
-            metadata["caption"] = self.caption
-        if self.stats is not None:
-            metadata["stats"] = self.stats
-        if self.sources:
-            metadata["sources"] = self.sources
-        if metadata:
-            result["metadata"] = metadata
-        # Add crop_info if set (for bbox recalculation after cropping)
-        if self.crop_info is not None:
-            result["figure"]["crop_info"] = self.crop_info
-        # Add tight-content layout if captured (for crop-aware composition)
-        if self.content_bbox is not None:
-            result["figure"]["content_bbox"] = self.content_bbox
-        if self.panel_bbox is not None:
-            result["figure"]["panel_bbox"] = self.panel_bbox
-        if self.content_size_mm is not None:
-            result["figure"]["content_size_mm"] = self.content_size_mm
-        # Add mm_layout if set (for consistent cropping on reproduce)
-        if self.mm_layout is not None:
-            result["figure"]["mm_layout"] = self.mm_layout
-        # Add colorbars if set
-        if self.colorbars:
-            result["figure"]["colorbars"] = self.colorbars
-        # Add per-panel caption texts if set
-        if self.figure_panel_captions is not None:
-            result["figure"]["panel_captions"] = self.figure_panel_captions
-        return result
+        return figure_record_to_dict(self)
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "FigureRecord":
         """Create from dictionary."""
         fig_data = data.get("figure", {})
         metadata = data.get("metadata", {})
+        output_dpi = fig_data.get("output_dpi")
+        if (
+            not isinstance(output_dpi, (int, float))
+            or isinstance(output_dpi, bool)
+            or not 0 < output_dpi < float("inf")
+        ):
+            output_dpi = None
+        transparent = fig_data.get("output_transparent")
+        facecolor = fig_data.get("output_facecolor")
+        if facecolor not in ("auto", "none") and not (
+            isinstance(facecolor, list)
+            and len(facecolor) == 4
+            and all(
+                isinstance(channel, (int, float))
+                and not isinstance(channel, bool)
+                and 0 <= channel <= 1
+                for channel in facecolor
+            )
+        ):
+            facecolor = None
         record = cls(
             id=data["id"] if "id" in data else _new_figure_id(),
             created=data.get("created", ""),
@@ -496,6 +435,9 @@ class FigureRecord:
             figure_panel_captions=fig_data.get("panel_captions"),
             panel_bbox=fig_data.get("panel_bbox"),
             sources=metadata.get("sources"),
+            output_transparent=transparent if isinstance(transparent, bool) else None,
+            output_facecolor=facecolor,
+            output_dpi=output_dpi,
         )
 
         # Reconstruct axes

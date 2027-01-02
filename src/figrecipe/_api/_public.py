@@ -251,33 +251,35 @@ def reproduce(
         with _tex_choice.allow_tex():
             return reproduce(path, calls, skip_decorations, apply_style)
 
+    from .._bundle._paths import is_spec_member
     from .._host._project_files import recipe_files
     from .._host._zip import is_zip, read_zip
 
-    path = Path(path)
+    with recipe_files(path) as recipe_path:
+        # Check if this is a new-format bundle (ZIP with spec.json).
+        if recipe_path.suffix.lower() == ".zip" and is_zip(recipe_path):
+            with read_zip(recipe_path) as zf:
+                members = zf.namelist()
+                names = {name.rsplit("/", 1)[-1] for name in members}
+                has_spec = any(is_spec_member(name) for name in members)
+                has_recipe = bool({"recipe.yaml", "recipe.yml"} & names)
 
-    # Check if this is a new-format bundle (ZIP with spec.json)
-    if path.suffix.lower() == ".zip" and is_zip(path):
-        with recipe_files(path), read_zip(path) as zf:
-            namelist = zf.namelist()
-            # Check for spec.json (new bundle format)
-            has_spec = any(n.endswith("spec.json") for n in namelist)
-            has_recipe = any(
-                n.endswith("recipe.yaml") or n.endswith("recipe.yml") for n in namelist
-            )
+                if has_spec and not has_recipe:
+                    from .._bundle._load import reproduce_bundle
 
-            if has_spec and not has_recipe:
-                # Use new bundle reproduction
-                from .._bundle._load import reproduce_bundle
+                    return reproduce_bundle(recipe_path, apply_style=apply_style)
 
-                return reproduce_bundle(path, apply_style=apply_style)
-
-    # Use old recipe-based reproduction
-    return _reproduce_core(path, calls=calls, skip_decorations=skip_decorations)
+        return _reproduce_core(
+            recipe_path, calls=calls, skip_decorations=skip_decorations
+        )
 
 
 def info(path: Union[str, Path]) -> Dict[str, Any]:
-    """Get information about a recipe without reproducing."""
+    """Inspect recipe metadata without loading its referenced data files.
+
+    Accepts a YAML recipe, an image with a same-stem YAML sidecar, or an
+    unpacked directory or ZIP bundle containing a YAML recipe.
+    """
     return get_recipe_info(path)
 
 
@@ -294,7 +296,8 @@ def extract_data(
     Parameters
     ----------
     path : str or Path
-        Path to the saved recipe.
+        YAML recipe, image with a same-stem YAML recipe, or unpacked
+        directory or ZIP bundle containing a YAML recipe.
     axes : str, optional
         Select an axes key such as ``r0c0`` or its legacy spelling ``ax_0_0``.
 
@@ -305,10 +308,12 @@ def extract_data(
         added to repeated IDs.
     """
     from .._serializer._utils import claim_data_name
+    from .._utils._bundle import bundle_recipe_source
     from .._utils._grid import grid_id, parse_grid_id
     from ._extract import DECORATION_FUNCS, extract_call_data
 
-    records = load_recipe(path).axes
+    with bundle_recipe_source(Path(path)) as recipe_path:
+        records = load_recipe(recipe_path).axes
     if axes is not None:
         position = parse_grid_id(axes)
         key = grid_id(*position) if position is not None else axes
@@ -347,9 +352,9 @@ def validate(
     Parameters
     ----------
     path : str or Path
-        Path to .yaml recipe file.
+        Path to a saved recipe or ZIP bundle.
     mse_threshold : float
-        Maximum acceptable MSE for validation to pass (default: 100).
+        Finite, non-negative maximum MSE for validation to pass (default: 100).
 
     Returns
     -------

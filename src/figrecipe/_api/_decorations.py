@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """Axes decoration helpers for declarative plot creation."""
 
+from numbers import Real
 from typing import Any, Dict, List
 
 
@@ -70,6 +71,14 @@ def apply_stat_annotations(ax, annotations: List[Dict[str, Any]]) -> None:
         y = ann.get("y")
         text = ann.get("text")
         p_value = ann.get("p_value")
+        if p_value is not None and (
+            isinstance(p_value, bool)
+            or not isinstance(p_value, Real)
+            or not 0 <= p_value <= 1
+        ):
+            raise ValueError(
+                f"p_value must be a number between 0 and 1; got {p_value!r}."
+            )
         style = ann.get("style", "stars")
 
         ax.add_stat_annotation(

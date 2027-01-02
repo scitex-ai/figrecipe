@@ -57,6 +57,23 @@ def test_every_file_the_bundle_names_is_there():
     assert missing == []
 
 
+def test_served_bundle_uses_current_package_version():
+    # Arrange
+    version = re.search(
+        r'^version = "([^"]+)"', (REPO / "pyproject.toml").read_text(), re.M
+    )[1]
+    assets = stamp.BUNDLE / "assets"
+    entry = (assets / "workspace.js").read_text()
+    editor_chunk = re.search(r'from"\./(mobile-[^"]+\.js)"', entry)[1]
+    # Act
+    fallback_in_both_entries = (
+        f'"{version}"' in entry,
+        f'"{version}"' in (assets / editor_chunk).read_text(),
+    )
+    # Assert
+    assert fallback_in_both_entries == (True, True)
+
+
 def test_build_script_writes_the_stamp():
     # Arrange
     package = json.loads((stamp.FRONTEND / "package.json").read_text())

@@ -94,4 +94,42 @@ def test_control_altered_recipe_data_fails_validation(_out):
     assert result.valid is False
 
 
+def test_validation_rejects_one_extra_column_with_identical_overlap(_out, caplog):
+    # Arrange
+    import yaml
+
+    import figrecipe as fr
+    from figrecipe._api._save_recipe_stage import validate_and_report
+
+    fig, ax = fr.subplots(figsize=(4, 3))
+    ax.plot([0, 1], [0, 1])
+    ax.set_visible(False)
+    image, recipe, _ = fr.save(fig, _out / "blank.png", validate=False, verbose=False)
+    data = yaml.safe_load(recipe.read_text())
+    data["figure"]["figsize"][0] += 1.25 / 150
+    next(iter(data["axes"].values()))["visible"] = False
+    recipe.write_text(yaml.safe_dump(data))
+
+    # Act
+    _, _, result = validate_and_report(
+        fig,
+        recipe,
+        image,
+        recipe,
+        validate_mse_threshold=100,
+        validate_error_level="debug",
+        verbose=True,
+    )
+
+    # Assert
+    assert (
+        result.size_reproduced[1] - result.size_original[1],
+        result.mse,
+        result.valid,
+        result.status,
+        "Reproducibility Validation: FAILED" in caplog.text,
+        "Reproducibility Validation: FAILED" in result.summary(),
+    ) == (1, 0, False, "FAILED", True, True)
+
+
 # EOF

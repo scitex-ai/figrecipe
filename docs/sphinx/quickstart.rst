@@ -81,6 +81,11 @@ For sharing reproducible figures, use the **ZIP bundle format**:
     # Or reproduce directly
     fig, ax = fr.reproduce("figure.zip")
 
+Older ZIPs without a YAML recipe can draw
+traces from multiple panels into one. Look for the original figure under
+``exports/``. To reproduce its editable panel layout, use a bundle containing
+``recipe.yaml`` or the original YAML recipe and its data.
+
 Saving Figures
 --------------
 
@@ -129,7 +134,8 @@ FigRecipe creates different outputs depending on format:
 Reproducing a Figure
 --------------------
 
-Recreate any figure from its recipe:
+Keep ``trig_plot_data/`` next to ``trig_plot.yaml`` when moving or copying
+the recipe. Recreate the figure from its recipe:
 
 .. code-block:: python
 
@@ -138,7 +144,7 @@ Recreate any figure from its recipe:
     # From YAML recipe
     fig, ax = fr.reproduce("trig_plot.yaml")
 
-    # Save the replay and check it against the configured tolerance.
+    # Save the replay under a new name.
     fr.save(fig, "reproduced.png")
 
     # From ZIP bundle
@@ -161,14 +167,24 @@ FigRecipe provides a comprehensive CLI:
     # Reproduce a figure
     figrecipe reproduce trig_plot.yaml -o reproduced.png
 
-    # Validate reproduction fidelity
+    # Check that two replays agree
     figrecipe validate trig_plot.yaml
 
-    # Compare two images
+    # Compare the replay with the saved original
     figrecipe diff trig_plot.png reproduced.png
+
+    # Export one CSV per trace
+    figrecipe extract trig_plot.yaml -o exported/
 
     # Launch GUI editor
     figrecipe gui open trig_plot.yaml
+
+The export writes ``exported/sine.csv`` and ``exported/cosine.csv`` using the
+trace IDs in the first example.
+
+``figrecipe validate`` compares two replays of the recipe.
+``figrecipe diff`` compares the original and replayed images. For this command,
+``Comparison: MATCH`` means their dimensions and RGB values agree.
 
 MCP Server for AI Agents
 ------------------------

@@ -337,7 +337,7 @@ class TestHelperFunctions:
         # Assert
         from figrecipe._api._plot import _parse_axes_position
         ax_spec = {"row": 1, "col": 2}
-        row, col = _parse_axes_position(ax_spec)
+        row, col = _parse_axes_position(ax_spec, nrows=2, ncols=3)
         assert row == 1
 
     def test_parse_axes_position_row_col_part_2(self):
@@ -347,7 +347,7 @@ class TestHelperFunctions:
         # Assert
         from figrecipe._api._plot import _parse_axes_position
         ax_spec = {"row": 1, "col": 2}
-        row, col = _parse_axes_position(ax_spec)
+        row, col = _parse_axes_position(ax_spec, nrows=2, ncols=3)
         assert col == 2
 
     def test_parse_axes_position_panel_part_1(self):
@@ -357,7 +357,7 @@ class TestHelperFunctions:
         # Assert
         from figrecipe._api._plot import _parse_axes_position
         ax_spec = {"panel": "1, 2"}
-        row, col = _parse_axes_position(ax_spec)
+        row, col = _parse_axes_position(ax_spec, nrows=2, ncols=3)
         assert row == 1
 
     def test_parse_axes_position_panel_part_2(self):
@@ -367,7 +367,7 @@ class TestHelperFunctions:
         # Assert
         from figrecipe._api._plot import _parse_axes_position
         ax_spec = {"panel": "1, 2"}
-        row, col = _parse_axes_position(ax_spec)
+        row, col = _parse_axes_position(ax_spec, nrows=2, ncols=3)
         assert col == 2
 
     def test_parse_axes_position_default_part_1(self):
@@ -377,7 +377,7 @@ class TestHelperFunctions:
         # Assert
         from figrecipe._api._plot import _parse_axes_position
         ax_spec = {}
-        row, col = _parse_axes_position(ax_spec)
+        row, col = _parse_axes_position(ax_spec, nrows=2, ncols=3)
         assert row == 0
 
     def test_parse_axes_position_default_part_2(self):
@@ -387,7 +387,7 @@ class TestHelperFunctions:
         # Assert
         from figrecipe._api._plot import _parse_axes_position
         ax_spec = {}
-        row, col = _parse_axes_position(ax_spec)
+        row, col = _parse_axes_position(ax_spec, nrows=2, ncols=3)
         assert col == 0
 
 

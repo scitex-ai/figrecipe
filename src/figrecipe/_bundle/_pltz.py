@@ -14,6 +14,28 @@ from .._host._zip import read_members, read_zip, write_members, write_zip
 __all__ = ["Pltz"]
 
 
+def _preview_background(spec: dict) -> dict:
+    """Read only supported background values from a saved bundle spec."""
+    background = spec.get("export_background")
+    if not isinstance(background, dict):
+        return {}
+
+    result = {}
+    transparent = background.get("transparent")
+    if isinstance(transparent, bool):
+        result["transparent"] = transparent
+    facecolor = background.get("facecolor")
+    if facecolor in ("auto", "none") or (
+        isinstance(facecolor, list)
+        and len(facecolor) == 4
+        and all(
+            type(channel) in (int, float) and 0 <= channel <= 1 for channel in facecolor
+        )
+    ):
+        result["facecolor"] = facecolor
+    return result
+
+
 class Pltz:
     """Single-plot bundle (.plt.zip).
 
@@ -108,7 +130,9 @@ class Pltz:
         return cls(path)
 
     @classmethod
-    def create(cls, path: Union[str, Path], fig) -> "Pltz":
+    def create(
+        cls, path: Union[str, Path], fig, *, dpi: Optional[int] = None, facecolor=None
+    ) -> "Pltz":
         """Save a RecordingFigure as a .plt.zip bundle.
 
         Parameters
@@ -117,6 +141,10 @@ class Pltz:
             Output path. If it doesn't end in .zip, .zip is appended.
         fig : RecordingFigure
             Figure created with figrecipe.subplots().
+        dpi : int, optional
+            Resolution for the bundled export.
+        facecolor : Matplotlib color, optional
+            Background color for the export and regenerated previews.
 
         Returns
         -------
@@ -125,7 +153,7 @@ class Pltz:
         """
         from ._save import save_bundle
 
-        actual_path = save_bundle(fig, path)
+        actual_path = save_bundle(fig, path, dpi=dpi, facecolor=facecolor)
         return cls(actual_path)
 
     def get_preview(self) -> Optional[bytes]:
@@ -162,11 +190,17 @@ class Pltz:
 
             matplotlib.use("Agg")
             from ._load import reproduce_bundle
+            from ._save import _save_export
 
-            fig, axes = reproduce_bundle(self.path)
-            mpl_fig = fig.fig if hasattr(fig, "fig") else fig
+            fig, _ = reproduce_bundle(self.path)
             buf = io.BytesIO()
-            mpl_fig.savefig(buf, format="png", dpi=150)
+            _save_export(
+                fig,
+                buf,
+                format="png",
+                dpi=150,
+                **_preview_background(self.spec),
+            )
             buf.seek(0)
             return buf.read()
         except Exception:

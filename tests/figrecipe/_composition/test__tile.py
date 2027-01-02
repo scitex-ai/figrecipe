@@ -60,6 +60,30 @@ class TestTiledRoundTrip:
         # Assert
         assert not (tmp_path / "composed-not-reproduced.png").exists()
 
+    def test_repeated_source_roundtrips_as_two_panels(self, tmp_path):
+        """Two labels can reference the same recipe without losing a panel."""
+        # Arrange
+        panel = _make_panel(tmp_path, "shared", (3, 2))
+        original = tmp_path / "original.png"
+        replay = tmp_path / "replay.png"
+        # Act
+        fig, axes = fr.compose(
+            layout=[["A", "B"]], sources={"A": panel, "B": panel}, panel_labels=True
+        )
+        fr.save(fig, original, validate=False, verbose=False)
+        reproduced, replayed_axes = fr.reproduce(original.with_suffix(".yaml"))
+        fr.save(reproduced, replay, validate=False, verbose=False)
+        # Assert
+        assert (
+            len(axes),
+            replayed_axes.size,
+            original.read_bytes() == replay.read_bytes(),
+        ) == (
+            2,
+            2,
+            True,
+        )
+
 
 class TestTiledNoWhitespace:
     """Every row spans the full width W (no ragged edge)."""
@@ -74,8 +98,7 @@ class TestTiledNoWhitespace:
             rows, four_panels, width_mm=180, gap_mm=gap
         )
         row_spans = [
-            sum(sources_mm[four_panels[lab]]["size_mm"][0] for lab in row)
-            + (len(row) - 1) * gap
+            sum(sources_mm[lab]["size_mm"][0] for lab in row) + (len(row) - 1) * gap
             for row in rows
         ]
         # Assert
@@ -93,7 +116,7 @@ class TestTiledEqualRowHeight:
         sources_mm, _canvas = build_tiled_sources(
             rows, four_panels, width_mm=180, gap_mm=1.0
         )
-        heights = [sources_mm[four_panels[lab]]["size_mm"][1] for lab in rows[0]]
+        heights = [sources_mm[lab]["size_mm"][1] for lab in rows[0]]
         # Assert
         assert max(heights) - min(heights) < TOL
 
@@ -111,8 +134,8 @@ class TestTiledEdgeToEdge:
         )
         placed = [
             (
-                sources_mm[four_panels[lab]]["xy_mm"][0],
-                sources_mm[four_panels[lab]]["size_mm"][0],
+                sources_mm[lab]["xy_mm"][0],
+                sources_mm[lab]["size_mm"][0],
             )
             for lab in rows[0]
         ]
@@ -136,8 +159,8 @@ class TestTiledFirstRowOnTop:
         sources_mm, _canvas = build_tiled_sources(
             rows, four_panels, width_mm=180, gap_mm=1.0
         )
-        top_y = max(sources_mm[four_panels[lab]]["xy_mm"][1] for lab in rows[0])
-        d_y = sources_mm[four_panels["D"]]["xy_mm"][1]
+        top_y = max(sources_mm[lab]["xy_mm"][1] for lab in rows[0])
+        d_y = sources_mm["D"]["xy_mm"][1]
         # Assert
         assert top_y < d_y
 

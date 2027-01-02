@@ -69,6 +69,7 @@ yticks:                  # Custom y-axis ticks (same format)
   labels: ["Low", "Med", "High"]
 """
 
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
@@ -165,14 +166,13 @@ del _s, _BRAND_ALIAS
 #: The source line, in points: that of the legend in the SCITEX style.
 SOURCE_FONTSIZE = 6
 
-# Keys that are not matplotlib kwargs
+# Keys handled by the spec before calling the recording axes.
 RESERVED_KEYS = {
     "type",
     "x",
     "y",
     "z",
     "data",
-    "id",
     "data_file",
     "style",
     "u",
@@ -193,6 +193,9 @@ def create_figure_from_spec(
     save_recipe: bool = False,
     show: bool = False,
     sources=None,
+    *,
+    data_directory: Optional[Path] = None,
+    spec_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Create a matplotlib figure from a declarative spec.
 
@@ -211,6 +214,10 @@ def create_figure_from_spec(
     sources : figrecipe._api._sources.Sources, optional
         Looked-up origins, written under the figure. Never read from *spec*:
         whoever writes the spec does not get to write the source.
+    data_directory : Path, optional
+        Local fallback directory when a relative data file is absent in the working directory.
+    spec_path : Path, optional
+        Source specification file to protect during export.
 
     Returns
     -------
@@ -223,21 +230,27 @@ def create_figure_from_spec(
     import figrecipe as fr
 
     from .._host._tex import check_offered
+    from .._serializer._clew import collecting_inputs
+    from ._plot_helpers import protect_plot_inputs
 
     check_offered(spec)
 
     # Extract figure config
     fig_config = spec.get("figure", {})
-    style = fig_config.get("style")
+    nrows = fig_config.get("nrows", 1)
+    ncols = fig_config.get("ncols", 1)
+    for field, count in (("nrows", nrows), ("ncols", ncols)):
+        if not isinstance(count, Integral) or isinstance(count, bool) or count < 1:
+            raise ValueError(
+                f"figure.{field} must be a positive integer; got {count!r}."
+            )
 
     # Apply style if specified
+    style = fig_config.get("style")
     if style:
         fr.load_style(style)
 
     # Create figure
-    nrows = fig_config.get("nrows", 1)
-    ncols = fig_config.get("ncols", 1)
-
     fig_kwargs = {}
     if "width_mm" in fig_config:
         fig_kwargs["axes_width_mm"] = fig_config["width_mm"] / ncols
@@ -256,18 +269,14 @@ def create_figure_from_spec(
         axes_array = _normalize_axes_array(axes, nrows, ncols)
 
         # Handle plots specification
-        if "plots" in spec:
-            # Single axes mode - apply to first axes
-            ax = axes_array[0, 0]
-            _draw_axes(ax, spec)
-
-        elif "axes" in spec or "subplots" in spec:
-            # Multi-axes mode (support both "axes" and "subplots" keys)
-            axes_specs = spec.get("axes") or spec.get("subplots", [])
-            for ax_spec in axes_specs:
-                row, col = _parse_axes_position(ax_spec)
-                ax = axes_array[row, col]
-                _draw_axes(ax, ax_spec)
+        with collecting_inputs() as plot_inputs:
+            if "plots" in spec:
+                _draw_axes(axes_array[0, 0], spec, data_directory)
+            elif "axes" in spec or "subplots" in spec:
+                axes_specs = spec.get("axes") or spec.get("subplots", [])
+                for ax_spec in axes_specs:
+                    row, col = _parse_axes_position(ax_spec, nrows, ncols)
+                    _draw_axes(axes_array[row, col], ax_spec, data_directory)
 
         # Add figure caption if specified
         caption = spec.get("caption")
@@ -286,6 +295,7 @@ def create_figure_from_spec(
         # Save or show
         if output_path:
             output_path = Path(output_path)
+            protect_plot_inputs(fig, output_path, save_recipe, spec_path, plot_inputs)
             result = _save_figure(fig, output_path, dpi, save_recipe, facecolor, result)
 
         from .._quality._figure_warnings import figure_warnings
@@ -303,14 +313,16 @@ def create_figure_from_spec(
     return result
 
 
-def _draw_axes(ax, spec: Dict[str, Any]) -> None:
+def _draw_axes(ax, spec: Dict[str, Any], data_directory: Optional[Path]) -> None:
     """Draw one axes: its plots, its decorations, then readable x ticks."""
     from ._plot_helpers import apply_decorations, apply_plots
 
     if "plots" not in spec:
         apply_decorations(ax, spec)
         return
-    x_axis = apply_plots(ax, spec["plots"], PLOT_TYPES, RESERVED_KEYS)
+    x_axis = apply_plots(
+        ax, spec["plots"], PLOT_TYPES, RESERVED_KEYS, data_directory=data_directory
+    )
     apply_decorations(ax, x_axis.place(spec))
     if "xticks" not in spec:
         x_axis.fit_ticks(ax)
@@ -342,20 +354,34 @@ def _normalize_axes_array(axes, nrows: int, ncols: int) -> np.ndarray:
         return axes
 
 
-def _parse_axes_position(ax_spec: Dict) -> tuple:
-    """Parse axes position from spec (supports row/col or panel formats)."""
+def _parse_axes_position(ax_spec: Dict, nrows: int, ncols: int) -> tuple[int, int]:
+    """Resolve a zero-based panel position before indexing the axes array."""
     if "panel" in ax_spec:
-        # Parse panel like "0,0" or "0,1"
         panel = ax_spec["panel"]
-        if isinstance(panel, str):
-            parts = panel.split(",")
-            row = int(parts[0].strip())
-            col = int(parts[1].strip()) if len(parts) > 1 else 0
-        else:
-            row, col = 0, 0
+        parts = panel.split(",") if isinstance(panel, str) else []
+        try:
+            if len(parts) == 1:
+                parts.append("0")
+            row, col = map(int, parts)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid panel {panel!r}: panel must be a row or 'row,col' string."
+            ) from exc
     else:
         row = ax_spec.get("row", 0)
         col = ax_spec.get("col", 0)
+    if not all(
+        isinstance(index, Integral) and not isinstance(index, bool)
+        for index in (row, col)
+    ):
+        raise ValueError(
+            f"Panel row and col must be zero-based integers; got {row!r}, {col!r}."
+        )
+    if not (0 <= row < nrows and 0 <= col < ncols):
+        raise ValueError(
+            f"Panel at row {row}, col {col} is outside the {nrows} by {ncols} grid. "
+            "Count rows and columns from zero."
+        )
     return row, col
 
 
@@ -438,7 +464,7 @@ def _save_figure(
         result["image_path"] = img_path
         result["recipe_path"] = recipe_path
     else:
-        fig.savefig(
+        img_path, _, _ = fig.savefig(
             output_path,
             dpi=dpi,
             facecolor=facecolor,
@@ -446,7 +472,7 @@ def _save_figure(
             save_recipe=False,
             validate=False,
         )
-        result["image_path"] = output_path
+        result["image_path"] = img_path
 
     return result
 

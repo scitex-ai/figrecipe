@@ -6,14 +6,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .._host._pictures import open_picture
+from .._utils._bundle import find_companion_recipe
+from ._source_parser import VECTOR_EXTENSIONS, is_image_file
 
 
 def _placed_size_mm(image: Path):
     """The size of a picture's panel when notes stand below it, from its recipe."""
     import yaml
 
-    recipe = image.with_suffix(".yaml")
-    if not recipe.is_file():
+    recipe = find_companion_recipe(image)
+    if recipe is None:
         return None
     try:
         figure = (yaml.safe_load(recipe.read_text(encoding="utf-8")) or {})["figure"]
@@ -60,40 +62,49 @@ def solve_layout_to_mm(
     -------
     dict
         Sources dict with mm positioning: {path: {"xy_mm": ..., "size_mm": ...}}
+        When a path repeats, keys identify placements and each spec carries its source.
     """
     # Get sizes of all sources
     sizes = []
     for src in sources:
         path = Path(src)
-        if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".gif"}:
-            with open_picture(path) as img:
-                # Assume 300 dpi, convert to mm
-                w_mm = img.width / 300 * 25.4
-                h_mm = img.height / 300 * 25.4
-                sizes.append(_placed_size_mm(path) or (w_mm, h_mm))
-        else:
+        if not is_image_file(path):
             recorded = _recorded_size_mm(path) if recorded_sizes else None
             sizes.append(recorded or (60.0, 45.0))
+            continue
+
+        is_vector = path.suffix.lower() in VECTOR_EXTENSIONS
+        if is_vector and (recipe := find_companion_recipe(path)) is not None:
+            # The editable recipe can supply the size without rendering the SVG.
+            recorded = _recorded_size_mm(recipe) if recorded_sizes else None
+            sizes.append(recorded or (60.0, 45.0))
+            continue
+
+        with open_picture(path) as img:
+            # SVG is drawn at 96 dpi. Keep the 300 dpi convention for rasters.
+            dpi = 96 if is_vector else 300
+            size_mm = (img.width / dpi * 25.4, img.height / dpi * 25.4)
+            sizes.append(_placed_size_mm(path) or size_mm)
 
     # Calculate positions based on layout
-    sources_mm = {}
+    placements = []
     x, y = 0.0, 0.0
 
     if layout == "horizontal":
-        for src, (w, h) in zip(sources, sizes):
-            sources_mm[src] = {"xy_mm": (x, 0.0), "size_mm": (w, h)}
+        for w, h in sizes:
+            placements.append({"xy_mm": (x, 0.0), "size_mm": (w, h)})
             x += w + gap_mm
     elif layout == "vertical":
-        for src, (w, h) in zip(sources, sizes):
-            sources_mm[src] = {"xy_mm": (0.0, y), "size_mm": (w, h)}
+        for w, h in sizes:
+            placements.append({"xy_mm": (0.0, y), "size_mm": (w, h)})
             y += h + gap_mm
     else:  # grid
         import math
 
         ncols = cols or max(1, int(math.ceil(math.sqrt(len(sources)))))
         col, row_height = 0, 0.0
-        for src, (w, h) in zip(sources, sizes):
-            sources_mm[src] = {"xy_mm": (x, y), "size_mm": (w, h)}
+        for w, h in sizes:
+            placements.append({"xy_mm": (x, y), "size_mm": (w, h)})
             row_height = max(row_height, h)
             col += 1
             x += w + gap_mm
@@ -102,7 +113,12 @@ def solve_layout_to_mm(
                 y += row_height + gap_mm
                 row_height = 0.0
 
-    return sources_mm
+    if len(set(sources)) == len(sources):
+        return dict(zip(sources, placements))
+    return {
+        f"panel_{index}": {**placement, "source": source}
+        for index, (source, placement) in enumerate(zip(sources, placements), start=1)
+    }
 
 
 __all__ = ["solve_layout_to_mm"]

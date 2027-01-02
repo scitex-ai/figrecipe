@@ -30,10 +30,10 @@ def run_metadata(tmp_path):
     clew = pytest.importorskip("scitex_clew")
     if not os.environ.get("SCITEX_STORE_DSN"):
         pytest.skip("needs a clew store: set SCITEX_STORE_DSN to a throwaway one")
+    tracker = clew.start_tracking(f"figrecipe-font-env-{uuid.uuid4().hex[:8]}")
     saved = os.environ.get(CJK_FONT_ENV)
     os.environ[CJK_FONT_ENV] = FALLBACK
     reset_cjk_font_cache()
-    tracker = clew.start_tracking(f"figrecipe-font-env-{uuid.uuid4().hex[:8]}")
     try:
         fig, ax = fr.subplots()
         ax.plot([0, 1], [1, 0], id="line")

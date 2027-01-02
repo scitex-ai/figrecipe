@@ -35,10 +35,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
+from matplotlib import rcdefaults
 
 from .._host._project_files import write_beside
+from .._host._turn import drawing
+from ..styles._rcparams import apply_recorded_rcparams
 
-__all__ = ["legend_paths_for_figure", "save_separate_legends"]
+__all__ = ["legend_paths_for_figure", "save_separate_legends", "separate_legend_paths"]
 
 
 def legend_paths_for_figure(image_path: Path) -> Tuple[Path, Path]:
@@ -75,6 +78,45 @@ def _legend_recipe(params: Dict[str, Any], image_filename: str) -> Dict[str, Any
         "labels": list(params.get("labels", [])),
         "kwargs": params.get("kwargs", {}),
     }
+
+
+def separate_legend_paths(fig, image_path: Path) -> List[Tuple[Path, Path]]:
+    """Return the image and recipe paths for each pending standalone legend."""
+    mpl_fig = getattr(fig, "_fig", fig)
+    params_list = getattr(mpl_fig, "_separate_legend_params", None) or []
+    base_img, base_yml = legend_paths_for_figure(image_path)
+    return [
+        (
+            base_img.with_name(f"{base_img.stem}_{i}{base_img.suffix}"),
+            base_yml.with_name(f"{base_yml.stem}_{i}.yaml"),
+        )
+        if i
+        else (base_img, base_yml)
+        for i in range(len(params_list))
+    ]
+
+
+def _render_legend(params, fmt, dpi, rcparams) -> bytes:
+    with drawing():
+        if rcparams is not None:
+            rcdefaults()
+            apply_recorded_rcparams(rcparams)
+        legend_fig = plt.figure(figsize=tuple(params.get("figsize", (4, 2))))
+        try:
+            legend_fig.legend(
+                handles=params.get("handles", []),
+                labels=params.get("labels", []),
+                loc="center",
+                frameon=bool(params.get("frameon", True)),
+                fancybox=bool(params.get("fancybox", False)),
+                shadow=bool(params.get("shadow", False)),
+                **(params.get("kwargs") or {}),
+            )
+            image = io.BytesIO()
+            legend_fig.savefig(image, format=fmt, dpi=dpi, bbox_inches="tight")
+            return image.getvalue()
+        finally:
+            plt.close(legend_fig)
 
 
 def save_separate_legends(
@@ -117,38 +159,14 @@ def save_separate_legends(
     if not params_list:
         return []
 
-    image_path = Path(image_path)
-    base_img, base_yml = legend_paths_for_figure(image_path)
-
+    rcparams = getattr(getattr(fig, "record", None), "rcparams", None)
     written: List[Tuple[Path, Optional[Path]]] = []
-    for i, params in enumerate(params_list):
-        if i == 0:
-            img_path = base_img
-            yml_path = base_yml
-        else:
-            img_path = base_img.with_name(f"{base_img.stem}_{i}{base_img.suffix}")
-            yml_path = base_yml.with_name(f"{base_yml.stem}_{i}.yaml")
-
-        # Render the legend on its own figure.
-        figsize = tuple(params.get("figsize", (4, 2)))
-        legend_fig = plt.figure(figsize=figsize)
-        try:
-            legend_fig.legend(
-                handles=params.get("handles", []),
-                labels=params.get("labels", []),
-                loc="center",
-                frameon=bool(params.get("frameon", True)),
-                fancybox=bool(params.get("fancybox", False)),
-                shadow=bool(params.get("shadow", False)),
-                **(params.get("kwargs") or {}),
-            )
-            image = io.BytesIO()
-            legend_fig.savefig(
-                image, format=img_path.suffix[1:], dpi=dpi, bbox_inches="tight"
-            )
-            write_beside(img_path, image.getvalue())
-        finally:
-            plt.close(legend_fig)
+    for params, (img_path, yml_path) in zip(
+        params_list, separate_legend_paths(fig, image_path)
+    ):
+        write_beside(
+            img_path, _render_legend(params, img_path.suffix[1:], dpi, rcparams)
+        )
 
         recipe_path: Optional[Path] = None
         if save_recipe:

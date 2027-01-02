@@ -28,7 +28,7 @@ def create_hitmap(
     threshold: int = 0,
     show_bbox: bool = True,
     min_region_area: int = 10,
-) -> Tuple[np.ndarray, Dict[str, float]]:
+) -> Tuple[np.ndarray, Dict[str, Union[float, Tuple[int, int], list]]]:
     """Create a hitmap visualization showing pixel differences.
 
     Parameters
@@ -59,6 +59,8 @@ def create_hitmap(
         RGB hitmap image array.
     stats : dict
         Statistics including:
+        - original_size, reproduced_size, compared_size: (width, height) in pixels.
+          Present when sizes differ and only the top-left overlap is compared.
         - match_ratio: Fraction of matching pixels
         - mismatch_ratio: Fraction of mismatching pixels
         - max_diff: Maximum pixel difference
@@ -76,6 +78,9 @@ def create_hitmap(
         img2 = _load_rgb_image(reproduced)
     else:
         img2 = reproduced
+
+    original_size = (img1.shape[1], img1.shape[0])
+    reproduced_size = (img2.shape[1], img2.shape[0])
 
     # Ensure same shape
     if img1.shape != img2.shape:
@@ -112,6 +117,10 @@ def create_hitmap(
         "mean_diff": mean_diff,
         "mse": mse,
     }
+    if original_size != reproduced_size:
+        stats["original_size"] = original_size
+        stats["reproduced_size"] = reproduced_size
+        stats["compared_size"] = (img1.shape[1], img1.shape[0])
 
     # Create hitmap based on mode
     if mode == "binary":
@@ -274,12 +283,14 @@ def generate_hitmap_report(
     hitmap_path = output_dir / f"{stem}_hitmap.png"
 
     # Create hitmap
-    hitmap, stats = create_hitmap(
+    _, stats = create_hitmap(
         original_path, reproduced_path, output_path=hitmap_path, mode="diff"
     )
 
     # Determine pass/fail
-    is_match = stats["mismatch_pixels"] == 0
+    is_match = stats["mismatch_pixels"] == 0 and stats.get(
+        "original_size"
+    ) == stats.get("reproduced_size")
 
     return {
         "original": str(original_path),

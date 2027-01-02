@@ -14,6 +14,7 @@ Usage
 """
 
 import io
+from contextlib import ExitStack
 from typing import Literal, Optional
 
 __all__ = ["render_spec_to_bytes"]
@@ -30,7 +31,6 @@ def _fit_page(draw, spec: dict, dpi: int) -> tuple:
     What stands around the axes does not depend on their size, but for the
     ticks. So the axes are drawn again, smaller by what stuck out.
     """
-    import matplotlib.pyplot as plt
     from matplotlib.transforms import Bbox
 
     config = dict(spec.get("figure") or {})
@@ -46,7 +46,6 @@ def _fit_page(draw, spec: dict, dpi: int) -> tuple:
         over = {k: taken[k] + 2 * _RIM_MM - size for k, size in asked.items()}
         if max(over.values()) <= 0.1:
             break
-        plt.close(mpl_fig)
         for key, more in over.items():
             config[key] -= max(more, 0.0)
             if config[key] < _LEAST_AXES_MM:
@@ -73,7 +72,7 @@ def render_spec_to_bytes(
     axes_mm: Optional[list] = None,
     whole_page: bool = False,
 ) -> bytes:
-    """Render a figrecipe spec dict to image bytes.
+    """Render a figrecipe spec dict to image bytes, leaving existing figures open.
 
     Parameters
     ----------
@@ -98,38 +97,35 @@ def render_spec_to_bytes(
     bytes
         Encoded image bytes.
     """
-    import matplotlib.pyplot as plt
-
-    from ._api._plot import create_figure_from_spec
+    from ._api._plot import _close_figure, create_figure_from_spec
     from ._api._style_manager import load_style
     from .styles._clipping import finalize_clipping
     from .styles._finalize import finalize_ticks
 
     load_style()
 
-    def draw(spec):
-        fig = create_figure_from_spec(spec)["figure"]
-        for ax in fig.get_axes():
-            finalize_ticks(ax)
-            finalize_clipping(ax)
-        return fig
+    with ExitStack() as figures:
 
-    fig, bbox = _fit_page(draw, spec, dpi) if whole_page else (draw(spec), "tight")
+        def draw(spec):
+            figures.close()  # Release the previous page-fit attempt before drawing.
+            fig = create_figure_from_spec(spec)["figure"]
+            figures.callback(_close_figure, fig)
+            for ax in fig.get_axes():
+                finalize_ticks(ax)
+                finalize_clipping(ax)
+            return fig
 
-    buf = io.BytesIO()
-    fig.savefig(buf, format=fmt, dpi=dpi, facecolor=facecolor, bbox_inches=bbox)
-    if axes_mm is not None:
-        inches = fig.get_size_inches()
-        for ax in fig.get_axes():
-            box = ax.get_position()
-            sizes = box.width * inches[0], box.height * inches[1]
-            axes_mm.append(tuple(round(float(v) * 25.4, 2) for v in sizes))
-    buf.seek(0)
-    image_bytes = buf.read()
+        fig, bbox = _fit_page(draw, spec, dpi) if whole_page else (draw(spec), "tight")
 
-    plt.close("all")
-
-    return image_bytes
+        buf = io.BytesIO()
+        fig.savefig(buf, format=fmt, dpi=dpi, facecolor=facecolor, bbox_inches=bbox)
+        if axes_mm is not None:
+            inches = fig.get_size_inches()
+            for ax in fig.get_axes():
+                box = ax.get_position()
+                sizes = box.width * inches[0], box.height * inches[1]
+                axes_mm.append(tuple(round(float(v) * 25.4, 2) for v in sizes))
+        return buf.getvalue()
 
 
 # EOF

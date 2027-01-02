@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.58.2] - 2027-01-02
+
+### Added
+
+- Combine saved figures into editable panels using their recipes or their image,
+  PDF, or EPS exports.
+- View recipe details without loading the data. The Quick Start shows how to
+  export a plotted series to CSV.
+
+### Fixed
+
+- Editor pages load their files locally and work without an internet connection.
+- Redrawn figures keep the legend font. Size edits in the recipe now apply to
+  axis labels, tick labels, legends, and default scatter points.
+- The save check reports legend font changes and distinguishes exact pixel
+  matches from small differences. A redraw with a different width or height fails
+  validation even when the overlapping pixels match.
+- Crop margins keep transparent and partially transparent backgrounds. Redraws
+  and ZIP previews also keep the saved background and export resolution.
+- Redraws keep shared labels, panel label positions, colorbars, separate legends,
+  and settings for math and vector fonts. Shared labels stay clear of the plots in
+  combined PNG, PDF, and SVG figures.
+- Redrawing and exporting preserve named table columns, timezones, uncertainty
+  bounds, histogram weights and bins, and data stored inside ZIP recipes.
+- Combined figures keep repeated panels and their credits. Export refuses to
+  overwrite source images or recipe data. The same base filename can be used for
+  redraws in different image formats while keeping links to the source data.
+- Heatmap labels stay readable over transparent cells, confusion matrices show
+  fractional values, and boxplot styles affect only their own plots.
+- Plot specifications check panel positions and p-values, read single-array NPZ
+  files and nearby CSVs, keep coordinates of zero, and read both limits of a band
+  from CSV. They warn when a second axis cannot be redrawn and protect input files.
+- The command line names missing plot data and unsupported output formats. Plot
+  and redraw accept equivalent JPEG and TIFF extensions. With `--show`, redraw
+  writes the requested file before showing the preview.
+- Python and command-line inspection and data export accept images with recipes
+  beside them, plus plain or zipped recipe folders. In hosted Python programs,
+  relative paths work for redraw, validation, inspection, and data export. Export
+  also finds CSVs beside the target of a recipe link within the project.
+- Python validation rejects negative or non-finite error thresholds up front.
+
+### Changed
+
+- Require scitex-io 0.16.4 or newer on Python 3.11 and newer.
+
 ## [0.58.1] - 2026-12-31
 
 ### Fixed

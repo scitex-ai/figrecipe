@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Helper functions for RecordingAxes."""
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterable, Optional
 
 # Methods that support clip_on parameter (plotting methods, not decoration methods)
 CLIP_ON_SUPPORTED_METHODS = {
@@ -231,6 +231,68 @@ def process_result_refs_in_args(
     return tuple(processed)
 
 
+def _snapshot_named_columns(table: Any, keys: Iterable[Any]) -> dict:
+    """Snapshot the table columns a plotting call can look up by name."""
+    import numpy as np
+
+    from .._recorder._utils import _timezone_name
+
+    columns = {}
+    for key in keys:
+        if isinstance(key, str) and key in table.columns and key not in columns:
+            column = table[key]
+            timezone = getattr(getattr(column, "dtype", None), "tz", None)
+            if timezone is not None:
+                columns[key] = {
+                    "__timezone__": _timezone_name(timezone),
+                    "timestamps": [value.isoformat() for value in column],
+                }
+                continue
+            values = np.asarray(column)
+            if values.dtype.kind == "M":
+                # Nanosecond arrays otherwise become plain integers via tolist().
+                values = values.astype("datetime64[us]")
+            columns[key] = values.tolist()
+    return columns
+
+
+def _scatter_data_keys(args: tuple, kwargs: dict) -> Iterable[Any]:
+    """Select the scatter arguments Matplotlib can look up in its data mapping."""
+    from inspect import signature
+
+    from matplotlib.axes import Axes
+
+    positional = signature(Axes.scatter).bind_partial(None, *args).arguments
+    names = (
+        "x",
+        "y",
+        "s",
+        "c",
+        "linewidths",
+        "edgecolors",
+        "facecolor",
+        "facecolors",
+        "color",
+    )
+    return (kwargs.get(name, positional.get(name)) for name in names)
+
+
+def snapshot_named_bar_data(args: tuple, kwargs: dict) -> None:
+    """Keep columns that Matplotlib resolves through data, including styling."""
+    table = kwargs.get("data")
+    if hasattr(table, "columns"):
+        kwargs["data"] = _snapshot_named_columns(table, (*args, *kwargs.values()))
+
+
+# Matplotlib resolves only these arguments through the data mapping, in
+# positional order. Labels and styling are passed through as literals.
+_UNCERTAINTY_DATA_ARGS = {
+    "errorbar": ("x", "y", "yerr", "xerr"),
+    "fill_between": ("x", "y1", "y2", "where"),
+    "fill_betweenx": ("y", "x1", "x2", "where"),
+}
+
+
 def record_call_with_color_capture(
     recorder,
     position: tuple,
@@ -244,7 +306,7 @@ def record_call_with_color_capture(
     referenceable_methods: set,
     artist_refs: Optional[Dict[int, tuple]] = None,
 ) -> Any:
-    """Record a call with color capture and result reference handling.
+    """Record a call with resolved artist properties and result references.
 
     ``artist_refs`` is the owning RecordingAxes' ``_artist_refs`` map: this is
     the one funnel every recorded method passes through WITH its live result, so
@@ -253,6 +315,37 @@ def record_call_with_color_capture(
     figrecipe-recipe-keeps-artists-removed-before-save-20260906).
     """
     recorded_kwargs = kwargs.copy()
+    if method_name in ("set_xlabel", "set_ylabel", "set_title"):
+        from matplotlib.cbook import is_math_text
+
+        # These setters reuse a Text artist that can predate the save-time
+        # rcParams snapshot.
+        if (
+            not result.get_usetex()
+            and result.get_parse_math()
+            and is_math_text(result.get_text())
+        ):
+            recorded_kwargs["math_fontfamily"] = result.get_math_fontfamily()
+
+    table = kwargs.get("data")
+    if hasattr(table, "columns"):
+        if method_name == "plot":
+            recorded_kwargs["data"] = _snapshot_named_columns(table, args)
+        elif method_name == "scatter":
+            recorded_kwargs["data"] = _snapshot_named_columns(
+                table, _scatter_data_keys(args, kwargs)
+            )
+        elif method_name == "hist":
+            # Matplotlib looks up samples and weights, but keeps literal labels.
+            samples = args[0] if args else kwargs.get("x")
+            weights = args[4] if len(args) > 4 else kwargs.get("weights")
+            recorded_kwargs["data"] = _snapshot_named_columns(table, (samples, weights))
+        elif method_name in _UNCERTAINTY_DATA_ARGS:
+            names = _UNCERTAINTY_DATA_ARGS[method_name]
+            keys = (*args[: len(names)], *(kwargs.get(name) for name in names))
+            recorded_kwargs["data"] = _snapshot_named_columns(table, keys)
+    if method_name == "barh":
+        snapshot_named_bar_data(args, recorded_kwargs)
 
     # Capture colors for methods using color cycle
     if method_name in (
@@ -311,7 +404,76 @@ def record_call_with_color_capture(
     return call_record
 
 
+def build_recording_wrapper(axes, method_name: str, method: callable):
+    """Create a wrapper function that records the call."""
+    from .._host._work import check_call
+
+    def wrapper(
+        *args,
+        id: Optional[str] = None,
+        track: bool = True,
+        stats: Optional[Dict[str, Any]] = None,
+        **kwargs,
+    ):
+        from ..styles._internal import resolve_colors_in_kwargs
+
+        kwargs = resolve_colors_in_kwargs(kwargs)
+        own_clip = "clip_on" in kwargs
+        kwargs = inject_clip_on_from_style(kwargs, method_name)
+        styled_clip = not own_clip and "clip_on" in kwargs
+        kwargs = inject_method_defaults(kwargs, method_name)
+
+        check_call(method_name, args, kwargs)
+        plot_args, plot_kwargs = args, kwargs
+        if method_name == "scatter":
+            from ..styles._style_applier import apply_scatter_size
+
+            plot_args, plot_kwargs = apply_scatter_size(axes._ax, args, kwargs)
+        result = method(*plot_args, **plot_kwargs)
+        record = None
+        if axes._track and track:
+            record_kwargs = kwargs.copy()
+            if stats is not None:
+                record_kwargs["stats"] = stats
+            record_args = args
+            if method_name in ("set_xticks", "set_yticks") and args:
+                # Read the tick POSITIONS back from the live axis after
+                # the call instead of recording the caller's raw arg.
+                # matplotlib happily accepts a range/tuple/generator for
+                # ``ticks``, none of which the generic arg serializer
+                # round-trips (a bare ``range(19)`` degrades to the
+                # literal string ``"range(0, 19)"`` and later fails to
+                # replay) — the live axis always holds a well-formed
+                # numeric array, so recording that is both simpler and
+                # axes-consistent with whatever a later
+                # set_xticklabels() on this axis will see.
+                axis_letter = "x" if method_name == "set_xticks" else "y"
+                live_ticks = list(getattr(axes._ax, f"get_{axis_letter}ticks")())
+                record_args = (live_ticks,) + tuple(args[1:])
+            record = record_call_with_color_capture(
+                axes._recorder,
+                axes._position,
+                method_name,
+                record_args,
+                record_kwargs,
+                result,
+                id,
+                axes._result_refs,
+                axes._RESULT_REFERENCING_METHODS,
+                axes._RESULT_REFERENCEABLE_METHODS,
+                axes._artist_refs,
+            )
+        if styled_clip:
+            from ..styles._clipping import note_styled_clip
+
+            note_styled_clip(axes._ax, result, record)
+        return result
+
+    return wrapper
+
+
 __all__ = [
+    "build_recording_wrapper",
     "inject_clip_on_from_style",
     "inject_method_defaults",
     "args_have_fmt_color",

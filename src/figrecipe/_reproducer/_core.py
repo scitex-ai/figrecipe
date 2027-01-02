@@ -9,18 +9,18 @@ import numpy as np
 from matplotlib.axes import Axes
 
 from .._host._hosting import HostRefusal, is_hosted
-from .._host._project_files import open_named, recipe_files, scratch_folder
-from .._recorder import CallRecord, FigureRecord
-from .._recorder._call_artists import note_call
-from .._serializer import load_recipe
-from .._serializer._clew import collecting_inputs, record_input
-from .._serializer._derived_sources import snapshot_sources
 from .._host._limits import check_calls, check_panels
+from .._host._project_files import open_named, recipe_files, scratch_folder
 from .._host._size import fitting_dpi
 from .._host._tex import check_offered
 from .._host._tex_choice import check_recipe_tex
 from .._host._turn import drawing
 from .._host._work import check_call
+from .._recorder import CallRecord, FigureRecord
+from .._recorder._call_artists import note_call
+from .._serializer import load_recipe
+from .._serializer._clew import collecting_inputs, record_input
+from .._serializer._derived_sources import snapshot_sources
 from .._utils._bundle import resolve_recipe_path
 from .._utils._grid import grid_id, parse_grid_id
 from ._colorbars import _replay_colorbars
@@ -76,7 +76,11 @@ def reproduce(
         path, from_zip = resolve_recipe_path(path, unpacked)
         with collecting_inputs() as sources:
             fig_axes = _reproduce_from_path(
-                path, calls, skip_decorations, apply_overrides
+                path,
+                calls,
+                skip_decorations,
+                apply_overrides,
+                temporary_data_dir=from_zip.resolve() if from_zip else None,
             )
     fig = fig_axes[0]
     if from_zip is None and getattr(fig, "record", None) is not None:
@@ -84,9 +88,15 @@ def reproduce(
     return fig_axes
 
 
-def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
+def _reproduce_from_path(
+    path, calls, skip_decorations, apply_overrides, *, temporary_data_dir
+):
     """Load the recipe at ``path`` (+ overrides) and rebuild the figure."""
-    record = load_recipe(path)
+    from ..styles._style_keys import sync_size_aliases
+
+    record = load_recipe(path, temporary_data_dir=temporary_data_dir)
+    if record.style:
+        record.style = sync_size_aliases(record.style)
     manual_overrides = {}
 
     # Check for override file and merge if exists
@@ -106,7 +116,7 @@ def _reproduce_from_path(path, calls, skip_decorations, apply_overrides):
             if manual_overrides:
                 if record.style is None:
                     record.style = {}
-                record.style.update(manual_overrides)
+                record.style.update(sync_size_aliases(manual_overrides))
 
             # Apply call overrides (kwargs changes from editor)
             call_overrides = data.get("call_overrides", {})
@@ -154,28 +164,39 @@ def reproduce_from_record(
     """
     check_offered(record)
     check_recipe_tex(record)
-    check_calls(
-        sum(len(a.calls) + len(a.decorations) for a in record.axes.values())
-    )
+    check_calls(sum(len(a.calls) + len(a.decorations) for a in record.axes.values()))
 
     # mm-based composed figures (plt.compose) key their panels "ax_mm_*" and
     # position each via add_axes(bbox); the grid model below can't represent that
     # (every ax_mm_* collapses to grid cell (0,0) -> only one panel survives, wrong
     # size). Rebuild them faithfully via the dedicated mm reproducer.
-    from ._mm_compose import is_mm_composed, reproduce_mm_composed
-
-    if is_mm_composed(record):
-        return reproduce_mm_composed(record)
-
     # Restore the recipe's captured rcParams (a loaded theme like SCITEX_STYLE,
     # or ANY globally-set rcParam) for the entire grid build, so every artist
     # renders under the identical environment as the original. rc_context scopes
     # it -- reproduce never leaks rcParams to the caller.
     from ..styles._rcparams import apply_recorded_rcparams
+    from ._mm_compose import is_mm_composed, reproduce_mm_composed
 
-    with drawing():
-        apply_recorded_rcparams(record.rcparams or {})
-        return _reproduce_grid(record, calls, skip_decorations)
+    if is_mm_composed(record):
+        figure, axes = reproduce_mm_composed(record)
+    else:
+        with drawing():
+            apply_recorded_rcparams(record.rcparams or {})
+            figure, axes = _reproduce_grid(record, calls, skip_decorations)
+
+    figure._replayed = True
+    return figure, axes
+
+
+def _replay_figure_text(fig, record: FigureRecord) -> None:
+    """Draw figure-level labels at their recorded or Matplotlib default positions."""
+    for method in ("suptitle", "supxlabel", "supylabel"):
+        entry = getattr(record, method)
+        if entry is not None:
+            getattr(fig, method)(entry.get("text", ""), **entry.get("kwargs", {}))
+
+    for entry in record.figure_texts:
+        fig.text(entry["x"], entry["y"], entry.get("s", ""), **entry.get("kwargs", {}))
 
 
 def _reproduce_grid(
@@ -281,33 +302,7 @@ def _reproduce_grid(
     # from linewidth_mm pre-replay; signal/explicit lw= replay as recorded.
     # (A prior apply_line_styles() forced trace width on all lines -> MSE ~363.)
 
-    # Apply figure-level labels if recorded
-    if record.suptitle is not None:
-        text = record.suptitle.get("text", "")
-        kwargs = record.suptitle.get("kwargs", {}).copy()
-        # Only add y=1.02 if not using constrained_layout (which handles positioning)
-        if "y" not in kwargs and not record.constrained_layout:
-            kwargs["y"] = 1.02
-        fig.suptitle(text, **kwargs)
-
-    if record.supxlabel is not None:
-        text = record.supxlabel.get("text", "")
-        kwargs = record.supxlabel.get("kwargs", {})
-        fig.supxlabel(text, **kwargs)
-
-    if record.supylabel is not None:
-        text = record.supylabel.get("text", "")
-        kwargs = record.supylabel.get("kwargs", {})
-        fig.supylabel(text, **kwargs)
-
-    # Replay figure-level fig.text() annotations
-    for txt_entry in record.figure_texts:
-        fig.text(
-            txt_entry["x"],
-            txt_entry["y"],
-            txt_entry.get("s", ""),
-            **txt_entry.get("kwargs", {}),
-        )
+    _replay_figure_text(fig, record)
 
     # Wrap in Recording types (same as subplots() returns)
     recorder = Recorder()

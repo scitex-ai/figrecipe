@@ -17,7 +17,7 @@ from .._host._tex import check_offered
 from .._host._zip import read_zip
 from .._reproducer._warnings import ReplayFailureWarning
 from ._extract import INTEGER_CSV_DTYPES
-from ._paths import DATA_FILENAME, SPEC_FILENAME, STYLE_FILENAME
+from ._paths import DATA_FILENAME, SPEC_FILENAME, STYLE_FILENAME, is_spec_member
 
 
 def load_bundle(
@@ -35,8 +35,8 @@ def load_bundle(
     tuple
         (spec, style, data) where data is DataFrame or None.
     """
-    with recipe_files(path):
-        path = named_path(path)
+    with recipe_files(path) as scoped_path:
+        path = named_path(scoped_path)
         if not path.exists():
             raise FileNotFoundError(f"Bundle not found: {path}")
 
@@ -65,9 +65,9 @@ def _load_from_zip(path: Path) -> Tuple[Dict, Dict, Optional[pd.DataFrame]]:
             prefix = ""
         else:
             # Try to find spec.json in any subdirectory
-            spec_files = [n for n in namelist if n.endswith(SPEC_FILENAME)]
+            spec_files = [name for name in namelist if is_spec_member(name)]
             if spec_files:
-                prefix = spec_files[0].replace(SPEC_FILENAME, "")
+                prefix = spec_files[0].removesuffix(SPEC_FILENAME)
             else:
                 raise FileNotFoundError(f"spec.json not found in bundle: {path}")
 
@@ -143,9 +143,10 @@ def reproduce_bundle(
     """Redraw a figure from the ``spec.json`` and ``style.json`` of a bundle.
 
     Shows edits to these files. The axes size in mm is not kept and the traces of
-    several axes are drawn into one: use ``fr.reproduce(path)``, which replays the
-    recipe in the bundle, for recipe-based reconstruction. The bundled export
-    shows the original rendering.
+    several axes are drawn into one. For editable reconstruction, use
+    ``fr.reproduce(path)`` with a bundle containing ``recipe.yaml`` or with
+    the original YAML recipe and its data. The bundled export shows the
+    original rendering when available.
 
     Parameters
     ----------
@@ -171,7 +172,7 @@ def reproduce_bundle(
             warnings.warn(
                 f"figrecipe: spec-based bundle replay omits {', '.join(omitted)}. "
                 "See the bundled export for the original rendering.",
-                UserWarning,
+                ReplayFailureWarning,
                 stacklevel=2,
             )
 
@@ -209,9 +210,11 @@ def reproduce_bundle(
 
     if len(spec.get("axes", {})) > 1:
         warnings.warn(
-            f"figrecipe: reproduce_bundle() draws the {len(spec['axes'])} axes of "
-            "this bundle into one. Use fr.reproduce(path) to get all of them.",
-            UserWarning,
+            f"figrecipe: spec-based bundle replay draws the {len(spec['axes'])} "
+            "axes into one. View the original layout in the export under exports/, "
+            "if present. For editable replay, use fr.reproduce() with a bundle "
+            "containing recipe.yaml or the original YAML recipe with its data beside it.",
+            ReplayFailureWarning,
             stacklevel=2,
         )
 
@@ -232,7 +235,7 @@ def _replay_traces(spec, style, data, axes, apply_style):
             func = None if func_name.startswith("_") else getattr(ax, func_name, None)
 
             if func is None:
-                warnings.warn(f"Unknown function: {func_name}")
+                warnings.warn(f"Unknown function: {func_name}", ReplayFailureWarning)
                 continue
 
             # Get kwargs
@@ -256,7 +259,7 @@ def _replay_traces(spec, style, data, axes, apply_style):
                 data_shapes = trace.get("data_shapes", {})
                 for arg_name, col_name in trace.get("data_columns", {}).items():
                     if data is None or col_name not in data:
-                        continue
+                        raise ValueError(f"Missing data column {col_name!r}")
                     column = data[col_name]
                     if arg_name in data_shapes:
                         shape = data_shapes[arg_name]
@@ -279,6 +282,7 @@ def _replay_traces(spec, style, data, axes, apply_style):
             func = None if func_name.startswith("_") else getattr(ax, func_name, None)
 
             if func is None:
+                warnings.warn(f"Unknown decoration: {func_name}", ReplayFailureWarning)
                 continue
 
             args = []
@@ -293,5 +297,7 @@ def _replay_traces(spec, style, data, axes, apply_style):
                 func(*args, **kwargs)
             except HostRefusal:
                 raise
-            except Exception:
-                pass
+            except Exception as e:
+                warnings.warn(
+                    f"Failed to replay {func_name}: {e}", ReplayFailureWarning
+                )

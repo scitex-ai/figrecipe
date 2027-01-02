@@ -2,7 +2,9 @@
 # -*- coding: utf-8 -*-
 """Helper functions for declarative plot creation."""
 
-from typing import Any, Dict, List
+from functools import partial
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
@@ -16,6 +18,55 @@ from ._decorations import (  # noqa: F401
     apply_text_annotations,
 )
 from ._text_axis import TextAxis, register_x_types
+
+
+def protect_plot_inputs(fig, output, save_recipe, spec_path, data_paths):
+    """Reject directory destinations and paths that would overwrite plot inputs."""
+    from .._host._project_files import in_project, locate
+    from ._save_config import paths_overlap, resolve_save_paths
+    from ._separate_legend import separate_legend_paths
+
+    if spec_path is None and not data_paths:
+        return
+
+    resolve_output = locate if in_project() else Path
+    suffixes = [suffix.lower() for suffix in output.suffixes]
+    destinations = (resolve_output(output),)
+    data_dir = None
+    if suffixes[-2:] not in ([".fig", ".zip"], [".plt", ".zip"]):
+        image, recipe, _ = resolve_save_paths(output)
+        destinations = (resolve_output(image),) + tuple(
+            resolve_output(path)
+            for pair in separate_legend_paths(fig, image)
+            for path in (pair if save_recipe else pair[:1])
+        )
+        if save_recipe:
+            destinations += (resolve_output(recipe),)
+            data_dir = resolve_output(recipe.with_name(f"{recipe.stem}_data")).resolve()
+
+    for destination in destinations:
+        if destination.is_dir():
+            raise ValueError(
+                f"Output '{destination}' is a directory. Choose a different --output."
+            )
+
+    if data_dir is not None:
+        if any(Path(path).is_relative_to(data_dir) for path in data_paths):
+            raise ValueError(
+                "This output would write into a source data directory. "
+                "Choose a different --output."
+            )
+        if data_dir.is_dir():
+            destinations += tuple(data_dir.iterdir())
+
+    if spec_path is not None and paths_overlap(destinations, (spec_path,)):
+        raise ValueError(
+            "This output would overwrite the input spec. Choose a different --output."
+        )
+    if paths_overlap(destinations, data_paths):
+        raise ValueError(
+            "This output would overwrite a plot data file. Choose a different --output."
+        )
 
 
 def _fr(*names: str) -> set:
@@ -34,6 +85,7 @@ _FR_SHADED = _fr("shaded_line")
 _FR_FILLV = _fr("fillv")
 _FR_CONF_MAT = _fr("conf_mat")
 _FR_RECTANGLE = _fr("rectangle")
+_ERRORBAR_OPTIONS = {"xerr", "yerr"}
 
 register_x_types(_FR_LINE | _FR_SHADED, "x")
 register_x_types(_FR_LINE_XX, "y")
@@ -43,13 +95,19 @@ _COLORBAR_TYPES = {"imshow", "matshow", "heatmap", "pcolor", "pcolormesh", "cont
 
 
 def apply_plots(
-    ax, plots: List[Dict[str, Any]], plot_types: Dict, reserved_keys: set
+    ax,
+    plots: List[Dict[str, Any]],
+    plot_types: Dict,
+    reserved_keys: set,
+    *,
+    data_directory: Optional[Path] = None,
 ) -> TextAxis:
     """Apply plot elements to an axes; return what its x values mean."""
     from ..styles._internal import resolve_colors_in_kwargs
 
     boxplot_reserved_keys = {"color", "colors"}
     x_axis = TextAxis(as_labels=any(p.get("type") == "bar" for p in plots))
+    read_data = partial(resolve_data, data_directory=data_directory)
 
     for plot_spec in plots:
         plot_type = plot_spec.get("type", "line")
@@ -57,47 +115,49 @@ def apply_plots(
         if plot_type not in plot_types:
             raise ValueError(f"Unknown plot type: {plot_type}")
 
+        trace_id = plot_spec.get("id")
+        if trace_id is not None and not isinstance(trace_id, str):
+            raise ValueError("Plot 'id' must be a string. Quote a numeric ID in YAML.")
+
         method_name = plot_types[plot_type]
         method = getattr(ax, method_name)
 
         data_spec = plot_spec.get("data", {})
         data_file = plot_spec.get("data_file")
 
+        coordinates = {key: plot_spec.get(key) for key in ("x", "y", "z")}
         if isinstance(data_spec, dict):
-            x = resolve_data(
-                plot_spec.get("x") or data_spec.get("x"), data_file=data_file
-            )
-            y = resolve_data(
-                plot_spec.get("y") or data_spec.get("y"), data_file=data_file
-            )
-            z = resolve_data(
-                plot_spec.get("z") or data_spec.get("z"), data_file=data_file
-            )
-            data = (
-                resolve_data(data_spec.get("dataset"), data_file=data_file)
-                if "dataset" in data_spec
-                else None
-            )
-        else:
-            x = resolve_data(plot_spec.get("x"), data_file=data_file)
-            y = resolve_data(plot_spec.get("y"), data_file=data_file)
-            z = resolve_data(plot_spec.get("z"), data_file=data_file)
-            data = resolve_data(data_spec, data_file=data_file)
+            for key, value in coordinates.items():
+                if value is None:
+                    coordinates[key] = data_spec.get(key)
+            data_spec = data_spec.get("dataset")
 
-        # y2 and the shaded bounds travel under their own spec key and may
-        # name a column too.
+        x = read_data(coordinates["x"], data_file=data_file)
+        z = read_data(coordinates["z"], data_file=data_file)
+        data = read_data(data_spec, data_file=data_file)
+
+        # Plain two-coordinate lines otherwise interpret a file-like y as a format.
+        y = read_data(
+            coordinates["y"],
+            data_file=data_file,
+            require_file=(
+                x is not None
+                and plot_type in ("line", "plot")
+                and not _ERRORBAR_OPTIONS.intersection(plot_spec.keys() - reserved_keys)
+            ),
+        )
+
+        # Shaded bounds keep their spec keys and may name CSV columns.
         bounds = {
             k: plot_spec[k]
-            for k in ("y2", "y_lower", "y_middle", "y_upper")
+            for k in ("y1", "y2", "y_lower", "y_middle", "y_upper")
             if k in plot_spec
         }
         for k, v in bounds.items():
             if isinstance(v, str) and data_file is not None:
-                bounds[k] = resolve_data(v, data_file=data_file).tolist()
-        raw_data = data_spec if isinstance(data_spec, dict) else {}
-        raw = {k: plot_spec.get(k) or raw_data.get(k) for k in ("x", "y")}
+                bounds[k] = read_data(v, data_file=data_file).tolist()
         resolved = {"x": x, "y": y, "xerr": plot_spec.get("xerr"), **bounds}
-        x_axis.read(plot_type, raw, resolved)
+        x_axis.read(plot_type, coordinates, resolved)
         x, y = resolved["x"], resolved["y"]
 
         excluded_keys = reserved_keys.copy()
@@ -214,7 +274,7 @@ def _call_plot_method(method, plot_type, x, y, z, data, kwargs, plot_spec, ax=No
             method(x, y, u, v, **ukw)
     elif plot_type in ("bar", "barh"):
         _apply_bar(method, plot_type, x, y, kwargs, plot_spec)
-    elif plot_type in ("line", "plot") and {"yerr", "xerr"} & kwargs.keys():
+    elif plot_type in ("line", "plot") and _ERRORBAR_OPTIONS.intersection(kwargs):
         # ax.plot takes no error bars; errorbar draws the same line with them.
         ax.errorbar(x, y, **kwargs)
     elif plot_type in _FR_SINGLE_ARG:
@@ -236,7 +296,7 @@ def _call_plot_method(method, plot_type, x, y, z, data, kwargs, plot_spec, ax=No
         if x is not None:
             method(x, y_lower, y_middle, y_upper, **kwargs)
     elif plot_type in _FR_FILLV:
-        fillv_kw = {k: v for k, v in kwargs.items() if k in ("color", "alpha")}
+        fillv_kw = {k: v for k, v in kwargs.items() if k in ("color", "alpha", "id")}
         if x is not None and y is not None:
             method(x, y, **fillv_kw)
     elif plot_type in _FR_CONF_MAT:
@@ -260,10 +320,11 @@ def _maybe_add_colorbar(mappable, ax, plot_spec):
         return
     try:
         from .._utils._colorbar import add_colorbar
+        from .._wrappers._figure_registry import get_recording_figure
 
         mpl_ax = ax._ax if hasattr(ax, "_ax") else ax
         fig = mpl_ax.get_figure()
-        add_colorbar(fig, mappable, ax=mpl_ax)
+        add_colorbar(get_recording_figure(fig) or fig, mappable, ax=mpl_ax)
     except Exception:
         pass  # Non-fatal: colorbar is a nicety
 
@@ -352,7 +413,7 @@ def _apply_boxplot(method, plot_type, x, data, kwargs, plot_spec, ax=None):
 
                 mpl_ax = ax._ax if hasattr(ax, "_ax") else ax
                 style_dict = get_current_style_dict()
-                apply_boxplot_style(mpl_ax, style_dict)
+                apply_boxplot_style(mpl_ax, style_dict, result)
 
 
 def clear_csv_cache() -> None:

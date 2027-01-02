@@ -12,6 +12,11 @@ supplied by ``RecordingFigure``: ``self._fig``, ``self._recorder``,
 from typing import Any, Optional
 
 
+def _remember_shared_position(artist):
+    artist._figrecipe_initial_shared_position = artist.get_position()
+    return artist
+
+
 class FigureTextMixin:
     """Super-text (suptitle / supxlabel / supylabel / text) methods."""
 
@@ -50,7 +55,7 @@ class FigureTextMixin:
         # Record the suptitle call
         self._recorder.figure_record.suptitle = {"text": t, "kwargs": kwargs}
         # Call the underlying figure's suptitle
-        return self._fig.suptitle(t, **kwargs)
+        return _remember_shared_position(self._fig.suptitle(t, **kwargs))
 
     def supxlabel(self, t: str, **kwargs) -> Any:
         """Set super x-label for the figure and record it.
@@ -73,7 +78,7 @@ class FigureTextMixin:
         # Record the supxlabel call
         self._recorder.figure_record.supxlabel = {"text": t, "kwargs": kwargs}
         # Call the underlying figure's supxlabel
-        return self._fig.supxlabel(t, **kwargs)
+        return _remember_shared_position(self._fig.supxlabel(t, **kwargs))
 
     def supylabel(self, t: str, **kwargs) -> Any:
         """Set super y-label for the figure and record it.
@@ -96,7 +101,7 @@ class FigureTextMixin:
         # Record the supylabel call
         self._recorder.figure_record.supylabel = {"text": t, "kwargs": kwargs}
         # Call the underlying figure's supylabel
-        return self._fig.supylabel(t, **kwargs)
+        return _remember_shared_position(self._fig.supylabel(t, **kwargs))
 
     def text(self, x: float, y: float, s: str, **kwargs) -> Any:
         """Place text on the figure and record it.

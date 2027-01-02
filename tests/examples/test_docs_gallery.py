@@ -8,6 +8,7 @@ from textwrap import dedent
 
 import numpy as np
 import pytest
+import yaml
 
 import figrecipe as fr
 
@@ -58,6 +59,23 @@ def test_gallery_python_example_replays_its_colorbar(
     replay, _ = fr.reproduce(tmp_path / f"{filename}.yaml")
     # Assert
     assert len(replay.fig.axes) == 2 and replay.fig.axes[1].get_ylabel() == label
+
+
+def test_gallery_line_yaml_sets_physical_dimensions(tmp_path):
+    # Arrange
+    section = "Line Plot"
+
+    # Act
+    _, axes = _plot_spec(section, tmp_path)
+    recipe = yaml.safe_load((tmp_path / "figure.yaml").read_text(encoding="utf-8"))
+    layout = recipe["figure"]["mm_layout"]
+
+    # Assert
+    assert (
+        layout["axes_width_mm"],
+        layout["axes_height_mm"],
+        axes.lines[0].get_ydata().tolist(),
+    ) == (80, 50, [0, 1, 4, 9, 16, 25])
 
 
 def test_gallery_csv_example_plots_the_named_columns(tmp_path):

@@ -46,18 +46,15 @@ def _grid_positions(ax_keys):
             yield parsed
 
 
-def _find_mappable(record, ax_key, result_cache):
-    """Return the ScalarMappable recorded on ``ax_key`` (or None)."""
-    ax_record = record.axes.get(ax_key)
-    if ax_record is None:
-        return None
-    for call in ax_record.calls:
+def find_mappable(ax_record, result_cache, call_id=None):
+    """Find the recorded plot, or the first compatible plot in older recipes."""
+    for call in getattr(ax_record, "calls", []):
+        if call_id is not None and call.id != call_id:
+            continue
         if call.function in COLORBAR_METHODS and call.id in result_cache:
             mappable = result_cache[call.id]
-            # Some methods return tuples -- extract the actual image mappable.
-            if isinstance(mappable, tuple):
-                if call.function in ("hist2d", "specgram"):
-                    mappable = mappable[3]
+            if isinstance(mappable, tuple) and call.function in ("hist2d", "specgram"):
+                mappable = mappable[3]
             return mappable
     return None
 
@@ -157,7 +154,9 @@ def _replay_colorbars(fig, axes_2d, record, result_cache, axes_caches=None):
         # Prefer the owning axes' own results (``axes_caches``): call ids are
         # unique only per axes in a composed recipe.
         cache = (axes_caches or {}).get(ax_key, result_cache)
-        mappable = _find_mappable(record, ax_key, cache) if parsed is not None else None
+        mappable = find_mappable(
+            record.axes.get(ax_key), cache, cbar_info.get("mappable_call_id")
+        )
         if mappable is None:
             mappable = _rebuild_standalone_mappable(cbar_info.get("mappable_spec"))
         if mappable is None:

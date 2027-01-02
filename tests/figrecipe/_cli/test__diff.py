@@ -92,3 +92,45 @@ def test_diff_text_explains_unequal_sizes_and_overlap(unequal_images):
         "overlapping area" in result.stdout,
         "1.0000 (100 pixels)" in result.stdout,
     ) == (0, True, True, True, True)
+
+@pytest.mark.parametrize(
+    ("threshold", "exit_code", "is_match"),
+    [(0, 1, False), (1, 0, True)],
+)
+def test_diff_can_fail_on_pixel_mismatch(tmp_path, threshold, exit_code, is_match):
+    # Arrange
+    original = tmp_path / "original.png"
+    reproduced = tmp_path / "reproduced.png"
+    with Image.new("RGB", (10, 10), "black") as image:
+        image.save(original)
+        image.putpixel((0, 0), (1, 1, 1))
+        image.save(reproduced)
+    # Act
+    result = CliRunner().invoke(
+        main,
+        [
+            "diff",
+            "--json",
+            "--fail-on-mismatch",
+            "--threshold",
+            str(threshold),
+            str(original),
+            str(reproduced),
+        ],
+    )
+    # Assert
+    assert (
+        result.exit_code,
+        json.loads(result.stdout or "{}").get("is_match"),
+    ) == (exit_code, is_match)
+
+
+def test_diff_can_fail_on_size_mismatch(unequal_images):
+    # Arrange
+    original, reproduced = unequal_images
+    # Act
+    result = CliRunner().invoke(
+        main, ["diff", "--fail-on-mismatch", str(original), str(reproduced)]
+    )
+    # Assert
+    assert (result.exit_code, "Comparison: MISMATCH" in result.stdout) == (1, True)

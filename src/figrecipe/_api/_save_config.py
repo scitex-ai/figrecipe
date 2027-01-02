@@ -11,7 +11,7 @@ cohesive helpers that resolve output paths, pick the default image format / DPI
 """
 
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Iterable, Optional, Tuple
 
 # Image extensions supported for saving
 IMAGE_EXTENSIONS = {
@@ -25,6 +25,18 @@ IMAGE_EXTENSIONS = {
     ".tif",
 }
 YAML_EXTENSIONS = {".yaml", ".yml"}
+VECTOR_FONT_PARAMS = {"svg": "svg.fonttype", "pdf": "pdf.fonttype"}
+
+
+def paths_overlap(destinations: Iterable[Path], sources: Iterable[str | Path]) -> bool:
+    """Check whether a planned output is an input, including file aliases."""
+    outputs = {path.resolve() for path in destinations}
+    inputs = {Path(path).resolve() for path in sources}
+    return bool(outputs & inputs) or any(
+        output.exists() and source.exists() and output.samefile(source)
+        for output in outputs
+        for source in inputs
+    )
 
 
 def resolve_save_paths(
@@ -97,8 +109,14 @@ def get_save_dpi(explicit_dpi: Optional[int] = None) -> int:
     return 300
 
 
-def get_save_transparency() -> bool:
-    """Get transparency setting from style."""
+RASTER_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp"}
+
+
+def get_save_transparency(replay_record=None) -> bool:
+    """Get the recorded raster setting or fall back to the active style."""
+    if replay_record is not None and replay_record.output_transparent is not None:
+        return replay_record.output_transparent
+
     from ..styles._style_loader import _STYLE_CACHE
 
     if _STYLE_CACHE is not None:

@@ -27,74 +27,8 @@ from .._utils._numpy_io import (
 )
 from ._clew import record_input
 from ._diagram_icons import bind_diagram_icons
+from ._diagram_recipe import convert_diagram_to_figure_recipe
 from ._utils import iter_csv_calls
-
-
-def _convert_diagram_to_figure_recipe(data: Dict[str, Any]) -> Dict[str, Any]:
-    """Convert standalone diagram YAML to figure recipe format.
-
-    Standalone diagram recipes have ``type: diagram`` with the diagram
-    specification under the ``diagram`` key.  This wraps them into the
-    standard figure recipe structure so that the editor, composer, and
-    reproducer can handle them uniformly.
-
-    Parameters
-    ----------
-    data : dict
-        Raw YAML data with ``type: diagram``.
-
-    Returns
-    -------
-    dict
-        Figure recipe data with embedded diagram call.
-    """
-    diagram_data = dict(data.get("diagram", {}))
-    dpi = data.get("dpi", 200)
-
-    # Compute figsize from diagram dimensions (mm -> inches)
-    width_mm = diagram_data.get("width_mm", 200.0)
-    height_mm = diagram_data.get("height_mm", 120.0)
-    if "xlim" in diagram_data:
-        xlim = diagram_data["xlim"]
-        width_mm = (xlim[1] if isinstance(xlim, list) else xlim) - (
-            xlim[0] if isinstance(xlim, list) else 0
-        )
-    if "ylim" in diagram_data:
-        ylim = diagram_data["ylim"]
-        height_mm = (ylim[1] if isinstance(ylim, list) else ylim) - (
-            ylim[0] if isinstance(ylim, list) else 0
-        )
-    figsize = [width_mm / 25.4, height_mm / 25.4]
-    diagram_kwargs = {"diagram_data": diagram_data}
-    if data.get("font_config") is not None:
-        diagram_kwargs["font_config"] = data["font_config"]
-
-    return {
-        "figrecipe": data.get("figrecipe", "1.0"),
-        "id": data.get("id", "fig_diagram"),
-        "created": data.get("created", ""),
-        "matplotlib_version": "",
-        "figure": {
-            "figsize": figsize,
-            "dpi": dpi,
-            "rcparams": data.get("rcparams"),
-        },
-        "axes": {
-            "ax_0_0": {
-                "calls": [
-                    {
-                        "id": "diagram_0",
-                        "function": "diagram",
-                        "args": [],
-                        "kwargs": diagram_kwargs,
-                        "timestamp": data.get("created", ""),
-                    }
-                ],
-                "decorations": [],
-            }
-        },
-    }
-
 
 # Parsed-recipe cache, keyed by the SHA-256 of the recipe TEXT (never by path or
 # mtime, so an edited file can never be served stale). One compose call reads
@@ -169,7 +103,9 @@ def clear_recipe_parse_cache() -> None:
     _PARSE_STATS.update(hits=0, misses=0)
 
 
-def load_recipe(path: Union[str, Path]) -> FigureRecord:
+def load_recipe(
+    path: Union[str, Path], *, temporary_data_dir: Optional[Path] = None
+) -> FigureRecord:
     """Load a figure record from YAML file.
 
     Handles both standard figure recipes and standalone diagram recipes
@@ -181,20 +117,25 @@ def load_recipe(path: Union[str, Path]) -> FigureRecord:
     ----------
     path : str or Path
         Path to .yaml recipe file.
+    temporary_data_dir : Path, optional
+        Backing files under this directory must be re-saved from memory.
 
     Returns
     -------
     FigureRecord
         Loaded figure record.
     """
-    record, _ = load_recipe_with_version(path)
+    record, _ = load_recipe_with_version(path, temporary_data_dir=temporary_data_dir)
     return record
 
 
 def load_recipe_with_version(
     path: Union[str, Path],
+    *,
+    temporary_data_dir: Optional[Path] = None,
+    resolve_data: bool = True,
 ) -> Tuple[FigureRecord, Optional[str]]:
-    """Load a figure record and the schema version declared by its source."""
+    """Load a recipe and its declared version, optionally for metadata only."""
     path = Path(path)
 
     # Record the recipe as a clew input of the active session (no-op without
@@ -204,10 +145,12 @@ def load_recipe_with_version(
     record_input(path)
 
     with recipe_files(path):
-        return _load_recipe(path)
+        return _load_recipe(path, temporary_data_dir, resolve_data=resolve_data)
 
 
-def _load_recipe(path: Path) -> Tuple[FigureRecord, Optional[str]]:
+def _load_recipe(
+    path: Path, temporary_data_dir: Optional[Path], *, resolve_data: bool
+) -> Tuple[FigureRecord, Optional[str]]:
     with open_named(path, "r") as f:
         text = f.read()
     check_bytes(len(text), path, MAX_RECIPE_BYTES)
@@ -225,7 +168,7 @@ def _load_recipe(path: Path) -> Tuple[FigureRecord, Optional[str]]:
             raise ValueError(
                 "Expected a FigRecipe YAML recipe with a 'diagram' mapping."
             )
-        data = _convert_diagram_to_figure_recipe(data)
+        data = convert_diagram_to_figure_recipe(data)
     else:
         axes = data.get("axes")
         if "plots" in data or isinstance(axes, list):
@@ -238,10 +181,10 @@ def _load_recipe(path: Path) -> Tuple[FigureRecord, Optional[str]]:
         ):
             raise ValueError("Expected a FigRecipe YAML recipe with an 'axes' mapping.")
 
-    # Resolve data file references
-    base_dirs = _data_base_dirs(path)
-    bind_diagram_icons(data, lambda ref: _find_data_file(base_dirs, ref))
-    data = _resolve_data_references(data, base_dirs)
+    if resolve_data:
+        base_dirs = _data_base_dirs(path)
+        bind_diagram_icons(data, lambda ref: _find_data_file(base_dirs, ref))
+        data = _resolve_data_references(data, base_dirs, temporary_data_dir)
 
     return FigureRecord.from_dict(data), str(version) if version is not None else None
 
@@ -298,6 +241,7 @@ def _drop_memory_keys(arg: Dict[str, Any]) -> int:
 def _resolve_data_references(
     data: Dict[str, Any],
     base_dir,
+    temporary_data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Resolve file references to actual array data.
 
@@ -405,8 +349,17 @@ def _resolve_data_references(
                             arg["data"] = arr.tolist()
                             arg["_loaded_array"] = arr
 
-                        # Store source file path for symlink support
-                        arg["_source_file"] = str(file_path.resolve())
+                        source_file = file_path.resolve()
+                        if (
+                            temporary_data_dir is not None
+                            and source_file.is_relative_to(temporary_data_dir)
+                        ):
+                            # The extraction is removed once replay returns.
+                            # Keep the packed array so ragged columns can also
+                            # be filed with their existing length metadata.
+                            arg["_array"] = arr
+                        else:
+                            arg["_source_file"] = str(source_file)
                         record_input(file_path)  # clew: data file as input
                     else:
                         # Fail loud: a referenced data file that does not
@@ -461,6 +414,7 @@ def _resolve_single_csv_references(
 
     # Load all arrays from single CSV
     arrays_by_trace = load_single_csv(csv_path)
+    record_input(csv_path)
     unique_trace_ids = data_info.get("unique_trace_ids", False)
 
     # Map loaded arrays back to args

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "figrecipe"
-version = "0.58.1"
+version = "0.58.2"
 description = "Reproducible matplotlib wrapper with mm-precision layouts"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -51,6 +51,8 @@ dependencies = [
     "scitex-sdk>=0.5.36",
     "scitex-config>=0.4.2",
     "scitex-os>=0.1.10",
+    # The fixed scitex-io release requires Python 3.11 or newer.
+    "scitex-io>=0.16.4; python_version >= '3.11'",
     # >=0.60.1: src/figrecipe/_cli/_skills.py imports scitex-dev's shared
     # skills_click_group federation primitive (PS-217). The floor moves in
     # the SAME commit as the call — a lean install resolving an older
@@ -85,6 +87,7 @@ dev = [
     # Tests import these unguarded; PS210 audit invariants.
     # Git-aware source inventory excludes ignored npm dependencies from audits.
     "scitex-logging>=0.2.5",
+    "scitex-io>=0.16.4; python_version >= '3.11'",
     "scitex-pd",
     "scitex-stats",
     "scitex-types",
@@ -115,6 +118,7 @@ seaborn = [
 scitex = [
     "scitex-sdk>=0.5.36",
     "scitex-logging>=0.2.3",
+    "scitex-io>=0.16.4; python_version >= '3.11'",
     "scitex-pd",
     "scitex-stats",
     "scitex-types",
@@ -280,6 +284,7 @@ exclude = [
     "src/figrecipe/_django/frontend/tsconfig*.json",
     "src/figrecipe/_django/frontend/vite.config.ts",
     "src/figrecipe/_django/frontend/build-version.ts",
+    "src/figrecipe/_django/frontend/offline-assets.mjs",
     "src/figrecipe/_django/frontend/eslint.config.js",
 ]
 

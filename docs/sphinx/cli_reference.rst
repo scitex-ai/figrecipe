@@ -18,19 +18,47 @@ Figure Creation
 plot
 ^^^^
 
-Create a figure from a declarative YAML specification.
+Plot columns from a CSV file. Save the following as ``measurements.csv``.
+
+.. code-block:: text
+
+   time,value
+   0,1.0
+   1,2.5
+   2,2.0
+
+Save this as ``spec.yaml`` in the same directory. The values of ``x`` and
+``y`` are column names from the CSV header.
+
+.. code-block:: yaml
+
+   plots:
+     - type: line
+       id: measurements
+       data_file: measurements.csv
+       x: time
+       y: value
+   xlabel: Time (s)
+   ylabel: Value
+
+From that directory, run:
 
 .. code-block:: bash
 
-   figrecipe plot spec.yaml -o output.png
+   figrecipe plot spec.yaml -o output.png --save-recipe
 
    # Options:
    #   -o, --output PATH    Output file path
    #   --dpi INTEGER        DPI for raster output (default: 300)
-   #   -f, --format TEXT    Output format: png, pdf, svg
+   #   -f, --format TEXT    eps, jpeg, jpg, pdf, png, svg, tif, or tiff
    #   --style TEXT         Style preset to apply
    #   --save-recipe        Also save the recipe
    #   --show               Display the figure
+
+The command writes ``output.png``, ``output.yaml``, and the plotted data
+in ``output_data/``. Use ``output.yaml`` to replay the figure. The recipe keeps
+the trace ID, so ``figrecipe extract output.yaml -o exported/`` writes
+``exported/measurements.csv``.
 
 ``width_mm`` and ``height_mm`` in the specification are the size of the axes, not of
 the page.
@@ -43,17 +71,19 @@ Reproduce a figure from its saved recipe.
 .. code-block:: bash
 
    figrecipe reproduce recipe.yaml -o reproduced.png
+   figrecipe reproduce figure.zip -o reproduced.png
    figrecipe reproduce recipe.yaml -o manuscript.pdf
 
    # Options:
    #   -o, --output PATH    Output file path
-   #   -f, --format TEXT    png, pdf, or svg (otherwise inferred from -o)
-   #   --dpi INTEGER        DPI for raster output (default: 300)
+   #   -f, --format TEXT    eps, jpeg, jpg, pdf, png, svg, tif, or tiff
+   #   --dpi INTEGER        DPI override (raster uses the saved resolution when available; otherwise 300)
    #   --show               Display the figure interactively
 
 The default output is ``recipe.reproduced.png``. Use a different output
 stem from the source recipe because reproduction writes recipe and data
-files alongside the exported image.
+files alongside the exported image. Use ``--show`` alone to preview the figure
+without exporting it, or combine it with ``--output`` to save before displaying.
 
 compose
 ^^^^^^^
@@ -113,6 +143,14 @@ crop
 
 Crop whitespace from figure images.
 
+When a raster crop adds pixels beyond the original image, the new margin
+uses the four original corners. The margin stays fully transparent if two
+or more corners are fully transparent, or if one corner is fully transparent
+and the other three are opaque. Otherwise RGB and grayscale images use the
+median of each channel, including alpha if present. Indexed images use the
+most frequent corner color including alpha, with transparent colors winning
+ties. An unused transparent palette entry does not affect the margin.
+
 .. code-block:: bash
 
    figrecipe crop figure.png -o cropped.png
@@ -133,10 +171,16 @@ Compare two images and show statistics.
 
    # Output: whether they match, and how many pixels differ
 
+A completed comparison exits with status 0 by default. In scripts, add
+``--fail-on-mismatch`` to exit with status 1 on a pixel or size mismatch while
+still printing the report.
+
 show-hitmap
 ^^^^^^^^^^^
 
 Generate a hitmap visualization showing differences between images.
+For images of different sizes, the hitmap compares only the top-left overlap
+and reports both image sizes and the dimensions of that overlap.
 
 .. code-block:: bash
 
@@ -151,39 +195,55 @@ Data & Validation
 extract
 ^^^^^^^
 
-Extract plotted data from a recipe file.
+Extract plotted data from a recipe file, an image with a same-stem YAML recipe,
+an unpacked bundle, or a ZIP containing a YAML recipe.
 
 .. code-block:: bash
 
-   figrecipe extract recipe.yaml
+   figrecipe extract recipe.yaml -o extracted/
+   figrecipe extract figure.png -o extracted/
+   figrecipe extract figure.zip -o extracted/
 
    # Options:
-   #   -o, --output PATH    Folder for the files (default: recipe_data)
+   #   -o, --output PATH    Export directory (YAML default: <stem>_data/)
    #   -f, --format TEXT    csv (default), npz, json
    #   --axes TEXT          Only these axes, such as ax_0_0
+
+Existing files at default export paths are preserved. An explicit
+``--output`` directory allows existing exports there to be replaced.
 
 validate
 ^^^^^^^^
 
-Check that two replays of a recipe agree. It does not compare with the original
-figure.
+Check that two replays of a recipe agree. This check uses the two replayed
+renders for comparison. Use a YAML recipe, ZIP bundle, unpacked bundle
+directory, or image with a same-name YAML recipe. An incomplete replay fails
+validation even if both renders agree.
 
 .. code-block:: bash
 
    figrecipe validate recipe.yaml
+   figrecipe validate figure.zip
 
    # Options:
-   #   --threshold FLOAT    MSE threshold (default: 100)
+   #   --threshold FLOAT    Finite, non-negative MSE threshold (default: 100)
    #   --strict             Fail on any difference
+
+Use ``figrecipe validate --json recipe.yaml`` to read a completed validation
+result in a script. It includes the verdict, MSE, threshold, and any replay
+warnings. MSE is ``null`` when it cannot be compared. A failed check still exits
+with status 1. Input errors go to standard error.
 
 info
 ^^^^
 
-Show information about a recipe file.
+Show information about a recipe file, unpacked bundle, or ZIP containing
+a YAML recipe.
 
 .. code-block:: bash
 
    figrecipe info recipe.yaml
+   figrecipe info figure.zip
 
    # Options:
    #   -v, --verbose        Show detailed call information

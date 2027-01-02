@@ -8,7 +8,14 @@ import warnings
 from pathlib import Path
 from typing import Optional, Union
 
+from .._api._save_config import (
+    _is_opaque_facecolor,
+    _make_patches_opaque,
+    get_save_dpi,
+    get_save_transparency,
+)
 from .._api._save_crop import fixed_canvas_bbox
+from .._api._save_recipe_stage import record_raster_background
 from .._host._project_files import make_folder, scratch_folder
 from .._host._zip import read_zip, write_zip
 from .._utils._optional import missing_extra
@@ -29,6 +36,18 @@ from ._paths import DATA_FILENAME, EXPORTS_DIR, SPEC_FILENAME, STYLE_FILENAME
 console = slogging.getConsole(f"{__name__}.console")
 
 
+def _save_export(fig, destination, *, facecolor=None, **kwargs):
+    """Render an export and restore any figure patches changed for it."""
+    if facecolor is not None:
+        kwargs["facecolor"] = facecolor
+    restore = _make_patches_opaque(fig) if _is_opaque_facecolor(facecolor) else None
+    try:
+        fig.fig.savefig(destination, **kwargs)
+    finally:
+        if restore is not None:
+            restore()
+
+
 def save_bundle(
     fig,
     path: Union[str, Path],
@@ -36,6 +55,8 @@ def save_bundle(
     image_formats: Optional[list] = None,
     save_hitmap: bool = False,
     verbose: bool = True,
+    *,
+    facecolor=None,
 ) -> Path:
     """Save figure as a layered bundle (ZIP format).
 
@@ -56,7 +77,8 @@ def save_bundle(
     path : str or Path
         Output path (.zip will be added if not present).
     dpi : int, optional
-        DPI for exports (default from style or 300).
+        DPI for exports (defaults to the source recipe's export DPI, the
+        style's DPI, or 300).
     image_formats : list, optional
         Image formats to export (default: ['png']).
     save_hitmap : bool
@@ -66,6 +88,8 @@ def save_bundle(
         with save_hitmap=True when persisting bundles for the editor.
     verbose : bool
         Whether to print status (default: True).
+    facecolor : Matplotlib color, optional
+        Background color for the exports and regenerated previews.
 
     Returns
     -------
@@ -85,11 +109,18 @@ def save_bundle(
     if path.suffix.lower() != ".zip":
         path = path.with_suffix(".zip")
 
-    # Get DPI
-    if dpi is None:
-        from .._api._save import get_save_dpi
-
-        dpi = get_save_dpi()
+    replay_record = fig.record if getattr(fig, "_replayed", False) else None
+    if dpi is None and replay_record is not None:
+        dpi = replay_record.output_dpi
+    dpi = get_save_dpi(dpi)
+    transparent = get_save_transparency(replay_record)
+    if facecolor is None and replay_record is not None:
+        facecolor = replay_record.output_facecolor
+    with record_raster_background(fig.record, transparent, facecolor):
+        background = {
+            "transparent": fig.record.output_transparent,
+            "facecolor": fig.record.output_facecolor,
+        }
 
     # Create temporary directory for bundle contents
     with scratch_folder() as tmpdir:
@@ -98,6 +129,7 @@ def save_bundle(
 
         # Extract and save spec
         spec = extract_spec_from_record(fig.record)
+        spec["export_background"] = background
 
         # Extract and save data
         df = extract_data_from_record(fig.record)
@@ -128,17 +160,19 @@ def save_bundle(
         export_bbox = fixed_canvas_bbox(fig)
         for fmt in image_formats:
             export_path = exports_dir / f"figure.{fmt}"
-            fig.fig.savefig(export_path, dpi=dpi, bbox_inches=export_bbox)
+            options = background if fmt.lower() == "png" else {}
+            _save_export(fig, export_path, dpi=dpi, bbox_inches=export_bbox, **options)
 
         # Save recipe.yaml for reproducibility
         try:
             recipe_path = tmpdir / "recipe.yaml"
-            fig.save_recipe(
-                recipe_path,
-                include_data=True,
-                data_format="csv",
-                csv_format="separate",
-            )
+            with record_raster_background(fig.record, dpi=float(dpi), **background):
+                fig.save_recipe(
+                    recipe_path,
+                    include_data=True,
+                    data_format="csv",
+                    csv_format="separate",
+                )
         except Exception as e:
             if verbose:
                 warnings.warn(f"Recipe saving in bundle failed: {e}")

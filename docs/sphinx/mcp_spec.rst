@@ -205,6 +205,8 @@ Fill Between
        alpha: 0.3
        color: "blue"
 
+With ``data_file``, ``x``, ``y1``, and ``y2`` can name columns in the same CSV.
+
 Error Bar
 ^^^^^^^^^
 
@@ -246,8 +248,10 @@ Run ``figrecipe plot scatter.yaml`` from that directory to create ``scatter.png`
 Statistical Annotations
 -----------------------
 
-The example uses three bars and places brackets above them. Set the bracket endpoints to the bar positions with
-``x1`` and ``x2``. Use ``style: p_value`` to show the supplied p-value as a number.
+Set the bracket endpoints to the bar positions with ``x1`` and ``x2``.
+The first bracket displays stars for a supplied ``p_value`` between 0 and 1.
+Use ``style: p_value`` to show that value as a number. The second bracket
+displays the supplied ``text``.
 
 .. code-block:: yaml
 
@@ -273,6 +277,9 @@ Multi-Panel Figures
 
 Using Axes Array
 ^^^^^^^^^^^^^^^^
+
+Count rows and columns from zero. In a one-row, two-column figure,
+use row 0 and column 0 or 1.
 
 .. code-block:: yaml
 
