@@ -122,10 +122,10 @@ def _build_and_save_plotter(plot_type, sdir):
     return recipe
 
 
-@pytest.fixture(scope="module")
-def reference_recipe(tmp_path_factory):
-    """Save the common line panel once per worker for read-only composition."""
-    path = tmp_path_factory.mktemp("nested-reference") / "reference.png"
+@pytest.fixture
+def reference_recipe(tmp_path):
+    """Save a reference line panel for the current test."""
+    path = tmp_path / "reference.png"
     fig, ax = fr.subplots(axes_width_mm=40, axes_height_mm=30)
     ax.plot([0, 1, 2], [0, 1, 0], id="ref_line")
     try:
