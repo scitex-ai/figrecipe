@@ -126,6 +126,12 @@ def record_environment(extra: dict) -> None:
         _logger.debug("figrecipe: clew record_environment failed: %s", exc)
 
 
+def _final_place(staged: Path) -> Path:
+    """``staged`` without its staging folder: the innermost one is ours."""
+    at = max(i for i, p in enumerate(staged.parts) if p.startswith(".figrecipe-"))
+    return Path(*staged.parts[:at], *staged.parts[at + 1 :])
+
+
 def record_font_environment(recipe: Union[str, Path]) -> None:
     """Record which fonts this host resolved for ``recipe`` in the clew run.
 
@@ -141,8 +147,7 @@ def record_font_environment(recipe: Union[str, Path]) -> None:
 
         recipe = Path(os.path.realpath(str(recipe)))
         if _is_staged(recipe):  # name the place it is moved to
-            at = [p.startswith(".figrecipe-") for p in recipe.parts].index(True)
-            recipe = Path(*recipe.parts[:at], *recipe.parts[at + 1 :])
+            recipe = _final_place(recipe)
         entry = {"recipe": str(recipe), **font_environment()}
     except Exception as exc:  # never break the real save
         _logger.debug("figrecipe: font environment unavailable: %s", exc)
