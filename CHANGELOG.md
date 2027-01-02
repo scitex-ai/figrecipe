@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.58.3] - 2027-01-02
+
+### Changed
+
+- Django settings tests use an example host name and a documentation-only IP
+  address when checking how the editor reads its allowed hosts.
+
 ## [0.58.2] - 2027-01-02
 
 ### Added
