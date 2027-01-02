@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Django settings tests use an example host name and a documentation-only IP
   address when checking how the editor reads its allowed hosts.
 
+### Fixed
+
+- A figure saved with `stx.io.save` in a recorded session no longer leaves the
+  paths of its temporary staging folder in the record. scitex-clew reported them
+  as missing files.
+
 ## [0.58.2] - 2027-01-02
 
 ### Added

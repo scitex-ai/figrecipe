@@ -73,6 +73,17 @@ def is_tracking() -> bool:
     return _active_tracker() is not None
 
 
+def _is_staged(path: Union[str, Path]) -> bool:
+    """True for a file in the staging folder of ``stx.io.save``.
+
+    scitex-io lets a figure write into a temporary ``.figrecipe-*`` folder and
+    moves the files to their place afterwards. The place is what scitex-io
+    reports; the staged path is gone when the run ends, so recording it too
+    made clew call the run incomplete.
+    """
+    return any(part.startswith(".figrecipe-") for part in Path(path).parent.parts)
+
+
 def record_output(path: Union[str, Path]) -> None:
     """Record ``path`` as a clew output of the active session (best-effort).
 
@@ -80,6 +91,8 @@ def record_output(path: Union[str, Path]) -> None:
     ``derived_from`` declaration (clew's level-2 minimal slice). A clew too
     old to accept a declaration records the output undeclared.
     """
+    if _is_staged(path):
+        return
     tracker = _active_tracker()
     if tracker is None:
         return
