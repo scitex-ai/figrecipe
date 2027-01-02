@@ -63,3 +63,29 @@ def test_find_content_area_locates_a_drawn_box():
     box = find_content_area(Image.fromarray(arr))
     # Assert: (left, upper, right, lower), right/lower exclusive
     assert tuple(int(v) for v in box) == (30, 20, 71, 41)
+
+
+def test_indexed_crop_pads_with_the_observed_semitransparent_background(tmp_path):
+    # Arrange
+    from PIL import Image
+
+    from figrecipe._utils._crop import crop
+
+    source = tmp_path / "indexed.png"
+    output = tmp_path / "padded.png"
+    background = (20, 40, 60, 96)
+    foreground = (200, 50, 30, 255)
+    with Image.new("P", (7, 5), 1) as image:
+        image.putpalette([0, 0, 0, *background[:3], *foreground[:3]])
+        image.putpixel((0, 0), 2)
+        image.save(source, transparency=bytes([0, background[-1], foreground[-1]]))
+    with Image.new("RGBA", (12, 8), background) as expected:
+        expected.putpixel((2, 1), foreground)
+        expected_pixels = expected.tobytes()
+
+    # Act
+    crop(source, output_path=output, crop_box=(-2, -1, 10, 7))
+
+    # Assert
+    with Image.open(output) as actual, actual.convert("RGBA") as rgba:
+        assert (actual.mode, rgba.tobytes()) == ("P", expected_pixels)

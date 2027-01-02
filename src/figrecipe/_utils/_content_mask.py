@@ -11,22 +11,24 @@ __all__ = ["corner_background", "differs_from_background"]
 
 def corner_background(img):
     """Infer a fill color for newly added margin pixels."""
-    transparency = img.info.get("transparency")
-    if img.mode == "P" and isinstance(transparency, int):
-        return transparency
-    if img.mode == "P" and isinstance(transparency, bytes) and 0 in transparency:
-        return transparency.index(0)
     width, height = img.size
     corners = []
+    palette_colors = []
     for x, y in [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)]:
         with img.crop((x, y, x + 1, y + 1)) as pixel:
             corners.append(np.array(pixel)[0, 0])
+            if img.mode == "P":
+                with pixel.convert("RGBA") as rgba:
+                    palette_colors.append(rgba.getpixel((0, 0)))
     if img.mode == "P":
-        # A median could select an unrelated palette entry.
-        return int(Counter(corners).most_common(1)[0][0])
+        counts = Counter(palette_colors)
+        color = max(counts, key=lambda color: (counts[color], color[-1] == 0))
+        indices = sorted(i for i, rgba in zip(corners, palette_colors) if rgba == color)
+        # Choose an observed index even when multiple entries render identically.
+        return int(indices[(len(indices) - 1) // 2])
     median = np.median(corners, axis=0)
-    if img.mode in ("LA", "RGBA") and img.getextrema()[-1][0] < 255:
-        # Corners covered by content must not make the new margin visible.
+    if img.mode in ("LA", "RGBA") and sum(pixel[-1] == 0 for pixel in corners) >= 2:
+        # When content covers half the corners, retain the transparent background.
         median[-1] = 0
     if np.ndim(median) == 0:
         return int(median)
