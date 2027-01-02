@@ -96,6 +96,19 @@ figrecipe reproduce figure.yaml -o replayed.png
 
 In Python, `fr.reproduce("figure.yaml")` returns the figure and axes.
 
+Use `figrecipe diff figure.png replayed.png` to compare the original and
+replayed images. `figrecipe validate figure.yaml` checks that two replays
+of the recipe agree.
+
+### Export the plotted data as CSV
+
+```bash
+figrecipe extract figure.yaml -o exported/
+```
+
+Open `exported/sine.csv` for the `x` and `y` values. The filename comes from
+`id="sine"` in the plot call.
+
 ### Export a PDF for a manuscript
 
 ```bash
@@ -218,17 +231,31 @@ provenance (see [Lint Rules](#lint-rules)).
 <br>
 
 ```python
+import figrecipe as fr
+
 fig, ax = fr.subplots()
-fr.save(fig, "figure.png")              # image + recipe + data, replay-checked
-fr.save(fig, "figure.plt.zip")          # self-contained single-plot bundle
-fig, ax = fr.reproduce("figure.yaml")
-fig, axes = fr.compose(
-    sources={"A": "panel_a.yaml", "B": "panel_b.yaml"},
-    layout=[["A", "B"]],
-    panel_labels=True,
-)
-ax.add_stat_annotation(x1=0, x2=1, p_value=0.01, style="stars")
+ax.plot([0, 1, 2], [1, 3, 2], id="measurements")
+fr.save(fig, "figure.plt.zip")
 ```
+
+Send `figure.plt.zip`. The recipient can replay it in a new Python session.
+
+```python
+import figrecipe as fr
+
+fig, ax = fr.reproduce("figure.plt.zip")
+```
+
+From the directory containing the ZIP, replay it to an image and check that
+two replays agree:
+
+```bash
+figrecipe reproduce figure.plt.zip -o received.png
+figrecipe validate figure.plt.zip
+```
+
+Use `fr.compose()` to arrange saved panels and `ax.add_stat_annotation()` to
+annotate statistical comparisons.
 
 **[Full API reference](https://figrecipe.readthedocs.io/en/latest/api/figrecipe.html)**
 
@@ -242,7 +269,7 @@ ax.add_stat_annotation(x1=0, x2=1, p_value=0.01, style="stars")
 ```bash
 figrecipe reproduce figure.yaml               # recreate a figure from its recipe
 figrecipe validate figure.yaml                # replay twice and compare
-figrecipe extract figure.yaml                 # plotted data as CSV
+figrecipe extract figure.yaml -o exported/    # plotted data as CSV
 figrecipe compose a.yaml b.yaml -o combined.png
 figrecipe crop figure.png
 figrecipe info figure.yaml

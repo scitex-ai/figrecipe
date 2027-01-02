@@ -39,8 +39,8 @@ def prepare_figure_for_save(
         finalize_special_plots(ax, style_dict)
         finalize_clipping(ax)
 
-    # Lift auto panel labels above their axes titles (titles set via set_xyt
-    # exist by now; panel_labels=True added the labels before them).
+    # Draw the current layout and place the composition labels. Standard
+    # subplot labels resolve title clearance against the active renderer.
     from .._wrappers._panel_labels import finalize_panel_labels
 
     finalize_panel_labels(fig.fig)
@@ -87,7 +87,9 @@ def prepare_figure_for_save(
         fig.record.dpi = _live_dpi
 
 
-def save_bundle_if_requested(fig, path: Path, verbose: bool) -> Optional[Tuple]:
+def save_bundle_if_requested(
+    fig, path: Path, verbose: bool, *, dpi=None, facecolor=None
+) -> Optional[Tuple]:
     """Write a ``.fig.zip`` / ``.plt.zip`` bundle; None for any other path."""
     suffixes = [s.lower() for s in path.suffixes]
     if suffixes[-2:] == [".fig", ".zip"]:
@@ -101,7 +103,7 @@ def save_bundle_if_requested(fig, path: Path, verbose: bool) -> Optional[Tuple]:
 
         with scratch_folder() as folder:
             tmp_pltz = folder / "A.plt.zip"
-            Pltz.create(tmp_pltz, fig)
+            Pltz.create(tmp_pltz, fig, dpi=dpi, facecolor=facecolor)
             figz.add_panel("A", tmp_pltz)
         if verbose:
             _log.success(f"Saved: {path} (Figz bundle)")
@@ -110,7 +112,7 @@ def save_bundle_if_requested(fig, path: Path, verbose: bool) -> Optional[Tuple]:
     if suffixes[-2:] == [".plt", ".zip"]:
         from .._bundle._pltz import Pltz
 
-        Pltz.create(path, fig)
+        Pltz.create(path, fig, dpi=dpi, facecolor=facecolor)
         if verbose:
             _log.success(f"Saved: {path} (Pltz bundle)")
         return path, None, None

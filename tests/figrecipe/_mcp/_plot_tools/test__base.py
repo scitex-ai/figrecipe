@@ -19,7 +19,9 @@ def project(tmp_path):
     folder = tmp_path / "data/jobs"
     folder.mkdir(parents=True)
     (folder / "v.csv").write_text("month,ratio\n1,1.1\n2,1.2\n3,1.0\n")
-    (folder / "source.json").write_text(json.dumps({"origin": {"text": "Labour $1$ Bureau"}}))
+    (folder / "source.json").write_text(
+        json.dumps({"origin": {"text": "Labour $1$ Bureau"}})
+    )
     (tmp_path / "own.csv").write_text("month,ratio\n1,1\n2,2\n")
     before = os.getcwd()
     os.chdir(tmp_path)  # the tools take the working folder as the project
@@ -34,7 +36,9 @@ def call(tool, **arguments):
 
     async def run():
         async with Client(mcp) as client:
-            return (await client.call_tool(tool, {"output_path": "f.png", **arguments})).data
+            return (
+                await client.call_tool(tool, {"output_path": "f.png", **arguments})
+            ).data
 
     return asyncio.run(run())
 
@@ -155,7 +159,8 @@ def test_a_free_spec_has_the_sources_of_its_files_and_cannot_bring_its_own(proje
     assert (result["sources"], texts_drawn_again(result)) == (DRAWN, [LINE])
 
 
-def test_a_composed_figure_keeps_the_caption_and_each_source_once(project):
+@pytest.mark.parametrize("repeat", [False, True])
+def test_a_composed_figure_keeps_the_caption_and_each_source_once(project, repeat):
     # Arrange
     import yaml
 
@@ -163,10 +168,16 @@ def test_a_composed_figure_keeps_the_caption_and_each_source_once(project):
     for name in ("a.png", "b.png"):
         call("plt_line", **table, output_path=name)
     call("plt_line", **XY, output_path="c.png")
-    panels = ["a.yaml", "b.png", "c.png"]
+    panels = ["a.yaml", "b.png", "c.png"] + (["a.yaml"] if repeat else [])
     # Act
     result = call(
-        "plt_compose", sources=panels, output_path="all.png", caption="Three panels"
+        "plt_compose", sources=panels, output_path="all.png", caption="Overview"
+    )
+    rebuilt = call(
+        "plt_compose",
+        sources=result["layout_spec"]["panels"],
+        output_path="rebuilt.png",
+        caption="Overview",
     )
     # Assert
     recipe = yaml.safe_load(Path(result["recipe_path"]).read_text())
@@ -175,16 +186,36 @@ def test_a_composed_figure_keeps_the_caption_and_each_source_once(project):
     assert (
         result["sources"].startswith(told),
         drawn.count("Labour"),
-        "Three panels" in drawn + str(recipe.get("metadata")),
+        "Overview" in drawn + str(recipe.get("metadata")),
         recipe["metadata"]["sources"],
-    ) == (True, 1, True, ORIGIN)
+        len(recipe["axes"]),
+        rebuilt["layout_spec"],
+    ) == (True, 1, True, ORIGIN, len(panels), result["layout_spec"])
+
+
+def test_a_composed_image_carries_its_yml_companion_attribution(project):
+    # Arrange
+    table = {"x": "month", "y": "ratio", "data_file": "data/jobs/v.csv"}
+    call("plt_line", **table, output_path="attributed.yml")
+
+    # Act
+    result = call(
+        "plt_compose",
+        sources=["attributed.png", "attributed.png"],
+        output_path="combined.png",
+    )
+
+    # Assert
+    assert (result["sources"], texts_drawn_again(result)) == (DRAWN, [LINE])
 
 
 def _panel_sizes(path):
     import yaml
 
     axes = yaml.safe_load(Path(path).read_text())["axes"]
-    return [tuple(round(v, 2) for v in axis["bbox_uncropped"][2:]) for axis in axes.values()]
+    return [
+        tuple(round(v, 2) for v in axis["bbox_uncropped"][2:]) for axis in axes.values()
+    ]
 
 
 @pytest.mark.parametrize("kind", ["yaml", "png"])
@@ -192,8 +223,13 @@ def test_notes_below_a_panel_do_not_make_it_smaller_in_a_composed_figure(project
     """Compose writes one caption and one source line, so no panel keeps room for its own."""
     # Arrange
     named = {"source_files": ["data/jobs/v.csv"]}
-    for name, more in {"plain": {}, "noted": {**named, "caption": "Three months"}}.items():
-        call("plt_line", **XY, **more, xlabel="x", ylabel="y", output_path=f"{name}.png")
+    for name, more in {
+        "plain": {},
+        "noted": {**named, "caption": "Three months"},
+    }.items():
+        call(
+            "plt_line", **XY, **more, xlabel="x", ylabel="y", output_path=f"{name}.png"
+        )
     panels = [f"plain.{kind}", f"noted.{kind}"]
     # Act
     both = call("plt_compose", sources=panels, output_path="two.png")

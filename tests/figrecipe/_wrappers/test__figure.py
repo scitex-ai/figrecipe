@@ -114,6 +114,47 @@ def _max_label_title_band_intersection(mpl_fig):
     return worst
 
 
+def test_auto_panel_labels_accept_fontdict_and_keep_the_axes_transform():
+    # Arrange
+    import figrecipe as fr
+
+    fig, ax = fr.subplots()
+    # Act
+    try:
+        (label,) = fig.add_panel_labels(
+            fontdict={"style": "italic", "fontweight": "light"}
+        )
+        actual = (
+            label.get_fontstyle(),
+            label.get_fontweight(),
+            label.get_transform() == ax.ax.transAxes,
+        )
+    finally:
+        plt.close(fig.fig)
+    # Assert
+    assert actual == ("italic", "bold", True)
+
+
+def test_manually_moved_panel_label_keeps_its_position_when_redrawn():
+    # Arrange
+    import figrecipe as fr
+
+    fig, ax = fr.subplots()
+    ax.set_title("Titled panel")
+    (label,) = fig.add_panel_labels()
+    fig.fig.canvas.draw()
+    new_position = (0.2, 0.9)
+    # Act
+    try:
+        label.set_position(new_position)
+        fig.fig.canvas.draw()
+        actual = label.get_position()
+    finally:
+        plt.close(fig.fig)
+    # Assert
+    assert actual == new_position
+
+
 def test_auto_panel_labels_do_not_overlap_axes_title(tmp_path):
     # Arrange
     mpl_fig = _scitex_titled_panel_label_figure(tmp_path)

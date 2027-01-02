@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.58.2] - 2027-01-01
+
+### Added
+
+- Compose editable panels from saved recipes and their image, PDF, or EPS exports.
+- Inspect recipe metadata without opening its data files, and export the first
+  recorded trace as CSV using the examples in the quick start.
+
+### Fixed
+
+- Pages no longer load files from other hosts.
+- Reproduced legends retain their font, and save validation reports legend font changes.
+- Save validation distinguishes pixel-identical replays from differences within tolerance.
+- Validation fails when replay dimensions differ, even when the overlapping pixels match.
+- Extended crop margins preserve transparent and partially transparent backgrounds.
+- Edited recipe sizes apply to axis labels, tick labels, legends, and default scatter points.
+- Replaying a figure preserves shared labels, subplot label positions, colorbars,
+  separate legends, math fonts, vector font settings, and raster backgrounds.
+  Shared labels clear panel content in composed PNG, PDF, and SVG exports.
+- Replay and export preserve named table columns, timezones, uncertainty bounds,
+  weighted histograms, histogram bin counts, and backing data inside ZIP recipes.
+- Compositions retain repeated panels and their attribution. Output paths that
+  alias source images or recipe data are rejected.
+- The CLI explains missing plot data and unsupported output formats. Recipes keep
+  their bundle data on re-save, and refreshed ZIP previews retain their background.
+- Replay exports of the same figure can share an output stem across image formats
+  while preserving links to the source data.
+- Heatmap annotations stay legible on transparent cells, confusion matrices show
+  fractional values, and boxplot styles only affect their own artists.
+- Declarative plotting validates panel positions and p-values, loads both bounds
+  of CSV-backed bands, and warns when twin axes cannot be replayed.
+- Declarative plots load single-array NPZ files and find CSV data next to the
+  specification. They preserve zero-valued coordinates and avoid overwriting
+  input files when exporting.
+- Replayed and bundled raster figures retain the saved export DPI. The plot
+  and replay commands accept equivalent JPEG and TIFF filename extensions.
+  Replay saves an explicit output before opening the preview with `--show`.
+- The Python and CLI inspection and extraction commands accept saved images
+  with YAML sidecars, as well as unpacked or zipped YAML recipe bundles.
+- In hosted Python programs, relative paths work for replay, validation,
+  inspection, and data extraction. Extraction also finds the CSV files next
+  to the target of a recipe symlink within the project.
+- Python validation rejects negative or non-finite error thresholds before
+  replaying the recipe.
+
+### Changed
+
+- Require scitex-io 0.16.4 or newer on Python 3.11 and newer.
+
 ## [0.58.1] - 2026-12-31
 
 ### Fixed

@@ -12,7 +12,7 @@ Usage:
 """
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple
 
 from .._utils._optional import missing_extra
 
@@ -22,6 +22,7 @@ except ImportError as exc:  # pragma: no cover - supplied by a figrecipe extra
     raise missing_extra(exc) from exc
 
 from .._branding import get_mcp_instructions, get_mcp_server_name
+from ._compose import PanelSources, compose_panels
 from ._diagram_tools import register_diagram_tools
 from ._resources import register_resources
 from ._skills_tools import register_skills_tools
@@ -85,7 +86,9 @@ def plt_plot(
             raise ValueError(f"Plot {i} has no data (x, y, data, or z required)")
 
     drawn = [*plots, *(p for a in axes_specs for p in a.get("plots") or [])]
-    sources = find_sources([*(p.get("data_file") for p in drawn), *(source_files or [])])
+    sources = find_sources(
+        [*(p.get("data_file") for p in drawn), *(source_files or [])]
+    )
     result = create_figure_from_spec(
         spec=spec,
         output_path=output_path,
@@ -162,7 +165,7 @@ def plt_reproduce(
 
 @mcp.tool
 def plt_compose(
-    sources: Union[List[str], Dict[str, Dict[str, List[float]]]],
+    sources: PanelSources,
     output_path: str,
     layout: str = "horizontal",
     gap_mm: float = 5.0,
@@ -193,6 +196,8 @@ def plt_compose(
         - List of paths to source images or recipe files
         - Dict mapping source paths to positioning specs with 'xy_mm' and 'size_mm':
           {"panel_a.yaml": {"xy_mm": [0, 0], "size_mm": [80, 50]}, ...}
+          A layout produced from a repeated path uses placement names as keys
+          and supplies the file path in each spec's 'source' field.
     output_path : str
         Path to save the composed figure.
     layout : str
@@ -244,59 +249,17 @@ def plt_compose(
     ...     output_path="figure.png",
     ... )
     """
-    from pathlib import Path
-
-    import matplotlib.pyplot as plt
-
-    from .. import compose as fr_compose
-    from .. import save as fr_save
-    from .._api._plot import add_source_line_below
-    from .._api._sources import sources_of_panels
-    from .._composition._layout_solver import solve_layout_to_mm
-
-    # Convert list sources to mm-based dict
-    if isinstance(sources, list):
-        sources_mm = solve_layout_to_mm(sources, layout, gap_mm)
-    else:
-        sources_mm = {
-            p: {"xy_mm": tuple(s["xy_mm"]), "size_mm": tuple(s["size_mm"])}
-            for p, s in sources.items()
-        }
-
-    # Create composed figure using unified matplotlib-based API
-    fig, axes = fr_compose(
-        sources=sources_mm,
-        canvas_size_mm=tuple(canvas_size_mm) if canvas_size_mm else None,
+    return compose_panels(
+        sources,
+        output_path,
+        layout=layout,
+        gap_mm=gap_mm,
         dpi=dpi,
         panel_labels=panel_labels,
         label_style=label_style,
         caption=caption,
+        canvas_size_mm=canvas_size_mm,
     )
-    panel_sources = sources_of_panels(sources_mm)
-    add_source_line_below(fig, panel_sources)
-
-    # Save output with recipe
-    output_path = Path(output_path)
-    fr_save(fig, output_path, verbose=False, validate=False)
-
-    result = {
-        "output_path": str(output_path),
-        "success": True,
-        "sources": panel_sources.report,
-        "layout_spec": {
-            "canvas_size_mm": list(fig.record.canvas_size_mm)
-            if hasattr(fig.record, "canvas_size_mm")
-            else None,
-            "panels": {
-                p: {"xy_mm": list(s["xy_mm"]), "size_mm": list(s["size_mm"])}
-                for p, s in sources_mm.items()
-            },
-        },
-        "recipe_path": str(output_path.with_suffix(".yaml")),
-    }
-
-    plt.close(fig._fig if hasattr(fig, "_fig") else fig)
-    return result
 
 
 @mcp.tool

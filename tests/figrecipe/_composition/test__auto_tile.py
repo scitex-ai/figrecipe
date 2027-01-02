@@ -183,9 +183,9 @@ class TestAutoTileMatchesBuildTiledSources:
         self, _dry_check_fixtures, label
     ):
         # Arrange
-        panels, sizes_mm, _canvas_mm, sources_mm, _real_canvas_mm = _dry_check_fixtures
+        _panels, sizes_mm, _canvas_mm, sources_mm, _real_canvas_mm = _dry_check_fixtures
         # Act
-        real = sources_mm[panels[label]]["size_mm"]
+        real = sources_mm[label]["size_mm"]
         proposed = sizes_mm[label]
         # Assert: same per-panel size_mm (same formula, no drift).
         # Note: one approx per panel, not one nested approx — pytest>=9.2

@@ -21,8 +21,8 @@ import click
 @click.option(
     "-o",
     "--output",
-    type=click.Path(),
-    help="Output path. A missing extension is added from --format.",
+    type=click.Path(dir_okay=False),
+    help="Output filename. Creates missing parent folders and adds an extension if absent.",
 )
 @click.option(
     "--dpi",
@@ -39,7 +39,7 @@ import click
     "-y",
     "--yes",
     is_flag=True,
-    help="Suppress interactive confirmation (assume yes).",
+    help="Allow replacing an existing default output.",
 )
 def convert(
     source: str,
@@ -53,7 +53,10 @@ def convert(
 
     SOURCE is a .yaml or .yml recipe or a PNG image.
     Recipes can be exported as PNG, PDF, SVG or YAML. PNG inputs support PNG and PDF.
+    When converting PNG to PNG, --dpi sets resolution metadata and keeps the pixel dimensions.
     YAML copies in another directory may link back to the original data files.
+    Without --output, the result goes beside the source. Use --yes to replace an
+    existing default output, or choose a path with --output.
 
     \b
     Example:
@@ -88,9 +91,18 @@ def convert(
             f"Output extension {suffix!r} does not match --format {fmt}."
         )
 
+    if output_path.is_dir():
+        raise click.UsageError(
+            "The output path is a directory. Choose a different --output."
+        )
     if output_path.exists() and output_path.samefile(source_path):
         raise click.UsageError(
             "This output would overwrite the input. Choose a different --output."
+        )
+    if not output and not yes and (output_path.exists() or output_path.is_symlink()):
+        raise click.UsageError(
+            f"Default output '{output_path}' already exists. "
+            "Use --yes to replace it or choose a path with --output."
         )
 
     if dry_run:
@@ -106,34 +118,77 @@ def convert(
         _convert_image(source_path, output_path, fmt, dpi)
 
 
+def _copy_recipe(source: Path, output: Path) -> None:
+    """Copy a recipe and its editor overrides, relocating data when needed."""
+    from .._api._save_config import paths_overlap
+    from .._host._project_files import replace_file
+    from .._serializer import load_recipe, save_recipe
+    from .._serializer._clew import collecting_inputs
+
+    with collecting_inputs() as inputs:
+        record = load_recipe(source)
+    same_directory = (
+        source.parent.resolve() == source.resolve().parent == output.parent.resolve()
+    )
+    source_overrides = source.with_suffix(".overrides.json")
+    output_overrides = output.with_suffix(".overrides.json")
+    has_overrides = source_overrides.is_file()
+    if not has_overrides and output_overrides.exists():
+        raise click.UsageError(
+            "The output has existing editor overrides. Choose a different --output."
+        )
+    copy_overrides = (
+        has_overrides and source_overrides.resolve() != output_overrides.resolve()
+    )
+    if copy_overrides and output_overrides.is_dir():
+        raise click.UsageError(
+            "The editor overrides path is a directory. Choose a different --output."
+        )
+    destinations = [output]
+    if has_overrides:
+        inputs.append(str(source_overrides))
+    if copy_overrides:
+        destinations.append(output_overrides)
+    if not same_directory:
+        data_dir = output.with_name(f"{output.stem}_data")
+        destinations.append(output.with_suffix(".tex"))
+        if data_dir.is_dir():
+            destinations.extend(data_dir.iterdir())
+    if paths_overlap(destinations, inputs):
+        raise click.UsageError(
+            "This output would overwrite the input. Choose a different --output."
+        )
+
+    if same_directory:
+        replace_file(output, source.read_bytes())
+    else:
+        save_recipe(record, output)
+    if copy_overrides:
+        replace_file(output_overrides, source_overrides.read_bytes())
+
+
 def _convert_from_recipe(source: Path, output: Path, fmt: str, dpi: int) -> None:
-    """Render a recipe as an image or write it as YAML at another path."""
+    """Render a complete image or relocate a YAML recipe."""
     import matplotlib.pyplot as plt
 
     from .. import reproduce
+    from .._api._save_config import paths_overlap
     from .._reproducer._warnings import capture_replay_failures
+    from .._serializer._derived_sources import declared_sources
 
     fig = None
     try:
         if fmt == "yaml":
-            import shutil
-
-            from .._serializer import load_recipe, save_recipe
-
-            record = load_recipe(source)
-            if (
-                source.parent.resolve()
-                == source.resolve().parent
-                == output.parent.resolve()
-            ):
-                shutil.copy(source, output)
-            else:
-                save_recipe(record, output)
+            _copy_recipe(source, output)
         else:
             with capture_replay_failures() as failures:
                 fig, _ = reproduce(source)
             if failures:
                 raise click.ClickException(f"Replay was incomplete: {failures[0]}")
+            if paths_overlap([output], declared_sources(fig) or ()):
+                raise click.UsageError(
+                    "This output would overwrite the input. Choose a different --output."
+                )
             fig.savefig(output, dpi=dpi, save_recipe=False, image_format=fmt)
 
         click.echo(f"Converted: {output}")
@@ -152,12 +207,12 @@ def _convert_image(source: Path, output: Path, fmt: str, dpi: int) -> None:
     try:
         from PIL import Image
 
-        img = Image.open(source)
-
-        if fmt == "pdf":
-            img.save(output, "PDF", resolution=dpi)
-        else:
-            img.save(output, fmt.upper())
+        with Image.open(source) as img:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            if fmt == "pdf":
+                img.save(output, "PDF", resolution=dpi)
+            else:
+                img.save(output, fmt.upper(), dpi=(dpi, dpi))
 
         click.echo(f"Converted: {output}")
 

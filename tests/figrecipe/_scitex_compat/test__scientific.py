@@ -16,6 +16,51 @@ import numpy as np  # noqa: E402
 import pytest
 
 
+def test_confusion_matrix_displays_and_replays_fractional_values(tmp_path):
+    # Arrange
+    pytest.importorskip("seaborn")
+    import figrecipe as fr
+
+    fig, ax = fr.subplots()
+    matrix = [[0.375, 0.125], [0.0625, 0.4375]]
+    expected = (
+        ["0.375", "0.125", "0.0625", "0.4375"],
+        "Confusion Matrix\n(bACC=0.812)",
+    )
+
+    # Act
+    ax.stx_conf_mat(matrix)
+    image = tmp_path / "confusion.png"
+    fr.save(fig, image)
+    replayed_fig, replayed_ax = fr.reproduce(image.with_suffix(".yaml"))
+    original = ([text.get_text() for text in ax.texts], ax.get_title())
+    replayed = (
+        [text.get_text() for text in replayed_ax.texts],
+        replayed_ax.get_title(),
+    )
+    fr.close(replayed_fig)
+    fr.close(fig)
+
+    # Assert
+    assert (original, replayed) == (expected, expected)
+
+
+def test_confusion_matrix_preserves_integer_counts():
+    # Arrange
+    pytest.importorskip("seaborn")
+    import figrecipe as fr
+
+    fig, ax = fr.subplots()
+
+    # Act
+    ax.stx_conf_mat([[1000001, 0], [4, 2]], cbar=False)
+    labels = [text.get_text() for text in ax.texts]
+    fr.close(fig)
+
+    # Assert
+    assert labels == ["1000001", "0", "4", "2"]
+
+
 def test_import__scitex_compat__scientific_module():
     # Arrange
     module_path = "figrecipe._scitex_compat._scientific"

@@ -280,8 +280,10 @@ def _apply_style_to_axes(
             # from 7.0 to 8.0, and style={} reverted the spines as well.
             # Callers were working around it with {**fr.SCITEX_STYLE, ...};
             # that is what this does, so nobody has to know to do it.
+            from ..styles._style_keys import sync_size_aliases
+
             base = to_subplots_kwargs(global_style) if global_style is not None else {}
-            style_dict = {**(base or {}), **style}
+            style_dict = {**(base or {}), **sync_size_aliases(style)}
             # A key in NEITHER the resolved style NOR SCITEX_STYLE is honored by
             # no consumer, and the merge above carries it silently — which is how
             # a typo ("font_famly") becomes a no-op instead of a message. The

@@ -22,11 +22,19 @@ from ._json_output import json_requested
     is_flag=True,
     help="Output statistics as JSON.",
 )
+@click.option(
+    "--fail-on-mismatch",
+    is_flag=True,
+    help="Exit with status 1 if the images differ. Still print the comparison.",
+)
+@click.pass_context
 def diff(
+    ctx: click.Context,
     original: str,
     reproduced: str,
     threshold: int,
     json_output: bool,
+    fail_on_mismatch: bool,
 ) -> None:
     """Compare two images and report pixel differences.
 
@@ -39,6 +47,7 @@ def diff(
 
     Images of different sizes are reported as a mismatch. For these images,
     pixel statistics cover the overlapping area from the top-left corner.
+    By default, a completed comparison exits with status 0.
     For visualization, use 'figrecipe show-hitmap'.
 
     \b
@@ -112,3 +121,6 @@ def diff(
 
     except Exception as e:
         raise click.ClickException(f"Comparison failed: {e}") from e
+
+    if fail_on_mismatch and not is_match:
+        ctx.exit(1)

@@ -1,8 +1,8 @@
 Plot Gallery
 ============
 
-These examples use generated data to demonstrate common plot types. Run a
-Python block as a script, or save a YAML block as ``spec.yaml`` and run
+The Python examples demonstrate the plots shown. The YAML examples use
+their own data. Save the first YAML block as ``spec.yaml`` and run
 ``figrecipe plot spec.yaml -o figure.png``. The MCP server accepts the same
 declarative format.
 
@@ -38,7 +38,8 @@ MCP Specification:
 .. code-block:: yaml
 
    figure:
-     figsize: [6, 4]
+     width_mm: 80
+     height_mm: 50
    plots:
      - type: line
        x: [0, 1, 2, 3, 4, 5]

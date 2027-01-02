@@ -18,6 +18,23 @@ from ._replay_action import ReplayArgs
 #: kwargs whose value may be a matplotlib dash spec ``(offset, (on, off, ...))``.
 _DASH_KWARGS = ("linestyle", "ls", "dashes")
 
+# Matplotlib previously accepted these Axes.hist options after x and bins.
+_LEGACY_HIST_POSITIONAL = (
+    "range",
+    "density",
+    "weights",
+    "cumulative",
+    "bottom",
+    "histtype",
+    "align",
+    "orientation",
+    "rwidth",
+    "log",
+    "color",
+    "label",
+    "stacked",
+)
+
 
 def _normalise_dash_spec(value: Any) -> Any:
     """Turn a YAML-round-tripped dash spec back into the tuple matplotlib takes.
@@ -114,6 +131,17 @@ def apply_arg_fixups(
     """
     args, kwargs = _coerce_axis_values(method_name, args, kwargs)
     args, kwargs = _normalise_dash_patterns(method_name, args, kwargs)
+
+    if method_name == "scatter":
+        from ..styles._style_applier import apply_scatter_size
+
+        args, kwargs = apply_scatter_size(ax, args, kwargs)
+
+    if method_name == "hist" and 2 < len(args) <= 2 + len(_LEGACY_HIST_POSITIONAL):
+        positional_options = dict(zip(_LEGACY_HIST_POSITIONAL, args[2:]))
+        if positional_options.keys().isdisjoint(kwargs):
+            args = args[:2]
+            kwargs.update(positional_options)
 
     # Axis scale (set_xscale / set_yscale) replays as a generic decoration; warn
     # loudly on an unsupported scale name instead of degrading silently to linear.

@@ -88,6 +88,46 @@ def test_convert_yaml_preserves_graph_nodes_and_edges(tmp_path):
     ) == ({"input", "output"}, [("input", "output")])
 
 
+def test_convert_refuses_to_overwrite_source(tmp_path):
+    # Arrange
+    source = _graph_recipe(tmp_path)
+    before = source.read_bytes()
+    # Act
+    result = CliRunner().invoke(
+        diagram, ["convert", str(source), str(source), "--format", "mermaid"]
+    )
+    # Assert
+    assert (
+        result.exit_code,
+        "Choose a different output path" in result.output,
+        source.read_bytes(),
+    ) == (2, True, before)
+
+
+@pytest.mark.parametrize("link_method", ["symlink_to", "hardlink_to"])
+@pytest.mark.parametrize(
+    "command,suffix,options",
+    [("convert", ".mmd", []), ("render", ".svg", ["--backend", "graphviz"])],
+)
+def test_diagram_rejects_aliased_output(
+    tmp_path, link_method, command, suffix, options
+):
+    # Arrange
+    source = _graph_recipe(tmp_path)
+    before = source.read_bytes()
+    target = source.with_suffix(suffix)
+    getattr(target, link_method)(source)
+    # Act
+    result = CliRunner().invoke(diagram, [command, str(source), str(target), *options])
+    # Assert
+    assert (
+        result.exit_code,
+        "Choose a different output path" in result.output,
+        source.read_bytes(),
+        target.samefile(source),
+    ) == (2, True, before, True)
+
+
 def test_show_info_reads_graph_spec(tmp_path):
     # Arrange
     source = _graph_recipe(tmp_path)
@@ -128,6 +168,39 @@ def test_split_loads_graph_and_reports_single_part(tmp_path):
     )
     # Assert
     assert "doesn't need splitting" in result.stdout
+
+
+@pytest.mark.parametrize("link_method", ["symlink_to", "hardlink_to"])
+def test_split_rejects_source_alias_before_writing_any_part(tmp_path, link_method):
+    # Arrange
+    source = _graph_recipe(tmp_path)
+    before = source.read_bytes()
+    first_part = tmp_path / "graph_part1.mmd"
+    second_part = tmp_path / "graph_part2.mmd"
+    getattr(second_part, link_method)(source)
+    # Act
+    result = CliRunner().invoke(diagram, ["split", str(source), "--max-nodes", "1"])
+    # Assert
+    assert (
+        result.exit_code,
+        "Choose a different output" in result.output,
+        source.read_bytes(),
+        first_part.exists(),
+        second_part.samefile(source),
+    ) == (2, True, before, False, True)
+
+
+def test_split_writes_both_parts_to_requested_directory(tmp_path):
+    # Arrange
+    source = _graph_recipe(tmp_path)
+    output = tmp_path / "parts"
+    # Act
+    _invoke(["split", str(source), "--max-nodes", "1", "--output-dir", str(output)])
+    # Assert
+    assert sorted(path.name for path in output.glob("*.mmd")) == [
+        "graph_part1.mmd",
+        "graph_part2.mmd",
+    ]
 
 
 def test_render_graphviz_uses_real_backend_or_reports_missing_binary(tmp_path):
@@ -177,8 +250,13 @@ def test_diagram_info_honors_json_position(tmp_path, root_flags, local_flags):
     path = _graph_recipe(tmp_path)
     args = [*root_flags, "diagram", "show-info", str(path), *local_flags]
     expected = {
-        "path": str(path), "type": "pipeline", "title": "Owned graph",
-        "nodes": 2, "edges": 1, "groups": 0, "column": "double",
+        "path": str(path),
+        "type": "pipeline",
+        "title": "Owned graph",
+        "nodes": 2,
+        "edges": 1,
+        "groups": 0,
+        "column": "double",
     }
     # Act
     result = CliRunner().invoke(main, args)
@@ -216,11 +294,19 @@ def test_diagram_backends_honor_json_position(root_flags, local_flags):
 
 def test_diagram_info_preserves_default_text(tmp_path):
     # Arrange
-    args = [sys.executable, "-m", "figrecipe", "diagram", "show-info",
-            str(_graph_recipe(tmp_path))]
+    args = [
+        sys.executable,
+        "-m",
+        "figrecipe",
+        "diagram",
+        "show-info",
+        str(_graph_recipe(tmp_path)),
+    ]
     # Act
     result = subprocess.run(
-        args, capture_output=True, text=True,
+        args,
+        capture_output=True,
+        text=True,
         env={**os.environ, "SCITEX_LOGGING_LEVEL": "INFO"},
     )
     # Assert
@@ -229,15 +315,19 @@ def test_diagram_info_preserves_default_text(tmp_path):
 
 @pytest.mark.parametrize(
     "command,heading",
-    [("show-presets", "Available Diagram Presets:"),
-     ("show-backends", "Diagram Rendering Backends:")],
+    [
+        ("show-presets", "Available Diagram Presets:"),
+        ("show-backends", "Diagram Rendering Backends:"),
+    ],
 )
 def test_diagram_catalogs_preserve_default_text(command, heading):
     # Arrange
     args = [sys.executable, "-m", "figrecipe", "diagram", command]
     # Act
     result = subprocess.run(
-        args, capture_output=True, text=True,
+        args,
+        capture_output=True,
+        text=True,
         env={**os.environ, "SCITEX_LOGGING_LEVEL": "INFO"},
     )
     # Assert

@@ -1197,6 +1197,20 @@ class TestGenerateHitmapReport:
 class TestEdgeCases:  # noqa: F811
     """Tests for edge cases and error handling."""
 
+    def test_matching_overlap_is_not_pixel_perfect(self, tmp_path):
+        # Arrange
+        original = tmp_path / "original.png"
+        reproduced = tmp_path / "reproduced.png"
+        Image.new("RGB", (12, 9), "white").save(original)
+        Image.new("RGB", (10, 11), "white").save(reproduced)
+        # Act
+        report = generate_hitmap_report(original, reproduced)
+        # Assert
+        assert (report["is_pixel_perfect"], report["stats"]["match_pixels"]) == (
+            False,
+            90,
+        )
+
     def test_different_sizes_part_1(self):
         """Images of different sizes should be handled."""
         # Arrange

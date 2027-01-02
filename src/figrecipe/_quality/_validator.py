@@ -17,7 +17,8 @@ class ValidationResult:
     Attributes
     ----------
     valid : bool
-        True if reproduction is considered valid (MSE below threshold).
+        True if dimensions match and MSE is within tolerance, unless changed
+        pixels accompany a legend font mismatch.
     mse : float
         Mean squared error between original and reproduced images.
     psnr : float
@@ -63,17 +64,27 @@ class ValidationResult:
             f"size={'match' if self.same_size else 'differ'})"
         )
 
+    @property
+    def status(self) -> str:
+        """Distinguish identical pixels from differences allowed by the threshold."""
+        if not self.valid or not self.same_size:
+            return "FAILED"
+        if self.mse > 0:
+            return "WITHIN TOLERANCE (PIXELS DIFFER)"
+        return "PASSED"
+
     def summary(self) -> str:
         """Return detailed summary string."""
+        psnr = f"{self.psnr:.1f} dB"
+        if np.isinf(self.psnr):
+            psnr = "inf (identical)" if self.same_size else "inf (matching overlap)"
         lines = [
-            f"Reproducibility Validation: {'PASSED' if self.valid else 'FAILED'}",
+            f"Reproducibility Validation: {self.status}",
             f"  Dimensions: {self.size_original} vs {self.size_reproduced} "
             f"({'match' if self.same_size else 'DIFFER'})",
             f"  Pixel MSE: {self.mse:.2f}",
             f"  Max pixel diff: {self.max_diff:.1f}",
-            f"  PSNR: {self.psnr:.1f} dB"
-            if not np.isinf(self.psnr)
-            else "  PSNR: inf (identical)",
+            f"  PSNR: {psnr}",
             f"  File size diff: {self.file_size_diff:+d} bytes",
         ]
         if not self.valid:
@@ -106,6 +117,39 @@ def _pixel_divergence_message(mse: float, mse_threshold: float, diff: dict) -> s
     if md is not None and not np.isnan(md):
         msg += f"; max channel diff {md:.0f}/255"
     return msg
+
+
+def _legend_font_mismatch(original, reproduced) -> Optional[str]:
+    """Name a changed legend face even when it occupies few image pixels."""
+    from matplotlib import font_manager
+
+    for panel, (before, after) in enumerate(zip(original.flat, reproduced.flat), 1):
+        if not (before.get_visible() and after.get_visible()):
+            continue
+        old, new = before.get_legend(), after.get_legend()
+        if old is None or new is None or not (old.get_visible() and new.get_visible()):
+            continue
+        for left, right in zip(
+            (old.get_title(), *old.get_texts()), (new.get_title(), *new.get_texts())
+        ):
+            label = left.get_text()
+            if not label or label != right.get_text():
+                continue
+            if not (left.get_visible() and right.get_visible()):
+                continue
+            if left.get_usetex() or right.get_usetex():
+                continue
+            old_path = font_manager.findfont(left.get_fontproperties())
+            new_path = font_manager.findfont(right.get_fontproperties())
+            if old_path != new_path:
+                old_face = font_manager.get_font(old_path)
+                new_face = font_manager.get_font(new_path)
+                return (
+                    f"legend font mismatch on panel {panel} for {label!r}: "
+                    f"{old_face.family_name} ({old_face.style_name}) vs "
+                    f"{new_face.family_name} ({new_face.style_name})"
+                )
+    return None
 
 
 def validate_recipe(
@@ -152,7 +196,6 @@ def validate_recipe(
     recipe_path = Path(recipe_path)
 
     with not_recording(), recipe_files(recipe_path), scratch_folder() as tmpdir:
-
         # Save original figure to temp image
         # Use the same saving approach for both to ensure consistent comparison
         original_path = tmpdir / "original.png"
@@ -161,8 +204,15 @@ def validate_recipe(
         # tick finalization and cropping behavior with reproduced figure
         # Both comparison images are scratch files, so they are encoded with
         # fast lossless PNG compression: identical pixels, less encode time.
+        facecolor = getattr(getattr(fig, "record", None), "output_facecolor", None)
         with scratch_png_encoding():
-            fig.savefig(original_path, save_recipe=False, dpi=dpi, verbose=False)
+            fig.savefig(
+                original_path,
+                save_recipe=False,
+                dpi=dpi,
+                verbose=False,
+                facecolor=facecolor,
+            )
 
         # Reproduce from recipe.
         #
@@ -213,13 +263,19 @@ def validate_recipe(
         # how much of the canvas changed + where (so the cause is obvious from the
         # log, not a bare "FAILED").
         mse = diff["mse"]
-        if np.isnan(mse):
+        legend_mismatch = (
+            _legend_font_mismatch(fig, reproduced_fig) if mse > 0 else None
+        )
+        if not diff["same_size"]:
             valid = False
             message = (
                 f"image SIZE mismatch: original {diff['size1']} (HxW) vs "
                 f"reproduced {diff['size2']} -- the reproduced figure has "
                 f"different pixel dimensions (layout/figsize not reproduced)"
             )
+        elif legend_mismatch:
+            valid = False
+            message = legend_mismatch
         elif mse > mse_threshold:
             valid = False
             message = _pixel_divergence_message(mse, mse_threshold, diff)

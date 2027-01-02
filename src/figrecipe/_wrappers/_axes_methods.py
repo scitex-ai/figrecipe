@@ -7,6 +7,7 @@ graph, joyplot, swarmplot, text, annotate, add_stat_annotation) that were
 extracted from _axes.py to keep that file under the line limit.
 """
 
+import warnings
 from typing import TYPE_CHECKING, Dict, Optional
 
 import numpy as np
@@ -33,6 +34,25 @@ class RecordingAxesMethods:
     _artist_refs: Dict[int, tuple]
     _RESULT_REFERENCING_METHODS: set
     _RESULT_REFERENCEABLE_METHODS: set
+
+    def twinx(self, *args, **kwargs):
+        """Create a Matplotlib twin y-axis for image export."""
+        return self._create_image_only_twin("twinx", *args, **kwargs)
+
+    def twiny(self, *args, **kwargs):
+        """Create a Matplotlib twin x-axis for image export."""
+        return self._create_image_only_twin("twiny", *args, **kwargs)
+
+    def _create_image_only_twin(self, method, *args, **kwargs):
+        warnings.warn(
+            f"figrecipe: {method}() creates a twin axis that recipes omit, "
+            "including its plots and labels. Use fr.save(fig, path, save_recipe=False) "
+            "to keep both axes in the image, or use two shared-axis subplots "
+            "for a reproducible recipe.",
+            UserWarning,
+            stacklevel=3,
+        )
+        return getattr(self._ax, method)(*args, **kwargs)
 
     def pie(
         self,

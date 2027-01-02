@@ -30,6 +30,8 @@ def reconstruct_kwargs(kwargs: Dict[str, Any]) -> Dict[str, Any]:
         # A single color string like 'red' would be interpreted as ['r','e','d']
         if key == "colors" and isinstance(value, str):
             result[key] = [value]
+        elif key == "data" and isinstance(value, dict):
+            result[key] = _restore_named_data(value)
         elif isinstance(value, list) and len(value) > 0:
             # Check if it's a 2D list (list of lists) - should be numpy array.
             # Only promote to ndarray when EVERY element is a list and
@@ -47,6 +49,34 @@ def reconstruct_kwargs(kwargs: Dict[str, Any]) -> Dict[str, Any]:
         else:
             result[key] = value
     return result
+
+
+def _restore_named_data(data: dict) -> dict:
+    """Restore timezone-aware columns without replacing ordinary data."""
+    import warnings
+
+    import pandas as pd
+
+    restored = data.copy()
+    for name, column in data.items():
+        if not isinstance(column, dict) or column.keys() != {
+            "__timezone__",
+            "timestamps",
+        }:
+            continue
+        timezone = column["__timezone__"]
+        dates = pd.to_datetime(
+            [pd.Timestamp(value) for value in column["timestamps"]], utc=True
+        )
+        try:
+            dates = dates.tz_convert(timezone)
+        except (KeyError, TypeError, ValueError):
+            warnings.warn(
+                f"Cannot restore recipe timezone {timezone!r}; plotting in UTC.",
+                stacklevel=2,
+            )
+        restored[name] = dates.to_numpy()
+    return restored
 
 
 def coerce_sequence_arg(value: Any) -> Any:

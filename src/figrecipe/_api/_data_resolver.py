@@ -12,6 +12,7 @@ import numpy as np
 from .._host._hosting import is_hosted
 from .._host._limits import check_unpacked
 from .._host._project_files import locate, open_named
+from .._serializer._clew import collect_input
 
 # Resolved CSV paths map to a file version and the parsed data.
 _csv_cache: Dict[str, tuple[tuple[int, ...], Any]] = {}
@@ -20,6 +21,9 @@ _csv_cache: Dict[str, tuple[tuple[int, ...], Any]] = {}
 def resolve_data(
     data: Any,
     data_file: Optional[str] = None,
+    *,
+    data_directory: Optional[Path] = None,
+    require_file: bool = False,
 ) -> Any:
     """Resolve data - could be inline list, column name (with data_file), or file path.
 
@@ -29,10 +33,14 @@ def resolve_data(
         Data specification. Can be:
         - List/tuple: converted to numpy array
         - String: if data_file is provided, treated as column name
-                  otherwise, treated as file path (.npy, .csv, .npz)
+                  otherwise, treated as file path (.npy, .csv, single-array .npz)
         - Other: returned as-is
     data_file : str, optional
         Path to CSV file. If provided, string `data` is treated as column name.
+    data_directory : Path, optional
+        Local fallback directory for relative data files.
+    require_file : bool, optional
+        Raise if a recognized filename is absent and cannot be a literal.
 
     Returns
     -------
@@ -63,16 +71,52 @@ def resolve_data(
     if isinstance(data, str):
         # If data_file provided, treat string as column name
         if data_file is not None:
-            return _load_csv_column(data_file, data)
+            name = Path(data_file)
+            if data_directory is not None and not is_hosted():
+                if not name.is_absolute() and not name.exists():
+                    beside_spec = data_directory / name
+                    if beside_spec.is_file():
+                        name = beside_spec
+            return _load_csv_column(str(name), data)
 
         # Otherwise, treat as file path
-        if Path(data).suffix in (".npy", ".csv", ".npz") and locate(data).exists():
-            with open_named(data) as stream:
+        if Path(data).suffix in (".npy", ".csv", ".npz"):
+            name = Path(data)
+            if data_directory is not None and not is_hosted():
+                if not name.is_absolute() and not name.is_file():
+                    name = data_directory / name
+            path = locate(name)
+            if not require_file and not path.exists():
+                return data
+            try:
+                stream = open_named(name)
+            except FileNotFoundError as exc:
+                if exc.filename is None:
+                    raise
+                raise FileNotFoundError(
+                    exc.errno, "Plot data file was not found", str(path.absolute())
+                ) from exc
+            with stream:
+                collect_input(path)
                 if data.endswith(".csv"):
                     return np.loadtxt(stream, delimiter=",")
                 loaded = np.load(io.BytesIO(stream.read()))
-                check_unpacked(loaded, data)
-                return loaded
+                if not isinstance(loaded, np.lib.npyio.NpzFile):
+                    return loaded
+                with loaded:
+                    check_unpacked(loaded, data)
+                    if len(loaded.files) != 1:
+                        raise ValueError(
+                            f"Plot data file {data!r} contains {len(loaded.files)} "
+                            "arrays. Save exactly one array per NPZ file."
+                        )
+                    array = loaded[loaded.files[0]]
+                    if not isinstance(array, np.ndarray):
+                        raise ValueError(
+                            f"Plot data file {data!r} contains a member that is "
+                            "not a NumPy array."
+                        )
+                    return array
 
     return data
 
@@ -105,6 +149,7 @@ def _load_csv_column(csv_path: str, column_name: str) -> np.ndarray:
 
     Uses pandas if available (handles headers better), falls back to numpy.
     """
+    collect_input(locate(csv_path))
     if is_hosted():
         # Every reading is checked anew; nothing is kept between requests.
         cached = _read_csv(csv_path)

@@ -37,6 +37,35 @@ class UnknownStyleKeyWarning(UserWarning):
     """
 
 
+_SIZE_ALIASES = {
+    "fonts_axis_label_pt": "axis_font_size_pt",
+    "fonts_tick_label_pt": "tick_font_size_pt",
+    "fonts_title_pt": "title_font_size_pt",
+    "fonts_suptitle_pt": "suptitle_font_size_pt",
+    "fonts_legend_pt": "legend_font_size_pt",
+}
+
+
+def sync_size_aliases(style: Dict[str, Any]) -> Dict[str, Any]:
+    """Read either spelling, preferring the canonical key on disagreement."""
+    result = style.copy()
+    ignored = []
+    for canonical, legacy in _SIZE_ALIASES.items():
+        if canonical in style:
+            if legacy in style and style[legacy] != style[canonical]:
+                ignored.append(f"{legacy} (use {canonical})")
+            result[legacy] = style[canonical]
+        elif legacy in style:
+            result[canonical] = style[legacy]
+    if ignored:
+        warnings.warn(
+            "FigRecipe ignored conflicting legacy size keys: " + ", ".join(ignored),
+            UserWarning,
+            stacklevel=2,
+        )
+    return result
+
+
 def unknown_style_keys(
     style: Mapping[str, Any],
     known: Iterable[str],
@@ -92,6 +121,7 @@ def warn_unknown_style_keys(
 __all__ = [
     "UnknownStyleKeyWarning",
     "style_key_suggestions",
+    "sync_size_aliases",
     "unknown_style_keys",
     "warn_unknown_style_keys",
 ]

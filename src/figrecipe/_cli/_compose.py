@@ -15,7 +15,7 @@ import click
     "--output",
     type=click.Path(),
     required=True,
-    help="Output path for composed figure.",
+    help="Output filename for an image, YAML recipe, .plt.zip, or .fig.zip.",
 )
 @click.option(
     "--layout",
@@ -43,7 +43,9 @@ def compose(
 ) -> None:
     """Compose multiple figures into one.
 
-    SOURCES are paths to .yaml recipe files, images or bundle directories.
+    SOURCES are paths to YAML recipe files, images or recipe directories.
+    A directory can contain recipe.yaml, recipe.yml, or a single YAML file.
+    PDF and EPS inputs use a same-stem YAML recipe beside the export.
     Panels keep the size they were saved with.
 
     \b
@@ -56,10 +58,16 @@ def compose(
 
     from .. import compose as fr_compose
     from .. import save
-    from .._api._save_config import YAML_EXTENSIONS, resolve_save_paths
+    from .._api._save_config import (
+        IMAGE_EXTENSIONS,
+        YAML_EXTENSIONS,
+        resolve_save_paths,
+    )
     from .._composition._layout_solver import solve_layout_to_mm
     from .._composition._source_parser import find_companion_recipe, is_image_file
     from .._reproducer._warnings import capture_replay_failures
+    from .._serializer._clew import collecting_inputs
+    from .._utils._bundle import resolve_recipe_path
 
     if len(sources) < 2:
         raise click.ClickException("At least 2 source figures required.")
@@ -69,45 +77,62 @@ def compose(
 
     # Every panel keeps the size it was saved with.
     try:
-        paths = [Path(s) for s in sources]
-        paths = [p / "recipe.yaml" if p.is_dir() else p for p in paths]
-        source_files = set(paths)
+        supplied_paths = [Path(source) for source in sources]
+        paths = [
+            resolve_recipe_path(path)[0]
+            if path.is_dir() or path.suffix.lower() in {".pdf", ".eps"}
+            else path
+            for path in supplied_paths
+        ]
+        source_files = set(supplied_paths + paths)
         for path in paths:
             if is_image_file(path) and (recipe := find_companion_recipe(path)):
                 source_files.add(recipe)
 
         suffixes = tuple(suffix.lower() for suffix in output_path.suffixes[-2:])
-        recipe_path = None
+        output_data_dir = None
         if suffixes in {(".fig", ".zip"), (".plt", ".zip")}:
             destinations = (output_path,)
         else:
+            suffix = output_path.suffix.lower()
+            if suffix and suffix not in IMAGE_EXTENSIONS | YAML_EXTENSIONS:
+                raise click.UsageError(
+                    f"Unsupported output extension {suffix!r}. Choose an image filename, "
+                    "a YAML recipe, .plt.zip, or .fig.zip."
+                )
             image_path, recipe_path, _ = resolve_save_paths(output_path)
-            destinations = (image_path, recipe_path)
-        source_paths = {path.resolve() for path in source_files}
-        if any(path.resolve() in source_paths for path in destinations):
-            raise click.UsageError(
-                "This output would overwrite a source file. Choose a different --output."
-            )
-        if recipe_path is not None:
+            destinations = (image_path, recipe_path, recipe_path.with_suffix(".tex"))
+            output_data_dir = _data_directory(recipe_path).resolve()
+        _check_source_paths(destinations, source_files)
+        if output_data_dir is not None:
             source_data_dirs = {
                 _data_directory(path).resolve()
                 for path in source_files
                 if path.suffix.lower() in YAML_EXTENSIONS
                 and _data_directory(path).is_dir()
             }
-            if _data_directory(recipe_path).resolve() in source_data_dirs:
+            if output_data_dir in source_data_dirs:
                 raise click.UsageError(
                     "This output would write into a source data directory. "
                     "Choose a different --output."
                 )
 
-        panels = solve_layout_to_mm(
-            [str(p) for p in paths], layout, cols=cols, recorded_sizes=True
-        )
-        with capture_replay_failures() as failures:
+        with collecting_inputs() as input_files, capture_replay_failures() as failures:
+            panels = solve_layout_to_mm(
+                [str(p) for p in paths], layout, cols=cols, recorded_sizes=True
+            )
             fig, _ = fr_compose(sources=panels, dpi=dpi)
         if failures:
             raise click.ClickException(f"Replay was incomplete: {failures[0]}")
+        if output_data_dir is not None:
+            if any(Path(path).is_relative_to(output_data_dir) for path in input_files):
+                raise click.UsageError(
+                    "This output would write into a source data directory. "
+                    "Choose a different --output."
+                )
+            if output_data_dir.is_dir():
+                destinations += tuple(output_data_dir.iterdir())
+        _check_source_paths(destinations, (*source_files, *input_files))
         saved_path, _, _ = save(fig, output_path, dpi=dpi)
 
         click.echo(f"Composed {len(panels)} figures: {saved_path}")
@@ -123,3 +148,12 @@ def compose(
 
 def _data_directory(recipe_path: Path) -> Path:
     return recipe_path.with_name(f"{recipe_path.stem}_data")
+
+
+def _check_source_paths(destinations, sources):
+    from .._api._save_config import paths_overlap
+
+    if paths_overlap(destinations, sources):
+        raise click.UsageError(
+            "This output would overwrite a source file. Choose a different --output."
+        )

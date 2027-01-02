@@ -4,6 +4,7 @@ Auto-generated subpackage mirror placeholder; replace with real tests
 as the module matures. Satisfies the src<->tests mirror audit rule.
 """
 
+import numpy as np
 import pytest
 
 
@@ -17,6 +18,29 @@ def test_import__api__plot_module():
     mod = pytest.importorskip(module_path)
     # Assert
     assert mod.__name__ == module_path
+
+
+@pytest.mark.parametrize(
+    ("coordinates", "expected"),
+    [
+        ({"x": 0, "y": 0}, [[0, 0]]),
+        ({"x": np.array([0, 1]), "y": np.array([2, 3])}, [[0, 2], [1, 3]]),
+        ({"x": None}, [[4, 5]]),
+    ],
+    ids=["zero", "numpy-arrays", "nested-fallback"],
+)
+def test_declarative_line_keeps_explicit_coordinates(tmp_path, coordinates, expected):
+    # Arrange
+    from figrecipe._api._plot import create_figure_from_spec
+
+    spec = {"plots": [{"type": "line", "data": {"x": [4], "y": [5]}, **coordinates}]}
+
+    # Act
+    figure = create_figure_from_spec(spec, output_path=tmp_path / "line.png")["figure"]
+    line = figure.fig.axes[0].lines[0]
+
+    # Assert
+    assert line.get_xydata().tolist() == expected
 
 
 @pytest.mark.parametrize(
@@ -101,6 +125,43 @@ def test_documented_mcp_spec_draws_both_panels(tmp_path, source):
         ("Panel A", 1, 0),
         ("Panel B", 0, 1),
     ]
+
+
+def test_documented_cli_panels_replay_at_the_same_pixels(tmp_path):
+    # Arrange
+    import subprocess
+    import sys
+
+    import yaml
+    from PIL import Image
+
+    spec = _read_documented_mcp_spec("sphinx", "Using Axes Array")
+    (tmp_path / "spec.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+    command = [sys.executable, "-m", "figrecipe"]
+
+    # Act
+    subprocess.run(
+        [*command, "plot", "spec.yaml", "-o", "figure.png", "--save-recipe"],
+        cwd=tmp_path,
+        check=True,
+    )
+    subprocess.run(
+        [*command, "reproduce", "figure.yaml", "-o", "replay.png"],
+        cwd=tmp_path,
+        check=True,
+    )
+    with (
+        Image.open(tmp_path / "figure.png") as original,
+        Image.open(tmp_path / "replay.png") as replay,
+    ):
+        # The top-left corner contains the A label, clear of the title and axes.
+        label = original.crop((0, 0, original.width // 10, original.height // 12))
+        has_label_ink = label.convert("L").getextrema()[0] < 128
+        actual = (replay.size, replay.convert("RGBA").tobytes())
+        expected = (original.size, original.convert("RGBA").tobytes())
+
+    # Assert
+    assert (has_label_ink, actual) == (True, expected)
 
 
 @pytest.mark.parametrize("source", ["sphinx", "bundled"])
@@ -242,10 +303,11 @@ def test_documented_csv_scatter_draws_the_input_points(tmp_path, source):
     scatter = spec["plots"][0]
     data_file = tmp_path / scatter["data_file"]
     data_file.write_text("time_seconds,signal_amplitude\n0,0.4\n1,1.2\n2,0.8\n")
-    scatter["data_file"] = str(data_file)
 
     # Act
-    result = create_figure_from_spec(spec, output_path=tmp_path / "scatter.png")
+    result = create_figure_from_spec(
+        spec, output_path=tmp_path / "scatter.png", data_directory=tmp_path
+    )
     points = result["figure"].fig.axes[0].collections
 
     # Assert

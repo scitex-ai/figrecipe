@@ -13,15 +13,40 @@ This enables integration with FTS (Figure Transfer Specification) bundles.
 
 import tempfile
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional, Tuple, Union
 
-from .._host._project_files import named_path, open_named
+from .._host._project_files import (
+    named_path,
+    open_named,
+    recipe_files,
+    scratch_folder,
+)
 from .._host._zip import read_zip
 
 # Standard recipe filename in bundles
 RECIPE_FILENAME = "recipe.yaml"
 RECIPE_FILENAME_ALT = "recipe.yml"
+
+_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".pdf", ".eps", ".svg", ".tif", ".tiff"}
+
+
+@contextmanager
+def bundle_recipe_source(path: Path):
+    """Keep the resolved recipe and its backing data available while in use."""
+    with recipe_files(path) as scoped_path:
+        source = named_path(scoped_path)
+        suffix = source.suffix.lower()
+        if source.is_dir() or suffix in _IMAGE_SUFFIXES:
+            recipe_path, _ = resolve_recipe_path(source)
+            yield recipe_path
+        elif suffix == ".zip":
+            with scratch_folder("figrecipe_bundle_") as unpacked:
+                recipe_path, _ = resolve_recipe_path(source, unpacked)
+                yield recipe_path
+        else:
+            yield source
 
 
 def resolve_recipe_path(
@@ -32,7 +57,7 @@ def resolve_recipe_path(
 
     Handles multiple input formats:
     - Direct YAML file: Returns as-is
-    - Image file (.png, etc.): Finds associated .yaml
+    - Image file (.png, etc.): Finds associated .yaml or .yml
     - Directory: Looks for recipe.yaml inside
     - ZIP file: Extracts and finds recipe.yaml
 
@@ -75,15 +100,7 @@ def resolve_recipe_path(
         return path, None
 
     # Image file - find associated YAML
-    if path.suffix.lower() in (
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".pdf",
-        ".svg",
-        ".tif",
-        ".tiff",
-    ):
+    if path.suffix.lower() in _IMAGE_SUFFIXES:
         return _resolve_from_image(path), None
 
     # ZIP file - extract and find recipe.yaml
@@ -96,46 +113,56 @@ def resolve_recipe_path(
     )
 
 
+def find_companion_recipe(image_path: Path) -> Optional[Path]:
+    """Find a same-stem recipe for an image, preferring .yaml over .yml."""
+    for suffix in (".yaml", ".yml"):
+        candidate = image_path.with_suffix(suffix)
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def _resolve_from_image(path: Path) -> Path:
-    """Find YAML recipe associated with an image file."""
-    yaml_path = path.with_suffix(".yaml")
-    if yaml_path.exists():
-        return yaml_path
-
-    yml_path = path.with_suffix(".yml")
-    if yml_path.exists():
-        return yml_path
-
+    """Find the YAML recipe associated with an image or explain what's missing."""
+    recipe = find_companion_recipe(path)
+    if recipe is not None:
+        return recipe
     raise FileNotFoundError(
         f"Recipe file not found for {path.name}. "
-        f"Expected {yaml_path.name} or {yml_path.name}"
+        f"Expected {path.with_suffix('.yaml').name} or {path.with_suffix('.yml').name}"
     )
 
 
 def _resolve_from_directory(path: Path) -> Path:
     """Find recipe.yaml inside a directory (FTS bundle)."""
     recipe_path = path / RECIPE_FILENAME
-    if recipe_path.exists():
+    if recipe_path.is_file():
         return recipe_path
 
     recipe_alt = path / RECIPE_FILENAME_ALT
-    if recipe_alt.exists():
+    if recipe_alt.is_file():
         return recipe_alt
 
     # Also check for any .yaml file as fallback
-    yaml_files = list(path.glob("*.yaml")) + list(path.glob("*.yml"))
+    yaml_files = [
+        candidate
+        for pattern in ("*.yaml", "*.yml")
+        for candidate in path.glob(pattern)
+        if candidate.is_file()
+    ]
     if len(yaml_files) == 1:
         return yaml_files[0]
 
     if yaml_files:
         raise FileNotFoundError(
             f"Multiple YAML files found in {path}. "
-            f"Expected {RECIPE_FILENAME} or a single .yaml file."
+            f"Expected {RECIPE_FILENAME}, {RECIPE_FILENAME_ALT}, or a single YAML file. "
+            "Pass the recipe file directly to choose one."
         )
 
     raise FileNotFoundError(
         f"No recipe found in directory {path}. "
-        f"Expected {RECIPE_FILENAME} or a .yaml file."
+        f"Expected {RECIPE_FILENAME}, {RECIPE_FILENAME_ALT}, or a single .yaml or .yml file."
     )
 
 

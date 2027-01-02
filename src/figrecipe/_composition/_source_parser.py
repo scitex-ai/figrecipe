@@ -14,6 +14,7 @@ from .._host._pictures import open_picture
 from .._host._tex_choice import check_recipe_tex
 from .._recorder import FigureRecord
 from .._serializer import load_recipe
+from .._utils._bundle import find_companion_recipe
 from .._utils._grid import grid_id
 from .._utils._reproducible import now_isoformat
 
@@ -31,22 +32,11 @@ def is_image_file(path: Path) -> bool:
     return suffix in IMAGE_EXTENSIONS or suffix in VECTOR_EXTENSIONS
 
 
-def find_companion_recipe(image_path: Path) -> Optional[Path]:
-    """Find a companion YAML recipe for an image file.
-
-    Checks for .yaml alongside the image (e.g., panel_a.png -> panel_a.yaml).
-    Returns the recipe path if found, None otherwise.
-    """
-    yaml_path = image_path.with_suffix(".yaml")
-    if yaml_path.exists():
-        return yaml_path
-    return None
-
-
 def create_image_record(image_path: Path) -> FigureRecord:
     """Create a FigureRecord from a raw image file."""
     import matplotlib
     import numpy as np
+
     from .._recorder import AxesRecord, CallRecord
 
     with open_picture(image_path) as img:

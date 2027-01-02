@@ -65,9 +65,7 @@ def replay_boxplot_call(ax: Axes, call: CallRecord) -> Any:
     from ..styles._plot_styles import apply_boxplot_style
 
     style = get_style()
-    if style:
-        style_dict = to_subplots_kwargs(style)
-        apply_boxplot_style(ax, style_dict)
+    apply_boxplot_style(ax, to_subplots_kwargs(style) if style else None, result)
 
     return result
 

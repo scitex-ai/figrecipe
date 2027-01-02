@@ -16,7 +16,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Any, Iterable, List, Mapping, Optional
 
 __all__ = ["Sources", "find_sources", "sources_of_panels", "wrap_to_width"]
 
@@ -94,20 +94,30 @@ def find_sources(files: Iterable[str], root: Optional[Path] = None) -> Sources:
     return sources
 
 
-def sources_of_panels(panels: Iterable[str]) -> Sources:
+def sources_of_panels(
+    panels: Iterable[str] | Mapping[str, Mapping[str, Any]],
+) -> Sources:
     """What the recipes of the panels of a composed figure say, each file once.
 
-    A panel may be named by its image: its recipe lies beside it.
+    A panel may be named by its image: its recipe lies beside it. A layout
+    keyed by placement names can also supply the source path in each spec.
     """
     import yaml
 
+    from .._utils._bundle import find_companion_recipe
+
     sources = Sources()
     seen = set()
-    for name in panels:
+    names = (
+        (spec.get("source", key) for key, spec in panels.items())
+        if isinstance(panels, Mapping)
+        else panels
+    )
+    for name in dict.fromkeys(names):
         recipe = Path(name)
         if recipe.suffix.lower() not in (".yaml", ".yml"):
-            recipe = recipe.with_suffix(".yaml")
-        if not recipe.is_file():
+            recipe = find_companion_recipe(recipe)
+        if recipe is None or not recipe.is_file():
             sources.unknown.append(str(name))
             continue
         data = yaml.safe_load(recipe.read_text(encoding="utf-8")) or {}

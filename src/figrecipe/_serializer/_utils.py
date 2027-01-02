@@ -9,7 +9,8 @@ from typing import Any
 
 import numpy as np
 
-from .._host._project_files import link_beside
+from .._host._hosting import is_hosted
+from .._host._project_files import in_project, link_beside
 from .._utils._numpy_io import _sanitize_trace_id, save_array
 
 
@@ -68,11 +69,22 @@ def iter_csv_calls(axis: dict):
         yield call, claim_data_name(base, used, "-"), base
 
 
+def can_reuse_data_links() -> bool:
+    """Existing output links can be inspected during an unrestricted save."""
+    return not in_project() and not is_hosted()
+
+
 def in_place_array_sources(data: dict, data_dir: Path) -> dict[str, Path | None]:
     """Reserve backing files inside the destination before any new writes."""
     parent = data_dir.resolve()
-    axes = list(data.get("axes", {}).values())
     claimed: dict[str, Path | None] = {}
+    if can_reuse_data_links() and parent.is_dir():
+        claimed.update(
+            (path.name, path.resolve())
+            for path in parent.iterdir()
+            if path.is_symlink() and path.is_file()
+        )
+    axes = list(data.get("axes", {}).values())
     for axis in axes:
         for call in chain(axis.get("calls", ()), axis.get("decorations", ())):
             for arg in call.get("args", ()):
@@ -88,7 +100,12 @@ def in_place_array_sources(data: dict, data_dir: Path) -> dict[str, Path | None]
 
 def save_claimed_array(data, path: Path, data_format: str, claimed: dict) -> Path:
     """Write an array under a name unused by any array or link in this save."""
-    if data_format == "csv" and data.ndim > 2:
+    # CSV cannot preserve byte strings verbatim or round-trip these shapes.
+    if data_format == "csv" and (
+        data.dtype.kind == "S"
+        or data.ndim not in (1, 2)
+        or (data.ndim == 2 and (data.size == 0 or data.shape[1] == 1))
+    ):
         data_format = "npz"
     suffix = {"csv": ".csv", "npz": ".npz"}.get(data_format, ".npy")
     stem = path.stem
@@ -130,7 +147,8 @@ def _link_source_data(source: Path, target: Path) -> None:
     """Link from the physical output parent without removing its own source."""
     source = source.resolve(strict=True)
     parent = target.parent.resolve(strict=True)
-    if not target.is_symlink() and target.exists() and target.samefile(source):
-        return
+    if can_reuse_data_links() or not target.is_symlink():
+        if target.is_file() and target.samefile(source):
+            return
     relative = os.path.relpath(source, parent)
     link_beside(target, relative)

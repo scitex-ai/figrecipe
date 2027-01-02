@@ -41,6 +41,8 @@ def crop(
 
     IMAGE is a Pillow-supported raster image, such as PNG or JPEG.
     PDF input is not supported. The margin is uniform on all sides.
+    Millimeter margins use the image's horizontal and vertical DPI,
+    or 300 DPI if the image has no resolution metadata.
 
     \b
     Example:

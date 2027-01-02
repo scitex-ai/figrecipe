@@ -13,7 +13,7 @@ so that
   edge.
 
 The geometry it produces is emitted as the existing mm-based ``sources``
-dict (``{path: {"xy_mm", "size_mm"}}``) and the placement itself is then
+dict (``{label: {"source", "xy_mm", "size_mm"}}``) and the placement itself is then
 delegated to :func:`figrecipe._composition._compose._compose_mm_based`, so a
 tiled figure round-trips through save/reproduce exactly like any other
 mm-based composition (no new placement/serialization code path).
@@ -282,8 +282,8 @@ def build_tiled_sources(
     Returns
     -------
     sources_mm : dict
-        ``{source: {"xy_mm": (x, y), "size_mm": (w, h), "panel_name":
-        label}}`` ready for
+        ``{label: {"source": source, "xy_mm": (x, y), "size_mm": (w, h),
+        "panel_name": label}}`` ready for
         ``_compose_mm_based``. ``xy_mm`` uses y=0 at the top so the first
         layout row is on top.
     canvas_size_mm : tuple
@@ -340,7 +340,8 @@ def build_tiled_sources(
 
         x = 0.0
         for lab, w_i in zip(row, row_widths):
-            sources_mm[sources[lab]] = {
+            sources_mm[lab] = {
+                "source": sources[lab],
                 "xy_mm": (x, y),
                 "size_mm": (w_i, h_r),
                 "panel_name": lab,

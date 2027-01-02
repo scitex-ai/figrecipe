@@ -11,13 +11,15 @@ from pathlib import Path
 from typing import Any, Dict, Union
 
 from .._serializer._load import load_recipe_with_version
+from .._utils._bundle import bundle_recipe_source
 
 
 def get_recipe_info(
     path: Union[str, Path], *, include_recipe_version: bool = False
 ) -> Dict[str, Any]:
     """Get recipe metadata without reproducing, optionally with the source version."""
-    record, version = load_recipe_with_version(path)
+    with bundle_recipe_source(Path(path)) as recipe_path:
+        record, version = load_recipe_with_version(recipe_path, resolve_data=False)
 
     all_calls = []
     for ax_record in record.axes.values():

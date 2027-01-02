@@ -125,8 +125,7 @@ class RecordingAxes(
         # Route add_line/add_artist/add_collection to wrappers that record a
         # serializable artist spec (raw artists otherwise vanish on replay;
         # card figrecipe-unrecorded-axes-artist-methods-20261005). Non-Line2D
-        # artists fail loud at call time; twinx/twiny stay unrouted (raw Axes
-        # needs its own secondary-axes design, same card).
+        # artists fail loud at call time.
         if callable(attr) and name in (
             "add_line",
             "add_artist",
@@ -200,71 +199,9 @@ class RecordingAxes(
         return sorted(set(base_attrs + matplotlib_methods))
 
     def _create_recording_wrapper(self, method_name: str, method: callable):
-        """Create a wrapper function that records the call."""
-        from .._host._work import check_call
-        from ._axes_helpers import (
-            inject_clip_on_from_style,
-            inject_method_defaults,
-            record_call_with_color_capture,
-        )
+        from ._axes_helpers import build_recording_wrapper
 
-        def wrapper(
-            *args,
-            id: Optional[str] = None,
-            track: bool = True,
-            stats: Optional[Dict[str, Any]] = None,
-            **kwargs,
-        ):
-            from ..styles._internal import resolve_colors_in_kwargs
-
-            kwargs = resolve_colors_in_kwargs(kwargs)
-            own_clip = "clip_on" in kwargs
-            kwargs = inject_clip_on_from_style(kwargs, method_name)
-            styled_clip = not own_clip and "clip_on" in kwargs
-            kwargs = inject_method_defaults(kwargs, method_name)
-
-            check_call(method_name, args, kwargs)
-            result = method(*args, **kwargs)
-            record = None
-            if self._track and track:
-                record_kwargs = kwargs.copy()
-                if stats is not None:
-                    record_kwargs["stats"] = stats
-                record_args = args
-                if method_name in ("set_xticks", "set_yticks") and args:
-                    # Read the tick POSITIONS back from the live axis after
-                    # the call instead of recording the caller's raw arg.
-                    # matplotlib happily accepts a range/tuple/generator for
-                    # ``ticks``, none of which the generic arg serializer
-                    # round-trips (a bare ``range(19)`` degrades to the
-                    # literal string ``"range(0, 19)"`` and later fails to
-                    # replay) — the live axis always holds a well-formed
-                    # numeric array, so recording that is both simpler and
-                    # self-consistent with whatever a later
-                    # set_xticklabels() on this axis will see.
-                    axis_letter = "x" if method_name == "set_xticks" else "y"
-                    live_ticks = list(getattr(self._ax, f"get_{axis_letter}ticks")())
-                    record_args = (live_ticks,) + tuple(args[1:])
-                record = record_call_with_color_capture(
-                    self._recorder,
-                    self._position,
-                    method_name,
-                    record_args,
-                    record_kwargs,
-                    result,
-                    id,
-                    self._result_refs,
-                    self._RESULT_REFERENCING_METHODS,
-                    self._RESULT_REFERENCEABLE_METHODS,
-                    self._artist_refs,
-                )
-            if styled_clip:
-                from ..styles._clipping import note_styled_clip
-
-                note_styled_clip(self._ax, result, record)
-            return result
-
-        return wrapper
+        return build_recording_wrapper(self, method_name, method)
 
     def _create_cla_wrapper(self):
         """Create wrapper for cla() that resets the axes' recorded state.
