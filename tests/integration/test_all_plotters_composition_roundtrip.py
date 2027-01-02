@@ -103,6 +103,12 @@ def _save_reference_panel(sdir):
     return recipe
 
 
+@pytest.fixture(scope="module")
+def reference_recipe(tmp_path_factory):
+    """Save the common line panel once per worker for read-only composition."""
+    return _save_reference_panel(tmp_path_factory.mktemp("composition-reference"))
+
+
 def _recorded_size_mm(recipe_path):
     """Read a saved recipe's recorded figure size (inches) and return it in mm."""
     record = load_recipe(recipe_path)
@@ -110,14 +116,13 @@ def _recorded_size_mm(recipe_path):
     return (width_in * _MM_PER_INCH, height_in * _MM_PER_INCH)
 
 
-def _compose_plotter_beside_reference(plot_type, tmp_dir):
+def _compose_plotter_beside_reference(plot_type, tmp_dir, reference_recipe):
     """Build the plotter + reference source recipes and compose them side by
     side (mm-based) at their recorded mm sizes. Returns the composed figure."""
     sdir = tmp_dir / "sources"
     sdir.mkdir(exist_ok=True)
 
     plotter_recipe = _build_and_save_plotter(plot_type, sdir)
-    reference_recipe = _save_reference_panel(sdir)
 
     plotter_w, plotter_h = _recorded_size_mm(plotter_recipe)
     reference_w, reference_h = _recorded_size_mm(reference_recipe)
@@ -143,9 +148,11 @@ def _compose_plotter_beside_reference(plot_type, tmp_dir):
 
 
 @pytest.mark.parametrize("plot_type", _compose_params())
-def test_plotter_composition_round_trips(plot_type, tmp_dir):
+def test_plotter_composition_round_trips(plot_type, tmp_dir, reference_recipe):
     # Arrange
-    composed_fig = _compose_plotter_beside_reference(plot_type, tmp_dir)
+    composed_fig = _compose_plotter_beside_reference(
+        plot_type, tmp_dir, reference_recipe
+    )
     # Act
     try:
         fr.save(composed_fig, str(tmp_dir / f"{plot_type}.png"), verbose=False)

@@ -152,6 +152,27 @@ def _legend_font_mismatch(original, reproduced) -> Optional[str]:
     return None
 
 
+def _axisbelow_mismatch(original, reproduced) -> Optional[str]:
+    """Identify a changed axis stacking order when the render differs."""
+    for panel, (before, after) in enumerate(zip(original.flat, reproduced.flat), 1):
+        if not (
+            before.get_visible()
+            and after.get_visible()
+            and before.axison
+            and after.axison
+        ):
+            continue
+        expected = before.get_axisbelow()
+        observed = after.get_axisbelow()
+        if expected != observed:
+            return (
+                f"set_axisbelow setting was not preserved on panel {panel}: "
+                f"original {expected!r}, replay {observed!r}. "
+                "Call set_axisbelow on the FigRecipe axes to record it."
+            )
+    return None
+
+
 def validate_recipe(
     fig,
     recipe_path: Union[str, Path],
@@ -266,6 +287,9 @@ def validate_recipe(
         legend_mismatch = (
             _legend_font_mismatch(fig, reproduced_fig) if mse > 0 else None
         )
+        axisbelow_mismatch = (
+            _axisbelow_mismatch(fig, reproduced_fig) if mse > 0 else None
+        )
         if not diff["same_size"]:
             valid = False
             message = (
@@ -276,6 +300,9 @@ def validate_recipe(
         elif legend_mismatch:
             valid = False
             message = legend_mismatch
+        elif axisbelow_mismatch:
+            valid = False
+            message = axisbelow_mismatch
         elif mse > mse_threshold:
             valid = False
             message = _pixel_divergence_message(mse, mse_threshold, diff)
