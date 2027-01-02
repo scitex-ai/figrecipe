@@ -202,7 +202,7 @@ def test_allowed_hosts_is_the_loopback_literal_when_env_unset(_django_ready):
 
 def test_allowed_hosts_appends_every_env_contributed_name(_django_ready):
     # Arrange
-    value = "192.0.2.10,example-host"
+    value = "192.0.2.10, example-host"
     # Act
     hosts = _reload_settings_with_hosts_env(value)
     # Assert
